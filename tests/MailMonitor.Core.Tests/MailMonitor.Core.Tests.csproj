@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Unit tests for MailMonitor.Core, MailMonitor.Application and MailMonitor.Providers.Mock. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MailMonitor.Core\MailMonitor.Core.csproj" />
+    <ProjectReference Include="..\..\src\MailMonitor.Application\MailMonitor.Application.csproj" />
+    <ProjectReference Include="..\..\src\MailMonitor.Providers.Mock\MailMonitor.Providers.Mock.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+</Project>

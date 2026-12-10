@@ -1,0 +1,1129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AccessMode_Manage" xml:space="preserve">
+    <value>Manage (allow changes)</value>
+  </data>
+  <data name="AccessMode_ReadOnly" xml:space="preserve">
+    <value>Read-only</value>
+  </data>
+  <data name="AccountValidation_AccessModeUnsupported" xml:space="preserve">
+    <value>This access mode is not supported.</value>
+  </data>
+  <data name="AccountValidation_AuthenticationMethodUnsupported" xml:space="preserve">
+    <value>This sign-in method is not supported.</value>
+  </data>
+  <data name="AccountValidation_AuthenticationRequired" xml:space="preserve">
+    <value>This account type requires sign-in.</value>
+  </data>
+  <data name="AccountValidation_AuthenticationSettingsRequired" xml:space="preserve">
+    <value>The sign-in settings are missing.</value>
+  </data>
+  <data name="AccountValidation_ColorInvalid" xml:space="preserve">
+    <value>Choose a valid account colour.</value>
+  </data>
+  <data name="AccountValidation_DisplayNameRequired" xml:space="preserve">
+    <value>Enter a name for the account.</value>
+  </data>
+  <data name="AccountValidation_DuplicateAccountId" xml:space="preserve">
+    <value>An account with the same identifier already exists.</value>
+  </data>
+  <data name="AccountValidation_EmailAddressInvalid" xml:space="preserve">
+    <value>Enter a valid e-mail address.</value>
+  </data>
+  <data name="AccountValidation_HostContainsWhitespace" xml:space="preserve">
+    <value>The server name must not contain spaces.</value>
+  </data>
+  <data name="AccountValidation_HostHasSchemeOrPath" xml:space="preserve">
+    <value>Enter only the server name, without a prefix such as "imaps://" or a path.</value>
+  </data>
+  <data name="AccountValidation_HostRequired" xml:space="preserve">
+    <value>Enter the server name.</value>
+  </data>
+  <data name="AccountValidation_MonitoredFolderEmpty" xml:space="preserve">
+    <value>A monitored folder is missing its identifier.</value>
+  </data>
+  <data name="AccountValidation_OAuthNotSupportedForMock" xml:space="preserve">
+    <value>The demo provider does not use OAuth sign-in.</value>
+  </data>
+  <data name="AccountValidation_OAuthRequiredForProtocol" xml:space="preserve">
+    <value>Microsoft Graph and Gmail API accounts require OAuth sign-in.</value>
+  </data>
+  <data name="AccountValidation_OAuthSettingsRequired" xml:space="preserve">
+    <value>OAuth sign-in needs a selected provider registration.</value>
+  </data>
+  <data name="AccountValidation_Other" xml:space="preserve">
+    <value>The account settings are invalid.</value>
+  </data>
+  <data name="AccountValidation_PasswordEmpty" xml:space="preserve">
+    <value>Enter a password.</value>
+  </data>
+  <data name="AccountValidation_PasswordNotApplicable" xml:space="preserve">
+    <value>This account does not use a password.</value>
+  </data>
+  <data name="AccountValidation_PasswordNotSupportedForProtocol" xml:space="preserve">
+    <value>Password sign-in is only available for IMAP and POP3 accounts.</value>
+  </data>
+  <data name="AccountValidation_PollIntervalTooShort" xml:space="preserve">
+    <value>The check interval is too short.</value>
+  </data>
+  <data name="AccountValidation_PortOutOfRange" xml:space="preserve">
+    <value>The port must be a number from 1 to 65535.</value>
+  </data>
+  <data name="AccountValidation_ProtocolUnsupported" xml:space="preserve">
+    <value>This account type is not supported.</value>
+  </data>
+  <data name="AccountValidation_ServerRequired" xml:space="preserve">
+    <value>IMAP and POP3 accounts need server settings.</value>
+  </data>
+  <data name="AccountValidation_TransportSecurityUnsupported" xml:space="preserve">
+    <value>This connection security setting is not supported.</value>
+  </data>
+  <data name="Accounts_AccessMode" xml:space="preserve">
+    <value>Access mode</value>
+  </data>
+  <data name="Accounts_AddDemo" xml:space="preserve">
+    <value>Add demo account (mock provider)</value>
+  </data>
+  <data name="Accounts_Color" xml:space="preserve">
+    <value>Colour</value>
+  </data>
+  <data name="Accounts_DemoAdded" xml:space="preserve">
+    <value>Demo account added.</value>
+  </data>
+  <data name="Accounts_Disable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="Accounts_Disabled" xml:space="preserve">
+    <value>Account disabled.</value>
+  </data>
+  <data name="Accounts_Duplicate" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="Accounts_Duplicated" xml:space="preserve">
+    <value>Account duplicated. Credentials are never copied.</value>
+  </data>
+  <data name="Accounts_Enable" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="Accounts_Enabled" xml:space="preserve">
+    <value>Account enabled.</value>
+  </data>
+  <data name="Accounts_Error" xml:space="preserve">
+    <value>The action failed. See the log for details.</value>
+  </data>
+  <data name="Accounts_Error_NameRequired" xml:space="preserve">
+    <value>Enter a name for the account.</value>
+  </data>
+  <data name="Accounts_Error_NameTooLong" xml:space="preserve">
+    <value>The name can have at most 100 characters.</value>
+  </data>
+  <data name="Accounts_Error_PollInterval" xml:space="preserve">
+    <value>The check interval must be a whole number of minutes from {0} to {1}.</value>
+  </data>
+  <data name="Accounts_List" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="Accounts_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Accounts_Phase2Note" xml:space="preserve">
+    <value>IMAP, POP3, Microsoft and Google accounts can be added in a later version. This version offers demo accounts only.</value>
+  </data>
+  <data name="Accounts_PollInterval" xml:space="preserve">
+    <value>Check every (minutes)</value>
+  </data>
+  <data name="Accounts_Protocol" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Accounts_Remove" xml:space="preserve">
+    <value>Remove…</value>
+  </data>
+  <data name="Accounts_RemoveButton" xml:space="preserve">
+    <value>Remove account</value>
+  </data>
+  <data name="Accounts_RemoveIncomplete" xml:space="preserve">
+    <value>The account was removed, but some cleanup steps failed: {0}</value>
+  </data>
+  <data name="Accounts_RemoveMessage" xml:space="preserve">
+    <value>Remove the account "{0}"?
+
+Its stored credentials (password or sign-in tokens) and its cached messages are deleted from this computer. Messages on the server are not affected.</value>
+  </data>
+  <data name="Accounts_RemoveTitle" xml:space="preserve">
+    <value>Remove account</value>
+  </data>
+  <data name="Accounts_Removed" xml:space="preserve">
+    <value>Account removed.</value>
+  </data>
+  <data name="Accounts_Saved" xml:space="preserve">
+    <value>Changes saved.</value>
+  </data>
+  <data name="Accounts_StateDisabled" xml:space="preserve">
+    <value>disabled</value>
+  </data>
+  <data name="Accounts_StateEnabled" xml:space="preserve">
+    <value>enabled</value>
+  </data>
+  <data name="Accounts_Title" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="Attachment_Dangerous" xml:space="preserve">
+    <value>potentially dangerous</value>
+  </data>
+  <data name="Auth_BlockedByPolicy" xml:space="preserve">
+    <value>Blocked by policy</value>
+  </data>
+  <data name="Auth_CredentialStoreUnavailable" xml:space="preserve">
+    <value>Credential store unavailable</value>
+  </data>
+  <data name="Auth_InteractionRequired" xml:space="preserve">
+    <value>Sign-in required</value>
+  </data>
+  <data name="Auth_Unknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="Auth_Valid" xml:space="preserve">
+    <value>Valid</value>
+  </data>
+  <data name="Banner_SecretStoreUnavailable" xml:space="preserve">
+    <value>The secure credential store ({0}) is not available. Accounts that need a stored password or sign-in cannot connect until it is.</value>
+  </data>
+  <data name="CleanupStep_CloseConnection" xml:space="preserve">
+    <value>the mailbox connection could not be closed</value>
+  </data>
+  <data name="CleanupStep_DeleteCachedData" xml:space="preserve">
+    <value>the cached messages of the account could not be deleted</value>
+  </data>
+  <data name="CleanupStep_DeletePreviousPassword" xml:space="preserve">
+    <value>the previously stored password could not be deleted from the secret store</value>
+  </data>
+  <data name="CleanupStep_DeleteStoredPassword" xml:space="preserve">
+    <value>the stored password could not be deleted from the secret store</value>
+  </data>
+  <data name="CleanupStep_Other" xml:space="preserve">
+    <value>a cleanup step failed</value>
+  </data>
+  <data name="CleanupStep_SignOut" xml:space="preserve">
+    <value>signing out and removing cached tokens failed</value>
+  </data>
+  <data name="Column_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="Column_Attachment" xml:space="preserve">
+    <value>📎</value>
+  </data>
+  <data name="Column_Attachment_Name" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="Column_Flag" xml:space="preserve">
+    <value>⚑</value>
+  </data>
+  <data name="Column_Flag_Name" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="Column_Read" xml:space="preserve">
+    <value>●</value>
+  </data>
+  <data name="Column_Read_Name" xml:space="preserve">
+    <value>Read status</value>
+  </data>
+  <data name="Column_Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="Column_RuleMatches" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="Column_Sender" xml:space="preserve">
+    <value>Sender</value>
+  </data>
+  <data name="Column_SenderAddress" xml:space="preserve">
+    <value>Sender address</value>
+  </data>
+  <data name="Column_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Column_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="Column_Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="Command_Accounts" xml:space="preserve">
+    <value>_Accounts…</value>
+  </data>
+  <data name="Command_CopySender" xml:space="preserve">
+    <value>Copy sender _address</value>
+  </data>
+  <data name="Command_CopySubject" xml:space="preserve">
+    <value>Copy su_bject</value>
+  </data>
+  <data name="Command_Diagnostics" xml:space="preserve">
+    <value>_Diagnostics…</value>
+  </data>
+  <data name="Command_Exit" xml:space="preserve">
+    <value>E_xit</value>
+  </data>
+  <data name="Command_MarkRead" xml:space="preserve">
+    <value>Mark as _read</value>
+  </data>
+  <data name="Command_MarkUnread" xml:space="preserve">
+    <value>Mark as _unread</value>
+  </data>
+  <data name="Command_MoveToTrash" xml:space="preserve">
+    <value>Move to _Trash…</value>
+  </data>
+  <data name="Command_Pause" xml:space="preserve">
+    <value>_Pause monitoring</value>
+  </data>
+  <data name="Command_RefreshAll" xml:space="preserve">
+    <value>Refresh _all accounts</value>
+  </data>
+  <data name="Command_RefreshSelected" xml:space="preserve">
+    <value>_Refresh selected account</value>
+  </data>
+  <data name="Command_Resume" xml:space="preserve">
+    <value>_Resume monitoring</value>
+  </data>
+  <data name="Command_SaveAsEml" xml:space="preserve">
+    <value>_Save message as .eml…</value>
+  </data>
+  <data name="Command_Settings" xml:space="preserve">
+    <value>_Settings…</value>
+  </data>
+  <data name="Command_ToggleFlag" xml:space="preserve">
+    <value>_Flag / unflag</value>
+  </data>
+  <data name="Command_TogglePreview" xml:space="preserve">
+    <value>_Preview pane</value>
+  </data>
+  <data name="Command_ViewHeaders" xml:space="preserve">
+    <value>View _headers…</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Common_Dismiss" xml:space="preserve">
+    <value>Dismiss</value>
+  </data>
+  <data name="Common_Never" xml:space="preserve">
+    <value>never</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>no</value>
+  </data>
+  <data name="Common_NoSubject" xml:space="preserve">
+    <value>(no subject)</value>
+  </data>
+  <data name="Common_None" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="Common_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Common_UnknownAccount" xml:space="preserve">
+    <value>(unknown account)</value>
+  </data>
+  <data name="Common_UnknownSender" xml:space="preserve">
+    <value>(unknown sender)</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>yes</value>
+  </data>
+  <data name="Confirm_Trash_Button" xml:space="preserve">
+    <value>Move to Trash</value>
+  </data>
+  <data name="Confirm_Trash_Message_Few" xml:space="preserve">
+    <value>Move {0} messages to Trash?
+
+Accounts: {1}</value>
+  </data>
+  <data name="Confirm_Trash_Message_Many" xml:space="preserve">
+    <value>Move {0} messages to Trash?
+
+Accounts: {1}</value>
+  </data>
+  <data name="Confirm_Trash_Message_One" xml:space="preserve">
+    <value>Move {0} message to Trash?
+
+Account: {1}</value>
+  </data>
+  <data name="Confirm_Trash_Title" xml:space="preserve">
+    <value>Move to Trash</value>
+  </data>
+  <data name="Demo_Large" xml:space="preserve">
+    <value>Demo – Large</value>
+  </data>
+  <data name="Demo_NewAccountName" xml:space="preserve">
+    <value>Demo account</value>
+  </data>
+  <data name="Demo_Personal" xml:space="preserve">
+    <value>Demo – Personal</value>
+  </data>
+  <data name="Demo_Work" xml:space="preserve">
+    <value>Demo – Work</value>
+  </data>
+  <data name="Diagnostics_AppVersion" xml:space="preserve">
+    <value>{0} version {1}</value>
+  </data>
+  <data name="Diagnostics_Avalonia" xml:space="preserve">
+    <value>Avalonia: {0}</value>
+  </data>
+  <data name="Diagnostics_Cache" xml:space="preserve">
+    <value>Cache: {0} messages, {1}, schema version {2}, SQLite {3}</value>
+  </data>
+  <data name="Diagnostics_Column_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="Diagnostics_Column_Auth" xml:space="preserve">
+    <value>Authentication</value>
+  </data>
+  <data name="Diagnostics_Column_Capabilities" xml:space="preserve">
+    <value>Capabilities</value>
+  </data>
+  <data name="Diagnostics_Column_Failures" xml:space="preserve">
+    <value>Failures</value>
+  </data>
+  <data name="Diagnostics_Column_LastAttempt" xml:space="preserve">
+    <value>Last attempt</value>
+  </data>
+  <data name="Diagnostics_Column_LastError" xml:space="preserve">
+    <value>Last error</value>
+  </data>
+  <data name="Diagnostics_Column_LastSuccess" xml:space="preserve">
+    <value>Last success</value>
+  </data>
+  <data name="Diagnostics_Column_NextScheduled" xml:space="preserve">
+    <value>Next check</value>
+  </data>
+  <data name="Diagnostics_Column_State" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="Diagnostics_ConfigDir" xml:space="preserve">
+    <value>Configuration: {0}</value>
+  </data>
+  <data name="Diagnostics_Copied" xml:space="preserve">
+    <value>Sanitized report copied to the clipboard.</value>
+  </data>
+  <data name="Diagnostics_Copy" xml:space="preserve">
+    <value>Copy sanitized report</value>
+  </data>
+  <data name="Diagnostics_DataDir" xml:space="preserve">
+    <value>Data: {0}</value>
+  </data>
+  <data name="Diagnostics_LoadFailed" xml:space="preserve">
+    <value>Some information could not be loaded. See the log for details.</value>
+  </data>
+  <data name="Diagnostics_LogDir" xml:space="preserve">
+    <value>Logs: {0}</value>
+  </data>
+  <data name="Diagnostics_Os" xml:space="preserve">
+    <value>Operating system: {0} ({1})</value>
+  </data>
+  <data name="Diagnostics_Portable" xml:space="preserve">
+    <value>Portable mode: {0}</value>
+  </data>
+  <data name="Diagnostics_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Diagnostics_ReportHeader" xml:space="preserve">
+    <value>{0} diagnostics ({1})</value>
+  </data>
+  <data name="Diagnostics_Runtime" xml:space="preserve">
+    <value>Runtime: {0}</value>
+  </data>
+  <data name="Diagnostics_SecretStore" xml:space="preserve">
+    <value>Secret store: {0} – {1} {2}</value>
+  </data>
+  <data name="Diagnostics_Section_Accounts" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="Diagnostics_Section_Paths" xml:space="preserve">
+    <value>Folders</value>
+  </data>
+  <data name="Diagnostics_Section_Storage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="Diagnostics_Section_System" xml:space="preserve">
+    <value>Application and system</value>
+  </data>
+  <data name="Diagnostics_Title" xml:space="preserve">
+    <value>Diagnostics</value>
+  </data>
+  <data name="Diagnostics_Tray" xml:space="preserve">
+    <value>Tray icon: {0}</value>
+  </data>
+  <data name="Diagnostics_Unavailable" xml:space="preserve">
+    <value>Not available (see the log).</value>
+  </data>
+  <data name="Empty_AddDemo" xml:space="preserve">
+    <value>Add demo accounts</value>
+  </data>
+  <data name="Empty_Text" xml:space="preserve">
+    <value>No accounts are set up yet. Real IMAP, POP3, Microsoft 365 and Gmail accounts arrive in the next phase. Until then you can try the application with demo accounts that use a simulated mail server: no network access and no credentials.</value>
+  </data>
+  <data name="Empty_Title" xml:space="preserve">
+    <value>No accounts</value>
+  </data>
+  <data name="Error_Category_AuthenticationFailed" xml:space="preserve">
+    <value>Sign-in failed. Check the password or sign in again.</value>
+  </data>
+  <data name="Error_Category_Configuration" xml:space="preserve">
+    <value>The account settings are incomplete or invalid.</value>
+  </data>
+  <data name="Error_Category_CredentialStoreUnavailable" xml:space="preserve">
+    <value>The credential store is unavailable or locked.</value>
+  </data>
+  <data name="Error_Category_LimitExceeded" xml:space="preserve">
+    <value>A size or time limit was exceeded.</value>
+  </data>
+  <data name="Error_Category_Network" xml:space="preserve">
+    <value>The server could not be reached. The check is retried automatically.</value>
+  </data>
+  <data name="Error_Category_NotFound" xml:space="preserve">
+    <value>The mailbox or folder was not found.</value>
+  </data>
+  <data name="Error_Category_NotSupported" xml:space="preserve">
+    <value>The server does not support this operation.</value>
+  </data>
+  <data name="Error_Category_PolicyBlocked" xml:space="preserve">
+    <value>Access is blocked by the provider or by an organization policy.</value>
+  </data>
+  <data name="Error_Category_Protocol" xml:space="preserve">
+    <value>The server sent an unexpected response.</value>
+  </data>
+  <data name="Error_Category_Throttled" xml:space="preserve">
+    <value>The server limited the number of requests. The check is retried later.</value>
+  </data>
+  <data name="Error_Category_TlsFailure" xml:space="preserve">
+    <value>A secure connection could not be established (certificate or TLS problem). Check the server settings.</value>
+  </data>
+  <data name="Error_Category_Unknown" xml:space="preserve">
+    <value>An unexpected error occurred.</value>
+  </data>
+  <data name="Error_WithDetail" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="Filter_UnreadOnly" xml:space="preserve">
+    <value>Unread only</value>
+  </data>
+  <data name="Folder_Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="Folder_Drafts" xml:space="preserve">
+    <value>Drafts</value>
+  </data>
+  <data name="Folder_Inbox" xml:space="preserve">
+    <value>Inbox</value>
+  </data>
+  <data name="Folder_Junk" xml:space="preserve">
+    <value>Junk</value>
+  </data>
+  <data name="Folder_Sent" xml:space="preserve">
+    <value>Sent</value>
+  </data>
+  <data name="Folder_Trash" xml:space="preserve">
+    <value>Trash</value>
+  </data>
+  <data name="Grid_Name" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="Headers_ErrorTitle" xml:space="preserve">
+    <value>Headers</value>
+  </data>
+  <data name="Headers_Title" xml:space="preserve">
+    <value>Headers – {0}</value>
+  </data>
+  <data name="Link_Allowed" xml:space="preserve">
+    <value>No warnings</value>
+  </data>
+  <data name="Link_Blocked" xml:space="preserve">
+    <value>Blocked – cannot be opened</value>
+  </data>
+  <data name="Link_ConfirmMessage" xml:space="preserve">
+    <value>Open this link in your web browser?
+
+Full address:
+{0}
+
+Host (ASCII): {1}
+Host (Unicode): {2}
+Warnings: {3}</value>
+  </data>
+  <data name="Link_ConfirmTitle" xml:space="preserve">
+    <value>Open link</value>
+  </data>
+  <data name="Link_Open" xml:space="preserve">
+    <value>Open in browser</value>
+  </data>
+  <data name="Link_OpenButton" xml:space="preserve">
+    <value>Open…</value>
+  </data>
+  <data name="Link_OpenFailed" xml:space="preserve">
+    <value>The link could not be opened.</value>
+  </data>
+  <data name="Link_Warning" xml:space="preserve">
+    <value>Check carefully before opening</value>
+  </data>
+  <data name="Menu_Columns" xml:space="preserve">
+    <value>_Columns</value>
+  </data>
+  <data name="Menu_File" xml:space="preserve">
+    <value>_File</value>
+  </data>
+  <data name="Menu_Main" xml:space="preserve">
+    <value>Main menu</value>
+  </data>
+  <data name="Menu_Message" xml:space="preserve">
+    <value>_Message</value>
+  </data>
+  <data name="Menu_Monitoring" xml:space="preserve">
+    <value>M_onitoring</value>
+  </data>
+  <data name="Menu_View" xml:space="preserve">
+    <value>_View</value>
+  </data>
+  <data name="Nav_AllAccounts" xml:space="preserve">
+    <value>All accounts</value>
+  </data>
+  <data name="Nav_FoldersUnavailable" xml:space="preserve">
+    <value>Folders unavailable</value>
+  </data>
+  <data name="Nav_LoadingFolders" xml:space="preserve">
+    <value>Loading folders…</value>
+  </data>
+  <data name="Nav_Name" xml:space="preserve">
+    <value>Accounts and folders</value>
+  </data>
+  <data name="Notification_Hidden_Few" xml:space="preserve">
+    <value>You have {0} new messages.</value>
+  </data>
+  <data name="Notification_Hidden_Many" xml:space="preserve">
+    <value>You have {0} new messages.</value>
+  </data>
+  <data name="Notification_Hidden_One" xml:space="preserve">
+    <value>You have a new message.</value>
+  </data>
+  <data name="Notification_More_Few" xml:space="preserve">
+    <value>…and {0} more</value>
+  </data>
+  <data name="Notification_More_Many" xml:space="preserve">
+    <value>…and {0} more</value>
+  </data>
+  <data name="Notification_More_One" xml:space="preserve">
+    <value>…and {0} more</value>
+  </data>
+  <data name="Notification_Title_Few" xml:space="preserve">
+    <value>{0} new messages – {1}</value>
+  </data>
+  <data name="Notification_Title_Many" xml:space="preserve">
+    <value>{0} new messages – {1}</value>
+  </data>
+  <data name="Notification_Title_One" xml:space="preserve">
+    <value>New message – {1}</value>
+  </data>
+  <data name="Notify_ErrorTitle" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Notify_OperationFailedTitle" xml:space="preserve">
+    <value>Operation not completed</value>
+  </data>
+  <data name="Notify_WindowFailed" xml:space="preserve">
+    <value>The window could not be opened. See the log for details.</value>
+  </data>
+  <data name="OperationState_Ambiguous" xml:space="preserve">
+    <value>uncertain</value>
+  </data>
+  <data name="OperationState_Confirmed" xml:space="preserve">
+    <value>done</value>
+  </data>
+  <data name="OperationState_Failed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="OperationState_Pending" xml:space="preserve">
+    <value>pending…</value>
+  </data>
+  <data name="OperationState_Rejected" xml:space="preserve">
+    <value>not allowed</value>
+  </data>
+  <data name="Operation_Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="Operation_MarkRead" xml:space="preserve">
+    <value>Mark as read</value>
+  </data>
+  <data name="Operation_MarkUnread" xml:space="preserve">
+    <value>Mark as unread</value>
+  </data>
+  <data name="Operation_MoveToTrash" xml:space="preserve">
+    <value>Move to Trash</value>
+  </data>
+  <data name="Operation_Unflag" xml:space="preserve">
+    <value>Remove flag</value>
+  </data>
+  <data name="Preview_Attachments" xml:space="preserve">
+    <value>Attachments (not opened)</value>
+  </data>
+  <data name="Preview_BlockedResources_Few" xml:space="preserve">
+    <value>{0} remote resources blocked</value>
+  </data>
+  <data name="Preview_BlockedResources_Many" xml:space="preserve">
+    <value>{0} remote resources blocked</value>
+  </data>
+  <data name="Preview_BlockedResources_One" xml:space="preserve">
+    <value>{0} remote resource blocked</value>
+  </data>
+  <data name="Preview_Body" xml:space="preserve">
+    <value>Message text</value>
+  </data>
+  <data name="Preview_ConvertedFromHtml" xml:space="preserve">
+    <value>Shown as plain text converted from HTML.</value>
+  </data>
+  <data name="Preview_Error_Generic" xml:space="preserve">
+    <value>The preview could not be created.</value>
+  </data>
+  <data name="Preview_Error_NotFound" xml:space="preserve">
+    <value>The message no longer exists on the server.</value>
+  </data>
+  <data name="Preview_Error_Provider" xml:space="preserve">
+    <value>The message could not be downloaded ({0}).</value>
+  </data>
+  <data name="Preview_Error_Timeout" xml:space="preserve">
+    <value>Processing the message took too long and was stopped.</value>
+  </data>
+  <data name="Preview_Error_TooLarge" xml:space="preserve">
+    <value>The message is too large for the preview (limit 10 MB).</value>
+  </data>
+  <data name="Preview_Links" xml:space="preserve">
+    <value>Links</value>
+  </data>
+  <data name="Preview_Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="Preview_MultipleSelected" xml:space="preserve">
+    <value>Several messages are selected.</value>
+  </data>
+  <data name="Preview_Name" xml:space="preserve">
+    <value>Message preview</value>
+  </data>
+  <data name="Preview_NoTextBody" xml:space="preserve">
+    <value>(This message has no text content.)</value>
+  </data>
+  <data name="Preview_SelectMessage" xml:space="preserve">
+    <value>Select a message to see a safe text preview.</value>
+  </data>
+  <data name="Preview_Truncated" xml:space="preserve">
+    <value>The text was shortened.</value>
+  </data>
+  <data name="Protocol_Mock" xml:space="preserve">
+    <value>Demo (simulated server)</value>
+  </data>
+  <data name="Read_Read" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="Read_Unknown" xml:space="preserve">
+    <value>Read state unknown</value>
+  </data>
+  <data name="Read_Unread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="Reason_AccountDisabled" xml:space="preserve">
+    <value>Account {0} is disabled.</value>
+  </data>
+  <data name="Reason_AccountMissing" xml:space="preserve">
+    <value>The account of a selected message no longer exists.</value>
+  </data>
+  <data name="Reason_CapabilityMissing" xml:space="preserve">
+    <value>Account {0} does not support this operation.</value>
+  </data>
+  <data name="Reason_NoSelection" xml:space="preserve">
+    <value>Select one or more messages first.</value>
+  </data>
+  <data name="Reason_ReadOnly" xml:space="preserve">
+    <value>Account {0} is read-only. Change its access mode under Accounts to allow changes.</value>
+  </data>
+  <data name="Reason_SingleSelection" xml:space="preserve">
+    <value>Select exactly one message.</value>
+  </data>
+  <data name="Risk_BidiOrInvisibleCharacters" xml:space="preserve">
+    <value>hidden or direction-changing characters</value>
+  </data>
+  <data name="Risk_DisallowedScheme" xml:space="preserve">
+    <value>address type not allowed</value>
+  </data>
+  <data name="Risk_DisplayTextMismatch" xml:space="preserve">
+    <value>link text shows a different address</value>
+  </data>
+  <data name="Risk_EmbeddedCredentials" xml:space="preserve">
+    <value>contains user name or password</value>
+  </data>
+  <data name="Risk_ExcessiveLength" xml:space="preserve">
+    <value>very long address</value>
+  </data>
+  <data name="Risk_InternationalizedHost" xml:space="preserve">
+    <value>internationalized domain name</value>
+  </data>
+  <data name="Risk_IpAddressHost" xml:space="preserve">
+    <value>numeric IP address</value>
+  </data>
+  <data name="Risk_Malformed" xml:space="preserve">
+    <value>malformed address</value>
+  </data>
+  <data name="Risk_MixedScriptHost" xml:space="preserve">
+    <value>domain mixes writing systems (look-alike risk)</value>
+  </data>
+  <data name="Risk_NonDefaultPort" xml:space="preserve">
+    <value>unusual port</value>
+  </data>
+  <data name="Risk_PunycodeHost" xml:space="preserve">
+    <value>punycode domain</value>
+  </data>
+  <data name="Save_DialogTitle" xml:space="preserve">
+    <value>Save message</value>
+  </data>
+  <data name="Save_ErrorTitle" xml:space="preserve">
+    <value>Save message</value>
+  </data>
+  <data name="Save_FileTypeName" xml:space="preserve">
+    <value>E-mail message</value>
+  </data>
+  <data name="Search_Watermark" xml:space="preserve">
+    <value>Search (Ctrl+F)</value>
+  </data>
+  <data name="SecretStore_Available" xml:space="preserve">
+    <value>available</value>
+  </data>
+  <data name="SecretStore_Locked" xml:space="preserve">
+    <value>locked</value>
+  </data>
+  <data name="SecretStore_Unavailable" xml:space="preserve">
+    <value>not available</value>
+  </data>
+  <data name="Settings_CloseToTray" xml:space="preserve">
+    <value>Close to tray</value>
+  </data>
+  <data name="Settings_CompactMode" xml:space="preserve">
+    <value>Compact mode</value>
+  </data>
+  <data name="Settings_DndEnabled" xml:space="preserve">
+    <value>Do not disturb at certain times</value>
+  </data>
+  <data name="Settings_DndFrom" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Settings_DndUntil" xml:space="preserve">
+    <value>until</value>
+  </data>
+  <data name="Settings_Error_ConcurrentSyncs" xml:space="preserve">
+    <value>Simultaneous checks must be a whole number from {0} to {1}.</value>
+  </data>
+  <data name="Settings_Error_DndEqual" xml:space="preserve">
+    <value>The do-not-disturb start and end must differ.</value>
+  </data>
+  <data name="Settings_Error_DndMissing" xml:space="preserve">
+    <value>Set both the start and the end of the do-not-disturb time.</value>
+  </data>
+  <data name="Settings_Error_Retention" xml:space="preserve">
+    <value>Cache retention must be a whole number of days from {0} to {1}.</value>
+  </data>
+  <data name="Settings_Error_SaveFailed" xml:space="preserve">
+    <value>The settings could not be saved. See the log for details.</value>
+  </data>
+  <data name="Settings_HideDetails" xml:space="preserve">
+    <value>Hide sender and subject in notifications</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="Settings_Language_System" xml:space="preserve">
+    <value>System default</value>
+  </data>
+  <data name="Settings_MaxConcurrent" xml:space="preserve">
+    <value>Simultaneous checks</value>
+  </data>
+  <data name="Settings_MinimizeToTray" xml:space="preserve">
+    <value>Minimize to tray</value>
+  </data>
+  <data name="Settings_NotificationsEnabled" xml:space="preserve">
+    <value>Show notifications for new mail</value>
+  </data>
+  <data name="Settings_NotifyInitial" xml:space="preserve">
+    <value>Also notify during the first synchronization</value>
+  </data>
+  <data name="Settings_RestartNotice" xml:space="preserve">
+    <value>The language changes after the application is restarted.</value>
+  </data>
+  <data name="Settings_Retention" xml:space="preserve">
+    <value>Keep cached messages (days)</value>
+  </data>
+  <data name="Settings_Section_Advanced" xml:space="preserve">
+    <value>Monitoring and storage</value>
+  </data>
+  <data name="Settings_Section_Appearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Settings_Section_Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Settings_Section_Window" xml:space="preserve">
+    <value>Window</value>
+  </data>
+  <data name="Settings_StartMinimized" xml:space="preserve">
+    <value>Start minimized</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="Settings_Theme_System" xml:space="preserve">
+    <value>System default</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Size_Bytes" xml:space="preserve">
+    <value>{0} B</value>
+  </data>
+  <data name="Size_Gigabytes" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
+  <data name="Size_Kilobytes" xml:space="preserve">
+    <value>{0} KB</value>
+  </data>
+  <data name="Size_Megabytes" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="Splitter_Navigation" xml:space="preserve">
+    <value>Resize navigation pane</value>
+  </data>
+  <data name="Splitter_Preview" xml:space="preserve">
+    <value>Resize preview pane</value>
+  </data>
+  <data name="Startup_ConfigTooNewMessage" xml:space="preserve">
+    <value>The settings file was written by a newer version of the application (schema version {0}; this version supports {1}). To protect your settings it was not changed.
+
+Install the newer version, or move the file away to start with fresh settings:
+{2}</value>
+  </data>
+  <data name="Startup_ConfigTooNewTitle" xml:space="preserve">
+    <value>Settings from a newer version</value>
+  </data>
+  <data name="Startup_ConfigUnreadableMessage" xml:space="preserve">
+    <value>The settings file could not be read and was left unchanged. Check or move the file and start the application again:
+{0}</value>
+  </data>
+  <data name="Startup_ConfigUnreadableTitle" xml:space="preserve">
+    <value>Settings cannot be read</value>
+  </data>
+  <data name="Startup_DataDirectoriesMessage" xml:space="preserve">
+    <value>The folders for settings, the message cache and logs could not be created. Check that the location exists and that you can write to it, then start the application again.</value>
+  </data>
+  <data name="Startup_DataDirectoriesTitle" xml:space="preserve">
+    <value>Data folders unavailable</value>
+  </data>
+  <data name="Startup_FailedMessage" xml:space="preserve">
+    <value>The application could not start. Details were written to the log file.</value>
+  </data>
+  <data name="Startup_FailedTitle" xml:space="preserve">
+    <value>Startup failed</value>
+  </data>
+  <data name="Startup_PortableUnprotectedMessage" xml:space="preserve">
+    <value>The application runs in portable mode, but its data folder could not be restricted to your user account:
+{0}
+
+Settings, the message cache and stored credentials would be readable by other users, so the application will not start. This happens, for example, on USB drives formatted as FAT32 or exFAT, which do not support access permissions. Move the application to an NTFS drive, or delete the file {1} next to the application to use your per-user data folders instead.</value>
+  </data>
+  <data name="Startup_PortableUnprotectedTitle" xml:space="preserve">
+    <value>Portable data cannot be protected</value>
+  </data>
+  <data name="State_Disabled" xml:space="preserve">
+    <value>Disabled</value>
+  </data>
+  <data name="State_Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="State_Idle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="State_Paused" xml:space="preserve">
+    <value>Paused</value>
+  </data>
+  <data name="State_Synchronizing" xml:space="preserve">
+    <value>Synchronizing</value>
+  </data>
+  <data name="State_Unknown" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="Status_AccountErrors_Few" xml:space="preserve">
+    <value>{0} accounts with errors</value>
+  </data>
+  <data name="Status_AccountErrors_Many" xml:space="preserve">
+    <value>{0} accounts with errors</value>
+  </data>
+  <data name="Status_AccountErrors_One" xml:space="preserve">
+    <value>{0} account with errors</value>
+  </data>
+  <data name="Status_Cache" xml:space="preserve">
+    <value>Cache: {0}</value>
+  </data>
+  <data name="Status_Cancelled" xml:space="preserve">
+    <value>Cancelled.</value>
+  </data>
+  <data name="Status_ClipboardFailed" xml:space="preserve">
+    <value>The clipboard is not available.</value>
+  </data>
+  <data name="Status_CopiedSender" xml:space="preserve">
+    <value>Sender address copied.</value>
+  </data>
+  <data name="Status_CopiedSubject" xml:space="preserve">
+    <value>Subject copied.</value>
+  </data>
+  <data name="Status_DemoFailed" xml:space="preserve">
+    <value>The demo accounts could not be created. See the log for details.</value>
+  </data>
+  <data name="Status_HeadersFailed" xml:space="preserve">
+    <value>The headers could not be loaded.</value>
+  </data>
+  <data name="Status_LastSync" xml:space="preserve">
+    <value>Last sync: {0}</value>
+  </data>
+  <data name="Status_LoadFailed" xml:space="preserve">
+    <value>Loading messages failed. See the log for details.</value>
+  </data>
+  <data name="Status_MessagesShown" xml:space="preserve">
+    <value>Showing {0} of {1} messages</value>
+  </data>
+  <data name="Status_Messages_Few" xml:space="preserve">
+    <value>{0} messages</value>
+  </data>
+  <data name="Status_Messages_Many" xml:space="preserve">
+    <value>{0} messages</value>
+  </data>
+  <data name="Status_Messages_One" xml:space="preserve">
+    <value>{0} message</value>
+  </data>
+  <data name="Status_OperationDone" xml:space="preserve">
+    <value>{0}: completed ({1})</value>
+  </data>
+  <data name="Status_OperationFailed" xml:space="preserve">
+    <value>{0}: {1} of {2} not completed</value>
+  </data>
+  <data name="Status_Paused" xml:space="preserve">
+    <value>Monitoring paused</value>
+  </data>
+  <data name="Status_RefreshDone" xml:space="preserve">
+    <value>Refresh finished.</value>
+  </data>
+  <data name="Status_RefreshFailed" xml:space="preserve">
+    <value>Refresh failed. See the log for details.</value>
+  </data>
+  <data name="Status_Refreshing" xml:space="preserve">
+    <value>Refreshing…</value>
+  </data>
+  <data name="Status_Running" xml:space="preserve">
+    <value>Monitoring</value>
+  </data>
+  <data name="Status_SaveFailed" xml:space="preserve">
+    <value>The message could not be saved.</value>
+  </data>
+  <data name="Status_SaveTooLarge" xml:space="preserve">
+    <value>The message is too large to save (limit 50 MB).</value>
+  </data>
+  <data name="Status_Saved" xml:space="preserve">
+    <value>Message saved.</value>
+  </data>
+  <data name="Tip_Flag" xml:space="preserve">
+    <value>Flag or unflag the selected messages (Insert, Ctrl+Shift+G)</value>
+  </data>
+  <data name="Tip_MarkRead" xml:space="preserve">
+    <value>Mark the selected messages as read (Ctrl+Q)</value>
+  </data>
+  <data name="Tip_MarkUnread" xml:space="preserve">
+    <value>Mark the selected messages as unread (Ctrl+U)</value>
+  </data>
+  <data name="Tip_MoveToTrash" xml:space="preserve">
+    <value>Move the selected messages to Trash (Delete)</value>
+  </data>
+  <data name="Tip_RefreshAll" xml:space="preserve">
+    <value>Check all accounts now (Shift+F5)</value>
+  </data>
+  <data name="Tip_RefreshSelected" xml:space="preserve">
+    <value>Check the selected account now (F5)</value>
+  </data>
+  <data name="Tip_SaveAsEml" xml:space="preserve">
+    <value>Save the selected message as an .eml file (Ctrl+S)</value>
+  </data>
+  <data name="Tip_TogglePreview" xml:space="preserve">
+    <value>Show or hide the preview pane (F8)</value>
+  </data>
+  <data name="Tip_ViewHeaders" xml:space="preserve">
+    <value>Show the headers of the selected message (Ctrl+H)</value>
+  </data>
+  <data name="Toolbar_Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="Toolbar_Headers" xml:space="preserve">
+    <value>Headers</value>
+  </data>
+  <data name="Toolbar_MarkRead" xml:space="preserve">
+    <value>Read</value>
+  </data>
+  <data name="Toolbar_MarkUnread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="Toolbar_Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Toolbar_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Toolbar_RefreshAll" xml:space="preserve">
+    <value>Refresh all</value>
+  </data>
+  <data name="Toolbar_SaveEml" xml:space="preserve">
+    <value>Save .eml</value>
+  </data>
+  <data name="Toolbar_Trash" xml:space="preserve">
+    <value>Trash</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Tray_RefreshAll" xml:space="preserve">
+    <value>Refresh all accounts</value>
+  </data>
+  <data name="Tray_Tooltip_Few" xml:space="preserve">
+    <value>{1} – {0} unread messages</value>
+  </data>
+  <data name="Tray_Tooltip_Many" xml:space="preserve">
+    <value>{1} – {0} unread messages</value>
+  </data>
+  <data name="Tray_Tooltip_One" xml:space="preserve">
+    <value>{1} – {0} unread message</value>
+  </data>
+</root>

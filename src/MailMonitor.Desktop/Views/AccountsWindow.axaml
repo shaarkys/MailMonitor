@@ -1,0 +1,91 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        x:Class="MailMonitor.Desktop.Views.AccountsWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:AccountsViewModel"
+        Title="{loc:Str Accounts_Title}"
+        Width="720" Height="440" MinWidth="560" MinHeight="320"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="10">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <Button x:Name="CloseButton" DockPanel.Dock="Right" MinWidth="90" IsCancel="True" Content="{loc:Str Common_Close}"
+              AutomationProperties.Name="{loc:Str Common_Close}" />
+      <TextBlock Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" Classes.error="{Binding IsError}"
+                 TextWrapping="Wrap" VerticalAlignment="Center" />
+    </DockPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="{loc:Str Accounts_AddDemo}" Command="{Binding AddDemoAccountCommand}"
+                AutomationProperties.Name="{loc:Str Accounts_AddDemo}" />
+        <TextBlock Classes="muted" Text="{loc:Str Accounts_Phase2Note}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="480" />
+      </StackPanel>
+    </StackPanel>
+
+    <Grid ColumnDefinitions="220,10,*">
+      <ListBox Grid.Column="0" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+               AutomationProperties.Name="{loc:Str Accounts_List}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:AccountEditorViewModel">
+            <DockPanel AutomationProperties.Name="{Binding OriginalName}">
+              <Border DockPanel.Dock="Left" Width="4" Height="14" Margin="0,0,6,0" Background="{Binding MarkerBrush}" />
+              <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding EnabledText}" Margin="6,0,0,0" />
+              <TextBlock Text="{Binding OriginalName}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <Border Grid.Column="2" IsVisible="{Binding HasSelection}">
+        <Grid DataContext="{Binding SelectedItem}" x:DataType="vm:AccountEditorViewModel"
+              ColumnDefinitions="Auto,10,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
+          <Label Grid.Row="0" Content="{loc:Str Accounts_Name}" Target="NameBox" VerticalAlignment="Center" />
+          <TextBox x:Name="NameBox" Grid.Row="0" Grid.Column="2" Margin="0,2" MaxLength="100" Text="{Binding DisplayName}"
+                   AutomationProperties.Name="{loc:Str Accounts_Name}" />
+
+          <Label Grid.Row="1" Content="{loc:Str Accounts_Protocol}" VerticalAlignment="Center" />
+          <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,2" Text="{Binding ProtocolText}" VerticalAlignment="Center" />
+
+          <Label Grid.Row="2" Content="{loc:Str Accounts_AccessMode}" Target="AccessBox" VerticalAlignment="Center" />
+          <ComboBox x:Name="AccessBox" Grid.Row="2" Grid.Column="2" Margin="0,2" MinWidth="200"
+                    ItemsSource="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).AccessModeOptions}"
+                    SelectedItem="{Binding SelectedAccessMode}"
+                    AutomationProperties.Name="{loc:Str Accounts_AccessMode}" />
+
+          <Label Grid.Row="3" Content="{loc:Str Accounts_PollInterval}" Target="PollBox" VerticalAlignment="Center" />
+          <NumericUpDown x:Name="PollBox" Grid.Row="3" Grid.Column="2" Width="140" HorizontalAlignment="Left" Margin="0,2"
+                         Minimum="1" Maximum="1440" Increment="1" FormatString="0" Value="{Binding PollIntervalMinutes}"
+                         AutomationProperties.Name="{loc:Str Accounts_PollInterval}" />
+
+          <Label Grid.Row="4" Content="{loc:Str Accounts_Color}" Target="ColorBox" VerticalAlignment="Center" />
+          <ComboBox x:Name="ColorBox" Grid.Row="4" Grid.Column="2" Margin="0,2" MinWidth="140"
+                    ItemsSource="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).Colors}"
+                    SelectedItem="{Binding SelectedColor}"
+                    AutomationProperties.Name="{loc:Str Accounts_Color}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ColorOption">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Border Width="14" Height="14" Background="{Binding Brush}" />
+                  <TextBlock Text="{Binding Hex}" />
+                </StackPanel>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <StackPanel Grid.Row="5" Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+            <Button Content="{loc:Str Common_Save}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SaveCommand}"
+                    AutomationProperties.Name="{loc:Str Common_Save}" />
+            <Button Content="{Binding ToggleEnabledText}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).ToggleEnabledCommand}"
+                    AutomationProperties.Name="{Binding ToggleEnabledText}" />
+            <Button Content="{loc:Str Accounts_Duplicate}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).DuplicateCommand}"
+                    AutomationProperties.Name="{loc:Str Accounts_Duplicate}" />
+            <Button Content="{loc:Str Accounts_Remove}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).RemoveCommand}"
+                    AutomationProperties.Name="{loc:Str Accounts_Remove}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>

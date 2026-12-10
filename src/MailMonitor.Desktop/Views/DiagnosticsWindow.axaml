@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        x:Class="MailMonitor.Desktop.Views.DiagnosticsWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:DiagnosticsViewModel"
+        Title="{loc:Str Diagnostics_Title}"
+        Width="900" Height="560" MinWidth="560" MinHeight="360"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="10">
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button Content="{loc:Str Diagnostics_Refresh}" Command="{Binding RefreshCommand}" AutomationProperties.Name="{loc:Str Diagnostics_Refresh}" />
+        <Button Content="{loc:Str Diagnostics_Copy}" Command="{Binding CopyReportCommand}" AutomationProperties.Name="{loc:Str Diagnostics_Copy}" />
+        <Button x:Name="CloseButton" MinWidth="90" IsCancel="True" Content="{loc:Str Common_Close}" AutomationProperties.Name="{loc:Str Common_Close}" />
+      </StackPanel>
+      <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" />
+    </DockPanel>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+      <Grid Grid.Row="0" ColumnDefinitions="*,12,*" Margin="0,0,0,8">
+        <StackPanel Grid.Column="0" Spacing="2">
+          <TextBlock Classes="heading" Text="{loc:Str Diagnostics_Section_System}" />
+          <SelectableTextBlock Text="{Binding SystemText}" TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="2">
+          <TextBlock Classes="heading" Text="{loc:Str Diagnostics_Section_Storage}" />
+          <SelectableTextBlock Text="{Binding CacheText}" TextWrapping="Wrap" />
+          <SelectableTextBlock Text="{Binding SecretStoreText}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Grid>
+
+      <DataGrid Grid.Row="1" ItemsSource="{Binding Accounts}" IsReadOnly="True" HeadersVisibility="Column"
+                CanUserReorderColumns="True" CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
+                AutomationProperties.Name="{loc:Str Diagnostics_Section_Accounts}">
+        <DataGrid.Columns>
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Account}" Binding="{Binding Name}" Width="130" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_State}" Binding="{Binding State}" Width="100" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Auth}" Binding="{Binding Authentication}" Width="110" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastAttempt}" Binding="{Binding LastAttempt}" Width="120" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastSuccess}" Binding="{Binding LastSuccess}" Width="120" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_NextScheduled}" Binding="{Binding NextScheduled}" Width="120" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Failures}" Binding="{Binding ConsecutiveFailures}" Width="70" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastError}" Binding="{Binding LastError}" Width="220" />
+          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Capabilities}" Binding="{Binding Capabilities}" Width="400" />
+        </DataGrid.Columns>
+      </DataGrid>
+
+      <StackPanel Grid.Row="2" Spacing="2" Margin="0,8,0,0">
+        <TextBlock Classes="heading" Text="{loc:Str Diagnostics_Section_Paths}" />
+        <SelectableTextBlock Text="{Binding PathsText}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Grid>
+  </DockPanel>
+</Window>

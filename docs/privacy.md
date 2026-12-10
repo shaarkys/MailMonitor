@@ -1,0 +1,105 @@
+# Privacy
+
+Status: design baseline, 2026-12-09. Phase 1 builds use only synthetic data from the mock provider and contact no mail server or identity provider. This document describes the privacy design that real provider integrations (Phase 2 onward) must follow. Update it whenever data handling changes.
+
+## 1. Principles
+
+MailMonitor (provisional name) is **local-first** (spec §19):
+
+- No application account and no registration.
+- No telemetry, analytics, crash reporting or usage statistics. Any future telemetry must be explicit opt-in and documented here first.
+- No advertising and no subscription infrastructure.
+- No cloud backend: the app never sends your mail, metadata or credentials to servers run by the MailMonitor project. It talks directly to your mail providers.
+- No automatic upload of diagnostics. Diagnostic reports are exported only when you ask, and they are sanitized.
+- No AI-based processing of email.
+- Only the data needed for monitoring is stored, and you can delete it.
+
+## 2. Data inventory
+
+| Data | Where it is stored | Protection | Notes |
+| --- | --- | --- | --- |
+| Account configuration: display name, provider, email address, user name, server host and port, TLS mode, monitored folders, intervals, notification preferences, colour, rule assignments | Versioned JSON configuration file in the app data directory | File-system permissions of your user profile. Not encrypted. | Contains no passwords or tokens, only opaque secret references. |
+| Rules, UI layout, general preferences | Same JSON configuration file | As above | Rules may contain addresses or keywords you entered. |
+| Passwords, app passwords, OAuth refresh tokens | OS credential vault: Windows Credential Manager or DPAPI (CurrentUser), macOS Keychain, Linux Secret Service; or an explicitly unlocked encrypted vault | Protected by the operating system or by your vault password | Never written to configuration, database or logs. See [security/credential-storage.md](security/credential-storage.md). |
+| Microsoft token cache (MSAL) | MSAL-managed cache protected by the OS (DPAPI on Windows, Keychain on macOS, Secret Service on Linux) | OS protected | On Windows with the WAM broker, refresh tokens are held by Windows itself. |
+| Access tokens, authorization codes, PKCE verifiers | Process memory only | Short-lived | Never persisted by MailMonitor. |
+| Message metadata: provider message ID, folder or label, subject, sender name and address, recipients where needed by rules, received time, size, read and flag state, attachment indicator | Local SQLite database in the app data directory | File-system permissions only. **The database is not encrypted.** | Needed for the message list, search, rules and change detection. |
+| Synchronization cursors (delta links, history IDs, UIDVALIDITY/modseq) | SQLite | As above | Opaque provider state. |
+| Notification ledger (which messages were already announced) | SQLite | As above | Prevents duplicate notifications after restarts. |
+| Local annotations (highlight, categories, matched rules, last operation state) | SQLite | As above | Local only, never sent to the server. |
+| Account status (last attempt, last success, sanitized last error) | SQLite | As above | |
+| Message bodies and attachments | **Not stored persistently by default.** Fetched on demand for preview and kept in memory. | | Saved to disk only when you explicitly export a message as `.eml` to a location you choose. |
+| Log files | `logs` folder in the app data directory, rolling | File-system permissions | Never contain passwords, tokens, authorization codes or headers, or message bodies. Real email addresses are not logged unless an explicit diagnostic option allows it. See [security/data-retention.md](security/data-retention.md). |
+| Configuration backups (previous version kept on each save; manual exports you create) | App data directory; exports wherever you save them | File-system permissions | Same content class as the configuration: no secrets. |
+
+App data directory: the per-user application data folder of the operating system (on Windows under `%LOCALAPPDATA%`), named after the configured product name. In portable mode (a `portable.flag` file next to the executable) the data lives in the application folder instead. The exact paths of each build are shown in the diagnostics screen once it exists and are recorded in [implementation-status.md](implementation-status.md).
+
+### Metadata is sensitive
+
+Even without message bodies, the local cache and logs can reveal a lot: who writes to you, subjects (which often contain personal, financial or medical details), when you receive mail, and which accounts you own. Treat the app data directory as confidential:
+
+- keep it inside your user profile, protected by your OS account and disk encryption (BitLocker, FileVault, LUKS);
+- do not copy it to shared or synced locations;
+- use the cache retention setting and "delete local data" when you stop using an account or the app.
+
+Standard SQLite is **not encrypted**, and MailMonitor does not claim otherwise. An optional encrypted metadata database may be evaluated later (backlog D17).
+
+## 3. Network destinations
+
+MailMonitor connects only to the following destinations. Every connection uses TLS with certificate and host-name validation.
+
+| Destination | When | What is sent |
+| --- | --- | --- |
+| Your IMAP or POP3 servers (host and port you configured or confirmed) | Synchronization, connection tests, previews, operations you trigger | Your login and credentials or OAuth token (after TLS is established), protocol commands. Only metadata is fetched during background monitoring. |
+| Microsoft Graph (`graph.microsoft.com`) and Outlook IMAP/POP (`outlook.office365.com`) | Microsoft accounts | OAuth access token for that resource only, API requests |
+| Microsoft identity platform (`login.microsoftonline.com` and related Microsoft sign-in hosts), via the system browser or the Windows broker | Sign-in and token refresh | OAuth requests. You type your password only into Microsoft's own sign-in UI, never into MailMonitor. |
+| Gmail API (`gmail.googleapis.com`) and, in advanced mode, Gmail IMAP/POP (`imap.gmail.com`, `pop.gmail.com`) | Google accounts | OAuth access token for that resource only, API requests |
+| Google identity (`accounts.google.com`, `oauth2.googleapis.com`, `openidconnect.googleapis.com`) via the system browser | Sign-in, token refresh, token revocation when you remove an account | OAuth requests |
+| User-configured OAuth endpoints (advanced mode) | Accounts you configure with your own registration | OAuth requests to the endpoints you entered (HTTPS only) |
+| Account autoconfiguration (planned, Phase 2): your mail domain's autoconfig/autodiscover hosts and DNS SRV records | Only when you run "find settings" in the account wizard | Your email **domain**. The full address is sent only if you opt in. |
+| Mozilla ISPDB (`live.thunderbird.net`) (planned) | Only if you enable the opt-in setting | Your email domain |
+| Update server (not implemented; Phase 9) | Only if signed automatic updates are added and enabled | Version and platform information needed to find an update |
+
+The app makes no other network connections: no analytics, no crash reporting, no font or image downloads, and no remote content from email messages (tracking pixels are never fetched). Links in messages are opened in your browser only after you click them and confirm the shown destination.
+
+The system browser used for sign-in is a separate program with its own privacy settings. MailMonitor does not read browser data.
+
+## 4. Your control over data
+
+- **Remove an account:** stops monitoring, deletes the account's stored secrets, its MSAL account entry, its cached metadata and status, and its configuration entry. For Google you can also revoke the grant. Details: [security/data-retention.md](security/data-retention.md) §6.
+- **Clear or rebuild the cache:** deletes local metadata. The server mailbox is not changed.
+- **Delete all local data:** removes configuration, cache, logs, backups and all secrets owned by the app.
+- **Export settings:** produces a file without credentials by default.
+- **Diagnostic export:** sanitized. Review it before you share it.
+- **Notifications:** you can hide subject and sender on the lock screen.
+
+## 5. Obligations for public distribution
+
+These obligations apply to the project when it ships application-owned OAuth registrations ("standard mode"). They do not change what the app does on your device, but they bind how the project may use Google and Microsoft user data. Developers who build with their own registrations take on the same obligations for their registrations.
+
+### Google API Services User Data Policy and Limited Use
+
+The Gmail scopes the app uses (`gmail.readonly`, `gmail.modify`) are **restricted scopes**. Before public release the project must (see [authentication/google.md](authentication/google.md) §5.3):
+
+- publish a privacy policy on the verified homepage domain that discloses how the application accesses, uses, stores and shares Google user data, and keep it consistent with this document;
+- comply with the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the **Limited Use** requirements:
+  - use Gmail data only to provide user-facing features of the app (monitoring, preview, management, rules);
+  - do not transfer the data to others, except as the policy allows (for example to comply with law, or as part of a merger with user notice);
+  - do not use the data for advertising, including retargeting or personalized ads;
+  - do not let humans read the data, except with the user's affirmative consent for specific messages, for security purposes, to comply with law, or for internal operations on aggregated and anonymized data;
+  - do not use the data to determine creditworthiness or for lending;
+- include the Limited Use disclosure statement required by Google in the privacy policy or on the homepage;
+- request only the minimum scopes and justify each one; complete brand and restricted-scope verification; plan for the annual security assessment (CASA) unless Google confirms it does not apply to a backend-less desktop client (UNVERIFIED).
+
+Any future feature that sends Gmail data off the device (cloud sync, telemetry with content, AI services) would bring the app into stricter scope and is excluded by the local-first principle.
+
+### Microsoft APIs
+
+For Microsoft accounts the project must:
+
+- comply with the [Microsoft APIs Terms of Use](https://learn.microsoft.com/legal/microsoft-apis/terms-of-use) and the Microsoft identity platform terms accepted when registering and verifying the app;
+- publish a privacy statement URL and terms of service URL in the app registration (Branding & properties) and complete publisher verification before public release ([authentication/microsoft.md](authentication/microsoft.md) §3 and §6.1);
+- use only delegated permissions (`Mail.Read`, `Mail.ReadWrite`, and the IMAP/POP scopes only where used), never application permissions or send permissions;
+- respect tenant administrators' decisions (consent policies, Conditional Access) and never work around them.
+
+The exact wording of both providers' terms must be re-checked at release time; this section is a summary, not legal advice.

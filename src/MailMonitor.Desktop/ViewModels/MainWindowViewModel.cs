@@ -1,0 +1,1214 @@
+using System.Collections.Frozen;
+using System.Collections.ObjectModel;
+using Avalonia.Media;
+using Avalonia.Media.Immutable;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MailMonitor.Application.Abstractions;
+using MailMonitor.Core.Accounts;
+using MailMonitor.Core.Configuration;
+using MailMonitor.Core.Messages;
+using MailMonitor.Core.Platform;
+using MailMonitor.Core.Providers;
+using MailMonitor.Core.Security;
+using MailMonitor.Core.Storage;
+using MailMonitor.Desktop.Localization;
+using MailMonitor.Desktop.Resources;
+using MailMonitor.Desktop.Services;
+using MailMonitor.Security.Content;
+using MailMonitor.Security.Text;
+using Microsoft.Extensions.Logging;
+
+namespace MailMonitor.Desktop.ViewModels;
+
+/// <summary>Event data for a replaced message list: the keys that were selected before.</summary>
+internal sealed class MessagesReplacedEventArgs(IReadOnlySet<MessageKey> previouslySelected) : EventArgs
+{
+    public IReadOnlySet<MessageKey> PreviouslySelected { get; } = previouslySelected;
+}
+
+/// <summary>
+/// Main window state: navigation, message list (from the local cache), preview, commands and status
+/// bar. Background events (sync, status, account changes) are marshalled to the UI thread.
+/// </summary>
+internal sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+{
+    public const int MaxListedMessages = 5000;
+    public const int MaxSearchLength = 200;
+
+    /// <summary>Largest message saved as .eml.</summary>
+    public const long MaxSaveBytes = 50L * 1024 * 1024;
+
+    internal static readonly TimeSpan SearchDebounce = TimeSpan.FromMilliseconds(300);
+    internal static readonly TimeSpan ReloadDebounce = TimeSpan.FromMilliseconds(400);
+    internal static readonly TimeSpan PreviewDebounce = TimeSpan.FromMilliseconds(200);
+
+    private static readonly IBrush NeutralBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x75, 0x75, 0x75));
+
+    private readonly IAccountService _accounts;
+    private readonly ISyncCoordinator _sync;
+    private readonly IMessageOperationService _operations;
+    private readonly IMailProviderRegistry _providers;
+    private readonly IMailboxCache _cache;
+    private readonly ISecretStore _secretStore;
+    private readonly ConfigurationUpdater _configuration;
+    private readonly IDialogService _dialogs;
+    private readonly IClipboardService _clipboard;
+    private readonly IWindowNavigator _navigator;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly IUserNotifier _notifier;
+    private readonly TimeProvider _time;
+    private readonly ILogger<MainWindowViewModel> _logger;
+    private readonly Debouncer _searchDebouncer;
+    private readonly Debouncer _reloadDebouncer;
+    private readonly Debouncer _previewDebouncer;
+    private readonly AllAccountsNodeViewModel _allAccountsNode = new();
+    private readonly SemaphoreSlim _accountsReloadGate = new(1, 1);
+
+    private volatile FrozenDictionary<AccountId, AccountSettings> _accountSnapshot = FrozenDictionary<AccountId, AccountSettings>.Empty;
+    private volatile MessageQuery _currentQuery = new() { Limit = MaxListedMessages };
+    private IReadOnlyList<MessageRowViewModel> _selection = [];
+    private MessageSortField _sortField = MessageSortField.ReceivedUtc;
+    private bool _sortDescending = true;
+    private long _loadVersion;
+    private bool _subscribed;
+    private bool _initialized;
+    private bool _disposed;
+    private bool _accountsReloadQueued;
+
+    public MainWindowViewModel(
+        IAccountService accounts,
+        ISyncCoordinator sync,
+        IMessageOperationService operations,
+        IMailProviderRegistry providers,
+        IMailboxCache cache,
+        ISecretStore secretStore,
+        ConfigurationUpdater configuration,
+        SafeMessageReader messageReader,
+        IExternalLauncher launcher,
+        IDialogService dialogs,
+        IClipboardService clipboard,
+        IWindowNavigator navigator,
+        IUiDispatcher dispatcher,
+        IUserNotifier notifier,
+        TimeProvider timeProvider,
+        ILogger<MainWindowViewModel> logger)
+    {
+        ArgumentNullException.ThrowIfNull(accounts);
+        ArgumentNullException.ThrowIfNull(sync);
+        ArgumentNullException.ThrowIfNull(operations);
+        ArgumentNullException.ThrowIfNull(providers);
+        ArgumentNullException.ThrowIfNull(cache);
+        ArgumentNullException.ThrowIfNull(secretStore);
+        ArgumentNullException.ThrowIfNull(configuration);
+        ArgumentNullException.ThrowIfNull(messageReader);
+        ArgumentNullException.ThrowIfNull(launcher);
+        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(clipboard);
+        ArgumentNullException.ThrowIfNull(navigator);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(notifier);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+        _accounts = accounts;
+        _sync = sync;
+        _operations = operations;
+        _providers = providers;
+        _cache = cache;
+        _secretStore = secretStore;
+        _configuration = configuration;
+        _dialogs = dialogs;
+        _clipboard = clipboard;
+        _navigator = navigator;
+        _dispatcher = dispatcher;
+        _notifier = notifier;
+        _time = timeProvider;
+        _logger = logger;
+
+        Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger);
+        _searchDebouncer = new Debouncer(timeProvider, SearchDebounce, ReloadMessagesAsync, OnBackgroundFailure);
+        _reloadDebouncer = new Debouncer(timeProvider, ReloadDebounce, ReloadMessagesAsync, OnBackgroundFailure);
+        _previewDebouncer = new Debouncer(timeProvider, PreviewDebounce, _ =>
+        {
+            _dispatcher.Post(ShowPreviewForSelection);
+            return Task.CompletedTask;
+        }, OnBackgroundFailure);
+
+        Navigation.Add(_allAccountsNode);
+        SelectedNode = _allAccountsNode;
+        SearchText = string.Empty;
+        StatusMessage = string.Empty;
+        MonitoringStatusText = Strings.Status_Running;
+        AccountErrorsText = string.Empty;
+        LastSyncText = UiCulture.Format(Strings.Status_LastSync, Strings.Common_Never);
+        MessageCountText = string.Empty;
+        CacheInfoText = string.Empty;
+        IsPreviewVisible = true;
+    }
+
+    /// <summary>Raised on the UI thread after the message list content was replaced.</summary>
+    public event EventHandler<MessagesReplacedEventArgs>? MessagesReplaced;
+
+    public ObservableCollection<NavigationNodeViewModel> Navigation { get; } = [];
+
+    public RangeObservableCollection<MessageRowViewModel> Messages { get; } = [];
+
+    public PreviewViewModel Preview { get; }
+
+    public UiPreferences InitialUiPreferences { get; private set; } = new();
+
+    public IReadOnlyList<MessageRowViewModel> Selection => _selection;
+
+    /// <summary>The last message reload (for tests).</summary>
+    public Task LastReload { get; private set; } = Task.CompletedTask;
+
+    [ObservableProperty]
+    public partial NavigationNodeViewModel? SelectedNode { get; set; }
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; }
+
+    [ObservableProperty]
+    public partial bool UnreadOnly { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPreviewVisible { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
+    public partial string StatusMessage { get; set; }
+
+    public bool HasStatusMessage => StatusMessage.Length > 0;
+
+    [ObservableProperty]
+    public partial string MonitoringStatusText { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(TogglePauseCommand))]
+    public partial bool IsPaused { get; set; }
+
+    [ObservableProperty]
+    public partial string AccountErrorsText { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasAccountErrors { get; set; }
+
+    [ObservableProperty]
+    public partial string LastSyncText { get; set; }
+
+    [ObservableProperty]
+    public partial string MessageCountText { get; set; }
+
+    [ObservableProperty]
+    public partial string CacheInfoText { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSecretStoreWarning))]
+    public partial string? SecretStoreWarning { get; set; }
+
+    public bool HasSecretStoreWarning => SecretStoreWarning is not null;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAccounts))]
+    public partial bool HasNoAccounts { get; set; }
+
+    public bool HasAccounts => !HasNoAccounts;
+
+    [ObservableProperty]
+    public partial int TotalUnread { get; set; }
+
+    public string PauseMenuText => IsPaused ? Strings.Command_Resume : Strings.Command_Pause;
+
+    public string MarkReadToolTip => Describe(MessageOperationKind.MarkRead, Strings.Tip_MarkRead);
+
+    public string MarkUnreadToolTip => Describe(MessageOperationKind.MarkUnread, Strings.Tip_MarkUnread);
+
+    public string FlagToolTip => Describe(MessageOperationKind.Flag, Strings.Tip_Flag);
+
+    public string MoveToTrashToolTip => Describe(MessageOperationKind.MoveToTrash, Strings.Tip_MoveToTrash);
+
+    public string SaveAsEmlToolTip => SingleSelectionReason(requireRawMime: true) ?? Strings.Tip_SaveAsEml;
+
+    public string ViewHeadersToolTip => SingleSelectionReason(requireRawMime: false) ?? Strings.Tip_ViewHeaders;
+
+    /// <summary>Loads accounts, statuses, preferences and the first page of messages; subscribes to events.</summary>
+    public async Task InitializeAsync(CancellationToken cancellationToken)
+    {
+        var configuration = await _configuration.LoadAsync(cancellationToken).ConfigureAwait(true);
+        InitialUiPreferences = configuration.Ui;
+        IsPreviewVisible = configuration.Ui.PreviewPaneVisible;
+        IsPaused = _sync.IsPaused;
+
+        if (!_subscribed)
+        {
+            _accounts.AccountsChanged += OnAccountsChanged;
+            _sync.StatusChanged += OnStatusChanged;
+            _sync.SyncCompleted += OnSyncCompleted;
+            _subscribed = true;
+        }
+
+        await ReloadAccountsAsync(cancellationToken).ConfigureAwait(true);
+        await CheckSecretStoreAsync(cancellationToken).ConfigureAwait(true);
+        _initialized = true;
+        UpdateQuery();
+        LastReload = ReloadMessagesAsync(cancellationToken);
+        await LastReload.ConfigureAwait(true);
+    }
+
+    /// <summary>Called by the view whenever the grid selection changes.</summary>
+    public void SetSelection(IReadOnlyList<MessageRowViewModel> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        _selection = [.. rows];
+        NotifySelectionDependents();
+        if (IsPreviewVisible)
+        {
+            _previewDebouncer.Trigger();
+        }
+    }
+
+    public Task SaveUiPreferencesAsync(UiPreferences preferences, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(preferences);
+        return _configuration.UpdateUiAsync(_ => preferences with { PreviewPaneVisible = IsPreviewVisible }, cancellationToken);
+    }
+
+    internal AccountSettings? FindAccount(AccountId accountId) =>
+        _accountSnapshot.TryGetValue(accountId, out var account) ? account : null;
+
+    internal OperationAvailability GetAvailability(MessageOperationKind kind) =>
+        OperationPlanner.Evaluate([.. _selection.Select(r => r.Key)], kind, FindAccount, CapabilitiesOf);
+
+    /// <summary>Shows the preview of the single selected message (or clears it).</summary>
+    internal void ShowPreviewForSelection()
+    {
+        if (!IsPreviewVisible)
+        {
+            return;
+        }
+
+        if (_selection.Count != 1)
+        {
+            Preview.Clear(_selection.Count > 1 ? Strings.Preview_MultipleSelected : null);
+            return;
+        }
+
+        var row = _selection[0];
+        if (FindAccount(row.Key.AccountId) is not { } account)
+        {
+            Preview.Clear();
+            return;
+        }
+
+        _ = Preview.ShowAsync(row, account);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        if (_subscribed)
+        {
+            _accounts.AccountsChanged -= OnAccountsChanged;
+            _sync.StatusChanged -= OnStatusChanged;
+            _sync.SyncCompleted -= OnSyncCompleted;
+        }
+
+        _searchDebouncer.Dispose();
+        _reloadDebouncer.Dispose();
+        _previewDebouncer.Dispose();
+        Preview.Dispose();
+    }
+
+    partial void OnSelectedNodeChanged(NavigationNodeViewModel? oldValue, NavigationNodeViewModel? newValue)
+    {
+        if (newValue is PlaceholderNodeViewModel)
+        {
+            // Informational rows are not filters; keep the previous selection.
+            SelectedNode = oldValue;
+            return;
+        }
+
+        UpdateQuery();
+        if (_initialized)
+        {
+            _reloadDebouncer.Cancel();
+            LastReload = ReloadMessagesAsync(CancellationToken.None);
+        }
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        UpdateQuery();
+        if (_initialized)
+        {
+            _searchDebouncer.Trigger();
+        }
+    }
+
+    partial void OnUnreadOnlyChanged(bool value)
+    {
+        UpdateQuery();
+        if (_initialized)
+        {
+            LastReload = ReloadMessagesAsync(CancellationToken.None);
+        }
+    }
+
+    partial void OnIsPreviewVisibleChanged(bool value)
+    {
+        if (value)
+        {
+            ShowPreviewForSelection();
+        }
+        else
+        {
+            Preview.Clear();
+        }
+    }
+
+    partial void OnIsPausedChanged(bool value)
+    {
+        MonitoringStatusText = value ? Strings.Status_Paused : Strings.Status_Running;
+        OnPropertyChanged(nameof(PauseMenuText));
+    }
+
+    private void UpdateQuery()
+    {
+        var search = SearchText?.Trim() ?? string.Empty;
+        if (search.Length > MaxSearchLength)
+        {
+            search = search[..MaxSearchLength];
+        }
+
+        var node = SelectedNode ?? _allAccountsNode;
+        _currentQuery = new MessageQuery
+        {
+            Accounts = node.AccountId is { } id ? [id] : [],
+            FolderId = node.FolderId,
+            SearchText = search.Length == 0 ? null : search,
+            UnreadOnly = UnreadOnly,
+            SortBy = _sortField,
+            Descending = _sortDescending,
+            Limit = MaxListedMessages,
+        };
+    }
+
+    /// <summary>
+    /// Maps a grid column identifier to the cache sort field whose order it displays, or null when the
+    /// column has no cache equivalent (those columns are ordered in the grid, within the loaded rows).
+    /// </summary>
+    internal static MessageSortField? SortFieldForColumn(string? columnId) => columnId switch
+    {
+        "Received" => MessageSortField.ReceivedUtc,
+        "Subject" => MessageSortField.Subject,
+        "SenderAddress" => MessageSortField.Sender,
+        "Size" => MessageSortField.Size,
+        _ => null,
+    };
+
+    /// <summary>
+    /// Applies the grid's sort column to the cache query, so the loaded rows (at most
+    /// <see cref="MaxListedMessages"/>) are the first ones in that order across the whole cache, not
+    /// only a re-ordering of the newest rows. Columns without a cache sort field keep the newest-first
+    /// query and are ordered by the grid within the loaded rows.
+    /// </summary>
+    public void SetSort(string? columnId, bool descending)
+    {
+        var field = SortFieldForColumn(columnId);
+        var (sortField, sortDescending) = field is { } mapped ? (mapped, descending) : (MessageSortField.ReceivedUtc, true);
+        if (sortField == _sortField && sortDescending == _sortDescending)
+        {
+            return;
+        }
+
+        _sortField = sortField;
+        _sortDescending = sortDescending;
+        UpdateQuery();
+        if (_initialized)
+        {
+            _reloadDebouncer.Cancel();
+            LastReload = ReloadMessagesAsync(CancellationToken.None);
+        }
+    }
+
+    private string Describe(MessageOperationKind kind, string defaultTip) =>
+        GetAvailability(kind) is { IsAllowed: false, Reason: { } reason } ? reason : defaultTip;
+
+    private string? SingleSelectionReason(bool requireRawMime)
+    {
+        if (_selection.Count != 1)
+        {
+            return Strings.Reason_SingleSelection;
+        }
+
+        if (FindAccount(_selection[0].Key.AccountId) is not { } account)
+        {
+            return Strings.Reason_AccountMissing;
+        }
+
+        if (requireRawMime && (CapabilitiesOf(account) & ProviderCapabilities.RawMime) == 0)
+        {
+            return UiCulture.Format(Strings.Reason_CapabilityMissing, DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100));
+        }
+
+        return null;
+    }
+
+    private ProviderCapabilities CapabilitiesOf(AccountSettings account)
+    {
+        try
+        {
+            using var lease = _providers.AcquireProvider(account);
+            return lease.Provider.Capabilities;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or MailProviderException or ObjectDisposedException)
+        {
+            MainLog.ProviderUnavailable(_logger, account.Id, ex.GetType().Name);
+            return ProviderCapabilities.None;
+        }
+    }
+
+    private void NotifySelectionDependents()
+    {
+        MarkReadCommand.NotifyCanExecuteChanged();
+        MarkUnreadCommand.NotifyCanExecuteChanged();
+        ToggleFlagCommand.NotifyCanExecuteChanged();
+        MoveToTrashCommand.NotifyCanExecuteChanged();
+        ViewHeadersCommand.NotifyCanExecuteChanged();
+        SaveAsEmlCommand.NotifyCanExecuteChanged();
+        CopySenderCommand.NotifyCanExecuteChanged();
+        CopySubjectCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(MarkReadToolTip));
+        OnPropertyChanged(nameof(MarkUnreadToolTip));
+        OnPropertyChanged(nameof(FlagToolTip));
+        OnPropertyChanged(nameof(MoveToTrashToolTip));
+        OnPropertyChanged(nameof(SaveAsEmlToolTip));
+        OnPropertyChanged(nameof(ViewHeadersToolTip));
+    }
+
+    // ----- Loading ---------------------------------------------------------------------------
+
+    private async Task ReloadAccountsAsync(CancellationToken cancellationToken)
+    {
+        // Reloads are serialized: each one reads the account list and then rebuilds the navigation from it, so two
+        // overlapping reloads must not interleave (that inserted duplicate nodes and applied stale lists).
+        await _accountsReloadGate.WaitAsync(cancellationToken).ConfigureAwait(true);
+        try
+        {
+            await ReloadAccountsCoreAsync(cancellationToken).ConfigureAwait(true);
+        }
+        finally
+        {
+            _accountsReloadGate.Release();
+        }
+    }
+
+    private async Task ReloadAccountsCoreAsync(CancellationToken cancellationToken)
+    {
+        var accounts = await _accounts.GetAccountsAsync(cancellationToken).ConfigureAwait(true);
+        var known = Navigation.OfType<AccountNodeViewModel>().Select(n => n.Settings.Id).ToHashSet();
+        var added = accounts.Where(a => !known.Contains(a.Id)).Select(a => a.Id).ToList();
+
+        // All awaits happen before the navigation is touched; the mutation below runs without interruption.
+        // SQLite calls complete synchronously; keep them off the UI thread.
+        var statuses = added.Count == 0
+            ? new Dictionary<AccountId, AccountRuntimeStatus?>()
+            : await Task.Run(() => LoadStatusesAsync(added, cancellationToken), cancellationToken).ConfigureAwait(true);
+
+        _accountSnapshot = accounts.ToFrozenDictionary(a => a.Id);
+        HasNoAccounts = accounts.Count == 0;
+
+        var existing = Navigation.OfType<AccountNodeViewModel>().ToDictionary(n => n.Settings.Id);
+        foreach (var removed in existing.Values.Where(n => !_accountSnapshot.ContainsKey(n.Settings.Id)).ToList())
+        {
+            Navigation.Remove(removed);
+            if (ReferenceEquals(SelectedNode, removed) || SelectedNode?.AccountId == removed.Settings.Id)
+            {
+                SelectedNode = _allAccountsNode;
+            }
+        }
+
+        var position = 1;
+        foreach (var account in accounts)
+        {
+            if (existing.TryGetValue(account.Id, out var node))
+            {
+                node.UpdateSettings(account);
+                var current = Navigation.IndexOf(node);
+                if (current != position)
+                {
+                    Navigation.Move(current, position);
+                }
+            }
+            else
+            {
+                node = new AccountNodeViewModel(account, LoadFoldersAsync);
+                Navigation.Insert(position, node);
+                if (statuses.GetValueOrDefault(account.Id) is { } status)
+                {
+                    ApplyStatus(node, status);
+                }
+                else if (!account.IsEnabled)
+                {
+                    node.State = AccountConnectionState.Disabled;
+                }
+            }
+
+            position++;
+        }
+
+        UpdateAccountSummary();
+        NotifySelectionDependents();
+    }
+
+    private async Task<Dictionary<AccountId, AccountRuntimeStatus?>> LoadStatusesAsync(
+        List<AccountId> accountIds,
+        CancellationToken cancellationToken)
+    {
+        var statuses = new Dictionary<AccountId, AccountRuntimeStatus?>(accountIds.Count);
+        foreach (var accountId in accountIds)
+        {
+            statuses[accountId] = await _cache.GetStatusAsync(accountId, cancellationToken).ConfigureAwait(false);
+        }
+
+        return statuses;
+    }
+
+    private async Task<IReadOnlyList<MailFolder>> LoadFoldersAsync(AccountNodeViewModel node, CancellationToken cancellationToken)
+    {
+        var settings = node.Settings;
+        try
+        {
+            return await Task.Run(
+                    async () =>
+                    {
+                        using var lease = _providers.AcquireProvider(settings);
+                        return await lease.Provider.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
+                    },
+                    cancellationToken)
+                .ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            MainLog.FoldersFailed(_logger, settings.Id, ex.GetType().Name, (ex as MailProviderException)?.Category);
+            throw;
+        }
+    }
+
+    private async Task CheckSecretStoreAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var status = await _secretStore.GetStatusAsync(cancellationToken).ConfigureAwait(true);
+            SecretStoreWarning = status.Availability == SecretStoreAvailability.Available
+                ? null
+                : UiCulture.Format(Strings.Banner_SecretStoreUnavailable, DisplayTextSanitizer.CleanSingleLine(status.BackendName, 100));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            MainLog.SecretStoreCheckFailed(_logger, ex.GetType().Name);
+            SecretStoreWarning = UiCulture.Format(Strings.Banner_SecretStoreUnavailable, "?");
+        }
+    }
+
+    /// <summary>
+    /// Queries the cache with the current filter off the UI thread and applies the newest result on the
+    /// UI thread. Older results that arrive late are discarded.
+    /// </summary>
+    private Task ReloadMessagesAsync(CancellationToken cancellationToken)
+    {
+        var version = Interlocked.Increment(ref _loadVersion);
+        var query = _currentQuery;
+        var accounts = _accountSnapshot;
+        var timeZone = _time.LocalTimeZone;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var result = await LoadAsync(query, accounts, timeZone, cancellationToken).ConfigureAwait(false);
+                _dispatcher.Post(() =>
+                {
+                    try
+                    {
+                        if (version == Interlocked.Read(ref _loadVersion) && !_disposed)
+                        {
+                            Apply(result);
+                        }
+
+                        completion.TrySetResult();
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    {
+                        completion.TrySetException(ex);
+                    }
+                });
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                completion.TrySetCanceled(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                MainLog.ReloadFailed(_logger, ex.GetType().Name);
+                _dispatcher.Post(() => StatusMessage = Strings.Status_LoadFailed);
+                completion.TrySetException(ex);
+            }
+        }, CancellationToken.None);
+
+        return completion.Task;
+    }
+
+    private async Task<LoadResult> LoadAsync(
+        MessageQuery query,
+        FrozenDictionary<AccountId, AccountSettings> accounts,
+        TimeZoneInfo timeZone,
+        CancellationToken cancellationToken)
+    {
+        var messages = await _cache.QueryAsync(query, cancellationToken).ConfigureAwait(false);
+        var total = await _cache.CountAsync(query with { Offset = 0 }, cancellationToken).ConfigureAwait(false);
+
+        var unread = new Dictionary<AccountId, int>();
+        foreach (var accountId in accounts.Keys)
+        {
+            unread[accountId] = await _cache.CountAsync(
+                new MessageQuery { Accounts = [accountId], UnreadOnly = true }, cancellationToken).ConfigureAwait(false);
+        }
+
+        CacheStatistics? statistics = null;
+        try
+        {
+            statistics = await _cache.GetStatisticsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            MainLog.StatisticsFailed(_logger, ex.GetType().Name);
+        }
+
+        var brushes = new Dictionary<AccountId, IBrush>();
+        var rows = new List<MessageRowViewModel>(messages.Count);
+        foreach (var message in messages)
+        {
+            var accountId = message.Summary.Key.AccountId;
+            accounts.TryGetValue(accountId, out var account);
+            if (!brushes.TryGetValue(accountId, out var brush))
+            {
+                brush = account?.Color is { } color && Color.TryParse(color, out var parsed)
+                    ? new ImmutableSolidColorBrush(parsed)
+                    : NeutralBrush;
+                brushes[accountId] = brush;
+            }
+
+            var name = account is null ? Strings.Common_UnknownAccount : DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100);
+            rows.Add(new MessageRowViewModel(message, name, brush, timeZone));
+        }
+
+        return new LoadResult(rows, total, unread, statistics);
+    }
+
+    private void Apply(LoadResult result)
+    {
+        var previouslySelected = _selection.Select(r => r.Key).ToHashSet();
+        Messages.ReplaceAll(result.Rows);
+        MessagesReplaced?.Invoke(this, new MessagesReplacedEventArgs(previouslySelected));
+
+        MessageCountText = result.Rows.Count < result.Total
+            ? UiCulture.Format(Strings.Status_MessagesShown, result.Rows.Count, result.Total)
+            : UiCulture.FormatCount(nameof(Strings.Status_Messages_One)[..^4], result.Total);
+
+        var total = 0;
+        foreach (var node in Navigation.OfType<AccountNodeViewModel>())
+        {
+            node.UnreadCount = result.Unread.TryGetValue(node.Settings.Id, out var count) ? count : 0;
+            total += node.UnreadCount;
+        }
+
+        _allAccountsNode.UnreadCount = total;
+        TotalUnread = total;
+
+        if (result.Statistics is { } statistics)
+        {
+            CacheInfoText = UiCulture.Format(Strings.Status_Cache, DisplayFormat.Size(statistics.DatabaseSizeBytes, approximate: false));
+        }
+    }
+
+    private sealed record LoadResult(
+        IReadOnlyList<MessageRowViewModel> Rows,
+        int Total,
+        IReadOnlyDictionary<AccountId, int> Unread,
+        CacheStatistics? Statistics);
+
+    // ----- Background events -----------------------------------------------------------------
+
+    private void OnAccountsChanged(object? sender, EventArgs e) => _dispatcher.Post(() => _ = ReloadAccountsSafeAsync());
+
+    private async Task ReloadAccountsSafeAsync()
+    {
+        // Coalesce bursts: a reload that is still waiting for the gate has not read the account list yet and will
+        // see this change too, so a second waiter adds nothing.
+        if (_accountsReloadQueued)
+        {
+            return;
+        }
+
+        try
+        {
+            _accountsReloadQueued = true;
+            try
+            {
+                await _accountsReloadGate.WaitAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+            finally
+            {
+                _accountsReloadQueued = false;
+            }
+
+            try
+            {
+                await ReloadAccountsCoreAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+            finally
+            {
+                _accountsReloadGate.Release();
+            }
+
+            UpdateQuery();
+            LastReload = ReloadMessagesAsync(CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            OnBackgroundFailure(ex);
+        }
+    }
+
+    private void OnStatusChanged(object? sender, AccountStatusChangedEventArgs e)
+    {
+        var status = e.Status;
+        _dispatcher.Post(() =>
+        {
+            if (Navigation.OfType<AccountNodeViewModel>().FirstOrDefault(n => n.Settings.Id == status.AccountId) is { } node)
+            {
+                ApplyStatus(node, status);
+                UpdateAccountSummary();
+            }
+        });
+    }
+
+    private void OnSyncCompleted(object? sender, SyncCompletedEventArgs e) => _reloadDebouncer.Trigger();
+
+    private static void ApplyStatus(AccountNodeViewModel node, AccountRuntimeStatus status)
+    {
+        node.State = status.State;
+        node.LastError = status.LastError;
+        node.LastSuccessUtc = status.LastSuccessUtc;
+    }
+
+    private void UpdateAccountSummary()
+    {
+        var nodes = Navigation.OfType<AccountNodeViewModel>().ToList();
+        var errors = nodes.Count(n => n.IsError);
+        HasAccountErrors = errors > 0;
+        AccountErrorsText = errors > 0 ? UiCulture.FormatCount(nameof(Strings.Status_AccountErrors_One)[..^4], errors) : string.Empty;
+
+        var lastSuccess = nodes.Select(n => n.LastSuccessUtc).Where(t => t.HasValue).DefaultIfEmpty(null).Max();
+        LastSyncText = UiCulture.Format(Strings.Status_LastSync, DisplayFormat.LocalDateTime(lastSuccess, _time.LocalTimeZone));
+    }
+
+    private void OnBackgroundFailure(Exception ex)
+    {
+        MainLog.BackgroundFailure(_logger, ex.GetType().Name);
+        _dispatcher.Post(() => StatusMessage = Strings.Status_LoadFailed);
+    }
+
+    // ----- Commands --------------------------------------------------------------------------
+
+    [RelayCommand]
+    private async Task RefreshSelectedAsync()
+    {
+        var accountId = SelectedNode?.AccountId ?? (_selection.Count > 0 ? _selection[0].Key.AccountId : null);
+        await RefreshCoreAsync(accountId).ConfigureAwait(true);
+    }
+
+    [RelayCommand]
+    private Task RefreshAllAsync() => RefreshCoreAsync(null);
+
+    private async Task RefreshCoreAsync(AccountId? accountId)
+    {
+        StatusMessage = Strings.Status_Refreshing;
+        try
+        {
+            await _sync.RefreshAsync(accountId, CancellationToken.None).ConfigureAwait(true);
+            StatusMessage = Strings.Status_RefreshDone;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.RefreshFailed(_logger, ex.GetType().Name);
+            StatusMessage = Strings.Status_RefreshFailed;
+        }
+
+        _reloadDebouncer.Trigger();
+    }
+
+    [RelayCommand]
+    private void TogglePause()
+    {
+        if (_sync.IsPaused)
+        {
+            _sync.Resume();
+        }
+        else
+        {
+            _sync.Pause();
+        }
+
+        IsPaused = _sync.IsPaused;
+    }
+
+    private bool CanMarkRead() => GetAvailability(MessageOperationKind.MarkRead).IsAllowed;
+
+    [RelayCommand(CanExecute = nameof(CanMarkRead))]
+    private Task MarkReadAsync() => ExecuteOperationAsync(MessageOperationKind.MarkRead, _selection);
+
+    private bool CanMarkUnread() => GetAvailability(MessageOperationKind.MarkUnread).IsAllowed;
+
+    [RelayCommand(CanExecute = nameof(CanMarkUnread))]
+    private Task MarkUnreadAsync() => ExecuteOperationAsync(MessageOperationKind.MarkUnread, _selection);
+
+    private bool CanToggleFlag() => GetAvailability(MessageOperationKind.Flag).IsAllowed;
+
+    /// <summary>Flags the selection unless every selected message is already flagged, then unflags.</summary>
+    [RelayCommand(CanExecute = nameof(CanToggleFlag))]
+    private Task ToggleFlagAsync()
+    {
+        var kind = _selection.All(r => r.IsFlagged == true) ? MessageOperationKind.Unflag : MessageOperationKind.Flag;
+        return ExecuteOperationAsync(kind, _selection);
+    }
+
+    private bool CanMoveToTrash() => GetAvailability(MessageOperationKind.MoveToTrash).IsAllowed;
+
+    /// <summary>Always asks for confirmation; the dialog names the affected accounts.</summary>
+    [RelayCommand(CanExecute = nameof(CanMoveToTrash))]
+    private async Task MoveToTrashAsync()
+    {
+        var rows = _selection;
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var keys = rows.Select(r => r.Key).ToList();
+        var message = UiCulture.FormatCount(
+            nameof(Strings.Confirm_Trash_Message_One)[..^4],
+            rows.Count,
+            OperationPlanner.DescribeAccounts(keys, FindAccount));
+        var confirmed = await _dialogs.ConfirmAsync(Strings.Confirm_Trash_Title, message, Strings.Confirm_Trash_Button, isDestructive: true)
+            .ConfigureAwait(true);
+        if (!confirmed)
+        {
+            StatusMessage = Strings.Status_Cancelled;
+            return;
+        }
+
+        await ExecuteOperationAsync(MessageOperationKind.MoveToTrash, rows).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Runs the operation with one request per account. Rows show pending immediately and the final
+    /// outcome afterwards; nothing is removed from the list until a synchronization confirms it.
+    /// </summary>
+    internal async Task ExecuteOperationAsync(MessageOperationKind kind, IReadOnlyList<MessageRowViewModel> rows)
+    {
+        var keys = rows.Select(r => r.Key).ToList();
+        var availability = OperationPlanner.Evaluate(keys, kind, FindAccount, CapabilitiesOf);
+        if (!availability.IsAllowed)
+        {
+            StatusMessage = availability.Reason ?? string.Empty;
+            return;
+        }
+
+        var rowsByKey = rows.GroupBy(r => r.Key).ToDictionary(g => g.Key, g => g.ToList());
+        foreach (var row in rows)
+        {
+            row.SetOperationStatus(kind, OperationState.Pending);
+        }
+
+        var confirmed = 0;
+        var failed = 0;
+        var affectedAccounts = new HashSet<AccountId>();
+        foreach (var request in OperationPlanner.BuildRequests(keys, kind, Guid.NewGuid))
+        {
+            var pending = request.Messages.ToHashSet();
+            try
+            {
+                var result = await _operations.ExecuteAsync(request, CancellationToken.None).ConfigureAwait(true);
+                foreach (var outcome in result.Outcomes)
+                {
+                    if (!pending.Remove(outcome.Key))
+                    {
+                        continue;
+                    }
+
+                    SetStatus(rowsByKey, outcome.Key, kind, outcome.State);
+                    if (outcome.State == OperationState.Confirmed)
+                    {
+                        confirmed++;
+                        affectedAccounts.Add(request.AccountId);
+                    }
+                    else
+                    {
+                        failed++;
+                        MainLog.OperationOutcome(_logger, request.OperationId, kind, outcome.State, outcome.ErrorCode);
+                    }
+                }
+
+                // A key without an outcome may or may not have been processed remotely.
+                foreach (var missing in pending)
+                {
+                    SetStatus(rowsByKey, missing, kind, OperationState.Ambiguous);
+                    failed++;
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                MainLog.OperationFailed(_logger, request.OperationId, kind, ex.GetType().Name);
+                foreach (var key in pending)
+                {
+                    SetStatus(rowsByKey, key, kind, OperationState.Failed);
+                    failed++;
+                }
+            }
+        }
+
+        var operation = DisplayFormat.OperationKind(kind);
+        if (failed == 0)
+        {
+            StatusMessage = UiCulture.Format(Strings.Status_OperationDone, operation, confirmed);
+        }
+        else
+        {
+            StatusMessage = UiCulture.Format(Strings.Status_OperationFailed, operation, failed, keys.Count);
+            _notifier.ShowError(Strings.Notify_OperationFailedTitle, StatusMessage);
+        }
+
+        _reloadDebouncer.Trigger();
+        if (kind.IsDestructive())
+        {
+            foreach (var accountId in affectedAccounts)
+            {
+                _ = RefreshAfterOperationAsync(accountId);
+            }
+        }
+    }
+
+    private static void SetStatus(
+        Dictionary<MessageKey, List<MessageRowViewModel>> rowsByKey,
+        MessageKey key,
+        MessageOperationKind kind,
+        OperationState state)
+    {
+        if (rowsByKey.TryGetValue(key, out var matches))
+        {
+            foreach (var row in matches)
+            {
+                row.SetOperationStatus(kind, state);
+            }
+        }
+    }
+
+    private async Task RefreshAfterOperationAsync(AccountId accountId)
+    {
+        try
+        {
+            await _sync.RefreshAsync(accountId, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.RefreshFailed(_logger, ex.GetType().Name);
+        }
+    }
+
+    private bool CanUseSingleMessage() => SingleSelectionReason(requireRawMime: false) is null;
+
+    [RelayCommand(CanExecute = nameof(CanUseSingleMessage))]
+    private async Task ViewHeadersAsync()
+    {
+        if (_selection.Count != 1 || FindAccount(_selection[0].Key.AccountId) is not { } account)
+        {
+            return;
+        }
+
+        var row = _selection[0];
+        try
+        {
+            var headers = await Task.Run(async () =>
+                {
+                    using var lease = _providers.AcquireProvider(account);
+                    return await lease.Provider.GetHeadersAsync(row.Key, CancellationToken.None).ConfigureAwait(false);
+                })
+                .ConfigureAwait(true);
+            var text = SafeHeaderFormatter.Format(headers);
+            await _dialogs.ShowTextAsync(UiCulture.Format(Strings.Headers_Title, row.Subject), text).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.HeadersFailed(_logger, row.Key.AccountId, ex.GetType().Name, (ex as MailProviderException)?.Category);
+            StatusMessage = Strings.Status_HeadersFailed;
+            await _dialogs.ShowMessageAsync(Strings.Headers_ErrorTitle, Strings.Status_HeadersFailed).ConfigureAwait(true);
+        }
+    }
+
+    private bool CanSaveAsEml() => SingleSelectionReason(requireRawMime: true) is null;
+
+    /// <summary>Downloads the raw message and lets the user choose where to save it. The file is never opened.</summary>
+    [RelayCommand(CanExecute = nameof(CanSaveAsEml))]
+    private async Task SaveAsEmlAsync()
+    {
+        if (_selection.Count != 1 || FindAccount(_selection[0].Key.AccountId) is not { } account)
+        {
+            return;
+        }
+
+        var row = _selection[0];
+        try
+        {
+            using var buffer = new LimitedMemoryStream(MaxSaveBytes);
+            await Task.Run(async () =>
+                {
+                    using var lease = _providers.AcquireProvider(account);
+                    await lease.Provider.DownloadRawMessageAsync(row.Key, buffer, MaxSaveBytes, CancellationToken.None).ConfigureAwait(false);
+                })
+                .ConfigureAwait(true);
+            var content = buffer.TryGetBuffer(out var segment) ? segment.AsMemory() : buffer.ToArray();
+            var saved = await _dialogs.SaveFileAsync(
+                    AttachmentFileNameSanitizer.SuggestEmlFileName(row.Message.Summary.Subject),
+                    Strings.Save_FileTypeName,
+                    "eml",
+                    content)
+                .ConfigureAwait(true);
+            StatusMessage = saved ? Strings.Status_Saved : Strings.Status_Cancelled;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.SaveFailed(_logger, row.Key.AccountId, ex.GetType().Name, (ex as MailProviderException)?.Category);
+            StatusMessage = ex is MessageTooLargeException or MailProviderException { Category: ProviderErrorCategory.LimitExceeded }
+                ? Strings.Status_SaveTooLarge
+                : Strings.Status_SaveFailed;
+            await _dialogs.ShowMessageAsync(Strings.Save_ErrorTitle, StatusMessage).ConfigureAwait(true);
+        }
+    }
+
+    private bool HasSelection() => _selection.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private Task CopySenderAsync() => CopyAsync(_selection.Select(r => r.SenderAddress), Strings.Status_CopiedSender);
+
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private Task CopySubjectAsync() => CopyAsync(_selection.Select(r => r.Subject), Strings.Status_CopiedSubject);
+
+    private async Task CopyAsync(IEnumerable<string> values, string doneMessage)
+    {
+        var text = string.Join(Environment.NewLine, values.Where(v => v.Length > 0).Distinct(StringComparer.Ordinal));
+        if (text.Length == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await _clipboard.SetTextAsync(text).ConfigureAwait(true);
+            StatusMessage = doneMessage;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.ClipboardFailed(_logger, ex.GetType().Name);
+            StatusMessage = Strings.Status_ClipboardFailed;
+        }
+    }
+
+    [RelayCommand]
+    private void TogglePreview() => IsPreviewVisible = !IsPreviewVisible;
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = string.Empty;
+
+    [RelayCommand]
+    private Task OpenSettingsAsync() => _navigator.ShowSettingsAsync();
+
+    [RelayCommand]
+    private Task OpenAccountsAsync() => _navigator.ShowAccountsAsync();
+
+    [RelayCommand]
+    private Task OpenDiagnosticsAsync() => _navigator.ShowDiagnosticsAsync();
+
+    [RelayCommand]
+    private void Exit() => _navigator.RequestExit();
+
+    [RelayCommand]
+    private void DismissSecretStoreWarning() => SecretStoreWarning = null;
+
+    [RelayCommand]
+    private async Task AddDemoAccountsAsync()
+    {
+        try
+        {
+            var created = await DemoAccountSeeder.SeedIfEmptyAsync(_accounts, CancellationToken.None).ConfigureAwait(true);
+            MainLog.DemoAccountsSeeded(_logger, created);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.DemoSeedFailed(_logger, ex.GetType().Name);
+            StatusMessage = Strings.Status_DemoFailed;
+        }
+    }
+}
+
+internal static partial class MainLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Provider for account {AccountId} is unavailable ({ErrorType})")]
+    public static partial void ProviderUnavailable(ILogger logger, AccountId accountId, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading folders of account {AccountId} failed ({ErrorType}, category {Category})")]
+    public static partial void FoldersFailed(ILogger logger, AccountId accountId, string errorType, ProviderErrorCategory? category);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Secret store status check failed ({ErrorType})")]
+    public static partial void SecretStoreCheckFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reloading the message list failed ({ErrorType})")]
+    public static partial void ReloadFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading cache statistics failed ({ErrorType})")]
+    public static partial void StatisticsFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Background UI task failed ({ErrorType})")]
+    public static partial void BackgroundFailure(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Manual refresh failed ({ErrorType})")]
+    public static partial void RefreshFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Operation {OperationId} ({Kind}): a message ended as {State} ({ErrorCode})")]
+    public static partial void OperationOutcome(ILogger logger, Guid operationId, MessageOperationKind kind, OperationState state, string? errorCode);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Operation {OperationId} ({Kind}) failed ({ErrorType})")]
+    public static partial void OperationFailed(ILogger logger, Guid operationId, MessageOperationKind kind, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading headers of a message of account {AccountId} failed ({ErrorType}, category {Category})")]
+    public static partial void HeadersFailed(ILogger logger, AccountId accountId, string errorType, ProviderErrorCategory? category);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving a message of account {AccountId} failed ({ErrorType}, category {Category})")]
+    public static partial void SaveFailed(ILogger logger, AccountId accountId, string errorType, ProviderErrorCategory? category);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Clipboard access failed ({ErrorType})")]
+    public static partial void ClipboardFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo accounts created: {Count}")]
+    public static partial void DemoAccountsSeeded(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Creating demo accounts failed ({ErrorType})")]
+    public static partial void DemoSeedFailed(ILogger logger, string errorType);
+}

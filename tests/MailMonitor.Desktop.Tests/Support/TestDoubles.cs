@@ -1,0 +1,165 @@
+using MailMonitor.Application.Abstractions;
+using MailMonitor.Core.Accounts;
+using MailMonitor.Core.Configuration;
+using MailMonitor.Core.Messages;
+using MailMonitor.Core.Platform;
+using MailMonitor.Core.Providers;
+using MailMonitor.Core.Security;
+using MailMonitor.Core.Storage;
+using MailMonitor.Desktop.Services;
+using MailMonitor.Desktop.ViewModels;
+using MailMonitor.Security.Content;
+using MailMonitor.Security.Links;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
+
+namespace MailMonitor.Desktop.Tests.Support;
+
+/// <summary>Runs posted work immediately on the calling thread.</summary>
+internal sealed class ImmediateDispatcher : IUiDispatcher
+{
+    public bool CheckAccess() => true;
+
+    public void Post(Action action) => action();
+}
+
+/// <summary>In-memory configuration store that can simulate concurrent writers.</summary>
+internal sealed class InMemoryConfigurationStore : IConfigurationStore
+{
+    public AppConfiguration Current { get; set; } = new();
+
+    public int SaveCount { get; private set; }
+
+    /// <summary>Runs after each load (simulates another writer changing the file before the save).</summary>
+    public Action<InMemoryConfigurationStore>? AfterLoad { get; set; }
+
+    public Task<AppConfiguration> LoadAsync(CancellationToken cancellationToken)
+    {
+        var loaded = Current;
+        AfterLoad?.Invoke(this);
+        return Task.FromResult(loaded);
+    }
+
+    public Task SaveAsync(AppConfiguration configuration, CancellationToken cancellationToken)
+    {
+        Current = configuration;
+        SaveCount++;
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Builds a <see cref="MainWindowViewModel"/> over substitutes.</summary>
+internal sealed class MainViewModelFixture
+{
+    public MainViewModelFixture(params AccountSettings[] accounts)
+    {
+        AccountList = [.. accounts];
+        Accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<AccountSettings>>(AccountList));
+        Cache.QueryAsync(Arg.Any<MessageQuery>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult<IReadOnlyList<CachedMessage>>(Messages
+                .Where(m => call.Arg<MessageQuery>().Accounts.Count == 0 || call.Arg<MessageQuery>().Accounts.Contains(m.Summary.Key.AccountId))
+                .ToList()));
+        Cache.CountAsync(Arg.Any<MessageQuery>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(Messages.Count));
+        Cache.GetStatisticsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new CacheStatistics(Messages.Count, 4096, 1, "3.0")));
+        Cache.GetStatusAsync(Arg.Any<AccountId>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<AccountRuntimeStatus?>(null));
+        SecretStore.GetStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new SecretStoreStatus(SecretStoreAvailability.Available, "test", null)));
+        Providers.AcquireProvider(Arg.Any<AccountSettings>()).Returns(call =>
+        {
+            var provider = Substitute.For<IMailProvider>();
+            provider.Capabilities.Returns(Capabilities);
+            return new MailProviderLease(provider);
+        });
+        Operations.ExecuteAsync(Arg.Any<MessageOperationRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var request = call.Arg<MessageOperationRequest>();
+                return Task.FromResult(new MessageOperationResult(
+                    request.OperationId,
+                    [.. request.Messages.Select(k => new MessageOperationOutcome(k, OperationState.Confirmed))]));
+            });
+    }
+
+    public List<AccountSettings> AccountList { get; set; }
+
+    public List<CachedMessage> Messages { get; } = [];
+
+    public ProviderCapabilities Capabilities { get; set; } = (ProviderCapabilities)long.MaxValue & ~ProviderCapabilities.None;
+
+    public IAccountService Accounts { get; } = Substitute.For<IAccountService>();
+
+    public ISyncCoordinator Sync { get; } = Substitute.For<ISyncCoordinator>();
+
+    public IMessageOperationService Operations { get; } = Substitute.For<IMessageOperationService>();
+
+    public IMailProviderRegistry Providers { get; } = Substitute.For<IMailProviderRegistry>();
+
+    public IMailboxCache Cache { get; } = Substitute.For<IMailboxCache>();
+
+    public ISecretStore SecretStore { get; } = Substitute.For<ISecretStore>();
+
+    public InMemoryConfigurationStore ConfigurationStore { get; } = new();
+
+    public IDialogService Dialogs { get; } = Substitute.For<IDialogService>();
+
+    public IClipboardService Clipboard { get; } = Substitute.For<IClipboardService>();
+
+    public IWindowNavigator Navigator { get; } = Substitute.For<IWindowNavigator>();
+
+    public IUserNotifier Notifier { get; } = Substitute.For<IUserNotifier>();
+
+    public IExternalLauncher Launcher { get; } = Substitute.For<IExternalLauncher>();
+
+    public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero));
+
+    public MainWindowViewModel Create()
+    {
+        Time.SetLocalTimeZone(TimeZoneInfo.Utc);
+        return new MainWindowViewModel(
+            Accounts,
+            Sync,
+            Operations,
+            Providers,
+            Cache,
+            SecretStore,
+            new ConfigurationUpdater(ConfigurationStore),
+            new SafeMessageReader(new LinkInspector(), Time),
+            Launcher,
+            Dialogs,
+            Clipboard,
+            Navigator,
+            new ImmediateDispatcher(),
+            Notifier,
+            Time,
+            NullLogger<MainWindowViewModel>.Instance);
+    }
+
+    public static AccountSettings Account(string name, AccessMode mode = AccessMode.Manage, bool enabled = true) => new()
+    {
+        Id = AccountId.New(),
+        DisplayName = name,
+        Protocol = MailProtocol.Mock,
+        AccessMode = mode,
+        IsEnabled = enabled,
+        Color = "#1565C0",
+    };
+
+    public CachedMessage AddMessage(AccountSettings account, string subject, bool? isRead = false, bool? isFlagged = false)
+    {
+        var message = new CachedMessage(
+            new MessageSummary
+            {
+                Key = new MessageKey(account.Id, Guid.NewGuid().ToString("N")),
+                Subject = subject,
+                From = new MailAddress("Sender", "sender@example.test"),
+                ReceivedUtc = Time.GetUtcNow().AddMinutes(-Messages.Count),
+                IsRead = isRead,
+                IsFlagged = isFlagged,
+                SizeBytes = 2048,
+            },
+            new LocalMessageState());
+        Messages.Add(message);
+        return message;
+    }
+}

@@ -1,0 +1,366 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MailMonitor.Application.Abstractions;
+using MailMonitor.Core.Accounts;
+using MailMonitor.Core.Platform;
+using MailMonitor.Core.Providers;
+using MailMonitor.Desktop.Localization;
+using MailMonitor.Desktop.Resources;
+using MailMonitor.Desktop.Services;
+using MailMonitor.Security.Content;
+using MailMonitor.Security.Links;
+using MailMonitor.Security.Text;
+using Microsoft.Extensions.Logging;
+
+namespace MailMonitor.Desktop.ViewModels;
+
+/// <summary>
+/// Safe plain-text preview of one message. The raw MIME is downloaded through the provider into a
+/// capped memory buffer and rendered only via <see cref="SafeMessageReader"/>: no HTML, no remote
+/// content, attachments listed but never opened, links shown with their real destination.
+/// </summary>
+internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
+{
+    /// <summary>Largest message (raw MIME) the preview downloads.</summary>
+    public const long MaxPreviewBytes = 10 * 1024 * 1024;
+
+    private readonly IMailProviderRegistry _providers;
+    private readonly SafeMessageReader _reader;
+    private readonly IExternalLauncher _launcher;
+    private readonly IDialogService _dialogs;
+    private readonly TimeProvider _time;
+    private readonly ILogger _logger;
+    private CancellationTokenSource? _loadCancellation;
+
+    public PreviewViewModel(
+        IMailProviderRegistry providers,
+        SafeMessageReader reader,
+        IExternalLauncher launcher,
+        IDialogService dialogs,
+        TimeProvider timeProvider,
+        ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(providers);
+        ArgumentNullException.ThrowIfNull(reader);
+        ArgumentNullException.ThrowIfNull(launcher);
+        ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+        _providers = providers;
+        _reader = reader;
+        _launcher = launcher;
+        _dialogs = dialogs;
+        _time = timeProvider;
+        _logger = logger;
+        PlaceholderText = Strings.Preview_SelectMessage;
+    }
+
+    public ObservableCollection<AttachmentItemViewModel> Attachments { get; } = [];
+
+    public ObservableCollection<LinkItemViewModel> Links { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    public partial string? PlaceholderText { get; set; }
+
+    public bool HasMessage => PlaceholderText is null;
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial string From { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string To { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Subject { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string DateText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string Body { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotice))]
+    public partial string NoticeText { get; set; } = string.Empty;
+
+    public bool HasNotice => NoticeText.Length > 0;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBlockedResources))]
+    public partial string BlockedResourcesText { get; set; } = string.Empty;
+
+    public bool HasBlockedResources => BlockedResourcesText.Length > 0;
+
+    public bool HasAttachments => Attachments.Count > 0;
+
+    public bool HasLinks => Links.Count > 0;
+
+    /// <summary>The most recent load (for tests).</summary>
+    public Task CurrentLoad { get; private set; } = Task.CompletedTask;
+
+    public void Clear(string? placeholder = null)
+    {
+        CancelLoad();
+        ResetContent();
+        PlaceholderText = placeholder ?? Strings.Preview_SelectMessage;
+    }
+
+    /// <summary>Loads the preview for <paramref name="row"/>; a newer call cancels an older one.</summary>
+    public Task ShowAsync(MessageRowViewModel row, AccountSettings account)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(account);
+        CancelLoad();
+        var cancellation = new CancellationTokenSource();
+        _loadCancellation = cancellation;
+        CurrentLoad = LoadAsync(row, account, cancellation.Token);
+        return CurrentLoad;
+    }
+
+    public void Dispose() => CancelLoad();
+
+    private void CancelLoad()
+    {
+        if (_loadCancellation is { } previous)
+        {
+            previous.Cancel();
+            previous.Dispose();
+            _loadCancellation = null;
+        }
+    }
+
+    private void ResetContent()
+    {
+        From = To = Subject = DateText = Body = NoticeText = BlockedResourcesText = string.Empty;
+        Attachments.Clear();
+        Links.Clear();
+        OnPropertyChanged(nameof(HasAttachments));
+        OnPropertyChanged(nameof(HasLinks));
+    }
+
+    private async Task LoadAsync(MessageRowViewModel row, AccountSettings account, CancellationToken cancellationToken)
+    {
+        ResetContent();
+        PlaceholderText = null;
+        IsLoading = true;
+        From = row.SenderName;
+        Subject = row.Subject;
+        DateText = row.ReceivedText;
+        try
+        {
+            var view = await Task.Run(() => DownloadAndReadAsync(row, account, cancellationToken), cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
+            Apply(view);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PreviewLog.LoadFailed(_logger, row.Key.AccountId, ex.GetType().Name, (ex as MailProviderException)?.Category);
+            Body = string.Empty;
+            NoticeText = DescribeFailure(ex);
+        }
+        finally
+        {
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                IsLoading = false;
+            }
+        }
+    }
+
+    private async Task<SafeMessageView> DownloadAndReadAsync(MessageRowViewModel row, AccountSettings account, CancellationToken cancellationToken)
+    {
+        await using var buffer = new LimitedMemoryStream(MaxPreviewBytes);
+        using (var lease = _providers.AcquireProvider(account))
+        {
+            await lease.Provider.DownloadRawMessageAsync(row.Key, buffer, MaxPreviewBytes, cancellationToken).ConfigureAwait(false);
+        }
+
+        buffer.Position = 0;
+        return await _reader.ReadAsync(buffer, SafeReadOptions.Default, cancellationToken).ConfigureAwait(false);
+    }
+
+    private void Apply(SafeMessageView view)
+    {
+        if (view.From.Length > 0)
+        {
+            From = DisplayTextSanitizer.CleanSingleLine(view.From, 500);
+        }
+
+        To = DisplayTextSanitizer.CleanSingleLine(view.To, 1000);
+        if (view.Subject.Length > 0)
+        {
+            Subject = DisplayTextSanitizer.CleanSingleLine(view.Subject, 1000);
+        }
+
+        if (view.DateUtc is { } date)
+        {
+            DateText = DisplayFormat.LocalDateTime(date, _time.LocalTimeZone);
+        }
+
+        Body = view.BodySource == BodySource.None ? Strings.Preview_NoTextBody : view.PlainText;
+
+        var notices = new List<string>();
+        if (view.BodySource == BodySource.ConvertedFromHtml)
+        {
+            notices.Add(Strings.Preview_ConvertedFromHtml);
+        }
+
+        if (view.Truncated)
+        {
+            notices.Add(Strings.Preview_Truncated);
+        }
+
+        NoticeText = string.Join(" ", notices);
+        BlockedResourcesText = view.BlockedRemoteResources > 0
+            ? UiCulture.FormatCount(nameof(Strings.Preview_BlockedResources_One)[..^4], view.BlockedRemoteResources)
+            : string.Empty;
+
+        foreach (var attachment in view.Attachments)
+        {
+            Attachments.Add(new AttachmentItemViewModel(attachment));
+        }
+
+        foreach (var link in view.Links)
+        {
+            Links.Add(new LinkItemViewModel(link, OpenLinkAsync));
+        }
+
+        OnPropertyChanged(nameof(HasAttachments));
+        OnPropertyChanged(nameof(HasLinks));
+    }
+
+    private static string DescribeFailure(Exception ex) => ex switch
+    {
+        MessageTooLargeException => Strings.Preview_Error_TooLarge,
+        MailProviderException { Category: ProviderErrorCategory.LimitExceeded } => Strings.Preview_Error_TooLarge,
+        MailProviderException { Category: ProviderErrorCategory.NotFound } => Strings.Preview_Error_NotFound,
+        MailProviderException provider => UiCulture.Format(Strings.Preview_Error_Provider, provider.Category),
+        MessageProcessingTimeoutException => Strings.Preview_Error_Timeout,
+        _ => Strings.Preview_Error_Generic,
+    };
+
+    /// <summary>Opening a link always needs an explicit confirmation that shows the full destination.</summary>
+    internal async Task OpenLinkAsync(LinkItemViewModel link)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        var inspection = link.Inspection;
+        if (!link.CanOpen || inspection.Uri is not { } uri)
+        {
+            return;
+        }
+
+        var message = UiCulture.Format(
+            Strings.Link_ConfirmMessage,
+            inspection.SafeDisplayUrl,
+            inspection.DisplayHostAscii,
+            inspection.DisplayHostUnicode,
+            link.RisksText.Length > 0 ? link.RisksText : Strings.Common_None);
+        if (!await _dialogs.ConfirmAsync(Strings.Link_ConfirmTitle, message, Strings.Link_Open, isDestructive: false).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        if (!await _launcher.OpenUrlAsync(uri, CancellationToken.None).ConfigureAwait(true))
+        {
+            await _dialogs.ShowMessageAsync(Strings.Link_ConfirmTitle, Strings.Link_OpenFailed).ConfigureAwait(true);
+        }
+    }
+}
+
+/// <summary>An attachment shown by name only; it cannot be opened or executed from the preview.</summary>
+internal sealed class AttachmentItemViewModel(AttachmentInfo info)
+{
+    public string FileName { get; } = info.SanitizedFileName;
+
+    public string ContentType { get; } = DisplayTextSanitizer.CleanSingleLine(info.ContentType, 100);
+
+    public string SizeText { get; } = DisplayFormat.Size(info.ApproximateSizeBytes, approximate: true);
+
+    public bool IsPotentiallyDangerous { get; } = info.IsPotentiallyDangerous;
+
+    public string Description => IsPotentiallyDangerous
+        ? $"{FileName} ({ContentType}, {SizeText}) – {Strings.Attachment_Dangerous}"
+        : $"{FileName} ({ContentType}, {SizeText})";
+}
+
+/// <summary>A link with its real destination host (ASCII and Unicode) and risk flags.</summary>
+internal sealed partial class LinkItemViewModel
+{
+    private readonly Func<LinkItemViewModel, Task> _open;
+
+    public LinkItemViewModel(ExtractedLink link, Func<LinkItemViewModel, Task> open)
+    {
+        ArgumentNullException.ThrowIfNull(link);
+        ArgumentNullException.ThrowIfNull(open);
+        Inspection = link.Inspection;
+        _open = open;
+        DisplayText = DisplayTextSanitizer.EscapeInvisible(link.DisplayText, 200);
+        RisksText = DescribeRisks(link.Inspection.Risks);
+    }
+
+    public LinkInspection Inspection { get; }
+
+    public string DisplayText { get; }
+
+    public string Destination => Inspection.SafeDisplayUrl;
+
+    public string HostText => string.Equals(Inspection.DisplayHostAscii, Inspection.DisplayHostUnicode, StringComparison.Ordinal)
+        ? Inspection.DisplayHostAscii
+        : $"{Inspection.DisplayHostAscii} ({Inspection.DisplayHostUnicode})";
+
+    public string RisksText { get; }
+
+    public bool CanOpen => Inspection.IsOpenable
+        && Inspection.Uri is { } uri
+        && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    public bool IsBlocked => !CanOpen;
+
+    public bool HasWarning => Inspection.Verdict == LinkVerdict.Warn;
+
+    public string VerdictText => Inspection.Verdict switch
+    {
+        LinkVerdict.Block => Strings.Link_Blocked,
+        LinkVerdict.Warn => Strings.Link_Warning,
+        _ => Strings.Link_Allowed,
+    };
+
+    public string AutomationName => $"{DisplayText} → {HostText}, {VerdictText}";
+
+    [RelayCommand(CanExecute = nameof(CanOpen))]
+    private Task OpenAsync() => _open(this);
+
+    internal static string DescribeRisks(LinkRisk risks)
+    {
+        if (risks == 0)
+        {
+            return string.Empty;
+        }
+
+        var names = new List<string>();
+        foreach (var risk in Enum.GetValues<LinkRisk>())
+        {
+            if (risk != 0 && (risks & risk) == risk)
+            {
+                names.Add(Strings.ResourceManager.GetString("Risk_" + risk, Strings.Culture) ?? risk.ToString());
+            }
+        }
+
+        return string.Join(", ", names);
+    }
+}
+
+internal static partial class PreviewLog
+{
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Preview of a message of account {AccountId} failed ({ErrorType}, category {Category})")]
+    public static partial void LoadFailed(ILogger logger, AccountId accountId, string errorType, ProviderErrorCategory? category);
+}

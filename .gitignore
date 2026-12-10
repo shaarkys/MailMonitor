@@ -1,0 +1,30 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.binlog
+
+# IDE
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.user
+*.suo
+
+# Local developer configuration (may contain OAuth client IDs for dev registrations).
+# Never commit real accounts, tokens, passwords or PopMan configuration files.
+*.local.json
+oauth-providers.local.json
+appsettings.Development.local.json
+**/PopMan.ini
+!tests/**/Fixtures/**/*.ini
+
+# Local data
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+logs/

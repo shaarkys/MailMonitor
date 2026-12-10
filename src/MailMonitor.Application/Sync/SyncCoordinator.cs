@@ -1,0 +1,1119 @@
+using System.Globalization;
+using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Internal;
+using MailMonitor.Application.Providers;
+using MailMonitor.Core.Accounts;
+using MailMonitor.Core.Authentication;
+using MailMonitor.Core.Configuration;
+using MailMonitor.Core.Messages;
+using MailMonitor.Core.Providers;
+using MailMonitor.Core.Security;
+using MailMonitor.Core.Storage;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace MailMonitor.Application.Sync;
+
+/// <summary>
+/// Background monitoring. Every enabled account has an independent worker loop; a per-account gate
+/// prevents overlapping cycles and a global limiter bounds the number of simultaneous cycles.
+/// Register the same singleton instance as <see cref="IHostedService"/> and <see cref="ISyncCoordinator"/>.
+/// </summary>
+public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinator
+{
+    /// <summary>Scope identifier used in the cache when the provider's inbox is monitored.</summary>
+    public const string InboxScopeId = "inbox";
+
+    internal const int InitialMessageLimit = 500;
+
+    /// <summary>Upper bound of pages followed per scope and cycle; the cursor persists, so the next cycle continues.</summary>
+    internal const int MaxPagesPerScope = 100;
+
+    internal static readonly TimeSpan BackoffBase = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan BackoffCap = TimeSpan.FromMinutes(30);
+    internal static readonly TimeSpan NonRetryableFailureDelay = TimeSpan.FromMinutes(30);
+    internal static readonly TimeSpan MinimumRetryDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>Upper bound for a server-requested Retry-After; larger values are clamped.</summary>
+    internal static readonly TimeSpan MaxServerRetryDelay = TimeSpan.FromHours(6);
+
+    private const int MaxLastErrorLength = 300;
+    private static readonly TimeSpan MaxSingleWait = TimeSpan.FromHours(12);
+    private static readonly TimeSpan LoopFaultDelay = TimeSpan.FromSeconds(30);
+
+    private readonly IAccountService _accountService;
+    private readonly IConfigurationStore _configurationStore;
+    private readonly IMailboxCache _cache;
+    private readonly IMailProviderRegistry _providers;
+    private readonly TimeProvider _time;
+    private readonly ILogger<SyncCoordinator> _logger;
+    private readonly Func<double> _jitter;
+
+    private readonly Lock _workersGate = new();
+    private readonly Dictionary<AccountId, AccountSyncWorker> _workers = [];
+    private readonly HashSet<AccountId> _knownDisabled = [];
+    private readonly SemaphoreSlim _reloadGate = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
+
+    private SemaphoreSlim _concurrencyLimiter;
+    private int _maxConcurrency;
+    private volatile bool _paused;
+    private volatile bool _running;
+    private volatile bool _loaded;
+
+    public SyncCoordinator(
+        IAccountService accountService,
+        IConfigurationStore configurationStore,
+        IMailboxCache cache,
+        IMailProviderRegistry providers,
+        TimeProvider timeProvider,
+        ILogger<SyncCoordinator> logger)
+        : this(accountService, configurationStore, cache, providers, timeProvider, logger, jitter: null)
+    {
+    }
+
+    /// <param name="jitter">Source of uniformly distributed values in [0, 1) for backoff jitter (tests).</param>
+    internal SyncCoordinator(
+        IAccountService accountService,
+        IConfigurationStore configurationStore,
+        IMailboxCache cache,
+        IMailProviderRegistry providers,
+        TimeProvider timeProvider,
+        ILogger<SyncCoordinator> logger,
+        Func<double>? jitter)
+    {
+        ArgumentNullException.ThrowIfNull(accountService);
+        ArgumentNullException.ThrowIfNull(configurationStore);
+        ArgumentNullException.ThrowIfNull(cache);
+        ArgumentNullException.ThrowIfNull(providers);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        ArgumentNullException.ThrowIfNull(logger);
+        _accountService = accountService;
+        _configurationStore = configurationStore;
+        _cache = cache;
+        _providers = providers;
+        _time = timeProvider;
+        _logger = logger;
+        _jitter = jitter ?? CreateDefaultJitter();
+        _maxConcurrency = new GeneralSettings().MaxConcurrentSyncs;
+        _concurrencyLimiter = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
+        _accountService.AccountsChanged += OnAccountsChanged;
+    }
+
+    public event EventHandler<SyncCompletedEventArgs>? SyncCompleted;
+
+    public event EventHandler<AccountStatusChangedEventArgs>? StatusChanged;
+
+    public bool IsPaused => _paused;
+
+    public void Pause()
+    {
+        if (_paused)
+        {
+            return;
+        }
+
+        _paused = true;
+        LogPaused(_logger);
+        WakeAllWorkers();
+    }
+
+    public void Resume()
+    {
+        if (!_paused)
+        {
+            return;
+        }
+
+        _paused = false;
+        LogResumed(_logger);
+        WakeAllWorkers();
+    }
+
+    public async Task RefreshAsync(AccountId? accountId, CancellationToken cancellationToken)
+    {
+        if (!_loaded)
+        {
+            await ReloadAccountsAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        List<AccountSyncWorker> targets;
+        lock (_workersGate)
+        {
+            if (accountId is { } id)
+            {
+                targets = _workers.TryGetValue(id, out var worker) ? [worker] : [];
+            }
+            else
+            {
+                targets = [.. _workers.Values];
+            }
+        }
+
+        if (targets.Count == 0)
+        {
+            LogRefreshIgnored(_logger, accountId);
+            return;
+        }
+
+        await Task.WhenAll(targets.Select(w => RefreshWorkerAsync(w, cancellationToken))).ConfigureAwait(false);
+    }
+
+    public async Task ReloadAccountsAsync(CancellationToken cancellationToken)
+    {
+        await _reloadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var accounts = await _accountService.GetAccountsAsync(cancellationToken).ConfigureAwait(false);
+            var configuration = await _configurationStore.LoadAsync(cancellationToken).ConfigureAwait(false);
+            UpdateConcurrencyLimit(configuration.General.MaxConcurrentSyncs);
+
+            var enabled = accounts.Where(a => a.IsEnabled).ToDictionary(a => a.Id);
+            var disabled = accounts.Where(a => !a.IsEnabled).Select(a => a.Id).ToHashSet();
+
+            List<AccountSyncWorker> removed;
+            List<(AccountSyncWorker Worker, AccountSettings Settings)> changed = [];
+            List<AccountSettings> added;
+            lock (_workersGate)
+            {
+                removed = [.. _workers.Values.Where(w => !enabled.ContainsKey(w.AccountId))];
+                foreach (var worker in removed)
+                {
+                    _workers.Remove(worker.AccountId);
+                }
+
+                foreach (var worker in _workers.Values)
+                {
+                    changed.Add((worker, enabled[worker.AccountId]));
+                }
+
+                added = [.. enabled.Values.Where(a => !_workers.ContainsKey(a.Id))];
+            }
+
+            var existing = accounts.Select(a => a.Id).ToHashSet();
+            foreach (var worker in removed)
+            {
+                await StopWorkerAsync(worker).ConfigureAwait(false);
+                if (!existing.Contains(worker.AccountId))
+                {
+                    await DeleteRemovedAccountDataAsync(worker.AccountId).ConfigureAwait(false);
+                }
+            }
+
+            foreach (var (worker, settings) in changed)
+            {
+                await ApplySettingsChangeAsync(worker, settings, cancellationToken).ConfigureAwait(false);
+            }
+
+            foreach (var settings in added)
+            {
+                var worker = await CreateWorkerAsync(settings, cancellationToken).ConfigureAwait(false);
+                lock (_workersGate)
+                {
+                    _workers[settings.Id] = worker;
+                    _knownDisabled.Remove(settings.Id);
+                }
+
+                RaiseStatusChanged(worker.Status);
+                StartLoopIfRunning(worker);
+            }
+
+            await PublishDisabledStatusesAsync(disabled, cancellationToken).ConfigureAwait(false);
+            _loaded = true;
+            LogReloaded(_logger, enabled.Count, added.Count, removed.Count);
+        }
+        finally
+        {
+            _reloadGate.Release();
+        }
+    }
+
+    public override void Dispose()
+    {
+        _accountService.AccountsChanged -= OnAccountsChanged;
+        if (!_lifetime.IsCancellationRequested)
+        {
+            _lifetime.Cancel();
+        }
+
+        base.Dispose();
+        lock (_workersGate)
+        {
+            foreach (var worker in _workers.Values)
+            {
+                worker.Dispose();
+            }
+
+            _workers.Clear();
+        }
+
+        _lifetime.Dispose();
+        _reloadGate.Dispose();
+        _concurrencyLimiter.Dispose();
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await using var registration = stoppingToken.Register(() => _lifetime.Cancel()).ConfigureAwait(false);
+        _running = true;
+        try
+        {
+            await ReloadAccountsAsync(stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Keep the host alive; the next AccountsChanged notification retries the reload.
+            LogReloadFailed(_logger, ex);
+        }
+
+        List<AccountSyncWorker> workers;
+        lock (_workersGate)
+        {
+            workers = [.. _workers.Values];
+        }
+
+        foreach (var worker in workers)
+        {
+            StartLoopIfRunning(worker);
+        }
+
+        try
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, stoppingToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // Normal shutdown.
+        }
+        finally
+        {
+            _running = false;
+            lock (_workersGate)
+            {
+                workers = [.. _workers.Values];
+            }
+
+            foreach (var worker in workers)
+            {
+                await StopWorkerAsync(worker).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private static Func<double> CreateDefaultJitter()
+    {
+        var random = new Random();
+        var gate = new Lock();
+
+        // Jitter only spreads retries over time; it has no security purpose.
+#pragma warning disable CA5394 // Do not use insecure randomness
+        return () =>
+        {
+            lock (gate)
+            {
+                return random.NextDouble();
+            }
+        };
+#pragma warning restore CA5394
+    }
+
+    private static TimeSpan EffectivePollInterval(AccountSettings settings) =>
+        settings.PollInterval < AccountSettings.MinimumPollInterval ? AccountSettings.MinimumPollInterval : settings.PollInterval;
+
+    private void OnAccountsChanged(object? sender, EventArgs e) => _ = ReloadInBackgroundAsync();
+
+    private async Task ReloadInBackgroundAsync()
+    {
+        try
+        {
+            await ReloadAccountsAsync(_lifetime.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            // Shutting down.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The coordinator was disposed while the notification was in flight.
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogReloadFailed(_logger, ex);
+        }
+    }
+
+    private void UpdateConcurrencyLimit(int configured)
+    {
+        var limit = Math.Clamp(configured, 1, 64);
+        if (limit == _maxConcurrency)
+        {
+            return;
+        }
+
+        // SemaphoreSlim cannot be resized. Cycles keep the instance they acquired and release it;
+        // new cycles use the new limiter. The old one is left to the GC (it never allocates a wait handle).
+        _maxConcurrency = limit;
+        Volatile.Write(ref _concurrencyLimiter, new SemaphoreSlim(limit, limit));
+    }
+
+    private async Task<AccountSyncWorker> CreateWorkerAsync(AccountSettings settings, CancellationToken cancellationToken)
+    {
+        AccountRuntimeStatus? persisted = null;
+        try
+        {
+            persisted = await _cache.GetStatusAsync(settings.Id, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            LogStatusLoadFailed(_logger, settings.Id, ex);
+        }
+
+        var now = _time.GetUtcNow();
+        var interval = EffectivePollInterval(settings);
+        var next = persisted?.LastAttemptUtc is { } lastAttempt ? AddClamped(lastAttempt, interval) : now;
+        var longestWait = interval;
+        if (persisted is { ConsecutiveFailures: > 0, NextScheduledUtc: { } retryAt })
+        {
+            // Keep the backoff, Retry-After or non-retryable delay of the last failure across restarts
+            // and disable/enable, so the server is not hammered after every start.
+            if (retryAt > next)
+            {
+                next = retryAt;
+            }
+
+            longestWait = Max(interval, Max(NonRetryableFailureDelay, Max(BackoffCap, MaxServerRetryDelay)));
+        }
+
+        if (next < now)
+        {
+            next = now;
+        }
+        else if (next > AddClamped(now, longestWait))
+        {
+            // The clock moved backwards; never wait longer than the longest delay this class schedules.
+            next = AddClamped(now, longestWait);
+        }
+
+        var status = new AccountRuntimeStatus
+        {
+            AccountId = settings.Id,
+            // ConsecutiveFailures also covers a failed account that was disabled and is now enabled again.
+            State = persisted is { State: AccountConnectionState.Error } or { ConsecutiveFailures: > 0 }
+                ? AccountConnectionState.Error
+                : AccountConnectionState.Idle,
+            Authentication = persisted?.Authentication ?? AuthenticationStatus.Unknown,
+            LastAttemptUtc = persisted?.LastAttemptUtc,
+            LastSuccessUtc = persisted?.LastSuccessUtc,
+            NextScheduledUtc = next,
+            LastError = persisted?.LastError,
+            ConsecutiveFailures = persisted?.ConsecutiveFailures ?? 0,
+        };
+
+        var worker = new AccountSyncWorker(settings, status, _lifetime.Token);
+        await PersistStatusAsync(worker, status).ConfigureAwait(false);
+        return worker;
+    }
+
+    private async Task ApplySettingsChangeAsync(AccountSyncWorker worker, AccountSettings settings, CancellationToken cancellationToken)
+    {
+        var previous = worker.Settings;
+        worker.Settings = settings;
+
+        if (!AccountConnectionSettings.AreEquivalent(previous, settings))
+        {
+            // Wait for a running cycle so the provider is never disposed underneath it.
+            await worker.CycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await _providers.ReleaseAsync(settings.Id).ConfigureAwait(false);
+                LogProviderReleasedAfterChange(_logger, settings.Id);
+            }
+            finally
+            {
+                worker.CycleGate.Release();
+            }
+        }
+
+        if (previous.PollInterval != settings.PollInterval)
+        {
+            var status = worker.Status;
+            var now = _time.GetUtcNow();
+            var next = status.LastAttemptUtc is { } lastAttempt && status.ConsecutiveFailures == 0
+                ? AddClamped(lastAttempt, EffectivePollInterval(settings))
+                : status.NextScheduledUtc ?? now;
+            if (next < now)
+            {
+                next = now;
+            }
+
+            worker.Status = status with { NextScheduledUtc = next };
+        }
+
+        worker.Wake();
+    }
+
+    private async Task StopWorkerAsync(AccountSyncWorker worker)
+    {
+        if (!worker.Cancellation.IsCancellationRequested)
+        {
+            await worker.Cancellation.CancelAsync().ConfigureAwait(false);
+        }
+
+        if (worker.Loop is { } loop)
+        {
+            try
+            {
+                await loop.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected when stopping.
+            }
+        }
+
+        // A manual refresh may still be unwinding; wait for it before closing the connection.
+        await worker.CycleGate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            await _providers.ReleaseAsync(worker.AccountId).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogProviderReleaseFailed(_logger, worker.AccountId, ex);
+        }
+        finally
+        {
+            worker.CycleGate.Release();
+        }
+
+        LogWorkerStopped(_logger, worker.AccountId);
+    }
+
+    /// <summary>
+    /// The account service deletes a removed account's cached data immediately, but a cycle that was
+    /// already running may have committed messages, cursors or status rows afterwards. Once the
+    /// worker has stopped (no cycle can run any more) the data is deleted again, so nothing is orphaned.
+    /// </summary>
+    private async Task DeleteRemovedAccountDataAsync(AccountId accountId)
+    {
+        try
+        {
+            await _cache.DeleteAccountDataAsync(accountId, CancellationToken.None).ConfigureAwait(false);
+            LogRemovedAccountDataDeleted(_logger, accountId);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogRemovedAccountDataDeleteFailed(_logger, accountId, ex);
+        }
+    }
+
+    private async Task PublishDisabledStatusesAsync(HashSet<AccountId> disabled, CancellationToken cancellationToken)
+    {
+        List<AccountId> newlyDisabled;
+        lock (_workersGate)
+        {
+            _knownDisabled.IntersectWith(disabled);
+            newlyDisabled = [.. disabled.Where(_knownDisabled.Add)];
+        }
+
+        foreach (var accountId in newlyDisabled)
+        {
+            AccountRuntimeStatus? persisted = null;
+            try
+            {
+                persisted = await _cache.GetStatusAsync(accountId, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                LogStatusLoadFailed(_logger, accountId, ex);
+            }
+
+            // A disabled account has no schedule, but the retry-not-before time of a failed account (backoff,
+            // Retry-After or the long non-retryable delay) is kept so CreateWorkerAsync honours it on re-enable.
+            var status = (persisted ?? new AccountRuntimeStatus { AccountId = accountId }) with
+            {
+                State = AccountConnectionState.Disabled,
+                NextScheduledUtc = persisted is { ConsecutiveFailures: > 0 } ? persisted.NextScheduledUtc : null,
+            };
+            await PersistStatusCoreAsync(status).ConfigureAwait(false);
+            RaiseStatusChanged(status);
+        }
+    }
+
+    private void StartLoopIfRunning(AccountSyncWorker worker)
+    {
+        lock (_workersGate)
+        {
+            if (_running && worker.Loop is null && !worker.Cancellation.IsCancellationRequested)
+            {
+                worker.Loop = Task.Run(() => RunWorkerLoopAsync(worker));
+            }
+        }
+    }
+
+    private void WakeAllWorkers()
+    {
+        lock (_workersGate)
+        {
+            foreach (var worker in _workers.Values)
+            {
+                worker.Wake();
+            }
+        }
+    }
+
+    private async Task RunWorkerLoopAsync(AccountSyncWorker worker)
+    {
+        var cancellationToken = worker.Cancellation.Token;
+        LogWorkerStarted(_logger, worker.AccountId);
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (_paused)
+                {
+                    if (!worker.PausedPublished)
+                    {
+                        worker.PausedPublished = true;
+                        await PublishStatusAsync(worker, worker.Status with { State = AccountConnectionState.Paused }).ConfigureAwait(false);
+                    }
+
+                    await worker.WaitAsync(Timeout.InfiniteTimeSpan, _time, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                if (worker.PausedPublished)
+                {
+                    worker.PausedPublished = false;
+                    var status = worker.Status;
+                    var restored = status.ConsecutiveFailures > 0 ? AccountConnectionState.Error : AccountConnectionState.Idle;
+                    await PublishStatusAsync(worker, status with { State = restored }).ConfigureAwait(false);
+                }
+
+                var due = (worker.Status.NextScheduledUtc ?? _time.GetUtcNow()) - _time.GetUtcNow();
+                if (due > TimeSpan.Zero)
+                {
+                    await worker.WaitAsync(due < MaxSingleWait ? due : MaxSingleWait, _time, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
+                await RunCycleAsync(worker, isManual: false, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Cycle failures are handled inside RunCycleAsync; this protects the loop itself.
+                LogWorkerLoopFault(_logger, worker.AccountId, ex);
+                try
+                {
+                    await Task.Delay(LoopFaultDelay, _time, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+            }
+        }
+    }
+
+    private async Task RefreshWorkerAsync(AccountSyncWorker worker, CancellationToken cancellationToken)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, worker.Cancellation.Token);
+        try
+        {
+            await RunCycleAsync(worker, isManual: true, linked.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && worker.Cancellation.IsCancellationRequested)
+        {
+            // The account was removed/disabled or the application is shutting down.
+            LogRefreshIgnored(_logger, worker.AccountId);
+            return;
+        }
+
+        // The schedule changed; let the loop re-evaluate it.
+        worker.Wake();
+    }
+
+    private async Task RunCycleAsync(AccountSyncWorker worker, bool isManual, CancellationToken cancellationToken)
+    {
+        CycleOutcome? outcome = null;
+        var progress = new CycleProgress();
+        try
+        {
+            await worker.CycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (!isManual && _paused)
+                {
+                    return;
+                }
+
+                var limiter = Volatile.Read(ref _concurrencyLimiter);
+                await limiter.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    if (!isManual && _paused)
+                    {
+                        return;
+                    }
+
+                    outcome = await ExecuteCycleAsync(worker, progress, cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    limiter.Release();
+                }
+            }
+            finally
+            {
+                worker.CycleGate.Release();
+            }
+        }
+        catch (OperationCanceledException) when (progress.NewlyDiscovered.Count > 0)
+        {
+            // Pages committed before the cancellation are cached; on the next cycle they are no longer
+            // "new", so they must be reported now or their notification is lost for good.
+            SafeEventInvoker.Raise(SyncCompleted, this, progress.ToEventArgs(worker.AccountId, success: false, error: null), _logger, nameof(SyncCompleted));
+            throw;
+        }
+
+        if (outcome is null)
+        {
+            return;
+        }
+
+        // Events are raised after the gates are released so handlers may safely trigger new work.
+        RaiseStatusChanged(outcome.Status);
+        if (outcome.Completed is { } completed)
+        {
+            SafeEventInvoker.Raise(SyncCompleted, this, completed, _logger, nameof(SyncCompleted));
+        }
+    }
+
+    private async Task<CycleOutcome> ExecuteCycleAsync(AccountSyncWorker worker, CycleProgress progress, CancellationToken cancellationToken)
+    {
+        var settings = worker.Settings;
+        var previous = worker.Status;
+        var startedAt = _time.GetUtcNow();
+
+        await PublishStatusAsync(worker, previous with
+        {
+            State = AccountConnectionState.Synchronizing,
+            LastAttemptUtc = startedAt,
+        }).ConfigureAwait(false);
+        LogCycleStarted(_logger, settings.Id);
+
+        try
+        {
+            using (var lease = _providers.AcquireProvider(settings))
+            {
+                IReadOnlyList<string?> scopes = settings.MonitoredFolders.Count > 0
+                    ? [.. settings.MonitoredFolders.Distinct(StringComparer.Ordinal)]
+                    : [null];
+
+                foreach (var folderId in scopes)
+                {
+                    await SynchronizeScopeAsync(lease.Provider, settings.Id, folderId, progress, cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            var completedAt = _time.GetUtcNow();
+            var next = AddClamped(startedAt, EffectivePollInterval(settings));
+            if (next < AddClamped(completedAt, MinimumRetryDelay))
+            {
+                next = AddClamped(completedAt, MinimumRetryDelay);
+            }
+
+            var status = previous with
+            {
+                State = _paused ? AccountConnectionState.Paused : AccountConnectionState.Idle,
+                Authentication = AuthenticationStatus.Valid,
+                LastAttemptUtc = startedAt,
+                LastSuccessUtc = completedAt,
+                NextScheduledUtc = next,
+                LastError = null,
+                ConsecutiveFailures = 0,
+            };
+            await PersistStatusAsync(worker, status).ConfigureAwait(false);
+            LogCycleSucceeded(_logger, settings.Id, progress.NewlyDiscovered.Count);
+
+            return new CycleOutcome(status, progress.ToEventArgs(settings.Id, success: true, error: null));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Cancellation (shutdown, account removal or an aborted manual refresh) is not an error.
+            // Only an aborted manual refresh needs its state restored; a stopping worker is going away.
+            if (!worker.Cancellation.IsCancellationRequested)
+            {
+                var restored = previous with
+                {
+                    State = _paused ? AccountConnectionState.Paused
+                        : previous.ConsecutiveFailures > 0 ? AccountConnectionState.Error : AccountConnectionState.Idle,
+                };
+                await PersistStatusAsync(worker, restored).ConfigureAwait(false);
+                RaiseStatusChanged(restored);
+            }
+
+            LogCycleCancelled(_logger, settings.Id);
+            throw;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            var failure = ClassifyFailure(ex, settings, previous);
+            var now = _time.GetUtcNow();
+            var status = previous with
+            {
+                State = AccountConnectionState.Error,
+                Authentication = failure.Authentication,
+                LastAttemptUtc = startedAt,
+                NextScheduledUtc = AddClamped(now, failure.RetryDelay),
+                LastError = failure.LastError,
+                ConsecutiveFailures = previous.ConsecutiveFailures + 1,
+            };
+            await PersistStatusAsync(worker, status).ConfigureAwait(false);
+            LogCycleFailed(_logger, settings.Id, failure.Category, failure.RetryDelay, status.ConsecutiveFailures, ex);
+
+            // Messages applied before the failure are already cached and must still be reported.
+            return new CycleOutcome(status, progress.ToEventArgs(settings.Id, success: false, error: failure.LastError));
+        }
+    }
+
+    /// <summary>
+    /// Synchronizes one scope, following pages and recovering once from an invalid cursor. Whether the
+    /// scope is still in its initial listing is read from the stored cursor (<see cref="ScopeCursor"/>)
+    /// before the provider is called, and written with every page, so messages of an initial listing
+    /// are recognized as such even when the listing spans several pages, cycles or failures.
+    /// </summary>
+    private async Task SynchronizeScopeAsync(
+        IMailProvider provider,
+        AccountId accountId,
+        string? folderId,
+        CycleProgress progress,
+        CancellationToken cancellationToken)
+    {
+        var scopeId = folderId ?? InboxScopeId;
+        var stored = await _cache.GetCursorAsync(accountId, scopeId, cancellationToken).ConfigureAwait(false);
+        var (cursor, initialListingCompleted) = ScopeCursor.Decode(stored);
+        var isInitialListing = !initialListingCompleted;
+        if (isInitialListing)
+        {
+            progress.WasInitialSync = true;
+        }
+
+        var restartedAfterInvalidCursor = false;
+        for (var page = 1; ; page++)
+        {
+            if (page > MaxPagesPerScope)
+            {
+                LogPageLimitReached(_logger, accountId, scopeId, MaxPagesPerScope);
+                break;
+            }
+
+            var request = new SyncRequest { FolderId = folderId, Cursor = cursor, InitialMessageLimit = InitialMessageLimit };
+            var result = await provider.SynchronizeAsync(request, cancellationToken).ConfigureAwait(false);
+
+            // The last page of an initial listing completes it; the marker is committed with that page.
+            var toApply = result.Kind == SyncResultKind.CursorInvalid
+                ? result
+                : result with { NextCursor = ScopeCursor.Encode(result.NextCursor, initialListingCompleted || !result.HasMore) };
+            var applied = await _cache.ApplySyncResultAsync(accountId, scopeId, toApply, cancellationToken).ConfigureAwait(false);
+            progress.Add(applied.NewlyDiscovered, isInitialListing);
+
+            if (result.Kind == SyncResultKind.CursorInvalid)
+            {
+                if (restartedAfterInvalidCursor || cursor is null)
+                {
+                    throw new MailProviderException(
+                        ProviderErrorCategory.Protocol,
+                        "The server rejected the synchronization state again after a full resynchronization.");
+                }
+
+                // Controlled full resynchronization: the cache already cleared the cursor together with
+                // the "initial listing completed" marker. The resync is treated as a new initial listing:
+                // when the provider re-keys messages (e.g. an IMAP UIDVALIDITY change) every message is
+                // "newly discovered", and announcing them would flood the user with old mail. Until the
+                // resync completes (possibly across pages, cycles or failures) its discoveries follow the
+                // NotifyOnInitialSync setting. Messages arriving exactly during the reset may therefore
+                // not be announced; that is preferred over a notification storm (spec 8.4).
+                LogCursorInvalid(_logger, accountId, scopeId);
+                restartedAfterInvalidCursor = true;
+                cursor = null;
+                initialListingCompleted = false;
+                isInitialListing = true;
+                progress.WasInitialSync = true;
+                continue;
+            }
+
+            if (!result.HasMore)
+            {
+                break;
+            }
+
+            if (result.NextCursor is null || result.NextCursor == cursor)
+            {
+                throw new MailProviderException(
+                    ProviderErrorCategory.Protocol,
+                    "The server reported more changes without a usable continuation cursor.");
+            }
+
+            cursor = result.NextCursor;
+        }
+    }
+    private FailureDecision ClassifyFailure(Exception exception, AccountSettings settings, AccountRuntimeStatus previous)
+    {
+        var (category, message, retryAfter) = exception switch
+        {
+            MailProviderException provider => (provider.Category, provider.Message, provider.RetryAfter),
+            TokenAcquisitionException token => token.Kind switch
+            {
+                TokenFailureKind.InteractionRequired or TokenFailureKind.ConsentRequired or TokenFailureKind.Revoked =>
+                    (ProviderErrorCategory.AuthenticationFailed, "Sign-in is required.", (TimeSpan?)null),
+                TokenFailureKind.PolicyBlocked => (ProviderErrorCategory.PolicyBlocked, "Sign-in is blocked by policy.", null),
+                TokenFailureKind.NotConfigured => (ProviderErrorCategory.Configuration, "OAuth is not configured for this account.", null),
+                TokenFailureKind.Network => (ProviderErrorCategory.Network, "The sign-in service could not be reached.", null),
+                _ => (ProviderErrorCategory.Unknown, "Token acquisition failed.", null),
+            },
+            SecretStoreException => (ProviderErrorCategory.CredentialStoreUnavailable, "The credential store is unavailable.", null),
+
+            // Arbitrary exception messages may contain server text; only the type name is reported.
+            _ => (ProviderErrorCategory.Unknown, $"Unexpected error ({exception.GetType().Name}).", null),
+        };
+
+        var failures = previous.ConsecutiveFailures + 1;
+        TimeSpan delay;
+        var authentication = previous.Authentication;
+        switch (category)
+        {
+            case ProviderErrorCategory.AuthenticationFailed:
+            case ProviderErrorCategory.PolicyBlocked:
+            case ProviderErrorCategory.CredentialStoreUnavailable:
+            case ProviderErrorCategory.TlsFailure:
+            case ProviderErrorCategory.Configuration:
+                // Retrying will not help until the user acts; do not hammer the server.
+                var interval = EffectivePollInterval(settings);
+                delay = interval > NonRetryableFailureDelay ? interval : NonRetryableFailureDelay;
+                authentication = category switch
+                {
+                    ProviderErrorCategory.AuthenticationFailed => AuthenticationStatus.InteractionRequired,
+                    ProviderErrorCategory.PolicyBlocked => AuthenticationStatus.BlockedByPolicy,
+                    ProviderErrorCategory.CredentialStoreUnavailable => AuthenticationStatus.CredentialStoreUnavailable,
+                    _ => AuthenticationStatus.Unknown,
+                };
+                break;
+
+            default:
+                delay = ComputeBackoff(failures, _jitter());
+                if (retryAfter is { } serverDelay && serverDelay > delay)
+                {
+                    // Server values are untrusted: a huge Retry-After must neither overflow the
+                    // schedule nor silently suspend the account for days.
+                    delay = serverDelay < MaxServerRetryDelay ? serverDelay : MaxServerRetryDelay;
+                }
+
+                break;
+        }
+
+        return new FailureDecision(category, delay, authentication, FormatLastError(category, message));
+    }
+
+    /// <summary>Exponential backoff with full jitter: uniform in [0, min(cap, base * 2^(n-1))], floored.</summary>
+    internal static TimeSpan ComputeBackoff(int consecutiveFailures, double jitter)
+    {
+        var exponent = Math.Clamp(consecutiveFailures - 1, 0, 20);
+        var ceilingTicks = Math.Min(BackoffCap.Ticks, BackoffBase.Ticks * (1L << exponent));
+        var delay = TimeSpan.FromTicks((long)(ceilingTicks * Math.Clamp(jitter, 0d, 1d)));
+        return delay < MinimumRetryDelay ? MinimumRetryDelay : delay;
+    }
+
+    internal static string FormatLastError(ProviderErrorCategory category, string message)
+    {
+        var sanitized = new string([.. message.Where(c => !char.IsControl(c))]).Trim();
+        if (sanitized.Length > MaxLastErrorLength)
+        {
+            sanitized = sanitized[..MaxLastErrorLength] + "…";
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{category}: {sanitized}");
+    }
+
+    /// <summary>
+    /// Splits a <see cref="AccountRuntimeStatus.LastError"/> written by this class ("Category: detail")
+    /// into its category, which the UI maps to a localized message, and the sanitized, untranslated
+    /// detail, which is only suitable as secondary diagnostic text.
+    /// </summary>
+    /// <returns>False when the text does not start with a known category name.</returns>
+    public static bool TryParseLastError(string? lastError, out ProviderErrorCategory category, out string detail)
+    {
+        category = ProviderErrorCategory.Unknown;
+        detail = string.Empty;
+        if (string.IsNullOrEmpty(lastError))
+        {
+            return false;
+        }
+
+        var separator = lastError.IndexOf(':', StringComparison.Ordinal);
+        if (separator <= 0)
+        {
+            return false;
+        }
+
+        // Only enum names are accepted; numeric text such as "5" would otherwise parse as well.
+        var name = lastError[..separator];
+        if (!name.All(char.IsAsciiLetter)
+            || !Enum.TryParse(name, ignoreCase: false, out category)
+            || !Enum.IsDefined(category))
+        {
+            category = ProviderErrorCategory.Unknown;
+            return false;
+        }
+
+        detail = lastError[(separator + 1)..].Trim();
+        return true;
+    }
+
+    /// <summary>Adds without overflowing: the result saturates at <see cref="DateTimeOffset.MaxValue"/>.</summary>
+    internal static DateTimeOffset AddClamped(DateTimeOffset value, TimeSpan delay)
+    {
+        if (delay <= TimeSpan.Zero)
+        {
+            return value;
+        }
+
+        return DateTimeOffset.MaxValue - value <= delay ? DateTimeOffset.MaxValue : value + delay;
+    }
+
+    private static TimeSpan Max(TimeSpan left, TimeSpan right) => left > right ? left : right;
+
+    private async Task PublishStatusAsync(AccountSyncWorker worker, AccountRuntimeStatus status)
+    {
+        await PersistStatusAsync(worker, status).ConfigureAwait(false);
+        RaiseStatusChanged(status);
+    }
+
+    private Task PersistStatusAsync(AccountSyncWorker worker, AccountRuntimeStatus status)
+    {
+        worker.Status = status;
+        return PersistStatusCoreAsync(status);
+    }
+
+    private async Task PersistStatusCoreAsync(AccountRuntimeStatus status)
+    {
+        try
+        {
+            // Not cancellable: a status write is short and must reflect what actually happened.
+            await _cache.SetStatusAsync(status, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogStatusPersistFailed(_logger, status.AccountId, ex);
+        }
+    }
+
+    private void RaiseStatusChanged(AccountRuntimeStatus status) =>
+        SafeEventInvoker.Raise(StatusChanged, this, new AccountStatusChangedEventArgs { Status = status }, _logger, nameof(StatusChanged));
+
+    private sealed record CycleOutcome(AccountRuntimeStatus Status, SyncCompletedEventArgs? Completed);
+
+    /// <summary>What a cycle has committed so far; survives failures and cancellation of the cycle.</summary>
+    private sealed class CycleProgress
+    {
+        private readonly List<MessageKey> _initial = [];
+
+        public List<MessageKey> NewlyDiscovered { get; } = [];
+
+        /// <summary>Set before the provider is called for a scope that is in its initial listing.</summary>
+        public bool WasInitialSync { get; set; }
+
+        public void Add(IReadOnlyList<MessageKey> discovered, bool initialListing)
+        {
+            NewlyDiscovered.AddRange(discovered);
+            if (initialListing)
+            {
+                _initial.AddRange(discovered);
+            }
+        }
+
+        public SyncCompletedEventArgs ToEventArgs(AccountId accountId, bool success, string? error) => new()
+        {
+            AccountId = accountId,
+            Success = success,
+            NewlyDiscovered = [.. NewlyDiscovered],
+            DiscoveredByInitialSync = [.. _initial],
+            WasInitialSync = WasInitialSync,
+            Error = error,
+        };
+    }
+
+    private sealed record FailureDecision(
+        ProviderErrorCategory Category,
+        TimeSpan RetryDelay,
+        AuthenticationStatus Authentication,
+        string LastError);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Background synchronization paused.")]
+    private static partial void LogPaused(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Background synchronization resumed.")]
+    private static partial void LogResumed(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Refresh request for account {AccountId} (null = all) ignored: no enabled account worker.")]
+    private static partial void LogRefreshIgnored(ILogger logger, AccountId? accountId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Accounts reloaded: {Enabled} enabled, {Added} started, {Removed} stopped.")]
+    private static partial void LogReloaded(ILogger logger, int enabled, int added, int removed);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Reloading the account list failed.")]
+    private static partial void LogReloadFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading the persisted status of account {AccountId} failed.")]
+    private static partial void LogStatusLoadFailed(ILogger logger, AccountId accountId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Persisting the status of account {AccountId} failed.")]
+    private static partial void LogStatusPersistFailed(ILogger logger, AccountId accountId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Mail provider of account {AccountId} released after a connection setting changed.")]
+    private static partial void LogProviderReleasedAfterChange(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Cached data of removed account {AccountId} deleted after its worker stopped.")]
+    private static partial void LogRemovedAccountDataDeleted(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Deleting cached data of removed account {AccountId} after its worker stopped failed.")]
+    private static partial void LogRemovedAccountDataDeleteFailed(ILogger logger, AccountId accountId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Releasing the mail provider of account {AccountId} failed.")]
+    private static partial void LogProviderReleaseFailed(ILogger logger, AccountId accountId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Sync worker for account {AccountId} started.")]
+    private static partial void LogWorkerStarted(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Sync worker for account {AccountId} stopped.")]
+    private static partial void LogWorkerStopped(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Sync worker loop of account {AccountId} faulted; continuing after a delay.")]
+    private static partial void LogWorkerLoopFault(ILogger logger, AccountId accountId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Synchronization of account {AccountId} started.")]
+    private static partial void LogCycleStarted(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Synchronization of account {AccountId} succeeded ({NewMessages} new message(s)).")]
+    private static partial void LogCycleSucceeded(ILogger logger, AccountId accountId, int newMessages);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Synchronization of account {AccountId} cancelled.")]
+    private static partial void LogCycleCancelled(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Synchronization of account {AccountId} failed ({Category}); retry in {RetryDelay} (failure #{Failures}).")]
+    private static partial void LogCycleFailed(ILogger logger, AccountId accountId, ProviderErrorCategory category, TimeSpan retryDelay, int failures, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Synchronization cursor of account {AccountId}, scope {ScopeId} is invalid; performing a full resynchronization.")]
+    private static partial void LogCursorInvalid(ILogger logger, AccountId accountId, string scopeId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId}, scope {ScopeId}: page limit {PageLimit} reached; continuing in the next cycle.")]
+    private static partial void LogPageLimitReached(ILogger logger, AccountId accountId, string scopeId, int pageLimit);
+}

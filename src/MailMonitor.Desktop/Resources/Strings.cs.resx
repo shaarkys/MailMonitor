@@ -1,0 +1,1129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AccessMode_Manage" xml:space="preserve">
+    <value>Správa (povolit změny)</value>
+  </data>
+  <data name="AccessMode_ReadOnly" xml:space="preserve">
+    <value>Jen pro čtení</value>
+  </data>
+  <data name="AccountValidation_AccessModeUnsupported" xml:space="preserve">
+    <value>Tento režim přístupu není podporován.</value>
+  </data>
+  <data name="AccountValidation_AuthenticationMethodUnsupported" xml:space="preserve">
+    <value>Tento způsob přihlášení není podporován.</value>
+  </data>
+  <data name="AccountValidation_AuthenticationRequired" xml:space="preserve">
+    <value>Tento typ účtu vyžaduje přihlášení.</value>
+  </data>
+  <data name="AccountValidation_AuthenticationSettingsRequired" xml:space="preserve">
+    <value>Chybí nastavení přihlášení.</value>
+  </data>
+  <data name="AccountValidation_ColorInvalid" xml:space="preserve">
+    <value>Vyberte platnou barvu účtu.</value>
+  </data>
+  <data name="AccountValidation_DisplayNameRequired" xml:space="preserve">
+    <value>Zadejte název účtu.</value>
+  </data>
+  <data name="AccountValidation_DuplicateAccountId" xml:space="preserve">
+    <value>Účet se stejným identifikátorem již existuje.</value>
+  </data>
+  <data name="AccountValidation_EmailAddressInvalid" xml:space="preserve">
+    <value>Zadejte platnou e-mailovou adresu.</value>
+  </data>
+  <data name="AccountValidation_HostContainsWhitespace" xml:space="preserve">
+    <value>Název serveru nesmí obsahovat mezery.</value>
+  </data>
+  <data name="AccountValidation_HostHasSchemeOrPath" xml:space="preserve">
+    <value>Zadejte jen název serveru, bez předpony jako „imaps://“ a bez cesty.</value>
+  </data>
+  <data name="AccountValidation_HostRequired" xml:space="preserve">
+    <value>Zadejte název serveru.</value>
+  </data>
+  <data name="AccountValidation_MonitoredFolderEmpty" xml:space="preserve">
+    <value>U sledované složky chybí identifikátor.</value>
+  </data>
+  <data name="AccountValidation_OAuthNotSupportedForMock" xml:space="preserve">
+    <value>Ukázkový poskytovatel nepoužívá přihlášení OAuth.</value>
+  </data>
+  <data name="AccountValidation_OAuthRequiredForProtocol" xml:space="preserve">
+    <value>Účty Microsoft Graph a Gmail API vyžadují přihlášení OAuth.</value>
+  </data>
+  <data name="AccountValidation_OAuthSettingsRequired" xml:space="preserve">
+    <value>Přihlášení OAuth vyžaduje vybranou registraci poskytovatele.</value>
+  </data>
+  <data name="AccountValidation_Other" xml:space="preserve">
+    <value>Nastavení účtu je neplatné.</value>
+  </data>
+  <data name="AccountValidation_PasswordEmpty" xml:space="preserve">
+    <value>Zadejte heslo.</value>
+  </data>
+  <data name="AccountValidation_PasswordNotApplicable" xml:space="preserve">
+    <value>Tento účet nepoužívá heslo.</value>
+  </data>
+  <data name="AccountValidation_PasswordNotSupportedForProtocol" xml:space="preserve">
+    <value>Přihlášení heslem je k dispozici jen pro účty IMAP a POP3.</value>
+  </data>
+  <data name="AccountValidation_PollIntervalTooShort" xml:space="preserve">
+    <value>Interval kontroly je příliš krátký.</value>
+  </data>
+  <data name="AccountValidation_PortOutOfRange" xml:space="preserve">
+    <value>Port musí být číslo od 1 do 65535.</value>
+  </data>
+  <data name="AccountValidation_ProtocolUnsupported" xml:space="preserve">
+    <value>Tento typ účtu není podporován.</value>
+  </data>
+  <data name="AccountValidation_ServerRequired" xml:space="preserve">
+    <value>Účty IMAP a POP3 vyžadují nastavení serveru.</value>
+  </data>
+  <data name="AccountValidation_TransportSecurityUnsupported" xml:space="preserve">
+    <value>Toto nastavení zabezpečení spojení není podporováno.</value>
+  </data>
+  <data name="Accounts_AccessMode" xml:space="preserve">
+    <value>Režim přístupu</value>
+  </data>
+  <data name="Accounts_AddDemo" xml:space="preserve">
+    <value>Přidat ukázkový účet (simulovaný poskytovatel)</value>
+  </data>
+  <data name="Accounts_Color" xml:space="preserve">
+    <value>Barva</value>
+  </data>
+  <data name="Accounts_DemoAdded" xml:space="preserve">
+    <value>Ukázkový účet byl přidán.</value>
+  </data>
+  <data name="Accounts_Disable" xml:space="preserve">
+    <value>Vypnout</value>
+  </data>
+  <data name="Accounts_Disabled" xml:space="preserve">
+    <value>Účet byl vypnut.</value>
+  </data>
+  <data name="Accounts_Duplicate" xml:space="preserve">
+    <value>Duplikovat</value>
+  </data>
+  <data name="Accounts_Duplicated" xml:space="preserve">
+    <value>Účet byl duplikován. Přihlašovací údaje se nikdy nekopírují.</value>
+  </data>
+  <data name="Accounts_Enable" xml:space="preserve">
+    <value>Zapnout</value>
+  </data>
+  <data name="Accounts_Enabled" xml:space="preserve">
+    <value>Účet byl zapnut.</value>
+  </data>
+  <data name="Accounts_Error" xml:space="preserve">
+    <value>Akce se nezdařila. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Accounts_Error_NameRequired" xml:space="preserve">
+    <value>Zadejte název účtu.</value>
+  </data>
+  <data name="Accounts_Error_NameTooLong" xml:space="preserve">
+    <value>Název může mít nejvýše 100 znaků.</value>
+  </data>
+  <data name="Accounts_Error_PollInterval" xml:space="preserve">
+    <value>Interval kontroly musí být celý počet minut od {0} do {1}.</value>
+  </data>
+  <data name="Accounts_List" xml:space="preserve">
+    <value>Seznam účtů</value>
+  </data>
+  <data name="Accounts_Name" xml:space="preserve">
+    <value>Název</value>
+  </data>
+  <data name="Accounts_Phase2Note" xml:space="preserve">
+    <value>Účty IMAP, POP3, Microsoft a Google půjde přidat v další verzi. Tato verze nabízí jen ukázkové účty.</value>
+  </data>
+  <data name="Accounts_PollInterval" xml:space="preserve">
+    <value>Kontrolovat každých (minut)</value>
+  </data>
+  <data name="Accounts_Protocol" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Accounts_Remove" xml:space="preserve">
+    <value>Odebrat…</value>
+  </data>
+  <data name="Accounts_RemoveButton" xml:space="preserve">
+    <value>Odebrat účet</value>
+  </data>
+  <data name="Accounts_RemoveIncomplete" xml:space="preserve">
+    <value>Účet byl odebrán, ale některé kroky úklidu se nezdařily: {0}</value>
+  </data>
+  <data name="Accounts_RemoveMessage" xml:space="preserve">
+    <value>Odebrat účet „{0}“?
+
+Uložené přihlašovací údaje (heslo nebo přihlašovací tokeny) a zprávy uložené v mezipaměti budou z tohoto počítače smazány. Zpráv na serveru se to nedotkne.</value>
+  </data>
+  <data name="Accounts_RemoveTitle" xml:space="preserve">
+    <value>Odebrat účet</value>
+  </data>
+  <data name="Accounts_Removed" xml:space="preserve">
+    <value>Účet byl odebrán.</value>
+  </data>
+  <data name="Accounts_Saved" xml:space="preserve">
+    <value>Změny byly uloženy.</value>
+  </data>
+  <data name="Accounts_StateDisabled" xml:space="preserve">
+    <value>vypnutý</value>
+  </data>
+  <data name="Accounts_StateEnabled" xml:space="preserve">
+    <value>zapnutý</value>
+  </data>
+  <data name="Accounts_Title" xml:space="preserve">
+    <value>Účty</value>
+  </data>
+  <data name="Attachment_Dangerous" xml:space="preserve">
+    <value>potenciálně nebezpečná</value>
+  </data>
+  <data name="Auth_BlockedByPolicy" xml:space="preserve">
+    <value>Blokováno zásadami</value>
+  </data>
+  <data name="Auth_CredentialStoreUnavailable" xml:space="preserve">
+    <value>Úložiště přihlašovacích údajů není dostupné</value>
+  </data>
+  <data name="Auth_InteractionRequired" xml:space="preserve">
+    <value>Je nutné se přihlásit</value>
+  </data>
+  <data name="Auth_Unknown" xml:space="preserve">
+    <value>Neznámý</value>
+  </data>
+  <data name="Auth_Valid" xml:space="preserve">
+    <value>Platné</value>
+  </data>
+  <data name="Banner_SecretStoreUnavailable" xml:space="preserve">
+    <value>Zabezpečené úložiště přihlašovacích údajů ({0}) není dostupné. Účty, které potřebují uložené heslo nebo přihlášení, se do té doby nepřipojí.</value>
+  </data>
+  <data name="CleanupStep_CloseConnection" xml:space="preserve">
+    <value>připojení ke schránce se nepodařilo ukončit</value>
+  </data>
+  <data name="CleanupStep_DeleteCachedData" xml:space="preserve">
+    <value>zprávy účtu uložené v mezipaměti se nepodařilo odstranit</value>
+  </data>
+  <data name="CleanupStep_DeletePreviousPassword" xml:space="preserve">
+    <value>dříve uložené heslo se nepodařilo odstranit z úložiště tajných údajů</value>
+  </data>
+  <data name="CleanupStep_DeleteStoredPassword" xml:space="preserve">
+    <value>uložené heslo se nepodařilo odstranit z úložiště tajných údajů</value>
+  </data>
+  <data name="CleanupStep_Other" xml:space="preserve">
+    <value>krok úklidu se nezdařil</value>
+  </data>
+  <data name="CleanupStep_SignOut" xml:space="preserve">
+    <value>odhlášení a odstranění uložených tokenů se nezdařilo</value>
+  </data>
+  <data name="Column_Account" xml:space="preserve">
+    <value>Účet</value>
+  </data>
+  <data name="Column_Attachment" xml:space="preserve">
+    <value>📎</value>
+  </data>
+  <data name="Column_Attachment_Name" xml:space="preserve">
+    <value>Příloha</value>
+  </data>
+  <data name="Column_Flag" xml:space="preserve">
+    <value>⚑</value>
+  </data>
+  <data name="Column_Flag_Name" xml:space="preserve">
+    <value>Příznak</value>
+  </data>
+  <data name="Column_Read" xml:space="preserve">
+    <value>●</value>
+  </data>
+  <data name="Column_Read_Name" xml:space="preserve">
+    <value>Stav přečtení</value>
+  </data>
+  <data name="Column_Received" xml:space="preserve">
+    <value>Přijato</value>
+  </data>
+  <data name="Column_RuleMatches" xml:space="preserve">
+    <value>Pravidla</value>
+  </data>
+  <data name="Column_Sender" xml:space="preserve">
+    <value>Odesílatel</value>
+  </data>
+  <data name="Column_SenderAddress" xml:space="preserve">
+    <value>Adresa odesílatele</value>
+  </data>
+  <data name="Column_Size" xml:space="preserve">
+    <value>Velikost</value>
+  </data>
+  <data name="Column_Status" xml:space="preserve">
+    <value>Stav</value>
+  </data>
+  <data name="Column_Subject" xml:space="preserve">
+    <value>Předmět</value>
+  </data>
+  <data name="Command_Accounts" xml:space="preserve">
+    <value>Ú_čty…</value>
+  </data>
+  <data name="Command_CopySender" xml:space="preserve">
+    <value>Kopírovat _adresu odesílatele</value>
+  </data>
+  <data name="Command_CopySubject" xml:space="preserve">
+    <value>Kopírovat _předmět</value>
+  </data>
+  <data name="Command_Diagnostics" xml:space="preserve">
+    <value>_Diagnostika…</value>
+  </data>
+  <data name="Command_Exit" xml:space="preserve">
+    <value>_Ukončit</value>
+  </data>
+  <data name="Command_MarkRead" xml:space="preserve">
+    <value>Označit jako _přečtené</value>
+  </data>
+  <data name="Command_MarkUnread" xml:space="preserve">
+    <value>Označit jako _nepřečtené</value>
+  </data>
+  <data name="Command_MoveToTrash" xml:space="preserve">
+    <value>Přesunout do _koše…</value>
+  </data>
+  <data name="Command_Pause" xml:space="preserve">
+    <value>_Pozastavit kontrolu</value>
+  </data>
+  <data name="Command_RefreshAll" xml:space="preserve">
+    <value>Aktualizovat _všechny účty</value>
+  </data>
+  <data name="Command_RefreshSelected" xml:space="preserve">
+    <value>_Aktualizovat vybraný účet</value>
+  </data>
+  <data name="Command_Resume" xml:space="preserve">
+    <value>_Obnovit kontrolu</value>
+  </data>
+  <data name="Command_SaveAsEml" xml:space="preserve">
+    <value>_Uložit zprávu jako .eml…</value>
+  </data>
+  <data name="Command_Settings" xml:space="preserve">
+    <value>_Nastavení…</value>
+  </data>
+  <data name="Command_ToggleFlag" xml:space="preserve">
+    <value>Přidat/odebrat _příznak</value>
+  </data>
+  <data name="Command_TogglePreview" xml:space="preserve">
+    <value>Podokno _náhledu</value>
+  </data>
+  <data name="Command_ViewHeaders" xml:space="preserve">
+    <value>Zobrazit _hlavičky…</value>
+  </data>
+  <data name="Common_Cancel" xml:space="preserve">
+    <value>Zrušit</value>
+  </data>
+  <data name="Common_Close" xml:space="preserve">
+    <value>Zavřít</value>
+  </data>
+  <data name="Common_Dismiss" xml:space="preserve">
+    <value>Skrýt</value>
+  </data>
+  <data name="Common_Never" xml:space="preserve">
+    <value>nikdy</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>ne</value>
+  </data>
+  <data name="Common_NoSubject" xml:space="preserve">
+    <value>(bez předmětu)</value>
+  </data>
+  <data name="Common_None" xml:space="preserve">
+    <value>žádné</value>
+  </data>
+  <data name="Common_Ok" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="Common_Save" xml:space="preserve">
+    <value>Uložit</value>
+  </data>
+  <data name="Common_UnknownAccount" xml:space="preserve">
+    <value>(neznámý účet)</value>
+  </data>
+  <data name="Common_UnknownSender" xml:space="preserve">
+    <value>(neznámý odesílatel)</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>ano</value>
+  </data>
+  <data name="Confirm_Trash_Button" xml:space="preserve">
+    <value>Přesunout do koše</value>
+  </data>
+  <data name="Confirm_Trash_Message_Few" xml:space="preserve">
+    <value>Přesunout {0} zprávy do koše?
+
+Účty: {1}</value>
+  </data>
+  <data name="Confirm_Trash_Message_Many" xml:space="preserve">
+    <value>Přesunout {0} zpráv do koše?
+
+Účty: {1}</value>
+  </data>
+  <data name="Confirm_Trash_Message_One" xml:space="preserve">
+    <value>Přesunout {0} zprávu do koše?
+
+Účet: {1}</value>
+  </data>
+  <data name="Confirm_Trash_Title" xml:space="preserve">
+    <value>Přesunout do koše</value>
+  </data>
+  <data name="Demo_Large" xml:space="preserve">
+    <value>Ukázka – Velký</value>
+  </data>
+  <data name="Demo_NewAccountName" xml:space="preserve">
+    <value>Ukázkový účet</value>
+  </data>
+  <data name="Demo_Personal" xml:space="preserve">
+    <value>Ukázka – Osobní</value>
+  </data>
+  <data name="Demo_Work" xml:space="preserve">
+    <value>Ukázka – Práce</value>
+  </data>
+  <data name="Diagnostics_AppVersion" xml:space="preserve">
+    <value>{0} verze {1}</value>
+  </data>
+  <data name="Diagnostics_Avalonia" xml:space="preserve">
+    <value>Avalonia: {0}</value>
+  </data>
+  <data name="Diagnostics_Cache" xml:space="preserve">
+    <value>Mezipaměť: {0} zpráv, {1}, verze schématu {2}, SQLite {3}</value>
+  </data>
+  <data name="Diagnostics_Column_Account" xml:space="preserve">
+    <value>Účet</value>
+  </data>
+  <data name="Diagnostics_Column_Auth" xml:space="preserve">
+    <value>Ověření</value>
+  </data>
+  <data name="Diagnostics_Column_Capabilities" xml:space="preserve">
+    <value>Schopnosti</value>
+  </data>
+  <data name="Diagnostics_Column_Failures" xml:space="preserve">
+    <value>Chyby v řadě</value>
+  </data>
+  <data name="Diagnostics_Column_LastAttempt" xml:space="preserve">
+    <value>Poslední pokus</value>
+  </data>
+  <data name="Diagnostics_Column_LastError" xml:space="preserve">
+    <value>Poslední chyba</value>
+  </data>
+  <data name="Diagnostics_Column_LastSuccess" xml:space="preserve">
+    <value>Poslední úspěch</value>
+  </data>
+  <data name="Diagnostics_Column_NextScheduled" xml:space="preserve">
+    <value>Příští kontrola</value>
+  </data>
+  <data name="Diagnostics_Column_State" xml:space="preserve">
+    <value>Stav</value>
+  </data>
+  <data name="Diagnostics_ConfigDir" xml:space="preserve">
+    <value>Konfigurace: {0}</value>
+  </data>
+  <data name="Diagnostics_Copied" xml:space="preserve">
+    <value>Očištěná zpráva byla zkopírována do schránky.</value>
+  </data>
+  <data name="Diagnostics_Copy" xml:space="preserve">
+    <value>Kopírovat očištěnou zprávu</value>
+  </data>
+  <data name="Diagnostics_DataDir" xml:space="preserve">
+    <value>Data: {0}</value>
+  </data>
+  <data name="Diagnostics_LoadFailed" xml:space="preserve">
+    <value>Některé informace se nepodařilo načíst. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Diagnostics_LogDir" xml:space="preserve">
+    <value>Protokoly: {0}</value>
+  </data>
+  <data name="Diagnostics_Os" xml:space="preserve">
+    <value>Operační systém: {0} ({1})</value>
+  </data>
+  <data name="Diagnostics_Portable" xml:space="preserve">
+    <value>Přenosný režim: {0}</value>
+  </data>
+  <data name="Diagnostics_Refresh" xml:space="preserve">
+    <value>Aktualizovat</value>
+  </data>
+  <data name="Diagnostics_ReportHeader" xml:space="preserve">
+    <value>Diagnostika {0} ({1})</value>
+  </data>
+  <data name="Diagnostics_Runtime" xml:space="preserve">
+    <value>Běhové prostředí: {0}</value>
+  </data>
+  <data name="Diagnostics_SecretStore" xml:space="preserve">
+    <value>Úložiště tajných údajů: {0} – {1} {2}</value>
+  </data>
+  <data name="Diagnostics_Section_Accounts" xml:space="preserve">
+    <value>Účty</value>
+  </data>
+  <data name="Diagnostics_Section_Paths" xml:space="preserve">
+    <value>Složky</value>
+  </data>
+  <data name="Diagnostics_Section_Storage" xml:space="preserve">
+    <value>Úložiště</value>
+  </data>
+  <data name="Diagnostics_Section_System" xml:space="preserve">
+    <value>Aplikace a systém</value>
+  </data>
+  <data name="Diagnostics_Title" xml:space="preserve">
+    <value>Diagnostika</value>
+  </data>
+  <data name="Diagnostics_Tray" xml:space="preserve">
+    <value>Ikona v oznamovací oblasti: {0}</value>
+  </data>
+  <data name="Diagnostics_Unavailable" xml:space="preserve">
+    <value>Není k dispozici (viz protokol).</value>
+  </data>
+  <data name="Empty_AddDemo" xml:space="preserve">
+    <value>Přidat ukázkové účty</value>
+  </data>
+  <data name="Empty_Text" xml:space="preserve">
+    <value>Zatím nejsou nastavené žádné účty. Skutečné účty IMAP, POP3, Microsoft 365 a Gmail přibudou v další fázi. Do té doby si aplikaci můžete vyzkoušet s ukázkovými účty, které používají simulovaný poštovní server: bez přístupu k síti a bez přihlašovacích údajů.</value>
+  </data>
+  <data name="Empty_Title" xml:space="preserve">
+    <value>Žádné účty</value>
+  </data>
+  <data name="Error_Category_AuthenticationFailed" xml:space="preserve">
+    <value>Přihlášení se nezdařilo. Zkontrolujte heslo nebo se přihlaste znovu.</value>
+  </data>
+  <data name="Error_Category_Configuration" xml:space="preserve">
+    <value>Nastavení účtu je neúplné nebo neplatné.</value>
+  </data>
+  <data name="Error_Category_CredentialStoreUnavailable" xml:space="preserve">
+    <value>Úložiště přihlašovacích údajů je nedostupné nebo zamčené.</value>
+  </data>
+  <data name="Error_Category_LimitExceeded" xml:space="preserve">
+    <value>Byl překročen limit velikosti nebo času.</value>
+  </data>
+  <data name="Error_Category_Network" xml:space="preserve">
+    <value>Server není dostupný. Kontrola se automaticky zopakuje.</value>
+  </data>
+  <data name="Error_Category_NotFound" xml:space="preserve">
+    <value>Schránka nebo složka nebyla nalezena.</value>
+  </data>
+  <data name="Error_Category_NotSupported" xml:space="preserve">
+    <value>Server tuto operaci nepodporuje.</value>
+  </data>
+  <data name="Error_Category_PolicyBlocked" xml:space="preserve">
+    <value>Přístup je zablokován poskytovatelem nebo zásadami organizace.</value>
+  </data>
+  <data name="Error_Category_Protocol" xml:space="preserve">
+    <value>Server odeslal neočekávanou odpověď.</value>
+  </data>
+  <data name="Error_Category_Throttled" xml:space="preserve">
+    <value>Server omezil počet požadavků. Kontrola se zopakuje později.</value>
+  </data>
+  <data name="Error_Category_TlsFailure" xml:space="preserve">
+    <value>Zabezpečené spojení nelze navázat (problém s certifikátem nebo TLS). Zkontrolujte nastavení serveru.</value>
+  </data>
+  <data name="Error_Category_Unknown" xml:space="preserve">
+    <value>Došlo k neočekávané chybě.</value>
+  </data>
+  <data name="Error_WithDetail" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="Filter_UnreadOnly" xml:space="preserve">
+    <value>Jen nepřečtené</value>
+  </data>
+  <data name="Folder_Archive" xml:space="preserve">
+    <value>Archiv</value>
+  </data>
+  <data name="Folder_Drafts" xml:space="preserve">
+    <value>Koncepty</value>
+  </data>
+  <data name="Folder_Inbox" xml:space="preserve">
+    <value>Doručená pošta</value>
+  </data>
+  <data name="Folder_Junk" xml:space="preserve">
+    <value>Nevyžádaná pošta</value>
+  </data>
+  <data name="Folder_Sent" xml:space="preserve">
+    <value>Odeslaná pošta</value>
+  </data>
+  <data name="Folder_Trash" xml:space="preserve">
+    <value>Koš</value>
+  </data>
+  <data name="Grid_Name" xml:space="preserve">
+    <value>Zprávy</value>
+  </data>
+  <data name="Headers_ErrorTitle" xml:space="preserve">
+    <value>Hlavičky</value>
+  </data>
+  <data name="Headers_Title" xml:space="preserve">
+    <value>Hlavičky – {0}</value>
+  </data>
+  <data name="Link_Allowed" xml:space="preserve">
+    <value>Bez varování</value>
+  </data>
+  <data name="Link_Blocked" xml:space="preserve">
+    <value>Blokováno – nelze otevřít</value>
+  </data>
+  <data name="Link_ConfirmMessage" xml:space="preserve">
+    <value>Otevřít tento odkaz ve webovém prohlížeči?
+
+Celá adresa:
+{0}
+
+Hostitel (ASCII): {1}
+Hostitel (Unicode): {2}
+Varování: {3}</value>
+  </data>
+  <data name="Link_ConfirmTitle" xml:space="preserve">
+    <value>Otevřít odkaz</value>
+  </data>
+  <data name="Link_Open" xml:space="preserve">
+    <value>Otevřít v prohlížeči</value>
+  </data>
+  <data name="Link_OpenButton" xml:space="preserve">
+    <value>Otevřít…</value>
+  </data>
+  <data name="Link_OpenFailed" xml:space="preserve">
+    <value>Odkaz se nepodařilo otevřít.</value>
+  </data>
+  <data name="Link_Warning" xml:space="preserve">
+    <value>Před otevřením pečlivě zkontrolujte</value>
+  </data>
+  <data name="Menu_Columns" xml:space="preserve">
+    <value>_Sloupce</value>
+  </data>
+  <data name="Menu_File" xml:space="preserve">
+    <value>_Soubor</value>
+  </data>
+  <data name="Menu_Main" xml:space="preserve">
+    <value>Hlavní nabídka</value>
+  </data>
+  <data name="Menu_Message" xml:space="preserve">
+    <value>_Zpráva</value>
+  </data>
+  <data name="Menu_Monitoring" xml:space="preserve">
+    <value>_Kontrola pošty</value>
+  </data>
+  <data name="Menu_View" xml:space="preserve">
+    <value>_Zobrazit</value>
+  </data>
+  <data name="Nav_AllAccounts" xml:space="preserve">
+    <value>Všechny účty</value>
+  </data>
+  <data name="Nav_FoldersUnavailable" xml:space="preserve">
+    <value>Složky nejsou dostupné</value>
+  </data>
+  <data name="Nav_LoadingFolders" xml:space="preserve">
+    <value>Načítání složek…</value>
+  </data>
+  <data name="Nav_Name" xml:space="preserve">
+    <value>Účty a složky</value>
+  </data>
+  <data name="Notification_Hidden_Few" xml:space="preserve">
+    <value>Máte {0} nové zprávy.</value>
+  </data>
+  <data name="Notification_Hidden_Many" xml:space="preserve">
+    <value>Máte {0} nových zpráv.</value>
+  </data>
+  <data name="Notification_Hidden_One" xml:space="preserve">
+    <value>Máte novou zprávu.</value>
+  </data>
+  <data name="Notification_More_Few" xml:space="preserve">
+    <value>…a ještě {0} další</value>
+  </data>
+  <data name="Notification_More_Many" xml:space="preserve">
+    <value>…a ještě {0} dalších</value>
+  </data>
+  <data name="Notification_More_One" xml:space="preserve">
+    <value>…a ještě {0} další</value>
+  </data>
+  <data name="Notification_Title_Few" xml:space="preserve">
+    <value>{0} nové zprávy – {1}</value>
+  </data>
+  <data name="Notification_Title_Many" xml:space="preserve">
+    <value>{0} nových zpráv – {1}</value>
+  </data>
+  <data name="Notification_Title_One" xml:space="preserve">
+    <value>Nová zpráva – {1}</value>
+  </data>
+  <data name="Notify_ErrorTitle" xml:space="preserve">
+    <value>Chyba</value>
+  </data>
+  <data name="Notify_OperationFailedTitle" xml:space="preserve">
+    <value>Operace nebyla dokončena</value>
+  </data>
+  <data name="Notify_WindowFailed" xml:space="preserve">
+    <value>Okno se nepodařilo otevřít. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="OperationState_Ambiguous" xml:space="preserve">
+    <value>nejisté</value>
+  </data>
+  <data name="OperationState_Confirmed" xml:space="preserve">
+    <value>hotovo</value>
+  </data>
+  <data name="OperationState_Failed" xml:space="preserve">
+    <value>selhalo</value>
+  </data>
+  <data name="OperationState_Pending" xml:space="preserve">
+    <value>probíhá…</value>
+  </data>
+  <data name="OperationState_Rejected" xml:space="preserve">
+    <value>nepovoleno</value>
+  </data>
+  <data name="Operation_Flag" xml:space="preserve">
+    <value>Příznak</value>
+  </data>
+  <data name="Operation_MarkRead" xml:space="preserve">
+    <value>Označit jako přečtené</value>
+  </data>
+  <data name="Operation_MarkUnread" xml:space="preserve">
+    <value>Označit jako nepřečtené</value>
+  </data>
+  <data name="Operation_MoveToTrash" xml:space="preserve">
+    <value>Přesun do koše</value>
+  </data>
+  <data name="Operation_Unflag" xml:space="preserve">
+    <value>Odebrání příznaku</value>
+  </data>
+  <data name="Preview_Attachments" xml:space="preserve">
+    <value>Přílohy (neotevírají se)</value>
+  </data>
+  <data name="Preview_BlockedResources_Few" xml:space="preserve">
+    <value>Zablokovány {0} vzdálené zdroje</value>
+  </data>
+  <data name="Preview_BlockedResources_Many" xml:space="preserve">
+    <value>Zablokováno {0} vzdálených zdrojů</value>
+  </data>
+  <data name="Preview_BlockedResources_One" xml:space="preserve">
+    <value>Zablokován {0} vzdálený zdroj</value>
+  </data>
+  <data name="Preview_Body" xml:space="preserve">
+    <value>Text zprávy</value>
+  </data>
+  <data name="Preview_ConvertedFromHtml" xml:space="preserve">
+    <value>Zobrazeno jako prostý text převedený z HTML.</value>
+  </data>
+  <data name="Preview_Error_Generic" xml:space="preserve">
+    <value>Náhled se nepodařilo vytvořit.</value>
+  </data>
+  <data name="Preview_Error_NotFound" xml:space="preserve">
+    <value>Zpráva už na serveru neexistuje.</value>
+  </data>
+  <data name="Preview_Error_Provider" xml:space="preserve">
+    <value>Zprávu se nepodařilo stáhnout ({0}).</value>
+  </data>
+  <data name="Preview_Error_Timeout" xml:space="preserve">
+    <value>Zpracování zprávy trvalo příliš dlouho a bylo zastaveno.</value>
+  </data>
+  <data name="Preview_Error_TooLarge" xml:space="preserve">
+    <value>Zpráva je pro náhled příliš velká (limit 10 MB).</value>
+  </data>
+  <data name="Preview_Links" xml:space="preserve">
+    <value>Odkazy</value>
+  </data>
+  <data name="Preview_Loading" xml:space="preserve">
+    <value>Načítání…</value>
+  </data>
+  <data name="Preview_MultipleSelected" xml:space="preserve">
+    <value>Je vybráno více zpráv.</value>
+  </data>
+  <data name="Preview_Name" xml:space="preserve">
+    <value>Náhled zprávy</value>
+  </data>
+  <data name="Preview_NoTextBody" xml:space="preserve">
+    <value>(Tato zpráva nemá textový obsah.)</value>
+  </data>
+  <data name="Preview_SelectMessage" xml:space="preserve">
+    <value>Vyberte zprávu, zobrazí se její bezpečný textový náhled.</value>
+  </data>
+  <data name="Preview_Truncated" xml:space="preserve">
+    <value>Text byl zkrácen.</value>
+  </data>
+  <data name="Protocol_Mock" xml:space="preserve">
+    <value>Ukázka (simulovaný server)</value>
+  </data>
+  <data name="Read_Read" xml:space="preserve">
+    <value>Přečtená</value>
+  </data>
+  <data name="Read_Unknown" xml:space="preserve">
+    <value>Stav přečtení není znám</value>
+  </data>
+  <data name="Read_Unread" xml:space="preserve">
+    <value>Nepřečtená</value>
+  </data>
+  <data name="Reason_AccountDisabled" xml:space="preserve">
+    <value>Účet {0} je vypnutý.</value>
+  </data>
+  <data name="Reason_AccountMissing" xml:space="preserve">
+    <value>Účet vybrané zprávy už neexistuje.</value>
+  </data>
+  <data name="Reason_CapabilityMissing" xml:space="preserve">
+    <value>Účet {0} tuto operaci nepodporuje.</value>
+  </data>
+  <data name="Reason_NoSelection" xml:space="preserve">
+    <value>Nejprve vyberte jednu nebo více zpráv.</value>
+  </data>
+  <data name="Reason_ReadOnly" xml:space="preserve">
+    <value>Účet {0} je jen pro čtení. Změny povolíte změnou režimu přístupu v Účtech.</value>
+  </data>
+  <data name="Reason_SingleSelection" xml:space="preserve">
+    <value>Vyberte právě jednu zprávu.</value>
+  </data>
+  <data name="Risk_BidiOrInvisibleCharacters" xml:space="preserve">
+    <value>skryté znaky nebo znaky měnící směr textu</value>
+  </data>
+  <data name="Risk_DisallowedScheme" xml:space="preserve">
+    <value>nepovolený typ adresy</value>
+  </data>
+  <data name="Risk_DisplayTextMismatch" xml:space="preserve">
+    <value>text odkazu ukazuje jinou adresu</value>
+  </data>
+  <data name="Risk_EmbeddedCredentials" xml:space="preserve">
+    <value>obsahuje uživatelské jméno nebo heslo</value>
+  </data>
+  <data name="Risk_ExcessiveLength" xml:space="preserve">
+    <value>velmi dlouhá adresa</value>
+  </data>
+  <data name="Risk_InternationalizedHost" xml:space="preserve">
+    <value>mezinárodní doménové jméno</value>
+  </data>
+  <data name="Risk_IpAddressHost" xml:space="preserve">
+    <value>číselná IP adresa</value>
+  </data>
+  <data name="Risk_Malformed" xml:space="preserve">
+    <value>chybně utvořená adresa</value>
+  </data>
+  <data name="Risk_MixedScriptHost" xml:space="preserve">
+    <value>doména míchá různá písma (riziko záměny)</value>
+  </data>
+  <data name="Risk_NonDefaultPort" xml:space="preserve">
+    <value>neobvyklý port</value>
+  </data>
+  <data name="Risk_PunycodeHost" xml:space="preserve">
+    <value>doména v kódování punycode</value>
+  </data>
+  <data name="Save_DialogTitle" xml:space="preserve">
+    <value>Uložit zprávu</value>
+  </data>
+  <data name="Save_ErrorTitle" xml:space="preserve">
+    <value>Uložit zprávu</value>
+  </data>
+  <data name="Save_FileTypeName" xml:space="preserve">
+    <value>E-mailová zpráva</value>
+  </data>
+  <data name="Search_Watermark" xml:space="preserve">
+    <value>Hledat (Ctrl+F)</value>
+  </data>
+  <data name="SecretStore_Available" xml:space="preserve">
+    <value>dostupné</value>
+  </data>
+  <data name="SecretStore_Locked" xml:space="preserve">
+    <value>zamčené</value>
+  </data>
+  <data name="SecretStore_Unavailable" xml:space="preserve">
+    <value>nedostupné</value>
+  </data>
+  <data name="Settings_CloseToTray" xml:space="preserve">
+    <value>Zavřít do oznamovací oblasti</value>
+  </data>
+  <data name="Settings_CompactMode" xml:space="preserve">
+    <value>Kompaktní režim</value>
+  </data>
+  <data name="Settings_DndEnabled" xml:space="preserve">
+    <value>Nerušit v určitou dobu</value>
+  </data>
+  <data name="Settings_DndFrom" xml:space="preserve">
+    <value>Od</value>
+  </data>
+  <data name="Settings_DndUntil" xml:space="preserve">
+    <value>do</value>
+  </data>
+  <data name="Settings_Error_ConcurrentSyncs" xml:space="preserve">
+    <value>Počet souběžných kontrol musí být celé číslo od {0} do {1}.</value>
+  </data>
+  <data name="Settings_Error_DndEqual" xml:space="preserve">
+    <value>Začátek a konec doby nerušení se musí lišit.</value>
+  </data>
+  <data name="Settings_Error_DndMissing" xml:space="preserve">
+    <value>Nastavte začátek i konec doby nerušení.</value>
+  </data>
+  <data name="Settings_Error_Retention" xml:space="preserve">
+    <value>Doba uchování v mezipaměti musí být celý počet dní od {0} do {1}.</value>
+  </data>
+  <data name="Settings_Error_SaveFailed" xml:space="preserve">
+    <value>Nastavení se nepodařilo uložit. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Settings_HideDetails" xml:space="preserve">
+    <value>V oznámeních skrýt odesílatele a předmět</value>
+  </data>
+  <data name="Settings_Language" xml:space="preserve">
+    <value>Jazyk</value>
+  </data>
+  <data name="Settings_Language_System" xml:space="preserve">
+    <value>Podle systému</value>
+  </data>
+  <data name="Settings_MaxConcurrent" xml:space="preserve">
+    <value>Souběžné kontroly</value>
+  </data>
+  <data name="Settings_MinimizeToTray" xml:space="preserve">
+    <value>Minimalizovat do oznamovací oblasti</value>
+  </data>
+  <data name="Settings_NotificationsEnabled" xml:space="preserve">
+    <value>Zobrazovat oznámení o nové poště</value>
+  </data>
+  <data name="Settings_NotifyInitial" xml:space="preserve">
+    <value>Oznamovat i při první synchronizaci</value>
+  </data>
+  <data name="Settings_RestartNotice" xml:space="preserve">
+    <value>Jazyk se změní po restartu aplikace.</value>
+  </data>
+  <data name="Settings_Retention" xml:space="preserve">
+    <value>Uchovávat zprávy v mezipaměti (dní)</value>
+  </data>
+  <data name="Settings_Section_Advanced" xml:space="preserve">
+    <value>Kontrola pošty a úložiště</value>
+  </data>
+  <data name="Settings_Section_Appearance" xml:space="preserve">
+    <value>Vzhled</value>
+  </data>
+  <data name="Settings_Section_Notifications" xml:space="preserve">
+    <value>Oznámení</value>
+  </data>
+  <data name="Settings_Section_Window" xml:space="preserve">
+    <value>Okno</value>
+  </data>
+  <data name="Settings_StartMinimized" xml:space="preserve">
+    <value>Spouštět minimalizovaně</value>
+  </data>
+  <data name="Settings_Theme" xml:space="preserve">
+    <value>Motiv</value>
+  </data>
+  <data name="Settings_Theme_Dark" xml:space="preserve">
+    <value>Tmavý</value>
+  </data>
+  <data name="Settings_Theme_Light" xml:space="preserve">
+    <value>Světlý</value>
+  </data>
+  <data name="Settings_Theme_System" xml:space="preserve">
+    <value>Podle systému</value>
+  </data>
+  <data name="Settings_Title" xml:space="preserve">
+    <value>Nastavení</value>
+  </data>
+  <data name="Size_Bytes" xml:space="preserve">
+    <value>{0} B</value>
+  </data>
+  <data name="Size_Gigabytes" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
+  <data name="Size_Kilobytes" xml:space="preserve">
+    <value>{0} kB</value>
+  </data>
+  <data name="Size_Megabytes" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="Splitter_Navigation" xml:space="preserve">
+    <value>Změnit šířku navigačního podokna</value>
+  </data>
+  <data name="Splitter_Preview" xml:space="preserve">
+    <value>Změnit výšku podokna náhledu</value>
+  </data>
+  <data name="Startup_ConfigTooNewMessage" xml:space="preserve">
+    <value>Soubor s nastavením uložila novější verze aplikace (verze schématu {0}; tato verze podporuje {1}). Aby se vaše nastavení neztratilo, nebyl soubor změněn.
+
+Nainstalujte novější verzi, nebo soubor přesuňte jinam a začněte s výchozím nastavením:
+{2}</value>
+  </data>
+  <data name="Startup_ConfigTooNewTitle" xml:space="preserve">
+    <value>Nastavení z novější verze</value>
+  </data>
+  <data name="Startup_ConfigUnreadableMessage" xml:space="preserve">
+    <value>Soubor s nastavením se nepodařilo načíst a zůstal beze změny. Zkontrolujte nebo přesuňte soubor a aplikaci spusťte znovu:
+{0}</value>
+  </data>
+  <data name="Startup_ConfigUnreadableTitle" xml:space="preserve">
+    <value>Nastavení nelze načíst</value>
+  </data>
+  <data name="Startup_DataDirectoriesMessage" xml:space="preserve">
+    <value>Složky pro nastavení, mezipaměť zpráv a protokoly se nepodařilo vytvořit. Zkontrolujte, že umístění existuje a že do něj můžete zapisovat, a aplikaci spusťte znovu.</value>
+  </data>
+  <data name="Startup_DataDirectoriesTitle" xml:space="preserve">
+    <value>Datové složky nejsou k dispozici</value>
+  </data>
+  <data name="Startup_FailedMessage" xml:space="preserve">
+    <value>Aplikaci se nepodařilo spustit. Podrobnosti byly zapsány do souboru protokolu.</value>
+  </data>
+  <data name="Startup_FailedTitle" xml:space="preserve">
+    <value>Spuštění se nezdařilo</value>
+  </data>
+  <data name="Startup_PortableUnprotectedMessage" xml:space="preserve">
+    <value>Aplikace běží v přenosném režimu, ale její datovou složku se nepodařilo omezit jen na váš uživatelský účet:
+{0}
+
+Nastavení, mezipaměť zpráv a uložené přihlašovací údaje by mohli číst i jiní uživatelé, proto se aplikace nespustí. Stává se to například na discích USB naformátovaných jako FAT32 nebo exFAT, které oprávnění nepodporují. Přesuňte aplikaci na disk NTFS, nebo odstraňte soubor {1} vedle aplikace a používejte datové složky svého uživatelského profilu.</value>
+  </data>
+  <data name="Startup_PortableUnprotectedTitle" xml:space="preserve">
+    <value>Přenosná data nelze ochránit</value>
+  </data>
+  <data name="State_Disabled" xml:space="preserve">
+    <value>Vypnuto</value>
+  </data>
+  <data name="State_Error" xml:space="preserve">
+    <value>Chyba</value>
+  </data>
+  <data name="State_Idle" xml:space="preserve">
+    <value>Nečinný</value>
+  </data>
+  <data name="State_Paused" xml:space="preserve">
+    <value>Pozastaveno</value>
+  </data>
+  <data name="State_Synchronizing" xml:space="preserve">
+    <value>Synchronizace</value>
+  </data>
+  <data name="State_Unknown" xml:space="preserve">
+    <value>Čeká</value>
+  </data>
+  <data name="Status_AccountErrors_Few" xml:space="preserve">
+    <value>{0} účty s chybou</value>
+  </data>
+  <data name="Status_AccountErrors_Many" xml:space="preserve">
+    <value>{0} účtů s chybou</value>
+  </data>
+  <data name="Status_AccountErrors_One" xml:space="preserve">
+    <value>{0} účet s chybou</value>
+  </data>
+  <data name="Status_Cache" xml:space="preserve">
+    <value>Mezipaměť: {0}</value>
+  </data>
+  <data name="Status_Cancelled" xml:space="preserve">
+    <value>Zrušeno.</value>
+  </data>
+  <data name="Status_ClipboardFailed" xml:space="preserve">
+    <value>Schránka není dostupná.</value>
+  </data>
+  <data name="Status_CopiedSender" xml:space="preserve">
+    <value>Adresa odesílatele zkopírována.</value>
+  </data>
+  <data name="Status_CopiedSubject" xml:space="preserve">
+    <value>Předmět zkopírován.</value>
+  </data>
+  <data name="Status_DemoFailed" xml:space="preserve">
+    <value>Ukázkové účty se nepodařilo vytvořit. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Status_HeadersFailed" xml:space="preserve">
+    <value>Hlavičky se nepodařilo načíst.</value>
+  </data>
+  <data name="Status_LastSync" xml:space="preserve">
+    <value>Poslední synchronizace: {0}</value>
+  </data>
+  <data name="Status_LoadFailed" xml:space="preserve">
+    <value>Načtení zpráv se nezdařilo. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Status_MessagesShown" xml:space="preserve">
+    <value>Zobrazeno {0} z {1} zpráv</value>
+  </data>
+  <data name="Status_Messages_Few" xml:space="preserve">
+    <value>{0} zprávy</value>
+  </data>
+  <data name="Status_Messages_Many" xml:space="preserve">
+    <value>{0} zpráv</value>
+  </data>
+  <data name="Status_Messages_One" xml:space="preserve">
+    <value>{0} zpráva</value>
+  </data>
+  <data name="Status_OperationDone" xml:space="preserve">
+    <value>{0}: dokončeno ({1})</value>
+  </data>
+  <data name="Status_OperationFailed" xml:space="preserve">
+    <value>{0}: {1} z {2} nedokončeno</value>
+  </data>
+  <data name="Status_Paused" xml:space="preserve">
+    <value>Kontrola pozastavena</value>
+  </data>
+  <data name="Status_RefreshDone" xml:space="preserve">
+    <value>Aktualizace dokončena.</value>
+  </data>
+  <data name="Status_RefreshFailed" xml:space="preserve">
+    <value>Aktualizace se nezdařila. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Status_Refreshing" xml:space="preserve">
+    <value>Aktualizace…</value>
+  </data>
+  <data name="Status_Running" xml:space="preserve">
+    <value>Kontrola běží</value>
+  </data>
+  <data name="Status_SaveFailed" xml:space="preserve">
+    <value>Zprávu se nepodařilo uložit.</value>
+  </data>
+  <data name="Status_SaveTooLarge" xml:space="preserve">
+    <value>Zpráva je příliš velká na uložení (limit 50 MB).</value>
+  </data>
+  <data name="Status_Saved" xml:space="preserve">
+    <value>Zpráva uložena.</value>
+  </data>
+  <data name="Tip_Flag" xml:space="preserve">
+    <value>Přidat nebo odebrat příznak vybraných zpráv (Insert, Ctrl+Shift+G)</value>
+  </data>
+  <data name="Tip_MarkRead" xml:space="preserve">
+    <value>Označit vybrané zprávy jako přečtené (Ctrl+Q)</value>
+  </data>
+  <data name="Tip_MarkUnread" xml:space="preserve">
+    <value>Označit vybrané zprávy jako nepřečtené (Ctrl+U)</value>
+  </data>
+  <data name="Tip_MoveToTrash" xml:space="preserve">
+    <value>Přesunout vybrané zprávy do koše (Delete)</value>
+  </data>
+  <data name="Tip_RefreshAll" xml:space="preserve">
+    <value>Zkontrolovat všechny účty hned (Shift+F5)</value>
+  </data>
+  <data name="Tip_RefreshSelected" xml:space="preserve">
+    <value>Zkontrolovat vybraný účet hned (F5)</value>
+  </data>
+  <data name="Tip_SaveAsEml" xml:space="preserve">
+    <value>Uložit vybranou zprávu jako soubor .eml (Ctrl+S)</value>
+  </data>
+  <data name="Tip_TogglePreview" xml:space="preserve">
+    <value>Zobrazit nebo skrýt podokno náhledu (F8)</value>
+  </data>
+  <data name="Tip_ViewHeaders" xml:space="preserve">
+    <value>Zobrazit hlavičky vybrané zprávy (Ctrl+H)</value>
+  </data>
+  <data name="Toolbar_Flag" xml:space="preserve">
+    <value>Příznak</value>
+  </data>
+  <data name="Toolbar_Headers" xml:space="preserve">
+    <value>Hlavičky</value>
+  </data>
+  <data name="Toolbar_MarkRead" xml:space="preserve">
+    <value>Přečtené</value>
+  </data>
+  <data name="Toolbar_MarkUnread" xml:space="preserve">
+    <value>Nepřečtené</value>
+  </data>
+  <data name="Toolbar_Preview" xml:space="preserve">
+    <value>Náhled</value>
+  </data>
+  <data name="Toolbar_Refresh" xml:space="preserve">
+    <value>Aktualizovat</value>
+  </data>
+  <data name="Toolbar_RefreshAll" xml:space="preserve">
+    <value>Aktualizovat vše</value>
+  </data>
+  <data name="Toolbar_SaveEml" xml:space="preserve">
+    <value>Uložit .eml</value>
+  </data>
+  <data name="Toolbar_Trash" xml:space="preserve">
+    <value>Do koše</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>Ukončit</value>
+  </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Otevřít</value>
+  </data>
+  <data name="Tray_RefreshAll" xml:space="preserve">
+    <value>Aktualizovat všechny účty</value>
+  </data>
+  <data name="Tray_Tooltip_Few" xml:space="preserve">
+    <value>{1} – {0} nepřečtené zprávy</value>
+  </data>
+  <data name="Tray_Tooltip_Many" xml:space="preserve">
+    <value>{1} – {0} nepřečtených zpráv</value>
+  </data>
+  <data name="Tray_Tooltip_One" xml:space="preserve">
+    <value>{1} – {0} nepřečtená zpráva</value>
+  </data>
+</root>

@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MailMonitor.Application/MailMonitor.Application.csproj" />
+    <Project Path="src/MailMonitor.Core/MailMonitor.Core.csproj" />
+    <Project Path="src/MailMonitor.Desktop/MailMonitor.Desktop.csproj" />
+    <Project Path="src/MailMonitor.Infrastructure/MailMonitor.Infrastructure.csproj" />
+    <Project Path="src/MailMonitor.Providers.Mock/MailMonitor.Providers.Mock.csproj" />
+    <Project Path="src/MailMonitor.Security/MailMonitor.Security.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MailMonitor.Core.Tests/MailMonitor.Core.Tests.csproj" />
+    <Project Path="tests/MailMonitor.Desktop.Tests/MailMonitor.Desktop.Tests.csproj" />
+    <Project Path="tests/MailMonitor.Infrastructure.Tests/MailMonitor.Infrastructure.Tests.csproj" />
+    <Project Path="tests/MailMonitor.Security.Tests/MailMonitor.Security.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Secret storage, log redaction, safe link handling and safe text extraction from untrusted mail. -->
+  <PropertyGroup>
+    <RootNamespace>MailMonitor.Security</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MailMonitor.Core\MailMonitor.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Identity.Client.Extensions.Msal" />
+    <PackageReference Include="MimeKit.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MailMonitor.Security.Tests" />
+  </ItemGroup>
+</Project>

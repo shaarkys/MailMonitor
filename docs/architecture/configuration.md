@@ -1,0 +1,401 @@
+# Configuration and local storage
+
+Status: schema version **1**, 2026-12-09. Decision record: [ADR 0004](../adr/0004-local-storage.md). Code:
+`src/MailMonitor.Core/Configuration/*.cs` (model), `src/MailMonitor.Infrastructure/Configuration/*.cs` (JSON store),
+`src/MailMonitor.Infrastructure/Paths/AppPaths.cs` (locations), `src/MailMonitor.Infrastructure/Storage/*.cs` (cache).
+If this document and the code disagree, the code wins and this document must be fixed.
+
+## 1. Files at a glance
+
+| File | Content | Secrets? |
+| --- | --- | --- |
+| `settings.json` | `AppConfiguration`: general settings, UI layout, accounts, rules, advanced OAuth registrations | **Never.** Only opaque `SecretReference` strings. |
+| `settings.json.bak` | Previous version of `settings.json` (written on every successful save) | Never |
+| `settings.json.corrupt-<timestamp>` | A file that could not be parsed, kept for inspection | Never (same content rules) |
+| `cache.db` (+ SQLite `-wal`/`-shm` side files) | Message metadata cache, cursors, notification ledger, runtime status | Never. Contains privacy-relevant metadata (subjects, senders). |
+| `oauth-providers.local.json` | Optional developer OAuth registry overlay ([authentication/overview.md §4](../authentication/overview.md#4-registry-sources-and-merge-order)) | Public client IDs only; a Google desktop "secret" is non-confidential |
+| `oauth-providers.json` (next to the executable) | Optional release OAuth registry overlay | Same |
+| Secrets directory | Protected blobs of `ISecretStore` and the MSAL token cache | Yes — OS-protected only ([ADR 0005](../adr/0005-secret-storage.md)) |
+| Log directory | Rolling log files (redacted) | Never ([ADR 0011](../adr/0011-logging-and-redaction.md)) |
+
+## 2. File locations
+
+Resolved by `AppPaths.Resolve(productName, executableDirectory)`. `<Product>` is the configurable product name
+(default `MailMonitor`; MSBuild property `ProductName`); on Linux it is lower-cased.
+
+| OS | Configuration (`settings.json`, `oauth-providers.local.json`) | Data (`cache.db`) | Logs | Secrets |
+| --- | --- | --- | --- | --- |
+| Windows | `%APPDATA%\<Product>\` (roaming profile) | `%LOCALAPPDATA%\<Product>\Data\` | `%LOCALAPPDATA%\<Product>\Logs\` | `%LOCALAPPDATA%\<Product>\Secrets\` |
+| Linux | `$XDG_CONFIG_HOME/<product>/` (default `~/.config/<product>/`) | `$XDG_DATA_HOME/<product>/` (default `~/.local/share/<product>/`) | `$XDG_STATE_HOME/<product>/logs/` (default `~/.local/state/<product>/logs/`) | `<data>/secrets/` |
+| macOS | `~/Library/Application Support/<Product>/` | `~/Library/Application Support/<Product>/Data/` | `~/Library/Logs/<Product>/` | `~/Library/Application Support/<Product>/Secrets/` |
+
+Rules:
+
+- Relative `XDG_*` values are invalid per the XDG specification and are ignored (the default is used).
+- On Linux and macOS every directory is created with mode `0700` and `settings.json` is written with mode `0600`. On
+  Windows the per-user profile ACLs apply.
+- Windows: configuration lives in the **roaming** profile, while the cache, logs and secrets are machine-local. If a
+  roaming profile brings `settings.json` to another computer, the secret references there do not resolve (DPAPI data
+  and the MSAL cache are local); those accounts show "credentials required" and the user signs in again. Nothing
+  breaks and no secret roams.
+
+### 2.2 Portable mode
+
+If a file named `portable.flag` exists next to the executable, the application runs in portable mode and keeps
+everything below `<exe dir>/Data/`:
+
+| Kind | Path |
+| --- | --- |
+| Configuration | `<exe dir>/Data/Config/` |
+| Data (cache) | `<exe dir>/Data/Storage/` |
+| Logs | `<exe dir>/Data/Logs/` |
+| Secrets | `<exe dir>/Data/Secrets/` |
+
+Portable mode does not make credentials portable: the OS-protected secret store is bound to the user and machine.
+Moving the folder to another machine requires re-entering credentials until the portable vault
+([ADR 0005](../adr/0005-secret-storage.md), Proposed) exists.
+
+**Owner-only protection, fail closed.** The folder next to the executable may be readable by other local users, so
+before anything is written there the application restricts each portable directory: on Windows a protected DACL that
+grants only the current user and SYSTEM (inherited by files created inside), on Linux and macOS mode 0700. On Windows
+the DACL is read back after it is set. If it cannot be applied or verified — access denied, missing privilege, an I/O
+error, or a volume that keeps no ACLs — the application **refuses to start in portable mode**: it shows a localized
+error window ("Portable data cannot be protected") naming the folder, writes a one-line reason to stderr, writes no log
+file (the log folder is the unprotected folder itself) and exits with code 2. FAT, FAT32 and exFAT volumes (typical
+USB sticks) are rejected up front because they cannot store ACLs; the user can move the application to an NTFS drive
+or delete `portable.flag` to use the per-user folders. Behaviour on a real FAT/exFAT stick and on network shares is
+**UNVERIFIED** (tested only with an injected failing ACL step and on NTFS).
+
+## 3. `settings.json` schema version 1
+
+### 3.1 Serialization conventions
+
+System.Text.Json with source generation (`ConfigurationJsonContext`):
+
+| Aspect | Rule |
+| --- | --- |
+| Encoding | UTF-8; a leading BOM is tolerated on read, not written. Indented output. |
+| Syntax | Strict JSON: **no comments**, no trailing commas, maximum depth 64, maximum file size 16 MiB. |
+| Property names | camelCase (`schemaVersion`, `displayName`, ...). |
+| Enums | Member **names** exactly as in the C# enum (`"Imap"`, `"ImplicitTls"`, `"ReadOnly"`). Integers are rejected, so an unknown or undefined value can never be loaded. Flags enums use the .NET name list (`"Both"`, `"Personal, WorkOrSchool"`). |
+| `AccountId` | 32 lowercase hex digits (GUID "N" format), e.g. `"3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b"`. Empty or malformed IDs fail the file. |
+| Other GUIDs (rule IDs) | Standard GUID "D" format, e.g. `"6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f"`. |
+| `SecretReference` | `"secret:<32 hex digits>"`. A value that is not a valid reference (for example a pasted plaintext password) is **discarded on read** (treated as no credential), a warning without the value is logged, and the value is never written back. |
+| `TimeSpan` | `"hh:mm:ss"` (for example `"00:05:00"`). |
+| `TimeOnly` | `"HH:mm:ss"` (for example `"22:00:00"`). |
+| `Uri` | Absolute URI string. |
+| Read-only/computed properties | Not written (`OAuthProviderRegistration.IsConfigured`, `RuleAction.IsDestructive`, `RuleAction.ChangesServerState`). |
+| Unknown properties | Ignored on read and therefore **dropped on the next save** (the previous file survives as `.bak`). Data that older builds must preserve requires a schema version bump. |
+| Required members | Missing `required` members (for example an account without `id`) make the whole file invalid; it is then treated as corrupt (section 4). |
+
+### 3.2 Root object (`AppConfiguration`)
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `schemaVersion` | integer | `1` | Absent = version 0 (pre-release files); see section 5. |
+| `general` | object | defaults | Section 3.5. |
+| `ui` | object | defaults | Section 3.6. |
+| `accounts` | array of account | `[]` | Section 3.3. Order in the array is not significant; display order is `sortOrder`. |
+| `rules` | array of rule | `[]` | Section 3.7. |
+| `customOAuthRegistrations` | array of registration | `[]` | Advanced-mode OAuth registrations (section 3.8). |
+
+### 3.3 Account (`AccountSettings`)
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `id` | AccountId | required | Stable local identity; never derived from the address. |
+| `displayName` | string | required | |
+| `protocol` | `"Imap"` \| `"Pop3"` \| `"MicrosoftGraph"` \| `"GmailApi"` \| `"Mock"` | required | |
+| `presetId` | string \| null | `null` | Preset the account was created from ([presets.md](../providers/presets.md)). |
+| `emailAddress` | string \| null | `null` | |
+| `userName` | string \| null | `null` | Login name when it differs from the address (IMAP/POP3). |
+| `server` | object \| null | `null` | IMAP/POP3 only: `{ "host": string, "port": 1–65535, "security": "ImplicitTls" \| "StartTlsRequired" }`. There is **no plaintext value** ([ADR 0016](../adr/0016-no-plaintext-protocols.md)). `null` for API providers. |
+| `authentication` | object | `{ "kind": "None" }` | Section 3.4. |
+| `accessMode` | `"ReadOnly"` \| `"Manage"` | `"ReadOnly"` | Least privilege by default. |
+| `isEnabled` | bool | `true` | Disabled accounts keep their settings and are not polled. |
+| `monitoredFolders` | array of string | `[]` | Folder/label IDs; empty = the provider's inbox. |
+| `pollInterval` | TimeSpan | `"00:05:00"` | Minimum `00:01:00` (`AccountSettings.MinimumPollInterval`); POP3 additionally respects the server's `LOGIN-DELAY`. |
+| `notifications` | object | `{ "enabled": true, "soundName": null }` | `soundName`: `null` = global default, `""` = silent. |
+| `color` | string \| null | `null` | `#RRGGBB`. |
+| `sortOrder` | integer | `0` | Display order. |
+| `ruleIds` | array of GUID | `[]` | Rules explicitly assigned to this account; empty = rules decide by their own scope. |
+
+### 3.4 Authentication binding (`AuthenticationSettings`)
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `kind` | `"None"` \| `"Password"` \| `"AppPassword"` \| `"OAuth2"` | `"None"` | `None` only for the mock provider. |
+| `passwordReference` | SecretReference \| null | `null` | Password / app password in the secret store. |
+| `oAuth` | object \| null | `null` | `{ "registrationId": string (required), "mode": "Standard" \| "Advanced" (default "Standard"), "providerAccountId": string \| null }`. `providerAccountId` is the MSAL `HomeAccountId` or Google `sub` remembered after sign-in — an identifier, not a secret. Token audience and scopes are derived from the registry and the protocol; they are never stored here. |
+
+### 3.5 General settings (`GeneralSettings`)
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `language` | string \| null | `null` | `"en"`, `"cs"`; `null` follows the OS. |
+| `theme` | `"System"` \| `"Light"` \| `"Dark"` | `"System"` | |
+| `compactMode` | bool | `true` | |
+| `startMinimized` | bool | `false` | |
+| `minimizeToTray` | bool | `true` | |
+| `closeToTray` | bool | `true` | |
+| `startWithOperatingSystem` | bool | `false` | Applied through `IAutoStartService`. |
+| `notificationsEnabled` | bool | `true` | |
+| `hideNotificationDetails` | bool | `false` | Lock-screen privacy: no subject/sender in OS notifications. |
+| `notifyOnInitialSync` | bool | `false` | |
+| `defaultSoundName` | string \| null | `null` | |
+| `doNotDisturbFrom`, `doNotDisturbUntil` | TimeOnly \| null | `null` | Local time; both null = disabled; the window may span midnight. |
+| `maxConcurrentSyncs` | integer | `4` | Bounded global sync concurrency. |
+| `cacheRetentionDays` | integer | `30` | Days removed-message rows and the notification ledger are kept. |
+| `maxDestructiveRuleActionsPerRun` | integer | `25` | Safety cap per rule execution pass. |
+
+### 3.6 UI preferences
+
+`ui` (`UiPreferences`) is purely cosmetic and safe to reset:
+
+| Property | Type | Default |
+| --- | --- | --- |
+| `windowWidth`, `windowHeight`, `windowX`, `windowY` | number \| null | `null` |
+| `windowMaximized` | bool | `false` |
+| `navigationPaneWidth`, `previewPaneHeight` | number \| null | `null` |
+| `previewPaneVisible` | bool | `true` |
+| `columns` | array of `{ "id": string, "displayIndex": int, "width": number, "isVisible": bool }` | `[]` (built-in layout) |
+| `sortColumn` | string \| null | `null` |
+| `sortDescending` | bool | `true` |
+
+Column `id`s are view-independent strings, so replacing the grid control keeps layouts. The IDs are `Account`, `Read`, `Sender`,
+`SenderAddress`, `Subject`, `Received`, `Size`, `Attachment`, `Flag`, `RuleMatches` and `Status`; they are matched case-insensitively,
+unknown IDs are ignored. Sorting by `Received`, `Subject`, `SenderAddress` or `Size` is executed by the cache over all matching
+messages; the other columns sort only the loaded rows (at most 5000)
+([ADR 0009](../adr/0009-message-list-control.md)).
+
+### 3.7 Rules (`MailRule`)
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `id` | GUID | required | |
+| `name` | string | required | |
+| `isEnabled` | bool | `true` | |
+| `mode` | `"Simulation"` \| `"Active"` | `"Simulation"` | New and imported rules start in simulation. |
+| `destructiveActionsAuthorized` | bool | `false` | Explicit user authorization for destructive actions. |
+| `order` | integer | `0` | Ascending evaluation order. |
+| `stopProcessing` | bool | `false` | |
+| `accountScope` | array of AccountId | `[]` | Empty = all accounts. |
+| `conditions` | group | `{ "mode": "All" }` | Group: `{ "mode": "All" \| "Any", "conditions": [condition], "groups": [group], "negate": bool }`. Condition: `{ "field": RuleField, "operator": RuleOperator, "value": string, "headerName": string \| null, "caseSensitive": bool, "negate": bool }`. |
+| `actions` | array | `[]` | `{ "kind": RuleActionKind, "argument": string \| null }` (colour, category, sound name or folder ID). |
+
+`RuleField`, `RuleOperator` and `RuleActionKind` values are the member names in `src/MailMonitor.Core/Rules/MailRule.cs`.
+
+### 3.8 Advanced OAuth registrations
+
+`customOAuthRegistrations` holds `OAuthProviderRegistration` objects created in advanced mode (public client data
+only). Field reference and validation: [authentication/overview.md §3–§5](../authentication/overview.md#3-oauth-provider-registry).
+**Client secrets are never written to `settings.json`:** the store drops any `clientSecret` on save and logs a warning.
+Schema version 1 has no secret-reference field for an advanced client secret, so an advanced registration that needs
+a (non-confidential) Google desktop secret must currently be re-entered per session or supplied through
+`oauth-providers.local.json` (open item, see [authentication/overview.md §4](../authentication/overview.md#4-registry-sources-and-merge-order)).
+
+### 3.9 Example
+
+Synthetic values only.
+
+```json
+{
+  "schemaVersion": 1,
+  "general": {
+    "language": null,
+    "theme": "System",
+    "compactMode": true,
+    "startMinimized": false,
+    "minimizeToTray": true,
+    "closeToTray": true,
+    "startWithOperatingSystem": false,
+    "notificationsEnabled": true,
+    "hideNotificationDetails": true,
+    "notifyOnInitialSync": false,
+    "defaultSoundName": null,
+    "doNotDisturbFrom": "22:00:00",
+    "doNotDisturbUntil": "07:00:00",
+    "maxConcurrentSyncs": 4,
+    "cacheRetentionDays": 30,
+    "maxDestructiveRuleActionsPerRun": 25
+  },
+  "ui": {
+    "windowWidth": 1100,
+    "windowHeight": 700,
+    "windowX": null,
+    "windowY": null,
+    "windowMaximized": false,
+    "navigationPaneWidth": 220,
+    "previewPaneHeight": 240,
+    "previewPaneVisible": true,
+    "columns": [
+      { "id": "Account", "displayIndex": 0, "width": 120, "isVisible": true },
+      { "id": "Subject", "displayIndex": 1, "width": 420, "isVisible": true }
+    ],
+    "sortColumn": "Received",
+    "sortDescending": true
+  },
+  "accounts": [
+    {
+      "id": "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "displayName": "Work IMAP",
+      "protocol": "Imap",
+      "presetId": null,
+      "emailAddress": "user@example.org",
+      "userName": null,
+      "server": { "host": "imap.example.org", "port": 993, "security": "ImplicitTls" },
+      "authentication": {
+        "kind": "Password",
+        "passwordReference": "secret:0123456789abcdef0123456789abcdef",
+        "oAuth": null
+      },
+      "accessMode": "Manage",
+      "isEnabled": true,
+      "monitoredFolders": [],
+      "pollInterval": "00:05:00",
+      "notifications": { "enabled": true, "soundName": null },
+      "color": "#2E7D32",
+      "sortOrder": 0,
+      "ruleIds": []
+    },
+    {
+      "id": "9b8a7c6d5e4f40312a1b0c9d8e7f6a5b",
+      "displayName": "Personal Outlook",
+      "protocol": "MicrosoftGraph",
+      "presetId": null,
+      "emailAddress": "someone@example.com",
+      "userName": null,
+      "server": null,
+      "authentication": {
+        "kind": "OAuth2",
+        "passwordReference": null,
+        "oAuth": { "registrationId": "microsoft", "mode": "Standard", "providerAccountId": null }
+      },
+      "accessMode": "ReadOnly",
+      "isEnabled": true,
+      "monitoredFolders": [],
+      "pollInterval": "00:05:00",
+      "notifications": { "enabled": true, "soundName": "" },
+      "color": null,
+      "sortOrder": 1,
+      "ruleIds": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+      "name": "Newsletter highlight",
+      "isEnabled": true,
+      "mode": "Simulation",
+      "destructiveActionsAuthorized": false,
+      "order": 0,
+      "stopProcessing": false,
+      "accountScope": [],
+      "conditions": {
+        "mode": "Any",
+        "conditions": [
+          { "field": "SenderDomain", "operator": "EndsWith", "value": "news.example.net", "headerName": null, "caseSensitive": false, "negate": false }
+        ],
+        "groups": [],
+        "negate": false
+      },
+      "actions": [ { "kind": "Highlight", "argument": "#FFF59D" } ]
+    }
+  ],
+  "customOAuthRegistrations": []
+}
+```
+
+## 4. Atomic save, backup and corruption handling
+
+`JsonConfigurationStore` serializes all loads and saves through one gate and follows this sequence:
+
+1. **Save:** re-read the schema version of the file about to be replaced (a newer build may have written it meanwhile;
+   if so, refuse). Serialize, write `settings.json.tmp` with write-through and flush to disk, copy the current
+   `settings.json` to `settings.json.bak` (only if the current file is readable; an unreadable one is quarantined
+   instead so it never replaces a good backup), then rename the temporary file over `settings.json` in one step. On
+   any failure the temporary file is deleted and the error propagates.
+2. **Load, missing file:** defaults (`new AppConfiguration()`); nothing is written until the first save.
+3. **Load, corrupt file** (invalid JSON, wrong types, missing required members, oversized): the file is renamed to
+   `settings.json.corrupt-<yyyyMMddTHHmmssfffZ>` and the backup is loaded; if the backup is unusable too, defaults are
+   used. The corrupt file is never deleted. Log entries name the JSON path and position, never content.
+
+## 5. Schema versioning and migration
+
+- `AppConfiguration.CurrentSchemaVersion` = **1**. Every saved file carries `schemaVersion`.
+- **Older files** are migrated forward by an ordered, contiguous chain of `IConfigurationMigration` steps
+  (`FromVersion` → `FromVersion + 1`) operating on the raw JSON tree, so a step can rename or reshape properties that
+  no longer exist in the object model. Steps must not perform I/O. Version 0 (no `schemaVersion`) → 1 only normalizes
+  malformed section types and stamps the version. The migrated form is written on the next save; the previous file is
+  kept as `settings.json.bak`.
+- **Newer files** (`schemaVersion` > supported): `LoadAsync` throws `UnsupportedConfigurationVersionException`, and the
+  store refuses every later save. The application must explain that a newer version wrote the configuration and must
+  not continue in a way that would overwrite it (start read-only or exit). This prevents older builds from destroying
+  newer settings (spec §17).
+- Every schema change adds a migration step and migration tests for every supported earlier version. Account IDs,
+  secret references, rules and supported UI preferences must survive migrations unchanged; migrations never force
+  re-authentication unless a documented breaking change requires it.
+
+## 6. What is never stored in configuration
+
+- Passwords, app passwords, OAuth access or refresh tokens, authorization codes, PKCE verifiers, ID tokens.
+- OAuth client secrets (dropped on save, see 3.8).
+- Message bodies, attachments, subjects or any message metadata (those live only in the cache).
+- Runtime state: last sync, last error, authentication status, next schedule (cache table `account_status`).
+- Machine-specific secrets of any kind (DPAPI blobs, keychain items).
+
+Plaintext credentials found in the file (for example a password typed into `passwordReference`) are discarded on load
+(3.1).
+
+## 7. Export and import
+
+- **Export** (`JsonConfigurationStore.ExportAsync`) writes a shareable copy with the current schema version and
+  **without credential bindings**: `passwordReference` and `oAuth.providerAccountId` are removed from every account and
+  `clientSecret` from every advanced registration. The export contains no secrets by construction; it still contains
+  addresses, server names and rules, which the UI states before saving.
+- **Import** (planned with the settings UI) parses the file with the same strict deserializer and migration chain,
+  treats the content as untrusted input (validation of hosts, ports, enum values, rule regular expressions), never
+  replaces existing accounts silently, and creates imported accounts with "credentials required". Imported rules with
+  destructive actions stay in simulation until reviewed.
+
+## 8. Cache database
+
+Single SQLite database `cache.db` behind `IMailboxCache`. Non-authoritative: deleting it loses only local annotations
+and history, never server data. Parameterized SQL only; every sync step is one transaction.
+
+### 8.1 Schema version 1 (overview)
+
+| Table | Key | Content |
+| --- | --- | --- |
+| `schema_version` | single row (`id = 1`) | Current cache schema version. Migrations are append-only, each in its own transaction with the version update. |
+| `messages` | (`account_id`, `provider_id`) | `MessageSummary` fields: subject, sender name/address, recipients (JSON), `received_utc`, size and approximate flag, nullable `is_read`/`is_flagged`/`has_attachments` (null = unknown), Message-ID header (informational), selected headers (JSON), folder IDs (JSON), a normalized search text; `first_seen_utc`, `last_seen_utc`, `removed_utc` (soft delete), local annotations (JSON: highlight colour, categories, matched rules), last operation kind/state. |
+| `message_scopes` | (`account_id`, `scope_id`, `provider_id`) | Which monitored scope (folder/label or `"inbox"`) currently contains a message; cascades with `messages`. A message removed from one scope stays while another scope references it. |
+| `cursors` | (`account_id`, `scope_id`) | Opaque provider cursor and update time. |
+| `notified` | (`account_id`, `provider_id`) | Notification ledger: keys already announced (`MarkNotifiedAsync` is atomic and persistent, so restarts never re-announce). |
+| `account_status` | `account_id` | `AccountRuntimeStatus`: connection state, authentication status, last attempt/success, next schedule, sanitized last error, consecutive failures. |
+
+Indexes support the default sort (`received_utc`, per account), sender, subject, size and cleanup by `removed_utc`.
+Timestamps are stored in UTC.
+
+### 8.2 Semantics
+
+- Removed messages are soft-deleted (`removed_utc`) so a reappearing key (for example after an ambiguous operation)
+  is recognized; `CleanupAsync(retention)` purges removed rows and old ledger entries after
+  `GeneralSettings.cacheRetentionDays`.
+- Operation outcomes are recorded without removing rows (`RecordOperationStateAsync`); a row disappears only through a
+  sync result (explicit removal or snapshot pruning).
+- Bodies and attachments are **not** stored.
+- The database is not encrypted (threat model RR-5). The UI and documentation must not claim otherwise; directory
+  permissions (section 2) are the protection.
+
+### 8.3 Rebuild and recovery
+
+- **Rebuild for one account** (`DeleteAccountDataAsync`): removes every row of the account, including cursors, ledger
+  and runtime status. The next sync is the account's initial sync, so notifications are suppressed unless
+  `notifyOnInitialSync` is enabled. The server is not touched.
+- **Account removal:** cache rows (as above), secrets and MSAL account, then the configuration entry
+  (`IAccountService.RemoveAsync`).
+- **Corruption:** a database that cannot be opened or fails its integrity check is moved aside and recreated; all
+  accounts resync as initial syncs. A cache with a newer schema version than the build supports is not modified; the
+  build works with a fresh cache file instead.
+- **Delete all local data** removes configuration, cache, logs, the secrets directory and MSAL cache.

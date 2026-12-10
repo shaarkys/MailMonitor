@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- View model, localization, platform and Avalonia headless UI tests for MailMonitor.Desktop. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MailMonitor.Desktop\MailMonitor.Desktop.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Avalonia.Headless.XUnit 12.2.1 is built against the xunit.v3 3.2.2 extensibility API; 4.x removed a method it calls. -->
+    <PackageReference Include="xunit.v3" VersionOverride="3.2.2" />
+    <PackageReference Include="Avalonia.Headless.XUnit" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Lets the localization tests check the AXAML sources for resource keys. -->
+    <AssemblyMetadata Include="DesktopSourceDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/MailMonitor.Desktop'))" />
+  </ItemGroup>
+</Project>

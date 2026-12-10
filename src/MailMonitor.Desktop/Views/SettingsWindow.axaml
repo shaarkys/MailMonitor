@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        x:Class="MailMonitor.Desktop.Views.SettingsWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:SettingsViewModel"
+        Title="{loc:Str Settings_Title}"
+        Width="520" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="12,10">
+    <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
+      <TextBlock Classes="error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button MinWidth="90" IsDefault="True" Content="{loc:Str Common_Save}" Command="{Binding SaveCommand}"
+                AutomationProperties.Name="{loc:Str Common_Save}" />
+        <Button x:Name="CancelButton" MinWidth="90" IsCancel="True" Content="{loc:Str Common_Cancel}"
+                AutomationProperties.Name="{loc:Str Common_Cancel}" />
+      </StackPanel>
+    </StackPanel>
+
+    <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+      <TextBlock Grid.Row="0" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Appearance}" />
+
+      <Label Grid.Row="1" Content="{loc:Str Settings_Language}" Target="LanguageBox" VerticalAlignment="Center" />
+      <StackPanel Grid.Row="1" Grid.Column="2" Spacing="2" Margin="0,2">
+        <ComboBox x:Name="LanguageBox" MinWidth="200" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
+                  AutomationProperties.Name="{loc:Str Settings_Language}" />
+        <TextBlock Classes="muted" Text="{loc:Str Settings_RestartNotice}" IsVisible="{Binding IsRestartRequired}" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <Label Grid.Row="2" Content="{loc:Str Settings_Theme}" Target="ThemeBox" VerticalAlignment="Center" />
+      <ComboBox x:Name="ThemeBox" Grid.Row="2" Grid.Column="2" MinWidth="200" Margin="0,2" ItemsSource="{Binding ThemeOptions}"
+                SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="{loc:Str Settings_Theme}" />
+
+      <CheckBox Grid.Row="3" Grid.Column="2" Content="{loc:Str Settings_CompactMode}" IsChecked="{Binding CompactMode}" />
+
+      <TextBlock Grid.Row="4" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Window}" />
+      <CheckBox Grid.Row="5" Grid.Column="2" Content="{loc:Str Settings_StartMinimized}" IsChecked="{Binding StartMinimized}" />
+      <StackPanel Grid.Row="6" Grid.Column="2" Orientation="Horizontal" Spacing="12">
+        <CheckBox Content="{loc:Str Settings_MinimizeToTray}" IsChecked="{Binding MinimizeToTray}" />
+        <CheckBox Content="{loc:Str Settings_CloseToTray}" IsChecked="{Binding CloseToTray}" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="7" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Notifications}" />
+      <StackPanel Grid.Row="8" Grid.Column="2" Spacing="2">
+        <CheckBox Content="{loc:Str Settings_NotificationsEnabled}" IsChecked="{Binding NotificationsEnabled}" />
+        <CheckBox Content="{loc:Str Settings_HideDetails}" IsChecked="{Binding HideNotificationDetails}" IsEnabled="{Binding NotificationsEnabled}" />
+        <CheckBox Content="{loc:Str Settings_NotifyInitial}" IsChecked="{Binding NotifyOnInitialSync}" IsEnabled="{Binding NotificationsEnabled}" />
+        <CheckBox Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}" IsEnabled="{Binding NotificationsEnabled}" />
+      </StackPanel>
+      <Label Grid.Row="9" Content="{loc:Str Settings_DndFrom}" Target="DndFrom" VerticalAlignment="Center" />
+      <StackPanel Grid.Row="9" Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="0,2" IsEnabled="{Binding DoNotDisturbEnabled}">
+        <TimePicker x:Name="DndFrom" ClockIdentifier="24HourClock" SelectedTime="{Binding DoNotDisturbFrom}"
+                    AutomationProperties.Name="{loc:Str Settings_DndFrom}" />
+        <TextBlock Text="{loc:Str Settings_DndUntil}" VerticalAlignment="Center" />
+        <TimePicker ClockIdentifier="24HourClock" SelectedTime="{Binding DoNotDisturbUntil}"
+                    AutomationProperties.Name="{loc:Str Settings_DndUntil}" />
+      </StackPanel>
+
+      <TextBlock Grid.Row="10" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Advanced}" />
+      <Label Grid.Row="11" Content="{loc:Str Settings_MaxConcurrent}" Target="ConcurrentBox" VerticalAlignment="Center" />
+      <NumericUpDown x:Name="ConcurrentBox" Grid.Row="11" Grid.Column="2" Width="140" HorizontalAlignment="Left" Margin="0,2"
+                     Minimum="1" Maximum="16" Increment="1" FormatString="0" Value="{Binding MaxConcurrentSyncsValue}"
+                     AutomationProperties.Name="{loc:Str Settings_MaxConcurrent}" />
+      <Label Grid.Row="12" Content="{loc:Str Settings_Retention}" Target="RetentionBox" VerticalAlignment="Center" />
+      <NumericUpDown x:Name="RetentionBox" Grid.Row="12" Grid.Column="2" Width="140" HorizontalAlignment="Left" Margin="0,2"
+                     Minimum="1" Maximum="3650" Increment="1" FormatString="0" Value="{Binding CacheRetentionDays}"
+                     AutomationProperties.Name="{loc:Str Settings_Retention}" />
+    </Grid>
+  </DockPanel>
+</Window>
