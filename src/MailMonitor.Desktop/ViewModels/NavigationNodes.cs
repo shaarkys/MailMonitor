@@ -2,10 +2,13 @@ using System.Collections.ObjectModel;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Messages;
 using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Resources;
+using MailMonitor.Desktop.Themes;
 using MailMonitor.Security.Text;
 
 namespace MailMonitor.Desktop.ViewModels;
@@ -38,32 +41,84 @@ internal sealed partial class AllAccountsNodeViewModel : NavigationNodeViewModel
 {
     public override string Name => Strings.Nav_AllAccounts;
 
+    public bool HasUnread => UnreadCount > 0;
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UnreadText))]
+    [NotifyPropertyChangedFor(nameof(UnreadText), nameof(HasUnread))]
     public partial int UnreadCount { get; set; }
 
     public string UnreadText => UnreadCount > 0 ? UnreadCount.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
 }
 
-/// <summary>An account with its status, unread count and lazily loaded folders.</summary>
+/// <summary>
+/// An account with its status, unread count and lazily loaded folders. In <see cref="FolderDisplayMode.FolderTree"/> the
+/// monitored folders (<see cref="MonitoredFolderSelection"/>) are shown as children; in <see cref="FolderDisplayMode.Flat"/>
+/// the node has no children and lists the messages of every monitored folder itself.
+/// </summary>
 internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
 {
     private static readonly IBrush DefaultMarker = new ImmutableSolidColorBrush(Color.FromRgb(0x75, 0x75, 0x75));
 
     private readonly Func<AccountNodeViewModel, CancellationToken, Task<IReadOnlyList<MailFolder>>> _loadFolders;
+    private readonly Func<AccountNodeViewModel, AccountViewSettings, Task> _changeView;
+    private readonly Func<AccountNodeViewModel, Task> _openSettings;
     private bool _foldersRequested;
 
     public AccountNodeViewModel(
         AccountSettings settings,
-        Func<AccountNodeViewModel, CancellationToken, Task<IReadOnlyList<MailFolder>>> loadFolders)
+        Func<AccountNodeViewModel, CancellationToken, Task<IReadOnlyList<MailFolder>>> loadFolders,
+        Func<AccountNodeViewModel, AccountViewSettings, Task>? changeView = null,
+        Func<AccountNodeViewModel, Task>? openSettings = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(loadFolders);
         Settings = settings;
         _loadFolders = loadFolders;
+        _changeView = changeView ?? ((_, _) => Task.CompletedTask);
+        _openSettings = openSettings ?? (_ => Task.CompletedTask);
         State = settings.IsEnabled ? AccountConnectionState.Unknown : AccountConnectionState.Disabled;
-        Children.Add(new PlaceholderNodeViewModel(Strings.Nav_LoadingFolders));
+        ResetChildren();
     }
+
+    /// <summary>The account's view settings with undefined (hand-edited) enum values replaced by the defaults.</summary>
+    public AccountViewSettings View => Normalize(Settings.View);
+
+    public bool IsFlat => View.FolderDisplay == FolderDisplayMode.Flat;
+
+    public bool IsFolderTree => !IsFlat;
+
+    public bool IsReadFilterAll => View.ReadFilter == ReadStateFilter.All;
+
+    public bool IsReadFilterUnread => View.ReadFilter == ReadStateFilter.UnreadOnly;
+
+    public bool IsReadFilterRead => View.ReadFilter == ReadStateFilter.ReadOnly;
+
+    public bool IsFlaggedOnly => View.FlaggedOnly;
+
+    /// <summary>POP3 has no folders and no server-side read state: the folder and read-filter view options do not apply.</summary>
+    public bool SupportsFolderOptions => Settings.Protocol != MailProtocol.Pop3;
+
+    public static AccountViewSettings Normalize(AccountViewSettings? view)
+    {
+        view ??= new AccountViewSettings();
+        return view with
+        {
+            FolderDisplay = Enum.IsDefined(view.FolderDisplay) ? view.FolderDisplay : FolderDisplayMode.FolderTree,
+            ReadFilter = Enum.IsDefined(view.ReadFilter) ? view.ReadFilter : ReadStateFilter.All,
+        };
+    }
+
+    [RelayCommand]
+    private Task SetFolderDisplay(FolderDisplayMode mode) => _changeView(this, View with { FolderDisplay = mode });
+
+    [RelayCommand]
+    private Task SetReadFilter(ReadStateFilter filter) => _changeView(this, View with { ReadFilter = filter });
+
+    [RelayCommand]
+    private Task ToggleFlaggedOnly() => _changeView(this, View with { FlaggedOnly = !View.FlaggedOnly });
+
+    [RelayCommand]
+    private Task OpenAccountSettings() => _openSettings(this);
 
     public AccountSettings Settings { get; private set; }
 
@@ -76,7 +131,8 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     public bool IsReadOnly => Settings.AccessMode == AccessMode.ReadOnly;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(StatusText), nameof(AutomationName), nameof(IsError), nameof(IsSynchronizing), nameof(IsPaused), nameof(IsIdle))]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(AutomationName), nameof(IsError), nameof(IsSynchronizing), nameof(IsPaused), nameof(IsIdle),
+        nameof(StatusIconKey), nameof(HasStatusIcon))]
     public partial AccountConnectionState State { get; set; }
 
     [ObservableProperty]
@@ -84,8 +140,21 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     public partial string? LastError { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UnreadText))]
+    [NotifyPropertyChangedFor(nameof(UnreadText), nameof(HasUnread))]
     public partial int UnreadCount { get; set; }
+
+    public bool HasUnread => UnreadCount > 0;
+
+    /// <summary>Status icon next to the account: error, synchronizing or paused/disabled; none when idle.</summary>
+    public string? StatusIconKey => State switch
+    {
+        AccountConnectionState.Error => IconKeys.Error,
+        AccountConnectionState.Synchronizing => IconKeys.Sync,
+        AccountConnectionState.Paused or AccountConnectionState.Disabled => IconKeys.Pause,
+        _ => null,
+    };
+
+    public bool HasStatusIcon => StatusIconKey is not null;
 
     public DateTimeOffset? LastSuccessUtc { get; set; }
 
@@ -125,12 +194,50 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     public void UpdateSettings(AccountSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        var previous = Settings;
         Settings = settings;
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(MarkerBrush));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(AutomationName));
+        OnPropertyChanged(nameof(View));
+        OnPropertyChanged(nameof(IsFlat));
+        OnPropertyChanged(nameof(IsFolderTree));
+        OnPropertyChanged(nameof(IsReadFilterAll));
+        OnPropertyChanged(nameof(IsReadFilterUnread));
+        OnPropertyChanged(nameof(IsReadFilterRead));
+        OnPropertyChanged(nameof(IsFlaggedOnly));
+        OnPropertyChanged(nameof(SupportsFolderOptions));
+
+        // The children depend on the display mode and on which folders are monitored.
+        if (Normalize(previous.View).FolderDisplay != View.FolderDisplay
+            || previous.MonitorAllFolders != settings.MonitorAllFolders
+            || previous.AllFolders != settings.AllFolders
+            || !previous.MonitoredFolders.SequenceEqual(settings.MonitoredFolders, StringComparer.Ordinal)
+            || previous.Protocol != settings.Protocol)
+        {
+            ResetChildren();
+            if (IsExpanded && IsFolderTree)
+            {
+                _foldersRequested = true;
+                FolderLoad = LoadFoldersAsync();
+            }
+        }
+    }
+
+    private void ResetChildren()
+    {
+        _foldersRequested = false;
+        Children.Clear();
+        if (IsFolderTree)
+        {
+            Children.Add(new PlaceholderNodeViewModel(Strings.Nav_LoadingFolders));
+        }
+        else
+        {
+            IsExpanded = false;
+        }
     }
 
     /// <summary>The folder load triggered by expanding the node (for tests).</summary>
@@ -138,7 +245,7 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
 
     protected override void OnExpandedChanged(bool expanded)
     {
-        if (expanded && !_foldersRequested)
+        if (expanded && !_foldersRequested && IsFolderTree)
         {
             _foldersRequested = true;
             FolderLoad = LoadFoldersAsync();
@@ -162,9 +269,21 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
         }
 
         Children.Clear();
-        foreach (var folder in folders.OrderBy(f => f.Role == FolderRole.None ? 1 : 0).ThenBy(f => (int)f.Role))
+        if (IsFlat)
         {
-            Children.Add(new FolderNodeViewModel(Settings.Id, folder));
+            return;
+        }
+
+        var settings = Settings;
+        var monitored = MonitoredFolderSelection.Select(settings, folders).Folders;
+        foreach (var folder in monitored.OrderBy(f => f.Role == FolderRole.None ? 1 : 0).ThenBy(f => (int)f.Role))
+        {
+            Children.Add(new FolderNodeViewModel(Settings.Id, folder, MonitoredFolderSelection.ScopeId(settings, folder)));
+        }
+
+        if (Children.Count == 0)
+        {
+            Children.Add(new PlaceholderNodeViewModel(Strings.Nav_NoMonitoredFolders));
         }
     }
 
@@ -176,21 +295,32 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
 internal sealed class FolderNodeViewModel : NavigationNodeViewModel
 {
     private readonly AccountId _accountId;
+    private readonly string _scopeId;
 
-    public FolderNodeViewModel(AccountId accountId, MailFolder folder)
+    /// <param name="accountId">The account.</param>
+    /// <param name="folder">The provider folder.</param>
+    /// <param name="scopeId">Cache scope of the folder's messages (<see cref="MonitoredFolderSelection.ScopeId"/>); the folder ID when null.</param>
+    public FolderNodeViewModel(AccountId accountId, MailFolder folder, string? scopeId = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         _accountId = accountId;
         Folder = folder;
+        _scopeId = scopeId ?? folder.Id;
     }
 
     public MailFolder Folder { get; }
 
     public override AccountId? AccountId => _accountId;
 
-    public override string? FolderId => Folder.Id;
+    /// <summary>The cache scope that holds this folder's messages (not always the provider folder ID: the inbox uses "inbox").</summary>
+    public override string? FolderId => _scopeId;
 
-    public override string Name => Folder.Role switch
+    public override string Name => LabelFor(Folder);
+
+    public string IconKey => IconFor(Folder.Role);
+
+    /// <summary>Localized name of a well-known folder, otherwise the sanitized server name.</summary>
+    public static string LabelFor(MailFolder folder) => folder.Role switch
     {
         FolderRole.Inbox => Strings.Folder_Inbox,
         FolderRole.Trash => Strings.Folder_Trash,
@@ -198,8 +328,21 @@ internal sealed class FolderNodeViewModel : NavigationNodeViewModel
         FolderRole.Junk => Strings.Folder_Junk,
         FolderRole.Sent => Strings.Folder_Sent,
         FolderRole.Drafts => Strings.Folder_Drafts,
-        _ => DisplayTextSanitizer.CleanSingleLine(Folder.DisplayName, 100),
+        _ => DisplayTextSanitizer.CleanSingleLine(folder.DisplayName, 100),
     };
+
+    public static string IconFor(FolderRole role) => role switch
+    {
+        FolderRole.Inbox => IconKeys.Inbox,
+        FolderRole.Trash => IconKeys.Trash,
+        FolderRole.Archive => IconKeys.Archive,
+        FolderRole.Junk => IconKeys.Junk,
+        FolderRole.Sent => IconKeys.Sent,
+        FolderRole.Drafts => IconKeys.Drafts,
+        _ => IconKeys.Folder,
+    };
+
+    public bool HasUnread => Folder.UnreadCount is > 0;
 
     public string UnreadText => Folder.UnreadCount is > 0 and var count
         ? count.ToString(System.Globalization.CultureInfo.CurrentCulture)

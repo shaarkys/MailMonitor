@@ -23,15 +23,16 @@ It is **not**:
 
 ## Status
 
-**Pre-alpha. Phase 1 (application foundation) is in progress. Not production ready. Do not use it with real mailboxes.**
+**Pre-alpha. Phase 2 (IMAP and POP3) is implemented; OAuth sign-in and settings import are integrated but not yet committed. Not production ready. IMAP and POP3 support has only been tested against in-process fake servers, never against a real mail server: do not use it with mailboxes you care about.**
 
 | Area | State |
 | --- | --- |
 | Phase 0: research and architecture (PopMan analysis, parity matrix, provider and auth research, threat model, dependency assessment) | Done (see [docs](#documentation-map)) |
-| Phase 1: .NET solution, Avalonia shell, MVVM, DI, settings, SQLite cache, localization (English, Czech), logging, credential-store interfaces, mock provider, unit tests | In progress |
-| Real mail providers (IMAP, POP3, Microsoft Graph, Gmail API) | Not started. The app runs only against a **mock provider with synthetic accounts and messages**. |
-| OAuth sign-in (Microsoft, Google) | Not started. No live provider integration has been validated. |
-| PopMan settings import | Not started (design in [docs/migration/popman.md](docs/migration/popman.md)) |
+| Phase 1: .NET solution, Avalonia shell, MVVM, DI, settings, SQLite cache, localization (English, Czech), logging, credential-store interfaces, mock provider, unit tests | Done (accepted 2026-12-10). The macOS/Linux credential stores and some main-window items remain partial; see [docs/implementation-status.md](docs/implementation-status.md) |
+| Phase 2: IMAP and POP3 providers (MailKit), account wizard with presets and autoconfiguration, connection test, capability-driven commands | Done (implemented, not yet committed): tested against fake servers only; **not validated against real servers** |
+| Microsoft Graph and Gmail API providers | Not started (Phases 3 and 4). |
+| OAuth sign-in (Microsoft, Google) for IMAP/POP3 | Implemented and wired into the wizard, the Accounts window and Settings; tested with fakes only, **never against a real Microsoft or Google account**. Needs an app registration (client ID), see below. |
+| PopMan and Thunderbird settings import | Implemented (File > Import); tested with synthetic files only ([docs/migration/popman.md](docs/migration/popman.md), [docs/migration/thunderbird.md](docs/migration/thunderbird.md)) |
 | System tray, notifications, rules engine | Partial: tray icon with menu, close/minimize to tray and start minimized; in-app notifications (no OS toasts); rule evaluator and validator exist but are not wired into sync or the UI |
 | Auto-start | Not started (contract exists) |
 | Installer, portable ZIP, code signing, auto-update | Not started |
@@ -39,18 +40,35 @@ It is **not**:
 
 [docs/implementation-status.md](docs/implementation-status.md) has the detailed, current status. [docs/backlog.md](docs/backlog.md) has the prioritized plan.
 
-### What you can do with Phase 1
+### What you can do now
 
 - Build and run the desktop app on Windows.
+- Add an IMAP or POP3 account with the account wizard (File > Add account): it proposes settings from built-in presets
+  and the mail domain, tests the connection in memory before anything is saved, and stores the password only in the
+  system credential store. This path has **not** been tried against a real server yet.
 - See synthetic accounts and messages from the mock provider in the main window, with sorting, search, preview, message operations against the mock, account management, settings and diagnostics.
+- Import accounts and rules from PopMan or Thunderbird (File > Import). Passwords are never imported.
+- Sign in with Microsoft (Outlook.com, Microsoft 365) for IMAP/POP3 once a client ID is configured (see below).
 - Use the tray icon and in-app notifications.
 - Run the unit tests.
 
+### Enabling Microsoft sign-in for development
+
+Microsoft does not accept passwords for `outlook.office365.com` IMAP/POP3, so those accounts need OAuth sign-in, and
+sign-in needs a client ID from an app registration. Source builds contain none, and MailMonitor never reuses the IDs
+of Outlook, Thunderbird or PopMan. Register your own public-client app in the Microsoft Entra admin center as
+described in [docs/authentication/developer-setup.md](docs/authentication/developer-setup.md), then either:
+
+- add it in the app under Settings > Advanced: OAuth registrations (takes effect immediately), or
+- put the client ID into `oauth-providers.local.json` in the configuration folder (`%APPDATA%\MailMonitor`) and restart.
+
+Google works the same way with a Desktop OAuth client from your own Google Cloud project.
+
 ### What does not work yet
 
-- Connecting to any real mail server or provider.
-- Signing in with Microsoft or Google.
-- Importing PopMan settings.
+- Verified operation with real mail servers (IMAP/POP3 code exists but is untested against them).
+- Verified sign-in with Microsoft or Google: the code exists but this build ships no app-owned client ID, and no real sign-in has been tried.
+- Gmail through the Gmail API. Gmail OAuth over IMAP/POP is offered only in Advanced mode with your own registration, because it needs full mailbox access.
 - OS (toast) notifications and auto-start. The tray icon and in-app notifications work.
 - Rules: they can be evaluated in code but are not applied during synchronization and cannot be edited in the UI.
 - Installers and packages.
@@ -151,7 +169,7 @@ docs/                        Research, architecture, security, providers, migrat
 
 ## Version control
 
-No Git repository has been initialized yet. We recommend initializing one before further development (`git init`, then commit the existing tree) so that changes can be reviewed. The [`.gitignore`](.gitignore) already excludes build output, local OAuth configuration, databases, logs and `PopMan.ini` files. Never commit real PopMan configurations, account data, tokens or OAuth client secrets.
+The project is a Git repository (Phase 1 is committed; Phase 2 and the integration work are not committed yet). Commit work in reviewable increments. The [`.gitignore`](.gitignore) already excludes build output, local OAuth configuration, databases, logs and `PopMan.ini` files. Never commit real PopMan configurations, account data, tokens or OAuth client secrets.
 
 ## License
 

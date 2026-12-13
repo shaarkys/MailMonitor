@@ -3,13 +3,15 @@
         xmlns:loc="using:MailMonitor.Desktop.Localization"
         x:Class="MailMonitor.Desktop.Views.TextViewerWindow"
         x:ClassModifier="internal"
-        Width="760" Height="520" MinWidth="320" MinHeight="200"
+        Width="760" Height="520" MinWidth="360" MinHeight="220"
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="8">
-    <Button x:Name="CloseButton" DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,8,0,0" MinWidth="90"
-            IsDefault="True" IsCancel="True" Content="{loc:Str Common_Close}" AutomationProperties.Name="{loc:Str Common_Close}" />
-    <TextBox x:Name="ContentBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <Button x:Name="CloseButton" HorizontalAlignment="Right" Classes="accent"
+              IsDefault="True" IsCancel="True" Content="{loc:Str Common_Close}" AutomationProperties.Name="{loc:Str Common_Close}" />
+    </Border>
+    <TextBox x:Name="ContentBox" Classes="codeView" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
              FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace"
              ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
   </DockPanel>

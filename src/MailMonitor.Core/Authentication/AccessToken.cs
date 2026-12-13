@@ -81,6 +81,15 @@ public sealed record OAuthSignInRequest(
     MailProtocol Protocol,
     AccessMode AccessMode,
     string? LoginHint,
-    nint ParentWindowHandle);
+    nint ParentWindowHandle)
+{
+    /// <summary>
+    /// For re-authentication of an existing account: the <see cref="OAuthAccountSettings.ProviderAccountId"/> the
+    /// result must match. When set, a sign-in that returns a different provider identity (the user picked another
+    /// account in the provider's picker) is rejected and no token is attached to the existing account. Null for
+    /// new accounts; the caller then rejects a returned identity that is already bound to another account.
+    /// </summary>
+    public string? ExpectedProviderAccountId { get; init; }
+}
 
 public sealed record OAuthSignInResult(string ProviderAccountId, string EmailAddress, IReadOnlyList<string> GrantedScopes);

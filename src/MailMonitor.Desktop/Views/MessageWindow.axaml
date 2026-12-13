@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        xmlns:views="using:MailMonitor.Desktop.Views"
+        x:Class="MailMonitor.Desktop.Views.MessageWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:MessageWindowViewModel"
+        Title="{Binding Title}"
+        Width="900" Height="680" MinWidth="480" MinHeight="320"
+        WindowStartupLocation="CenterOwner">
+
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Escape" Command="{Binding CloseCommand}" />
+    <KeyBinding Gesture="Alt+Up" Command="{Binding PreviousCommand}" />
+    <KeyBinding Gesture="Alt+Down" Command="{Binding NextCommand}" />
+    <KeyBinding Gesture="Ctrl+Q" Command="{Binding MarkReadCommand}" />
+    <KeyBinding Gesture="Ctrl+U" Command="{Binding MarkUnreadCommand}" />
+    <KeyBinding Gesture="Insert" Command="{Binding ToggleFlagCommand}" />
+    <KeyBinding Gesture="Delete" Command="{Binding MoveToTrashCommand}" />
+    <KeyBinding Gesture="Ctrl+H" Command="{Binding ViewHeadersCommand}" />
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveAsEmlCommand}" />
+  </Window.KeyBindings>
+
+  <DockPanel>
+    <!--
+      Compact command bar. The commands follow the same capability rules as the main window (the view model asks the main
+      window). Labels are hidden (lowest Tag first) when the window is too narrow; icons, tooltips and names stay.
+    -->
+    <Border x:Name="CommandBar" DockPanel.Dock="Top" Classes="commandBar">
+      <DockPanel>
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Classes="command" Command="{Binding CloseCommand}"
+                ToolTip.Tip="{loc:Str MessageWindow_CloseTip}" AutomationProperties.Name="{loc:Str Common_Close}">
+          <StackPanel Classes="iconText">
+            <PathIcon Data="{StaticResource Icon.Dismiss}" />
+            <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Common_Close}" />
+          </StackPanel>
+        </Button>
+        <StackPanel x:Name="CommandPanel" Orientation="Horizontal" Spacing="2" ClipToBounds="True">
+          <Button Classes="command" Command="{Binding PreviousCommand}"
+                  ToolTip.Tip="{loc:Str MessageWindow_PreviousTip}" AutomationProperties.Name="{loc:Str MessageWindow_Previous}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.ArrowUp}" />
+              <TextBlock Classes="commandLabel" Tag="1" Text="{loc:Str MessageWindow_Previous}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding NextCommand}"
+                  ToolTip.Tip="{loc:Str MessageWindow_NextTip}" AutomationProperties.Name="{loc:Str MessageWindow_Next}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.ArrowDown}" />
+              <TextBlock Classes="commandLabel" Tag="1" Text="{loc:Str MessageWindow_Next}" />
+            </StackPanel>
+          </Button>
+
+          <Rectangle Classes="commandSeparator" />
+
+          <Button Classes="command" Command="{Binding MarkReadCommand}" ToolTip.Tip="{Binding MarkReadToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_MarkRead}" AutomationProperties.HelpText="{Binding MarkReadToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.MailRead}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_MarkRead}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding MarkUnreadCommand}" ToolTip.Tip="{Binding MarkUnreadToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_MarkUnread}" AutomationProperties.HelpText="{Binding MarkUnreadToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.MailUnread}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_MarkUnread}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding ToggleFlagCommand}" ToolTip.Tip="{Binding FlagToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_Flag}" AutomationProperties.HelpText="{Binding FlagToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Flag}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_Flag}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding MoveToTrashCommand}" ToolTip.Tip="{Binding MoveToTrashToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_Trash}" AutomationProperties.HelpText="{Binding MoveToTrashToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Delete}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_Trash}" />
+            </StackPanel>
+          </Button>
+
+          <Rectangle Classes="commandSeparator" />
+
+          <Button Classes="command" Command="{Binding ViewHeadersCommand}" ToolTip.Tip="{Binding ViewHeadersToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_Headers}" AutomationProperties.HelpText="{Binding ViewHeadersToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Code}" />
+              <TextBlock Classes="commandLabel" Tag="2" Text="{loc:Str Toolbar_Headers}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding SaveAsEmlCommand}" ToolTip.Tip="{Binding SaveAsEmlToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_SaveEml}" AutomationProperties.HelpText="{Binding SaveAsEmlToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Save}" />
+              <TextBlock Classes="commandLabel" Tag="2" Text="{loc:Str Toolbar_SaveEml}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Account and folder of the message, then the shared safe preview. -->
+    <Border DockPanel.Dock="Top" Padding="12,6" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Border Classes="marker" Height="12" VerticalAlignment="Center" Background="{Binding Row.AccountBrush}" />
+        <TextBlock x:Name="AccountText" Classes="muted" VerticalAlignment="Center" Text="{Binding Row.AccountName}" />
+        <TextBlock Classes="muted" VerticalAlignment="Center" Text="·" IsVisible="{Binding Row.FolderName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Row.FolderName}" />
+        <TextBlock Classes="muted" VerticalAlignment="Center" Text="·" IsVisible="{Binding Row.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock VerticalAlignment="Center" Text="{Binding Row.StatusText}" Classes.error="{Binding Row.IsOperationFailed}"
+                   Classes.muted="{Binding !Row.IsOperationFailed}" ToolTip.Tip="{Binding Row.StatusToolTip}" />
+      </StackPanel>
+    </Border>
+
+    <views:PreviewPane x:Name="Pane" DataContext="{Binding Preview}" Background="{DynamicResource ContentBackgroundBrush}" />
+  </DockPanel>
+</Window>

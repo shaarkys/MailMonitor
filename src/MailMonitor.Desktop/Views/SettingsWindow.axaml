@@ -6,67 +6,172 @@
         x:ClassModifier="internal"
         x:DataType="vm:SettingsViewModel"
         Title="{loc:Str Settings_Title}"
-        Width="520" SizeToContent="Height" CanResize="False"
+        Width="640" Height="680" MinWidth="520" MinHeight="420"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="12,10">
-    <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
-      <TextBlock Classes="error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-        <Button MinWidth="90" IsDefault="True" Content="{loc:Str Common_Save}" Command="{Binding SaveCommand}"
-                AutomationProperties.Name="{loc:Str Common_Save}" />
-        <Button x:Name="CancelButton" MinWidth="90" IsCancel="True" Content="{loc:Str Common_Cancel}"
-                AutomationProperties.Name="{loc:Str Common_Cancel}" />
+  <DockPanel>
+    <!-- Button row: error on the left, Save (primary, Enter) and Cancel (Esc) on the right. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="SaveButton" Classes="accent" IsDefault="True" Content="{loc:Str Common_Save}" Command="{Binding SaveCommand}"
+                  AutomationProperties.Name="{loc:Str Common_Save}" />
+          <Button x:Name="CancelButton" IsCancel="True" Content="{loc:Str Common_Cancel}"
+                  AutomationProperties.Name="{loc:Str Common_Cancel}" />
+        </StackPanel>
+        <DockPanel IsVisible="{Binding HasError}" Margin="0,0,16,0" VerticalAlignment="Center">
+          <PathIcon DockPanel.Dock="Left" Classes="small error" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Error}" />
+          <TextBlock Classes="error" Text="{Binding ErrorText}" TextWrapping="Wrap" />
+        </DockPanel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="16" Spacing="12" Grid.IsSharedSizeScope="True">
+        <!-- Appearance -->
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Color}" />
+              <TextBlock Text="{loc:Str Settings_Section_Appearance}" />
+            </StackPanel>
+            <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Label Grid.Row="0" Classes="field" Content="{loc:Str Settings_Language}" Target="LanguageBox" />
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4">
+                <ComboBox x:Name="LanguageBox" MinWidth="220" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
+                          AutomationProperties.Name="{loc:Str Settings_Language}" />
+                <DockPanel IsVisible="{Binding IsRestartRequired}">
+                  <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+                  <TextBlock Classes="caption" Text="{loc:Str Settings_RestartNotice}" TextWrapping="Wrap" />
+                </DockPanel>
+              </StackPanel>
+
+              <Label Grid.Row="1" Classes="field" Content="{loc:Str Settings_Theme}" Target="ThemeBox" />
+              <ComboBox x:Name="ThemeBox" Grid.Row="1" Grid.Column="1" MinWidth="220" ItemsSource="{Binding ThemeOptions}"
+                        SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="{loc:Str Settings_Theme}" />
+
+              <CheckBox Grid.Row="2" Grid.Column="1" Content="{loc:Str Settings_CompactMode}" IsChecked="{Binding CompactMode}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Reading -->
+        <Border x:Name="ReadingCard" Classes="card">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.WindowNew}" />
+              <TextBlock Text="{loc:Str Settings_Section_Reading}" />
+            </StackPanel>
+            <Grid RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Label Grid.Row="0" Classes="field" Content="{loc:Str Settings_OpenMode}" Target="OpenModeBox" />
+              <ComboBox x:Name="OpenModeBox" Grid.Row="0" Grid.Column="1" MinWidth="220" ItemsSource="{Binding OpenModeOptions}"
+                        SelectedItem="{Binding SelectedOpenMode}" AutomationProperties.Name="{loc:Str Settings_OpenMode}" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_OpenMode_Help}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Window -->
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Desktop}" />
+              <TextBlock Text="{loc:Str Settings_Section_Window}" />
+            </StackPanel>
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="1" Spacing="2">
+                <CheckBox Content="{loc:Str Settings_StartMinimized}" IsChecked="{Binding StartMinimized}" />
+                <CheckBox Content="{loc:Str Settings_MinimizeToTray}" IsChecked="{Binding MinimizeToTray}" />
+                <CheckBox Content="{loc:Str Settings_CloseToTray}" IsChecked="{Binding CloseToTray}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Notifications -->
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Alert}" />
+              <TextBlock Text="{loc:Str Settings_Section_Notifications}" />
+            </StackPanel>
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2">
+                <CheckBox Content="{loc:Str Settings_NotificationsEnabled}" IsChecked="{Binding NotificationsEnabled}" />
+                <CheckBox Content="{loc:Str Settings_HideDetails}" IsChecked="{Binding HideNotificationDetails}" IsEnabled="{Binding NotificationsEnabled}" />
+                <CheckBox Content="{loc:Str Settings_NotifyInitial}" IsChecked="{Binding NotifyOnInitialSync}" IsEnabled="{Binding NotificationsEnabled}" />
+                <CheckBox Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}" IsEnabled="{Binding NotificationsEnabled}" />
+              </StackPanel>
+
+              <Label Grid.Row="1" Classes="field" Content="{loc:Str Settings_DndFrom}" Target="DndFrom" IsEnabled="{Binding DoNotDisturbEnabled}" />
+              <TimePicker x:Name="DndFrom" Grid.Row="1" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
+                          SelectedTime="{Binding DoNotDisturbFrom}" IsEnabled="{Binding DoNotDisturbEnabled}"
+                          AutomationProperties.Name="{loc:Str Settings_DndFrom}" />
+              <Label Grid.Row="2" Classes="field" Content="{loc:Str Settings_DndUntilLabel}" Target="DndUntil" IsEnabled="{Binding DoNotDisturbEnabled}" />
+              <TimePicker x:Name="DndUntil" Grid.Row="2" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
+                          SelectedTime="{Binding DoNotDisturbUntil}" IsEnabled="{Binding DoNotDisturbEnabled}"
+                          AutomationProperties.Name="{loc:Str Settings_DndUntilLabel}" />
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_DndHelp}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Monitoring and storage -->
+        <Border Classes="card">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Database}" />
+              <TextBlock Text="{loc:Str Settings_Section_Advanced}" />
+            </StackPanel>
+            <Grid RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Label Grid.Row="0" Classes="field" Content="{loc:Str Settings_MaxConcurrent}" Target="ConcurrentBox" />
+              <NumericUpDown x:Name="ConcurrentBox" Grid.Row="0" Grid.Column="1" Width="140" HorizontalAlignment="Left"
+                             Minimum="1" Maximum="16" Increment="1" FormatString="0" Value="{Binding MaxConcurrentSyncsValue}"
+                             AutomationProperties.Name="{loc:Str Settings_MaxConcurrent}" />
+              <Label Grid.Row="1" Classes="field" Content="{loc:Str Settings_Retention}" Target="RetentionBox" />
+              <NumericUpDown x:Name="RetentionBox" Grid.Row="1" Grid.Column="1" Width="140" HorizontalAlignment="Left"
+                             Minimum="1" Maximum="3650" Increment="1" FormatString="0" Value="{Binding CacheRetentionDays}"
+                             AutomationProperties.Name="{loc:Str Settings_Retention}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <!-- Advanced: OAuth registrations (separate window; saved there) -->
+        <Border x:Name="OAuthCard" Classes="card" IsVisible="{Binding CanOpenOAuthRegistrations}">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Key}" />
+              <TextBlock Text="{loc:Str OAuthSettings_Section}" />
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str OAuthSettings_SectionHelp}" />
+            <Button x:Name="OAuthRegistrationsButton" HorizontalAlignment="Left" Command="{Binding OpenOAuthRegistrationsCommand}"
+                    AutomationProperties.Name="{loc:Str OAuthSettings_Open}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Classes="small" Data="{StaticResource Icon.Key}" />
+                <TextBlock Text="{loc:Str OAuthSettings_Open}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Border>
       </StackPanel>
-    </StackPanel>
-
-    <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-      <TextBlock Grid.Row="0" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Appearance}" />
-
-      <Label Grid.Row="1" Content="{loc:Str Settings_Language}" Target="LanguageBox" VerticalAlignment="Center" />
-      <StackPanel Grid.Row="1" Grid.Column="2" Spacing="2" Margin="0,2">
-        <ComboBox x:Name="LanguageBox" MinWidth="200" ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
-                  AutomationProperties.Name="{loc:Str Settings_Language}" />
-        <TextBlock Classes="muted" Text="{loc:Str Settings_RestartNotice}" IsVisible="{Binding IsRestartRequired}" TextWrapping="Wrap" />
-      </StackPanel>
-
-      <Label Grid.Row="2" Content="{loc:Str Settings_Theme}" Target="ThemeBox" VerticalAlignment="Center" />
-      <ComboBox x:Name="ThemeBox" Grid.Row="2" Grid.Column="2" MinWidth="200" Margin="0,2" ItemsSource="{Binding ThemeOptions}"
-                SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="{loc:Str Settings_Theme}" />
-
-      <CheckBox Grid.Row="3" Grid.Column="2" Content="{loc:Str Settings_CompactMode}" IsChecked="{Binding CompactMode}" />
-
-      <TextBlock Grid.Row="4" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Window}" />
-      <CheckBox Grid.Row="5" Grid.Column="2" Content="{loc:Str Settings_StartMinimized}" IsChecked="{Binding StartMinimized}" />
-      <StackPanel Grid.Row="6" Grid.Column="2" Orientation="Horizontal" Spacing="12">
-        <CheckBox Content="{loc:Str Settings_MinimizeToTray}" IsChecked="{Binding MinimizeToTray}" />
-        <CheckBox Content="{loc:Str Settings_CloseToTray}" IsChecked="{Binding CloseToTray}" />
-      </StackPanel>
-
-      <TextBlock Grid.Row="7" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Notifications}" />
-      <StackPanel Grid.Row="8" Grid.Column="2" Spacing="2">
-        <CheckBox Content="{loc:Str Settings_NotificationsEnabled}" IsChecked="{Binding NotificationsEnabled}" />
-        <CheckBox Content="{loc:Str Settings_HideDetails}" IsChecked="{Binding HideNotificationDetails}" IsEnabled="{Binding NotificationsEnabled}" />
-        <CheckBox Content="{loc:Str Settings_NotifyInitial}" IsChecked="{Binding NotifyOnInitialSync}" IsEnabled="{Binding NotificationsEnabled}" />
-        <CheckBox Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}" IsEnabled="{Binding NotificationsEnabled}" />
-      </StackPanel>
-      <Label Grid.Row="9" Content="{loc:Str Settings_DndFrom}" Target="DndFrom" VerticalAlignment="Center" />
-      <StackPanel Grid.Row="9" Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="0,2" IsEnabled="{Binding DoNotDisturbEnabled}">
-        <TimePicker x:Name="DndFrom" ClockIdentifier="24HourClock" SelectedTime="{Binding DoNotDisturbFrom}"
-                    AutomationProperties.Name="{loc:Str Settings_DndFrom}" />
-        <TextBlock Text="{loc:Str Settings_DndUntil}" VerticalAlignment="Center" />
-        <TimePicker ClockIdentifier="24HourClock" SelectedTime="{Binding DoNotDisturbUntil}"
-                    AutomationProperties.Name="{loc:Str Settings_DndUntil}" />
-      </StackPanel>
-
-      <TextBlock Grid.Row="10" Classes="heading" Grid.ColumnSpan="3" Text="{loc:Str Settings_Section_Advanced}" />
-      <Label Grid.Row="11" Content="{loc:Str Settings_MaxConcurrent}" Target="ConcurrentBox" VerticalAlignment="Center" />
-      <NumericUpDown x:Name="ConcurrentBox" Grid.Row="11" Grid.Column="2" Width="140" HorizontalAlignment="Left" Margin="0,2"
-                     Minimum="1" Maximum="16" Increment="1" FormatString="0" Value="{Binding MaxConcurrentSyncsValue}"
-                     AutomationProperties.Name="{loc:Str Settings_MaxConcurrent}" />
-      <Label Grid.Row="12" Content="{loc:Str Settings_Retention}" Target="RetentionBox" VerticalAlignment="Center" />
-      <NumericUpDown x:Name="RetentionBox" Grid.Row="12" Grid.Column="2" Width="140" HorizontalAlignment="Left" Margin="0,2"
-                     Minimum="1" Maximum="3650" Increment="1" FormatString="0" Value="{Binding CacheRetentionDays}"
-                     AutomationProperties.Name="{loc:Str Settings_Retention}" />
-    </Grid>
+    </ScrollViewer>
   </DockPanel>
 </Window>

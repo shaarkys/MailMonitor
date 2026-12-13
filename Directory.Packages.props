@@ -20,7 +20,7 @@
 
   <!-- Mail and MIME (MimeKit.Core avoids the BouncyCastle-based MimeKit.Cryptography) -->
   <ItemGroup>
-    <PackageVersion Include="MailKit" Version="5.0.0" />
+    <PackageVersion Include="MailKit" Version="5.1.0" />
     <PackageVersion Include="MimeKit.Core" Version="5.1.0" />
   </ItemGroup>
 
@@ -29,6 +29,9 @@
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.93.0" />
     <PackageVersion Include="Microsoft.Identity.Client.Broker" Version="4.93.0" />
     <PackageVersion Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.93.0" />
+    <!-- Transitive pin (CentralPackageTransitivePinningEnabled): Broker 4.93.0 asks for 0.20.7, whose LICENSE is the
+         proprietary Microsoft Software License Terms. 0.20.8 (2026-12-09) ships the MIT license again. -->
+    <PackageVersion Include="Microsoft.Identity.Client.NativeInterop" Version="0.20.8" />
   </ItemGroup>
 
   <!-- Hosting / DI / configuration / logging / HTTP (LTS 10.0.x train, decision D1) -->
@@ -45,6 +48,11 @@
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
+  </ItemGroup>
+
+  <!-- Networking: MX lookup for account discovery (.NET 10 has no MX API; see dependencies.md, ADR 0015) -->
+  <ItemGroup>
+    <PackageVersion Include="DnsClient" Version="1.8.0" />
   </ItemGroup>
 
   <!-- Storage / crypto -->

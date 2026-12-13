@@ -93,14 +93,8 @@
   <data name="Accounts_AccessMode" xml:space="preserve">
     <value>Režim přístupu</value>
   </data>
-  <data name="Accounts_AddDemo" xml:space="preserve">
-    <value>Přidat ukázkový účet (simulovaný poskytovatel)</value>
-  </data>
   <data name="Accounts_Color" xml:space="preserve">
     <value>Barva</value>
-  </data>
-  <data name="Accounts_DemoAdded" xml:space="preserve">
-    <value>Ukázkový účet byl přidán.</value>
   </data>
   <data name="Accounts_Disable" xml:space="preserve">
     <value>Vypnout</value>
@@ -139,7 +133,7 @@
     <value>Název</value>
   </data>
   <data name="Accounts_Phase2Note" xml:space="preserve">
-    <value>Účty IMAP, POP3, Microsoft a Google půjde přidat v další verzi. Tato verze nabízí jen ukázkové účty.</value>
+    <value>Účty IMAP a POP3 přidáte pomocí průvodce. Účty Microsoft a Google používají přihlášení v prohlížeči, pokud sestavení nebo vaše vlastní registrace obsahuje ID klienta.</value>
   </data>
   <data name="Accounts_PollInterval" xml:space="preserve">
     <value>Kontrolovat každých (minut)</value>
@@ -450,7 +444,7 @@ Uložené přihlašovací údaje (heslo nebo přihlašovací tokeny) a zprávy u
     <value>Běhové prostředí: {0}</value>
   </data>
   <data name="Diagnostics_SecretStore" xml:space="preserve">
-    <value>Úložiště tajných údajů: {0} – {1} {2}</value>
+    <value>Úložiště tajných údajů: {0} – {1}.</value>
   </data>
   <data name="Diagnostics_Section_Accounts" xml:space="preserve">
     <value>Účty</value>
@@ -477,7 +471,7 @@ Uložené přihlašovací údaje (heslo nebo přihlašovací tokeny) a zprávy u
     <value>Přidat ukázkové účty</value>
   </data>
   <data name="Empty_Text" xml:space="preserve">
-    <value>Zatím nejsou nastavené žádné účty. Skutečné účty IMAP, POP3, Microsoft 365 a Gmail přibudou v další fázi. Do té doby si aplikaci můžete vyzkoušet s ukázkovými účty, které používají simulovaný poštovní server: bez přístupu k síti a bez přihlašovacích údajů.</value>
+    <value>Zatím nejsou nastavené žádné účty. Přidejte účet IMAP nebo POP3 pomocí průvodce, nebo si aplikaci vyzkoušejte s ukázkovými účty, které používají simulovaný poštovní server: bez přístupu k síti a bez přihlašovacích údajů.</value>
   </data>
   <data name="Empty_Title" xml:space="preserve">
     <value>Žádné účty</value>
@@ -678,6 +672,18 @@ Varování: {3}</value>
   <data name="Operation_Unflag" xml:space="preserve">
     <value>Odebrání příznaku</value>
   </data>
+  <data name="Operation_RestoreFromTrash" xml:space="preserve">
+    <value>Obnovení z koše</value>
+  </data>
+  <data name="Operation_Archive" xml:space="preserve">
+    <value>Archivace</value>
+  </data>
+  <data name="Operation_ReportSpam" xml:space="preserve">
+    <value>Nahlášení spamu</value>
+  </data>
+  <data name="Operation_MoveToFolder" xml:space="preserve">
+    <value>Přesun do složky</value>
+  </data>
   <data name="Preview_Attachments" xml:space="preserve">
     <value>Přílohy (neotevírají se)</value>
   </data>
@@ -806,6 +812,27 @@ Varování: {3}</value>
   </data>
   <data name="Search_Watermark" xml:space="preserve">
     <value>Hledat (Ctrl+F)</value>
+  </data>
+  <data name="SecretStore_Backend_Memory" xml:space="preserve">
+    <value>jen v paměti (neukládá se)</value>
+  </data>
+  <data name="SecretStore_Backend_Dpapi" xml:space="preserve">
+    <value>Windows DPAPI (aktuální uživatel)</value>
+  </data>
+  <data name="SecretStore_Backend_Unsupported" xml:space="preserve">
+    <value>žádné podporované úložiště přihlašovacích údajů</value>
+  </data>
+  <data name="SecretStore_Explain_Memory" xml:space="preserve">
+    <value>Hesla jsou jen v paměti a po ukončení aplikace se ztratí.</value>
+  </data>
+  <data name="SecretStore_Explain_Locked" xml:space="preserve">
+    <value>Šifrovaný trezor je zamčený. Hesla nelze přečíst, dokud ho neodemknete.</value>
+  </data>
+  <data name="SecretStore_Explain_Unavailable" xml:space="preserve">
+    <value>Hesla nelze bezpečně uložit, proto se neukládají.</value>
+  </data>
+  <data name="Diagnostics_TechnicalDetail" xml:space="preserve">
+    <value>Technické podrobnosti: {0}</value>
   </data>
   <data name="SecretStore_Available" xml:space="preserve">
     <value>dostupné</value>
@@ -1039,6 +1066,9 @@ Nastavení, mezipaměť zpráv a uložené přihlašovací údaje by mohli čís
   <data name="Status_RefreshFailed" xml:space="preserve">
     <value>Aktualizace se nezdařila. Podrobnosti najdete v protokolu.</value>
   </data>
+  <data name="Status_NoAccounts" xml:space="preserve">
+    <value>Žádné účty</value>
+  </data>
   <data name="Status_Refreshing" xml:space="preserve">
     <value>Aktualizace…</value>
   </data>
@@ -1125,5 +1155,1810 @@ Nastavení, mezipaměť zpráv a uložené přihlašovací údaje by mohli čís
   </data>
   <data name="Tray_Tooltip_One" xml:space="preserve">
     <value>{1} – {0} nepřečtená zpráva</value>
+  </data>
+  <data name="Tip_TogglePause" xml:space="preserve">
+    <value>Pozastavit nebo obnovit automatickou kontrolu (Ctrl+P)</value>
+  </data>
+  <data name="Tip_UnreadOnly" xml:space="preserve">
+    <value>Zobrazit v aktuálním pohledu jen nepřečtené zprávy (Ctrl+Shift+U). Po dobu zapnutí má přednost před filtry čtení u účtů.</value>
+  </data>
+  <data name="Search_Name" xml:space="preserve">
+    <value>Hledat ve zprávách</value>
+  </data>
+  <data name="Search_Clear" xml:space="preserve">
+    <value>Vymazat hledání (Esc)</value>
+  </data>
+  <data name="Tip_OpenDiagnostics" xml:space="preserve">
+    <value>Zobrazit podrobnosti v diagnostice</value>
+  </data>
+  <data name="EmptyList_Title" xml:space="preserve">
+    <value>Žádné zprávy</value>
+  </data>
+  <data name="EmptyList_Text" xml:space="preserve">
+    <value>Není tu nic k zobrazení. Změňte hledání nebo filtr, případně zkontrolujte novou poštu (F5).</value>
+  </data>
+  <data name="Flag_Flagged" xml:space="preserve">
+    <value>S příznakem</value>
+  </data>
+  <data name="Flag_NotFlagged" xml:space="preserve">
+    <value>Bez příznaku</value>
+  </data>
+  <data name="Flag_Unknown" xml:space="preserve">
+    <value>Stav příznaku není znám</value>
+  </data>
+  <data name="Attachment_Has" xml:space="preserve">
+    <value>Obsahuje přílohy</value>
+  </data>
+  <data name="Attachment_None" xml:space="preserve">
+    <value>Bez příloh</value>
+  </data>
+  <data name="Attachment_Unknown" xml:space="preserve">
+    <value>Není známo, zda zpráva obsahuje přílohy</value>
+  </data>
+  <data name="Protocol_Imap" xml:space="preserve">
+    <value>IMAP</value>
+  </data>
+  <data name="Protocol_Pop3" xml:space="preserve">
+    <value>POP3</value>
+  </data>
+  <data name="Protocol_MicrosoftGraph" xml:space="preserve">
+    <value>Microsoft 365 / Outlook.com</value>
+  </data>
+  <data name="Protocol_GmailApi" xml:space="preserve">
+    <value>Gmail</value>
+  </data>
+  <data name="Security_ImplicitTls" xml:space="preserve">
+    <value>SSL/TLS</value>
+  </data>
+  <data name="Security_StartTls" xml:space="preserve">
+    <value>STARTTLS (vyžadováno)</value>
+  </data>
+  <data name="AuthKind_None" xml:space="preserve">
+    <value>Žádné</value>
+  </data>
+  <data name="AuthKind_Password" xml:space="preserve">
+    <value>Heslo</value>
+  </data>
+  <data name="AuthKind_AppPassword" xml:space="preserve">
+    <value>Heslo aplikace</value>
+  </data>
+  <data name="AuthKind_OAuth2" xml:space="preserve">
+    <value>Přihlášení v prohlížeči (OAuth 2.0)</value>
+  </data>
+  <data name="Accounts_Added" xml:space="preserve">
+    <value>Účet byl přidán.</value>
+  </data>
+  <data name="Accounts_AccessManageShort" xml:space="preserve">
+    <value>Správa</value>
+  </data>
+  <data name="Accounts_StateEnabledLong" xml:space="preserve">
+    <value>Kontrola zapnuta</value>
+  </data>
+  <data name="Accounts_StateDisabledLong" xml:space="preserve">
+    <value>Kontrola vypnuta</value>
+  </data>
+  <data name="Accounts_NotApplicable" xml:space="preserve">
+    <value>Neuplatňuje se</value>
+  </data>
+  <data name="Accounts_NotSet" xml:space="preserve">
+    <value>Nenastaveno</value>
+  </data>
+  <data name="Accounts_Add" xml:space="preserve">
+    <value>Přidat účet…</value>
+  </data>
+  <data name="Accounts_AddTip" xml:space="preserve">
+    <value>Přidat nový poštovní účet</value>
+  </data>
+  <data name="Accounts_EmptyTitle" xml:space="preserve">
+    <value>Zatím žádné účty</value>
+  </data>
+  <data name="Accounts_EmptyText" xml:space="preserve">
+    <value>Přidejte účet a spusťte kontrolu pošty.</value>
+  </data>
+  <data name="Accounts_SelectPrompt" xml:space="preserve">
+    <value>Vyberte vlevo účet a zobrazte nebo upravte jeho nastavení.</value>
+  </data>
+  <data name="Accounts_EmptyDetailTitle" xml:space="preserve">
+    <value>Hlídejte své poštovní schránky</value>
+  </data>
+  <data name="Accounts_EmptyDetailText" xml:space="preserve">
+    <value>Tlačítkem Přidat účet nastavíte první schránku. Její nastavení se pak zobrazí zde.</value>
+  </data>
+  <data name="Accounts_Section_General" xml:space="preserve">
+    <value>Obecné</value>
+  </data>
+  <data name="Accounts_Section_Monitoring" xml:space="preserve">
+    <value>Kontrola pošty</value>
+  </data>
+  <data name="Accounts_Section_Connection" xml:space="preserve">
+    <value>Připojení</value>
+  </data>
+  <data name="Accounts_State" xml:space="preserve">
+    <value>Stav</value>
+  </data>
+  <data name="Accounts_AccessModeHelp" xml:space="preserve">
+    <value>Režim jen pro čtení na serveru nikdy nic nemění. Režim správy umožňuje označovat zprávy jako přečtené, přidávat příznaky a přesouvat zprávy do koše.</value>
+  </data>
+  <data name="Accounts_Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Accounts_Security" xml:space="preserve">
+    <value>Zabezpečení</value>
+  </data>
+  <data name="Accounts_UserName" xml:space="preserve">
+    <value>Uživatelské jméno</value>
+  </data>
+  <data name="Accounts_Authentication" xml:space="preserve">
+    <value>Způsob přihlášení</value>
+  </data>
+  <data name="Accounts_SaveChanges" xml:space="preserve">
+    <value>Uložit změny</value>
+  </data>
+  <data name="Accounts_TestConnection" xml:space="preserve">
+    <value>Otestovat připojení</value>
+  </data>
+  <data name="Accounts_DuplicateTip" xml:space="preserve">
+    <value>Vytvořit kopii účtu. Přihlašovací údaje se nikdy nekopírují.</value>
+  </data>
+  <data name="Toolbar_Pause" xml:space="preserve">
+    <value>Pozastavit</value>
+  </data>
+  <data name="Toolbar_Resume" xml:space="preserve">
+    <value>Pokračovat</value>
+  </data>
+  <data name="Settings_DndUntilLabel" xml:space="preserve">
+    <value>Do</value>
+  </data>
+  <data name="Settings_DndHelp" xml:space="preserve">
+    <value>V tomto čase se oznámení o nové poště nezobrazují. Kontrola pošty běží dál.</value>
+  </data>
+  <data name="Wizard_WindowTitle" xml:space="preserve">
+    <value>Přidat účet</value>
+  </data>
+  <data name="Wizard_Back" xml:space="preserve">
+    <value>Zpět</value>
+  </data>
+  <data name="Wizard_Next" xml:space="preserve">
+    <value>Další</value>
+  </data>
+  <data name="Wizard_FindSettings" xml:space="preserve">
+    <value>Najít nastavení</value>
+  </data>
+  <data name="Wizard_TestConnection" xml:space="preserve">
+    <value>Otestovat připojení</value>
+  </data>
+  <data name="Wizard_Finish" xml:space="preserve">
+    <value>Dokončit</value>
+  </data>
+  <data name="Wizard_Stop" xml:space="preserve">
+    <value>Zastavit</value>
+  </data>
+  <data name="Wizard_Step" xml:space="preserve">
+    <value>Krok {0} z {1}</value>
+  </data>
+  <data name="Wizard_Address_Title" xml:space="preserve">
+    <value>Který účet chcete sledovat?</value>
+  </data>
+  <data name="Wizard_Address_Subtitle" xml:space="preserve">
+    <value>Zadejte e-mailovou adresu. Průvodce vyhledá nastavení serveru; nic se neuloží, dokud průvodce nedokončíte.</value>
+  </data>
+  <data name="Wizard_Results_Title" xml:space="preserve">
+    <value>Nalezená nastavení serveru</value>
+  </data>
+  <data name="Wizard_Results_Subtitle" xml:space="preserve">
+    <value>Vyberte způsob připojení. Neověřené návrhy potvrdí test připojení.</value>
+  </data>
+  <data name="Wizard_Settings_Title" xml:space="preserve">
+    <value>Nastavení připojení</value>
+  </data>
+  <data name="Wizard_Settings_Subtitle" xml:space="preserve">
+    <value>Zkontrolujte server a zadejte heslo. Použije se pro test a bezpečně se uloží až po dokončení průvodce.</value>
+  </data>
+  <data name="Wizard_Test_Title" xml:space="preserve">
+    <value>Test připojení</value>
+  </data>
+  <data name="Wizard_Test_Subtitle" xml:space="preserve">
+    <value>Průvodce se připojí přes TLS, ověří certifikát a přihlásí se. Schránka se nijak nezmění.</value>
+  </data>
+  <data name="Wizard_Folders_Title" xml:space="preserve">
+    <value>Sledované složky</value>
+  </data>
+  <data name="Wizard_Folders_Subtitle" xml:space="preserve">
+    <value>Vyberte složky, ve kterých se bude hlídat nová pošta.</value>
+  </data>
+  <data name="Wizard_Finish_Title" xml:space="preserve">
+    <value>Téměř hotovo</value>
+  </data>
+  <data name="Wizard_Finish_Subtitle" xml:space="preserve">
+    <value>Pojmenujte účet a zkontrolujte souhrn. Tlačítko Dokončit účet uloží a heslo uloží do systémového úložiště přihlašovacích údajů.</value>
+  </data>
+  <data name="Wizard_Section_Address" xml:space="preserve">
+    <value>E-mailová adresa</value>
+  </data>
+  <data name="Wizard_EmailAddress" xml:space="preserve">
+    <value>E-mailová adresa</value>
+  </data>
+  <data name="Wizard_YourName" xml:space="preserve">
+    <value>Název účtu</value>
+  </data>
+  <data name="Wizard_Optional" xml:space="preserve">
+    <value>Nepovinné</value>
+  </data>
+  <data name="Wizard_Section_Privacy" xml:space="preserve">
+    <value>Koho hledání kontaktuje</value>
+  </data>
+  <data name="Wizard_Privacy_Text" xml:space="preserve">
+    <value>Použije se jen doména adresy, nikdy celá adresa ani heslo. Nic se neodešle, dokud nekliknete na Najít nastavení.</value>
+  </data>
+  <data name="Wizard_Privacy_Presets" xml:space="preserve">
+    <value>Vestavěná nastavení známých poskytovatelů (bez přístupu k síti).</value>
+  </data>
+  <data name="Wizard_Privacy_Domain" xml:space="preserve">
+    <value>Vlastní konfigurace poštovní domény přes HTTPS (autoconfig.&lt;doména&gt; a &lt;doména&gt;/.well-known).</value>
+  </data>
+  <data name="Wizard_Privacy_Mx" xml:space="preserve">
+    <value>Dotaz DNS na poštovní servery domény (MX) přes systémový překladač DNS.</value>
+  </data>
+  <data name="Wizard_AllowIspdb" xml:space="preserve">
+    <value>Zeptat se také databáze poskytovatelů Thunderbirdu (autoconfig.thunderbird.net). Doména se tím odešle třetí straně.</value>
+  </data>
+  <data name="Wizard_ConfigureManually" xml:space="preserve">
+    <value>Nastavit ručně</value>
+  </data>
+  <data name="Wizard_Discovering" xml:space="preserve">
+    <value>Hledají se nastavení serveru…</value>
+  </data>
+  <data name="Wizard_DiscoveryCancelled" xml:space="preserve">
+    <value>Hledání bylo zastaveno. Můžete hledat znovu nebo účet nastavit ručně.</value>
+  </data>
+  <data name="Wizard_DiscoveryFailed" xml:space="preserve">
+    <value>Nastavení se nepodařilo vyhledat. Nastavte účet ručně.</value>
+  </data>
+  <data name="Wizard_Error_InvalidAddress" xml:space="preserve">
+    <value>Zadejte platnou e-mailovou adresu, například jmeno@example.com.</value>
+  </data>
+  <data name="Wizard_RecommendedMethod_AppPassword" xml:space="preserve">
+    <value>Doporučené připojení: {0} s heslem aplikace.</value>
+  </data>
+  <data name="Wizard_RecommendedMethod_Password" xml:space="preserve">
+    <value>Doporučené připojení: {0} s heslem.</value>
+  </data>
+  <data name="Wizard_NoPasswordMethod" xml:space="preserve">
+    <value>Tento poskytovatel nenabízí připojení, které by fungovalo s heslem. Použijte moderní přihlášení, nebo účet nastavte ručně.</value>
+  </data>
+  <data name="Wizard_Section_OAuth" xml:space="preserve">
+    <value>Moderní přihlášení</value>
+  </data>
+  <data name="Wizard_OAuth_SignIn" xml:space="preserve">
+    <value>Přihlásit se přes {0}</value>
+  </data>
+  <data name="Wizard_Section_Methods" xml:space="preserve">
+    <value>Způsoby připojení</value>
+  </data>
+  <data name="Wizard_NoUsableCandidate" xml:space="preserve">
+    <value>Žádný z návrhů nefunguje s heslem; použijte moderní přihlášení výše. Ručně účet nastavte, jen pokud váš poskytovatel povoluje IMAP nebo POP3 s heslem.</value>
+  </data>
+  <data name="Wizard_Recommended" xml:space="preserve">
+    <value>Doporučeno</value>
+  </data>
+  <data name="Wizard_Unverified" xml:space="preserve">
+    <value>Neověřeno</value>
+  </data>
+  <data name="Wizard_HostOutsideDomain" xml:space="preserve">
+    <value>Server leží mimo vaši poštovní doménu. Použijte ho jen tehdy, když ho váš poskytovatel uvádí.</value>
+  </data>
+  <data name="Wizard_OpenHelp" xml:space="preserve">
+    <value>Nápověda poskytovatele…</value>
+  </data>
+  <data name="Wizard_Section_Notes" xml:space="preserve">
+    <value>Než budete pokračovat</value>
+  </data>
+  <data name="Wizard_Section_Log" xml:space="preserve">
+    <value>Co bylo kontaktováno</value>
+  </data>
+  <data name="Wizard_LogLine" xml:space="preserve">
+    <value>{0} – {1}: {2}</value>
+  </data>
+  <data name="Wizard_Candidate_ApiEndpoint" xml:space="preserve">
+    <value>Webové rozhraní API (bez serveru IMAP/POP3)</value>
+  </data>
+  <data name="Wizard_Candidate_OAuthOnly" xml:space="preserve">
+    <value>Vyžaduje moderní přihlášení (OAuth).</value>
+  </data>
+  <data name="Wizard_Candidate_NotSupported" xml:space="preserve">
+    <value>Tato verze to nepodporuje.</value>
+  </data>
+  <data name="Wizard_Section_Server" xml:space="preserve">
+    <value>Server příchozí pošty</value>
+  </data>
+  <data name="Wizard_Protocol" xml:space="preserve">
+    <value>Protokol</value>
+  </data>
+  <data name="Wizard_Host" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Wizard_Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Wizard_Security" xml:space="preserve">
+    <value>Šifrování</value>
+  </data>
+  <data name="Wizard_SecurityHelp" xml:space="preserve">
+    <value>Spojení je vždy šifrované pomocí TLS a certifikát se ověřuje. Nešifrovaná možnost neexistuje.</value>
+  </data>
+  <data name="Wizard_Section_SignIn" xml:space="preserve">
+    <value>Přihlášení</value>
+  </data>
+  <data name="Wizard_UserName" xml:space="preserve">
+    <value>Uživatelské jméno</value>
+  </data>
+  <data name="Wizard_Authentication" xml:space="preserve">
+    <value>Způsob přihlášení</value>
+  </data>
+  <data name="Wizard_Password" xml:space="preserve">
+    <value>Heslo</value>
+  </data>
+  <data name="Wizard_AppPassword" xml:space="preserve">
+    <value>Heslo aplikace</value>
+  </data>
+  <data name="Wizard_ShowPassword" xml:space="preserve">
+    <value>Zobrazit heslo</value>
+  </data>
+  <data name="Wizard_PasswordHelp" xml:space="preserve">
+    <value>Heslo je pro test jen v paměti a po dokončení se uloží výhradně do systémového úložiště přihlašovacích údajů. Nikdy se neobjeví v konfiguračních souborech ani v protokolech.</value>
+  </data>
+  <data name="Wizard_Section_Monitoring" xml:space="preserve">
+    <value>Kontrola pošty</value>
+  </data>
+  <data name="Wizard_MinimumPoll" xml:space="preserve">
+    <value>Poskytovatel povoluje přihlášení nejvýše jednou za {0} minut, proto interval nemůže být kratší.</value>
+  </data>
+  <data name="Wizard_Error_OAuthOnlyHost" xml:space="preserve">
+    <value>Tento server přijímá jen moderní přihlášení (účty Microsoft). Heslo zde použít nelze a nikdy se mu neodešle; vraťte se a zvolte Přihlásit se přes Microsoft.</value>
+  </data>
+  <data name="Wizard_Hint_HostLooksImap" xml:space="preserve">
+    <value>Název serveru vypadá jako server IMAP. POP3 obvykle používá jiný server (například pop.example.com); ověřte nastavení u poskytovatele.</value>
+  </data>
+  <data name="Wizard_Hint_HostLooksPop3" xml:space="preserve">
+    <value>Název serveru vypadá jako server POP3. IMAP obvykle používá jiný server (například imap.example.com); ověřte nastavení u poskytovatele.</value>
+  </data>
+  <data name="Wizard_Error_InvalidHost" xml:space="preserve">
+    <value>Zadejte platný název serveru bez protokolu a cesty, například imap.example.com.</value>
+  </data>
+  <data name="Wizard_Error_UserNameRequired" xml:space="preserve">
+    <value>Zadejte uživatelské jméno.</value>
+  </data>
+  <data name="Wizard_Error_PasswordRequired" xml:space="preserve">
+    <value>Zadejte heslo.</value>
+  </data>
+  <data name="Wizard_Error_PasswordTooLong" xml:space="preserve">
+    <value>Heslo je příliš dlouhé.</value>
+  </data>
+  <data name="Wizard_Error_TestAgain" xml:space="preserve">
+    <value>Nastavení připojení se po testu změnilo. Vraťte se a otestujte připojení znovu.</value>
+  </data>
+  <data name="Wizard_Pop3Warning_Title" xml:space="preserve">
+    <value>POP3: mazání je trvalé</value>
+  </data>
+  <data name="Wizard_Pop3Warning_Text" xml:space="preserve">
+    <value>Zprávy smazané z účtu POP3 se ze serveru odstraní natrvalo a nelze je obnovit. POP3 nemá složky, koš ani stav přečtení na serveru. Pokud to poskytovatel umožňuje, použijte IMAP.</value>
+  </data>
+  <data name="Wizard_Testing" xml:space="preserve">
+    <value>Testuje se připojení…</value>
+  </data>
+  <data name="Wizard_TestRunning" xml:space="preserve">
+    <value>Připojování k serveru, ověřování certifikátu a přihlašování…</value>
+  </data>
+  <data name="Wizard_Test_CancelledTitle" xml:space="preserve">
+    <value>Test zastaven</value>
+  </data>
+  <data name="Wizard_Test_Cancelled" xml:space="preserve">
+    <value>Test připojení byl zastaven. Pro pokračování test spusťte znovu.</value>
+  </data>
+  <data name="Wizard_Test_SuccessTitle" xml:space="preserve">
+    <value>Připojení funguje</value>
+  </data>
+  <data name="Wizard_Test_SuccessText" xml:space="preserve">
+    <value>Zabezpečené připojení k {0} a přihlášení proběhlo úspěšně.</value>
+  </data>
+  <data name="Wizard_Test_FailedTitle" xml:space="preserve">
+    <value>Test připojení se nezdařil</value>
+  </data>
+  <data name="Wizard_Capabilities" xml:space="preserve">
+    <value>Co server podporuje</value>
+  </data>
+  <data name="Wizard_Hint_Tls" xml:space="preserve">
+    <value>Certifikát serveru není pro tento název serveru důvěryhodný nebo se nepodařilo navázat TLS. Zkontrolujte název serveru. Pokud certifikát níže neodpovídá tomu, který uvádí poskytovatel nebo správce, tento server nepoužívejte.</value>
+  </data>
+  <data name="Wizard_Hint_Auth" xml:space="preserve">
+    <value>Zkontrolujte uživatelské jméno a heslo. Mnoho poskytovatelů vyžaduje pro poštovní programy místo běžného hesla heslo aplikace.</value>
+  </data>
+  <data name="Wizard_Hint_AuthWithHelp" xml:space="preserve">
+    <value>Zkontrolujte uživatelské jméno a heslo. Tento poskytovatel vyžaduje pro poštovní programy heslo aplikace; jak ho vytvořit, popisuje nápověda poskytovatele.</value>
+  </data>
+  <data name="Wizard_Hint_Policy" xml:space="preserve">
+    <value>Tento způsob přístupu blokuje poskytovatel nebo vaše organizace. Například Outlook.com vyžaduje zapnutí volby „Povolit zařízením a aplikacím používat POP/IMAP“, Gmail vyžaduje zapnutý POP a organizace mohou IMAP/POP3 pro váš účet vypnout. Změňte nastavení nebo se obraťte na správce.</value>
+  </data>
+  <data name="Wizard_Hint_Network" xml:space="preserve">
+    <value>Zkontrolujte název serveru, port a připojení k internetu. Port může blokovat brána firewall.</value>
+  </data>
+  <data name="Wizard_Hint_SecretStore" xml:space="preserve">
+    <value>Systémové úložiště přihlašovacích údajů není k dispozici, takže heslo nelze bezpečně použít.</value>
+  </data>
+  <data name="Wizard_Hint_Throttled" xml:space="preserve">
+    <value>Server dočasně odmítá přihlášení. Počkejte několik minut a test zopakujte.</value>
+  </data>
+  <data name="Wizard_Certificate_Title" xml:space="preserve">
+    <value>Odmítnutý certifikát serveru</value>
+  </data>
+  <data name="Wizard_Certificate_Subject" xml:space="preserve">
+    <value>Vydáno pro</value>
+  </data>
+  <data name="Wizard_Certificate_Issuer" xml:space="preserve">
+    <value>Vydal</value>
+  </data>
+  <data name="Wizard_Certificate_Validity" xml:space="preserve">
+    <value>Platnost (UTC)</value>
+  </data>
+  <data name="Wizard_Certificate_Fingerprint" xml:space="preserve">
+    <value>SHA-256</value>
+  </data>
+  <data name="Wizard_Certificate_Reason" xml:space="preserve">
+    <value>Důvod</value>
+  </data>
+  <data name="Wizard_Certificate_NoOverride" xml:space="preserve">
+    <value>Z bezpečnostních důvodů zde nelze nedůvěryhodný certifikát nikdy přijmout. Pokud vaše organizace používá vlastní certifikační autoritu, musí ji správce nainstalovat do operačního systému.</value>
+  </data>
+  <data name="Wizard_Retry" xml:space="preserve">
+    <value>Otestovat znovu</value>
+  </data>
+  <data name="Wizard_Section_Folders" xml:space="preserve">
+    <value>Sledované složky</value>
+  </data>
+  <data name="Wizard_Folders_Help" xml:space="preserve">
+    <value>Nová pošta se hlásí ve vybraných složkách. Bez výběru se sleduje doručená pošta.</value>
+  </data>
+  <data name="Wizard_Folders_ListFailed" xml:space="preserve">
+    <value>Seznam složek se nepodařilo načíst. Bude se sledovat doručená pošta; složky můžete později změnit v části Účty.</value>
+  </data>
+  <data name="Wizard_Folders_None" xml:space="preserve">
+    <value>Server nevrátil žádné složky. Bude se sledovat doručená pošta.</value>
+  </data>
+  <data name="Wizard_Notifications" xml:space="preserve">
+    <value>Upozorňovat na nové zprávy</value>
+  </data>
+  <data name="Wizard_Section_Summary" xml:space="preserve">
+    <value>Souhrn</value>
+  </data>
+  <data name="Wizard_FinishHelp" xml:space="preserve">
+    <value>Nejprve se uloží účet a potom heslo do systémového úložiště přihlašovacích údajů. Pokud se heslo uložit nepodaří, účet se znovu odstraní.</value>
+  </data>
+  <data name="Wizard_Summary_Server" xml:space="preserve">
+    <value>{0}: {1}:{2} ({3})</value>
+  </data>
+  <data name="Wizard_Summary_User" xml:space="preserve">
+    <value>Uživatelské jméno: {0} ({1})</value>
+  </data>
+  <data name="Wizard_Summary_Access" xml:space="preserve">
+    <value>Přístup: {0}; kontrola každých {1} min</value>
+  </data>
+  <data name="Wizard_Summary_Folders" xml:space="preserve">
+    <value>Sledované složky: {0}</value>
+  </data>
+  <data name="Wizard_Summary_Inbox" xml:space="preserve">
+    <value>Doručená pošta</value>
+  </data>
+  <data name="Wizard_Summary_Pop3Inbox" xml:space="preserve">
+    <value>POP3 má jen doručenou poštu.</value>
+  </data>
+  <data name="Wizard_Saving" xml:space="preserve">
+    <value>Ukládá se účet…</value>
+  </data>
+  <data name="Wizard_SecretStoreUnavailable" xml:space="preserve">
+    <value>Systémové úložiště přihlašovacích údajů není k dispozici, takže heslo nelze bezpečně uložit. Účet nebyl uložen. Hesla se nikdy neukládají jako prostý text.</value>
+  </data>
+  <data name="Wizard_SecretStoreLocked" xml:space="preserve">
+    <value>Úložiště přihlašovacích údajů je zamčené. Odemkněte ho a znovu stiskněte Dokončit. Účet nebyl uložen.</value>
+  </data>
+  <data name="Wizard_SaveCancelled" xml:space="preserve">
+    <value>Ukládání bylo zrušeno. Účet nebyl uložen.</value>
+  </data>
+  <data name="Wizard_SaveFailed" xml:space="preserve">
+    <value>Účet se nepodařilo uložit. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Wizard_RollbackFailed" xml:space="preserve">
+    <value>Neúplný účet se nepodařilo automaticky odstranit; odstraňte ho v části Účty.</value>
+  </data>
+  <data name="Wizard_OpenHelpTitle" xml:space="preserve">
+    <value>Otevřít nápovědu poskytovatele</value>
+  </data>
+  <data name="Wizard_OpenHelpMessage" xml:space="preserve">
+    <value>Ve webovém prohlížeči se otevře oficiální stránka nápovědy poskytovatele ({0}):
+
+{1}</value>
+  </data>
+  <data name="Wizard_OpenHelpFailed" xml:space="preserve">
+    <value>Stránku nápovědy se nepodařilo otevřít.</value>
+  </data>
+  <data name="Capability_Idle" xml:space="preserve">
+    <value>Okamžité upozornění na novou poštu (IDLE)</value>
+  </data>
+  <data name="Capability_NoIdle" xml:space="preserve">
+    <value>Bez okamžitého upozornění (IDLE); nová pošta se najde při další kontrole</value>
+  </data>
+  <data name="Capability_Move" xml:space="preserve">
+    <value>Přesun do koše (MOVE nebo UIDPLUS)</value>
+  </data>
+  <data name="Capability_MoveNoTrash" xml:space="preserve">
+    <value>Přesouvání funguje, ale nebyla nalezena složka koše: přesun do koše není k dispozici</value>
+  </data>
+  <data name="Capability_NoMove" xml:space="preserve">
+    <value>Ani MOVE, ani UIDPLUS: přesun do koše není k dispozici</value>
+  </data>
+  <data name="Capability_UidPlus" xml:space="preserve">
+    <value>Bezpečné trvalé smazání jen vybraných zpráv (UIDPLUS)</value>
+  </data>
+  <data name="Capability_NoUidPlus" xml:space="preserve">
+    <value>Bez UIDPLUS: trvalé smazání se nenabízí</value>
+  </data>
+  <data name="Capability_QResync" xml:space="preserve">
+    <value>Rychlá přírůstková synchronizace s hlášením smazaných zpráv (QRESYNC)</value>
+  </data>
+  <data name="Capability_CondStore" xml:space="preserve">
+    <value>Přírůstková synchronizace (CONDSTORE)</value>
+  </data>
+  <data name="Capability_NoCondStore" xml:space="preserve">
+    <value>Bez CONDSTORE/QRESYNC: každá kontrola porovnává seznam zpráv</value>
+  </data>
+  <data name="Capability_Top" xml:space="preserve">
+    <value>Hlavičky bez stahování celé zprávy (TOP)</value>
+  </data>
+  <data name="Capability_NoTop" xml:space="preserve">
+    <value>Bez TOP: kvůli hlavičkám se stahují malé zprávy celé</value>
+  </data>
+  <data name="Capability_Uidl" xml:space="preserve">
+    <value>Stálé identifikátory zpráv (UIDL): trvalé smazání je možné</value>
+  </data>
+  <data name="Capability_NoUidl" xml:space="preserve">
+    <value>Bez UIDL: zprávy nelze spolehlivě identifikovat, mazání se nenabízí</value>
+  </data>
+  <data name="Capability_ExpireOnRetrieve" xml:space="preserve">
+    <value>Server maže zprávy po stažení (EXPIRE 0): náhled a ukládání jsou vypnuté</value>
+  </data>
+  <data name="Capability_Pop3Limits" xml:space="preserve">
+    <value>POP3: na serveru nejsou složky, koš, stav přečtení ani příznaky</value>
+  </data>
+  <data name="DiscoverySource_BuiltInPreset" xml:space="preserve">
+    <value>Vestavěná nastavení poskytovatele</value>
+  </data>
+  <data name="DiscoverySource_OAuthRegistry" xml:space="preserve">
+    <value>Vestavěný registr přihlášení</value>
+  </data>
+  <data name="DiscoverySource_DomainAutoconfig" xml:space="preserve">
+    <value>Konfigurace domény (autoconfig)</value>
+  </data>
+  <data name="DiscoverySource_WellKnownAutoconfig" xml:space="preserve">
+    <value>Konfigurace domény (.well-known)</value>
+  </data>
+  <data name="DiscoverySource_MxHeuristic" xml:space="preserve">
+    <value>Poštovní servery domény (MX)</value>
+  </data>
+  <data name="DiscoverySource_Ispdb" xml:space="preserve">
+    <value>Databáze poskytovatelů Thunderbirdu</value>
+  </data>
+  <data name="DiscoverySource_Guess" xml:space="preserve">
+    <value>Odhadnutý název serveru</value>
+  </data>
+  <data name="DiscoveryOutcome_Found" xml:space="preserve">
+    <value>nalezeno</value>
+  </data>
+  <data name="DiscoveryOutcome_NotFound" xml:space="preserve">
+    <value>nic nenalezeno</value>
+  </data>
+  <data name="DiscoveryOutcome_Failed" xml:space="preserve">
+    <value>selhalo</value>
+  </data>
+  <data name="DiscoveryOutcome_TimedOut" xml:space="preserve">
+    <value>vypršel čas</value>
+  </data>
+  <data name="DiscoveryOutcome_Skipped" xml:space="preserve">
+    <value>přeskočeno</value>
+  </data>
+  <data name="DiscoveryOutcome_Rejected" xml:space="preserve">
+    <value>odmítnuto z bezpečnostních důvodů</value>
+  </data>
+  <data name="Operation_DeletePermanently" xml:space="preserve">
+    <value>Trvalé smazání</value>
+  </data>
+  <data name="Discovery_Note_OutlookEnableImapPop" xml:space="preserve">
+    <value>Outlook.com: POP a IMAP jsou ve výchozím stavu vypnuté. Zapněte „Povolit zařízením a aplikacím používat POP/IMAP“ v nastavení Outlook.com (Pošta &gt; Přeposílání a IMAP).</value>
+  </data>
+  <data name="Discovery_Note_Microsoft365TenantPolicy" xml:space="preserve">
+    <value>Microsoft 365: vaše organizace mohla IMAP/POP3 vypnout nebo vyžadovat souhlas správce. Pokud je přihlášení blokované, obraťte se na správce.</value>
+  </data>
+  <data name="Discovery_Note_GmailEnablePop" xml:space="preserve">
+    <value>Gmail: aby POP3 fungoval, musí být POP zapnutý v nastavení Gmailu (Přeposílání a POP/IMAP).</value>
+  </data>
+  <data name="Discovery_Note_GmailAppPasswordRequires2Sv" xml:space="preserve">
+    <value>Gmail: poštovní programy potřebují heslo aplikace, které vyžaduje dvoufázové ověření účtu Google.</value>
+  </data>
+  <data name="Discovery_Note_GoogleWorkspaceAdminPolicy" xml:space="preserve">
+    <value>Google Workspace: správce může omezit přístup přes IMAP/POP nebo hesla aplikací.</value>
+  </data>
+  <data name="Discovery_Note_YahooAppPassword" xml:space="preserve">
+    <value>Yahoo: vytvořte heslo aplikace v nastavení zabezpečení účtu Yahoo.</value>
+  </data>
+  <data name="Discovery_Note_ICloudAppPassword" xml:space="preserve">
+    <value>iCloud: zapněte dvoufaktorové ověřování a vytvořte heslo pro konkrétní aplikaci.</value>
+  </data>
+  <data name="Discovery_Note_ICloudUserNameLocalPart" xml:space="preserve">
+    <value>iCloud: uživatelské jméno je obvykle část před @. Pokud přihlášení selže, zkuste celou adresu.</value>
+  </data>
+  <data name="Discovery_Note_ICloudNoPop" xml:space="preserve">
+    <value>iCloud nenabízí POP3; použijte IMAP.</value>
+  </data>
+  <data name="Discovery_Note_GmxEnableImapPop" xml:space="preserve">
+    <value>GMX: povolte přístup přes POP3/IMAP v nastavení e-mailu GMX.</value>
+  </data>
+  <data name="Discovery_Note_GmxAppPasswordIf2Fa" xml:space="preserve">
+    <value>GMX: při dvoufaktorovém ověřování vytvořte heslo pro aplikaci a znovu povolte POP3/IMAP.</value>
+  </data>
+  <data name="Discovery_Note_FastmailAppPassword" xml:space="preserve">
+    <value>Fastmail: vytvořte heslo aplikace; běžné heslo nelze použít.</value>
+  </data>
+  <data name="Discovery_Note_SeznamAppPasswordIf2Fa" xml:space="preserve">
+    <value>Seznam: při dvoufázovém ověření vytvořte heslo pro aplikace.</value>
+  </data>
+  <data name="Discovery_Note_SeznamPop3LoginDelay" xml:space="preserve">
+    <value>Seznam POP3 povoluje přihlášení nejvýše jednou za 5 minut, proto se smazání potvrdí později. Doporučujeme IMAP.</value>
+  </data>
+  <data name="Discovery_Note_OAuthNotConfigured" xml:space="preserve">
+    <value>Moderní přihlášení není v tomto sestavení nakonfigurované.</value>
+  </data>
+  <data name="Discovery_Note_OAuthBroadScope" xml:space="preserve">
+    <value>Moderní přihlášení pro tento protokol vyžaduje široká oprávnění ke schránce.</value>
+  </data>
+  <data name="Discovery_Note_UnverifiedPreset" xml:space="preserve">
+    <value>Tato nastavení nebyla ověřena podle oficiální dokumentace poskytovatele.</value>
+  </data>
+  <data name="Discovery_Note_HostOutsideEmailDomain" xml:space="preserve">
+    <value>Navržený server leží mimo vaši poštovní doménu. Použijte ho jen tehdy, když ho váš poskytovatel uvádí.</value>
+  </data>
+  <data name="Discovery_Note_StartTlsOnly" xml:space="preserve">
+    <value>Tento server používá STARTTLS. Spojení se před přihlášením přepne na TLS, jinak je odmítnuto.</value>
+  </data>
+  <data name="Discovery_Note_DomainAsserted" xml:space="preserve">
+    <value>Zveřejněno vaší poštovní doménou (autoconfig).</value>
+  </data>
+  <data name="Discovery_Note_DetectedByMx" xml:space="preserve">
+    <value>Rozpoznáno podle poštovních serverů domény (MX). Odpovědi DNS nejsou ověřené, proto server zkontrolujte.</value>
+  </data>
+  <data name="Discovery_Note_ThirdPartyDatabase" xml:space="preserve">
+    <value>Z databáze poskytovatelů Thunderbirdu (třetí strana).</value>
+  </data>
+  <data name="Discovery_Note_GuessRequiresConnectionTest" xml:space="preserve">
+    <value>Odhadnutý název serveru: použije se jen po úspěšném testu připojení.</value>
+  </data>
+  <data name="Accounts_TestConnectionTip" xml:space="preserve">
+    <value>Připojí se k serveru s uloženým heslem a ukáže, co podporuje. Ve schránce se nic nezmění.</value>
+  </data>
+  <data name="Accounts_Password" xml:space="preserve">
+    <value>Heslo</value>
+  </data>
+  <data name="Accounts_PasswordStored" xml:space="preserve">
+    <value>Uloženo v systémovém úložišti přihlašovacích údajů</value>
+  </data>
+  <data name="Accounts_PasswordMissing" xml:space="preserve">
+    <value>Není uložené žádné heslo. Účet se nepřihlásí, dokud ho nenastavíte.</value>
+  </data>
+  <data name="Accounts_ChangePassword" xml:space="preserve">
+    <value>Změnit heslo…</value>
+  </data>
+  <data name="Accounts_NewPassword" xml:space="preserve">
+    <value>Nové heslo</value>
+  </data>
+  <data name="Accounts_SavePassword" xml:space="preserve">
+    <value>Uložit heslo</value>
+  </data>
+  <data name="Accounts_PasswordSaved" xml:space="preserve">
+    <value>Heslo účtu {0} bylo uloženo.</value>
+  </data>
+  <data name="Accounts_PasswordStoreUnavailable" xml:space="preserve">
+    <value>Systémové úložiště přihlašovacích údajů není k dispozici, proto se heslo neuložilo. Hesla se nikdy neukládají jako prostý text.</value>
+  </data>
+  <data name="Accounts_PasswordStoreLocked" xml:space="preserve">
+    <value>Systémové úložiště přihlašovacích údajů je zamčené. Odemkněte ho a zkuste to znovu; heslo se neuložilo.</value>
+  </data>
+  <data name="Accounts_LoadFolders" xml:space="preserve">
+    <value>Načíst složky</value>
+  </data>
+  <data name="Accounts_FoldersCurrent" xml:space="preserve">
+    <value>Sledované: {0}</value>
+  </data>
+  <data name="Accounts_ManageConfirmTitle" xml:space="preserve">
+    <value>Povolit změny ve schránce?</value>
+  </data>
+  <data name="Accounts_ManageConfirmMessage" xml:space="preserve">
+    <value>V režimu Správa může účet {0} označovat zprávy jako přečtené, přidávat příznaky a přesouvat nebo mazat zprávy na serveru. Režim Jen pro čtení schránku nikdy nemění.</value>
+  </data>
+  <data name="Accounts_ManageConfirmPop3" xml:space="preserve">
+    <value>Jde o účet POP3: smazání zprávy přes POP3 je trvalé a nelze ho vrátit.</value>
+  </data>
+  <data name="Accounts_ManageConfirmButton" xml:space="preserve">
+    <value>Povolit změny</value>
+  </data>
+  <data name="Accounts_AccessUnchanged" xml:space="preserve">
+    <value>Režim přístupu zůstal beze změny.</value>
+  </data>
+  <data name="Reason_ImapNoMove" xml:space="preserve">
+    <value>Server účtu {0} nepodporuje MOVE ani UIDPLUS nebo nemá složku Koš, proto nelze zprávy bezpečně přesunout do koše.</value>
+  </data>
+  <data name="Reason_Pop3NoTrash" xml:space="preserve">
+    <value>Účet {0} používá POP3, který nemá složku Koš. Přes POP3 lze zprávy jen trvale smazat.</value>
+  </data>
+  <data name="Reason_Pop3NoReadState" xml:space="preserve">
+    <value>Účet {0} používá POP3, který na serveru neuchovává stav přečtení.</value>
+  </data>
+  <data name="Reason_Pop3NoFlags" xml:space="preserve">
+    <value>Účet {0} používá POP3, který nepodporuje příznaky.</value>
+  </data>
+  <data name="OperationState_AmbiguousHelp" xml:space="preserve">
+    <value>Server výsledek nepotvrdil, takže není jisté, zda se změna provedla. Skutečný stav ukáže další kontrola; nic se automaticky neopakuje.</value>
+  </data>
+  <data name="OperationState_RejectedHelp" xml:space="preserve">
+    <value>Server změnu odmítl. Zpráva zůstala beze změny.</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Title" xml:space="preserve">
+    <value>Trvale smazat</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Message_One" xml:space="preserve">
+    <value>Trvale smazat {0} zprávu ze serveru?
+
+Tuto akci nelze vrátit; zpráva se nepřesune do koše.
+
+Účet: {1}</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Message_Few" xml:space="preserve">
+    <value>Trvale smazat {0} zprávy ze serveru?
+
+Tuto akci nelze vrátit; zprávy se nepřesunou do koše.
+
+Účty: {1}</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Message_Many" xml:space="preserve">
+    <value>Trvale smazat {0} zpráv ze serveru?
+
+Tuto akci nelze vrátit; zprávy se nepřesunou do koše.
+
+Účty: {1}</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Button" xml:space="preserve">
+    <value>Trvale smazat</value>
+  </data>
+  <data name="Command_AddAccount" xml:space="preserve">
+    <value>Přidat účet…</value>
+  </data>
+  <data name="Command_DeletePermanently" xml:space="preserve">
+    <value>Trvale smazat…</value>
+  </data>
+  <data name="Preview_Pop3FullDownload" xml:space="preserve">
+    <value>POP3 neumí částečné stažení: náhled stáhne celou zprávu (nejvýše 10 MB).</value>
+  </data>
+  <data name="Diagnostics_Column_Certificate" xml:space="preserve">
+    <value>Certifikát</value>
+  </data>
+  <data name="Diagnostics_Certificate" xml:space="preserve">
+    <value>Odmítnutý certifikát: {0}; vydavatel {1}; platnost {2} – {3}; SHA-256 {4}</value>
+  </data>
+  <data name="Nav_NoMonitoredFolders" xml:space="preserve">
+    <value>Žádné sledované složky</value>
+  </data>
+  <data name="Status_TooManyMessageWindows" xml:space="preserve">
+    <value>Otevřít lze nejvýše {0} oken se zprávami. Nejprve některé zavřete.</value>
+  </data>
+  <data name="MessageWindow_Previous" xml:space="preserve">
+    <value>Předchozí</value>
+  </data>
+  <data name="MessageWindow_Next" xml:space="preserve">
+    <value>Další</value>
+  </data>
+  <data name="MessageWindow_PreviousTip" xml:space="preserve">
+    <value>Předchozí zpráva v seznamu (Alt+šipka nahoru)</value>
+  </data>
+  <data name="MessageWindow_NextTip" xml:space="preserve">
+    <value>Další zpráva v seznamu (Alt+šipka dolů)</value>
+  </data>
+  <data name="MessageWindow_CloseTip" xml:space="preserve">
+    <value>Zavřít okno (Esc)</value>
+  </data>
+  <data name="Command_OpenInWindow" xml:space="preserve">
+    <value>Otevřít v novém _okně</value>
+  </data>
+  <data name="Command_UnreadOnly" xml:space="preserve">
+    <value>_Jen nepřečtené</value>
+  </data>
+  <data name="Command_AccountSettings" xml:space="preserve">
+    <value>_Nastavení účtu…</value>
+  </data>
+  <data name="Column_Folder" xml:space="preserve">
+    <value>Složka</value>
+  </data>
+  <data name="View_FolderDisplay" xml:space="preserve">
+    <value>Složky</value>
+  </data>
+  <data name="View_FolderDisplay_Tree" xml:space="preserve">
+    <value>Strom složek</value>
+  </data>
+  <data name="View_FolderDisplay_Flat" xml:space="preserve">
+    <value>Jeden seznam pro všechny složky</value>
+  </data>
+  <data name="View_FolderDisplay_Help" xml:space="preserve">
+    <value>Strom složek zobrazí sledované složky pod účtem. Jeden seznam zobrazí zprávy ze všech sledovaných složek dohromady se sloupcem Složka.</value>
+  </data>
+  <data name="View_ReadFilter" xml:space="preserve">
+    <value>Zobrazit</value>
+  </data>
+  <data name="View_ReadFilter_All" xml:space="preserve">
+    <value>Všechny zprávy</value>
+  </data>
+  <data name="View_ReadFilter_Unread" xml:space="preserve">
+    <value>Jen nepřečtené</value>
+  </data>
+  <data name="View_ReadFilter_Read" xml:space="preserve">
+    <value>Jen přečtené</value>
+  </data>
+  <data name="View_FlaggedOnly" xml:space="preserve">
+    <value>Jen označené příznakem</value>
+  </data>
+  <data name="View_ReadFilter_Help" xml:space="preserve">
+    <value>Platí, když je vybraný účet nebo některá jeho složka, a pro tento účet i v pohledu Všechny účty. Volba „Jen nepřečtené“ na panelu nástrojů (Ctrl+Shift+U) má v aktuálním pohledu přednost.</value>
+  </data>
+  <data name="View_Pop3Note" xml:space="preserve">
+    <value>POP3 nemá na serveru složky, stav přečtení ani příznaky, proto se tyto volby zobrazení nepoužijí. Zobrazí se všechny zprávy z doručené pošty.</value>
+  </data>
+  <data name="Accounts_Section_View" xml:space="preserve">
+    <value>Zobrazení</value>
+  </data>
+  <data name="Accounts_MonitorAll" xml:space="preserve">
+    <value>Sledovat všechny složky</value>
+  </data>
+  <data name="Accounts_MonitorAllHelp" xml:space="preserve">
+    <value>Sledují se všechny složky na serveru (nové složky se najdou při každé synchronizaci), nejvýše {0} složek. Koš, nevyžádaná pošta, koncepty a odeslaná pošta jen tehdy, když je zde zahrnete:</value>
+  </data>
+  <data name="Accounts_IncludeTrash" xml:space="preserve">
+    <value>Zahrnout koš</value>
+  </data>
+  <data name="Accounts_IncludeJunk" xml:space="preserve">
+    <value>Zahrnout nevyžádanou poštu</value>
+  </data>
+  <data name="Accounts_IncludeDrafts" xml:space="preserve">
+    <value>Zahrnout koncepty</value>
+  </data>
+  <data name="Accounts_IncludeSent" xml:space="preserve">
+    <value>Zahrnout odeslanou poštu</value>
+  </data>
+  <data name="Settings_Section_Reading" xml:space="preserve">
+    <value>Čtení</value>
+  </data>
+  <data name="Settings_OpenMode" xml:space="preserve">
+    <value>Otevírání zpráv</value>
+  </data>
+  <data name="Settings_OpenMode_DoubleClick" xml:space="preserve">
+    <value>V novém okně dvojklikem</value>
+  </data>
+  <data name="Settings_OpenMode_SingleClick" xml:space="preserve">
+    <value>V okně jedním kliknutím</value>
+  </data>
+  <data name="Settings_OpenMode_PreviewOnly" xml:space="preserve">
+    <value>Jen v podokně náhledu</value>
+  </data>
+  <data name="Settings_OpenMode_Help" xml:space="preserve">
+    <value>Klávesa Enter také otevře vybranou zprávu v okně; kliknutí s Ctrl nebo Shift jen vybírá. Otevření zprávy ji na serveru nikdy neoznačí jako přečtenou. Podokno náhledu zůstává k dispozici (F8).</value>
+  </data>
+  <data name="OAuth_ChoiceLabel" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="OAuth_Origin_BuiltIn" xml:space="preserve">
+    <value>vestavěná</value>
+  </data>
+  <data name="OAuth_Origin_ReleaseFile" xml:space="preserve">
+    <value>soubor vydání</value>
+  </data>
+  <data name="OAuth_Origin_DeveloperFile" xml:space="preserve">
+    <value>vývojářský soubor</value>
+  </data>
+  <data name="OAuth_Origin_User" xml:space="preserve">
+    <value>vaše registrace</value>
+  </data>
+  <data name="OAuth_Error_Cancelled" xml:space="preserve">
+    <value>Přihlášení bylo zrušeno. Nic se neuložilo.</value>
+  </data>
+  <data name="OAuth_Error_PolicyBlocked" xml:space="preserve">
+    <value>Přihlášení zablokoval {0} nebo vaše organizace (například zásadou podmíněného přístupu, zakázaným účtem nebo blokovanou aplikací). Obraťte se na správce.</value>
+  </data>
+  <data name="OAuth_Error_NotConfigured" xml:space="preserve">
+    <value>Přihlášení přes {0} není k dispozici: tato verze pro něj neobsahuje registraci aplikace (ID klienta). Vlastní registraci přidáte v Nastavení &gt; Pokročilé: registrace OAuth.</value>
+  </data>
+  <data name="OAuth_Error_ConsentRequired" xml:space="preserve">
+    <value>Požadovaná oprávnění nebyla udělena. Přihlaste se znovu a povolte přístup ke schránce.</value>
+  </data>
+  <data name="OAuth_Error_InteractionRequired" xml:space="preserve">
+    <value>Přihlášení se nedokončilo. Přihlaste se znovu a vyberte účet, který k této schránce patří.</value>
+  </data>
+  <data name="OAuth_Error_Revoked" xml:space="preserve">
+    <value>Přístup byl u poskytovatele odvolán. Přihlaste se znovu.</value>
+  </data>
+  <data name="OAuth_Error_Network" xml:space="preserve">
+    <value>Přihlašovací služba není dostupná. Zkontrolujte připojení k internetu a zkuste to znovu.</value>
+  </data>
+  <data name="OAuth_Error_SecretStore" xml:space="preserve">
+    <value>Systémové úložiště přihlašovacích údajů není k dispozici, takže přihlášení nelze uložit. Nic se neuložilo.</value>
+  </data>
+  <data name="OAuth_Error_Unknown" xml:space="preserve">
+    <value>Přihlášení se nezdařilo. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="OAuth_SignOut_Microsoft" xml:space="preserve">
+    <value>Odhlášení odstraní uložené přihlášení z tohoto počítače a zastaví kontrolu účtu. Microsoft aplikacím neumožňuje odvolat vlastní přístup; oprávnění zcela odeberete odebráním aplikace v nastavení účtu Microsoft nebo u správce.</value>
+  </data>
+  <data name="OAuth_SignOut_Google" xml:space="preserve">
+    <value>Odhlášení požádá Google o odvolání přístupu této aplikace, odstraní uložené přihlášení z tohoto počítače a zastaví kontrolu účtu. Odhlásí se i další účty zde, které používají stejný účet Google a stejnou registraci.</value>
+  </data>
+  <data name="OAuth_SignOut_GenericRevocation" xml:space="preserve">
+    <value>Odhlášení požádá poskytovatele o odvolání přístupu této aplikace, odstraní uložené přihlášení z tohoto počítače a zastaví kontrolu účtu.</value>
+  </data>
+  <data name="OAuth_SignOut_Generic" xml:space="preserve">
+    <value>Odhlášení odstraní uložené přihlášení z tohoto počítače a zastaví kontrolu účtu. Samotné oprávnění u poskytovatele zůstane, dokud ho tam neodeberete.</value>
+  </data>
+  <data name="OAuth_CallbackPage_Title" xml:space="preserve">
+    <value>Přihlášení dokončeno</value>
+  </data>
+  <data name="OAuth_CallbackPage_Message" xml:space="preserve">
+    <value>Tuto kartu prohlížeče můžete zavřít a vrátit se do aplikace MailMonitor.</value>
+  </data>
+  <data name="Wizard_OAuth_Unavailable" xml:space="preserve">
+    <value>Moderní přihlášení není v této verzi k dispozici.</value>
+  </data>
+  <data name="Wizard_OAuth_MicrosoftReady" xml:space="preserve">
+    <value>Microsoft pro IMAP a POP3 přijímá jen moderní přihlášení. Přihlásíte se u Microsoftu v jeho okně nebo v prohlížeči; MailMonitor vaše heslo nikdy neuvidí.</value>
+  </data>
+  <data name="Wizard_OAuth_NoRegistration" xml:space="preserve">
+    <value>Tato verze zatím nemá vlastní registraci aplikace u poskytovatele {0}, takže přihlášení nelze spustit. Pokud máte vlastní registraci (ID klienta) z centra pro správu Microsoft Entra, přidejte ji v pokročilém nastavení. Nikdy nepoužívejte ID klienta jiné aplikace, například Outlooku, Thunderbirdu nebo PopManu.</value>
+  </data>
+  <data name="Wizard_OAuth_NoImplementation" xml:space="preserve">
+    <value>Tato verze se zatím neumí přihlásit přes {0}. Pokud to poskytovatel dovoluje, použijte heslo nebo heslo aplikace.</value>
+  </data>
+  <data name="Wizard_OAuth_GoogleStandardUnavailable" xml:space="preserve">
+    <value>Přihlášení přes Google ve standardním režimu vyžaduje rozhraní Gmail API, které tato verze zatím nepodporuje. Použijte níže IMAP s heslem aplikace. Pokročilí uživatelé se mohou pro IMAP/POP přihlásit vlastní registrací Google; ta ale uděluje plný přístup ke schránce.</value>
+  </data>
+  <data name="Wizard_OAuth_GoogleAdvanced" xml:space="preserve">
+    <value>Pokročilé: přihlásit pro IMAP/POP…</value>
+  </data>
+  <data name="Wizard_OAuth_Host" xml:space="preserve">
+    <value>Přihlašovací stránka se otevře na adrese {0}.</value>
+  </data>
+  <data name="Wizard_OAuth_AdvancedLink" xml:space="preserve">
+    <value>Pokročilé: použít vlastní registraci…</value>
+  </data>
+  <data name="Wizard_SignIn_Title" xml:space="preserve">
+    <value>Přihlášení</value>
+  </data>
+  <data name="Wizard_SignIn_Subtitle" xml:space="preserve">
+    <value>Zkontrolujte, kam přihlášení směřuje, vyberte protokol a přihlaste se. Poskytovatel zobrazí vlastní přihlašovací stránku; heslo se sem nikdy nezadává.</value>
+  </data>
+  <data name="Wizard_SignIn_Button" xml:space="preserve">
+    <value>Přihlásit se</value>
+  </data>
+  <data name="Wizard_SignIn_Busy" xml:space="preserve">
+    <value>Čeká se na přihlášení…</value>
+  </data>
+  <data name="Wizard_SignIn_ProtocolRecommended" xml:space="preserve">
+    <value>{0} (doporučeno)</value>
+  </data>
+  <data name="Wizard_SignIn_Registration" xml:space="preserve">
+    <value>Registrace</value>
+  </data>
+  <data name="Wizard_SignIn_ModeStandard" xml:space="preserve">
+    <value>Standardní režim: vlastní registrace aplikace.</value>
+  </data>
+  <data name="Wizard_SignIn_ModeAdvanced" xml:space="preserve">
+    <value>Pokročilý režim: registrace, kterou dodal uživatel nebo vývojář.</value>
+  </data>
+  <data name="Wizard_SignIn_RequestHost" xml:space="preserve">
+    <value>Přihlášení směřuje na</value>
+  </data>
+  <data name="Wizard_SignIn_TokenHosts" xml:space="preserve">
+    <value>Tokeny jen pro</value>
+  </data>
+  <data name="Wizard_SignIn_PrivacyHelp" xml:space="preserve">
+    <value>Žádá se jen oprávnění číst poštu přes tento protokol (a v režimu Správa ji také měnit). Tokeny se ukládají do systémového úložiště přihlašovacích údajů a nikdy se neposílají na jiný server.</value>
+  </data>
+  <data name="Wizard_SignIn_BroadScopeTitle" xml:space="preserve">
+    <value>Plný přístup ke schránce</value>
+  </data>
+  <data name="Wizard_SignIn_BroadScopeText" xml:space="preserve">
+    <value>Gmail přes IMAP nebo POP přijímá jen oprávnění https://mail.google.com/. To uděluje plný přístup ke schránce včetně trvalého mazání, i když tu účet zůstane jen pro čtení. Raději použijte heslo aplikace, nebo v pozdější verzi Gmail API.</value>
+  </data>
+  <data name="Wizard_SignIn_BroadScopeConfirm" xml:space="preserve">
+    <value>Rozumím a chci udělit plný přístup ke schránce</value>
+  </data>
+  <data name="Wizard_SignIn_ConfirmBroadScope" xml:space="preserve">
+    <value>Nejdřív potvrďte plný přístup ke schránce.</value>
+  </data>
+  <data name="Wizard_SignIn_SignedInAs" xml:space="preserve">
+    <value>Přihlášeno jako {0}.</value>
+  </data>
+  <data name="Wizard_SignIn_AlreadyAdded" xml:space="preserve">
+    <value>Tato schránka už je přidaná se stejným přihlášením. V okně přihlášení vyberte jiný účet, nebo upravte existující účet.</value>
+  </data>
+  <data name="Wizard_SignIn_Required" xml:space="preserve">
+    <value>Nejdřív se přihlaste.</value>
+  </data>
+  <data name="Wizard_Hint_OAuth" xml:space="preserve">
+    <value>Server přihlášený účet odmítl. Outlook.com vyžaduje zapnutou volbu „Povolit zařízením a aplikacím používat POP/IMAP“ a organizace mohou IMAP/POP pro vaši schránku vypnout. Změňte nastavení nebo se obraťte na správce a zkuste to znovu.</value>
+  </data>
+  <data name="Wizard_Summary_OAuth" xml:space="preserve">
+    <value>Přihlášení: {0}, přihlašovací stránka na {1}</value>
+  </data>
+  <data name="OAuthSettings_Section" xml:space="preserve">
+    <value>Pokročilé: registrace OAuth</value>
+  </data>
+  <data name="OAuthSettings_SectionHelp" xml:space="preserve">
+    <value>Moderní přihlášení potřebuje registraci aplikace (ID klienta) u Microsoftu nebo Googlu. Zde vidíte, jaké registrace tato verze má, a můžete přidat vlastní.</value>
+  </data>
+  <data name="OAuthSettings_Open" xml:space="preserve">
+    <value>Registrace OAuth…</value>
+  </data>
+  <data name="OAuthSettings_Error_Open" xml:space="preserve">
+    <value>Registrace OAuth se nepodařilo otevřít. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="OAuthSettings_Title" xml:space="preserve">
+    <value>Pokročilé: registrace OAuth</value>
+  </data>
+  <data name="OAuthSettings_List" xml:space="preserve">
+    <value>Registrace</value>
+  </data>
+  <data name="OAuthSettings_ListHelp" xml:space="preserve">
+    <value>Vestavěné registrace a registrace ze souboru vydání nebo vývojářského souboru zde upravit nelze. Změny platí hned.</value>
+  </data>
+  <data name="OAuthSettings_Add" xml:space="preserve">
+    <value>Přidat</value>
+  </data>
+  <data name="OAuthSettings_Edit" xml:space="preserve">
+    <value>Upravit</value>
+  </data>
+  <data name="OAuthSettings_Remove" xml:space="preserve">
+    <value>Odebrat</value>
+  </data>
+  <data name="OAuthSettings_SelectPrompt" xml:space="preserve">
+    <value>Vyberte registraci a zobrazí se její podrobnosti.</value>
+  </data>
+  <data name="OAuthSettings_NoReuse" xml:space="preserve">
+    <value>Používejte jen registraci, kterou jste vytvořili vy nebo vaše organizace. Nikdy nekopírujte ID klienta jiné aplikace, například Outlooku, Thunderbirdu nebo PopManu.</value>
+  </data>
+  <data name="OAuthSettings_Provider_Microsoft" xml:space="preserve">
+    <value>Microsoft</value>
+  </data>
+  <data name="OAuthSettings_Provider_Google" xml:space="preserve">
+    <value>Google</value>
+  </data>
+  <data name="OAuthSettings_Provider_Other" xml:space="preserve">
+    <value>Jiný poskytovatel</value>
+  </data>
+  <data name="OAuthSettings_ClientId_Set" xml:space="preserve">
+    <value>ID klienta nastaveno ({0})</value>
+  </data>
+  <data name="OAuthSettings_ClientId_NotSet" xml:space="preserve">
+    <value>Bez ID klienta</value>
+  </data>
+  <data name="OAuthSettings_Host" xml:space="preserve">
+    <value>Přihlašovací stránka na {0}</value>
+  </data>
+  <data name="OAuthSettings_Host_None" xml:space="preserve">
+    <value>Bez přihlašovací stránky</value>
+  </data>
+  <data name="OAuthSettings_Status_Rejected" xml:space="preserve">
+    <value>Tato registrace je neplatná a nepoužívá se. Upravte ji nebo ji odeberte.</value>
+  </data>
+  <data name="OAuthSettings_Status_NoSignIn" xml:space="preserve">
+    <value>Tato verze se zatím neumí přihlásit u jiných poskytovatelů; registrace zůstane uložená pro pozdější verze.</value>
+  </data>
+  <data name="OAuthSettings_Status_NoClientId" xml:space="preserve">
+    <value>Bez ID klienta: přihlášení přes tuto registraci není k dispozici. Přidejte vlastní registraci, nebo si přečtěte návod pro vývojáře.</value>
+  </data>
+  <data name="OAuthSettings_Field_Id" xml:space="preserve">
+    <value>Identifikátor</value>
+  </data>
+  <data name="OAuthSettings_Field_Name" xml:space="preserve">
+    <value>Název</value>
+  </data>
+  <data name="OAuthSettings_Field_Provider" xml:space="preserve">
+    <value>Poskytovatel</value>
+  </data>
+  <data name="OAuthSettings_Field_Source" xml:space="preserve">
+    <value>Zdroj</value>
+  </data>
+  <data name="OAuthSettings_Field_ClientId" xml:space="preserve">
+    <value>ID klienta</value>
+  </data>
+  <data name="OAuthSettings_Field_Host" xml:space="preserve">
+    <value>Přihlášení</value>
+  </data>
+  <data name="OAuthSettings_Field_Tenant" xml:space="preserve">
+    <value>Tenant</value>
+  </data>
+  <data name="OAuthSettings_Field_ClientSecret" xml:space="preserve">
+    <value>Tajný klíč klienta</value>
+  </data>
+  <data name="OAuthSettings_Field_AuthorizationEndpoint" xml:space="preserve">
+    <value>Autorizační adresa</value>
+  </data>
+  <data name="OAuthSettings_Field_TokenEndpoint" xml:space="preserve">
+    <value>Adresa tokenů</value>
+  </data>
+  <data name="OAuthSettings_Field_RevocationEndpoint" xml:space="preserve">
+    <value>Adresa odvolání</value>
+  </data>
+  <data name="OAuthSettings_Field_ImapHosts" xml:space="preserve">
+    <value>Servery IMAP</value>
+  </data>
+  <data name="OAuthSettings_Field_Pop3Hosts" xml:space="preserve">
+    <value>Servery POP3</value>
+  </data>
+  <data name="OAuthSettings_Field_Scopes" xml:space="preserve">
+    <value>Oprávnění (scopes)</value>
+  </data>
+  <data name="OAuthSettings_Optional" xml:space="preserve">
+    <value>Nepovinné</value>
+  </data>
+  <data name="OAuthSettings_Editor_AddTitle" xml:space="preserve">
+    <value>Nová registrace</value>
+  </data>
+  <data name="OAuthSettings_Editor_EditTitle" xml:space="preserve">
+    <value>Upravit registraci</value>
+  </data>
+  <data name="OAuthSettings_Help_Microsoft" xml:space="preserve">
+    <value>Registrace veřejného klienta (mobilní a desktopové aplikace) z centra pro správu Microsoft Entra. Přihlášení probíhá na login.microsoftonline.com; tokeny pro IMAP a POP3 se posílají jen na outlook.office365.com.</value>
+  </data>
+  <data name="OAuthSettings_Help_Google" xml:space="preserve">
+    <value>OAuth klient typu desktopová aplikace z konzole Google Cloud. IMAP/POP vyžaduje plný přístup ke schránce (https://mail.google.com/) a nabízí se jen s vlastní registrací.</value>
+  </data>
+  <data name="OAuthSettings_Help_Generic" xml:space="preserve">
+    <value>Jakýkoli jiný poskytovatel OAuth 2.0 s PKCE a přesměrováním na loopback. Registrace se ověří a uloží, ale tato verze se přes ni zatím přihlásit neumí.</value>
+  </data>
+  <data name="OAuthSettings_Tenant_Help" xml:space="preserve">
+    <value>common (osobní i pracovní účty), consumers (jen osobní), organizations, nebo ID či doména vašeho tenanta.</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_Help" xml:space="preserve">
+    <value>Google vydává tajný klíč i pro desktopové aplikace, ale nepovažuje ho za důvěrný. Ukládá se do systémového úložiště přihlašovacích údajů, nikdy do souboru nastavení.</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_Stored" xml:space="preserve">
+    <value>Uložen; ponechte prázdné, chcete-li ho zachovat</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_None" xml:space="preserve">
+    <value>Nepovinné</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_Remove" xml:space="preserve">
+    <value>Odebrat uložený tajný klíč</value>
+  </data>
+  <data name="OAuthSettings_Generic_Help" xml:space="preserve">
+    <value>Více serverů nebo oprávnění oddělte mezerami nebo čárkami. Všechny adresy musí používat https.</value>
+  </data>
+  <data name="OAuthSettings_Remove_Title" xml:space="preserve">
+    <value>Odebrat registraci</value>
+  </data>
+  <data name="OAuthSettings_Remove_Message" xml:space="preserve">
+    <value>Odebrat registraci „{0}“?</value>
+  </data>
+  <data name="OAuthSettings_Remove_InUse" xml:space="preserve">
+    <value>Registraci „{0}“ používá počet účtů: {1}. Dokud nezvolíte jinou registraci, nebudou se moci přihlásit. Přesto ji odebrat?</value>
+  </data>
+  <data name="OAuthSettings_Error_SaveFailed" xml:space="preserve">
+    <value>Registraci se nepodařilo uložit. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="OAuthSettings_Validation_IdRequired" xml:space="preserve">
+    <value>Zadejte identifikátor.</value>
+  </data>
+  <data name="OAuthSettings_Validation_IdFormat" xml:space="preserve">
+    <value>Identifikátor smí obsahovat jen malá písmena bez diakritiky, číslice, „.“, „_“ a „-“ (nejvýše 64 znaků).</value>
+  </data>
+  <data name="OAuthSettings_Validation_IdInUse" xml:space="preserve">
+    <value>Tento identifikátor už používá jiná registrace.</value>
+  </data>
+  <data name="OAuthSettings_Validation_NameRequired" xml:space="preserve">
+    <value>Zadejte název (nejvýše 100 znaků).</value>
+  </data>
+  <data name="OAuthSettings_Validation_ClientIdRequired" xml:space="preserve">
+    <value>Zadejte ID klienta vaší registrace.</value>
+  </data>
+  <data name="OAuthSettings_Validation_ClientIdFormat" xml:space="preserve">
+    <value>ID klienta obsahuje nepodporované znaky.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Tenant" xml:space="preserve">
+    <value>Tenant není platný. Použijte common, consumers, organizations, ID tenanta nebo doménu.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Https" xml:space="preserve">
+    <value>Autorizační adresa a adresa tokenů jsou povinné a každá adresa musí být úplná adresa https.</value>
+  </data>
+  <data name="OAuthSettings_Validation_HostsRequired" xml:space="preserve">
+    <value>Zadejte alespoň jeden server IMAP nebo POP3.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Hosts" xml:space="preserve">
+    <value>Servery musí být názvy DNS malými písmeny, bez zástupných znaků a IP adres.</value>
+  </data>
+  <data name="OAuthSettings_Validation_ScopesRequired" xml:space="preserve">
+    <value>Zadejte alespoň jedno platné oprávnění.</value>
+  </data>
+  <data name="OAuthSettings_Validation_BuiltInHosts" xml:space="preserve">
+    <value>Tyto servery patří vestavěnému poskytovateli; jejich tokeny smí vydávat jen jeho vlastní přihlašovací služba. Jako poskytovatele zvolte Microsoft nebo Google.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Other" xml:space="preserve">
+    <value>Registrace není platná: {0}</value>
+  </data>
+  <data name="Import_Title_PopMan" xml:space="preserve">
+    <value>Import z PopManu</value>
+  </data>
+  <data name="Import_Title_Thunderbird" xml:space="preserve">
+    <value>Import z Thunderbirdu</value>
+  </data>
+  <data name="Import_Subtitle" xml:space="preserve">
+    <value>Dokud nezvolíte Importovat, nic se nezmění. Hesla se nikdy neimportují.</value>
+  </data>
+  <data name="Import_Step" xml:space="preserve">
+    <value>Krok {0} z {1}</value>
+  </data>
+  <data name="Import_Next" xml:space="preserve">
+    <value>Další</value>
+  </data>
+  <data name="Import_Apply" xml:space="preserve">
+    <value>Importovat</value>
+  </data>
+  <data name="Import_Discovering" xml:space="preserve">
+    <value>Hledají se existující nastavení…</value>
+  </data>
+  <data name="Import_Reading" xml:space="preserve">
+    <value>Načítají se nastavení…</value>
+  </data>
+  <data name="Import_Applying" xml:space="preserve">
+    <value>Importuje se…</value>
+  </data>
+  <data name="Import_Source_PopManTitle" xml:space="preserve">
+    <value>Nastavení PopManu</value>
+  </data>
+  <data name="Import_Source_ThunderbirdTitle" xml:space="preserve">
+    <value>Profily Thunderbirdu</value>
+  </data>
+  <data name="Import_Source_PopManHelp" xml:space="preserve">
+    <value>Vyberte, kde má PopMan uložená nastavení: PopMan.ini vedle programu, nebo registr. Pokud tu není, zvolte Procházet a vyberte PopMan.ini.</value>
+  </data>
+  <data name="Import_Source_ThunderbirdHelp" xml:space="preserve">
+    <value>Vyberte profil Thunderbirdu. Čtou se jen nastavení účtů; uložená hesla a zprávy se nikdy neotevírají.</value>
+  </data>
+  <data name="Import_NoLocations" xml:space="preserve">
+    <value>Na obvyklých místech se žádná nastavení nenašla. Zvolte Procházet a vyberte je sami.</value>
+  </data>
+  <data name="Import_Browse" xml:space="preserve">
+    <value>Procházet…</value>
+  </data>
+  <data name="Import_Browse_PopManTitle" xml:space="preserve">
+    <value>Vyberte PopMan.ini</value>
+  </data>
+  <data name="Import_Browse_PopManType" xml:space="preserve">
+    <value>Nastavení PopManu</value>
+  </data>
+  <data name="Import_Browse_ThunderbirdTitle" xml:space="preserve">
+    <value>Vyberte složku profilu Thunderbirdu</value>
+  </data>
+  <data name="Import_Location_PopManIni" xml:space="preserve">
+    <value>Soubor PopMan.ini</value>
+  </data>
+  <data name="Import_Location_PopManFolder" xml:space="preserve">
+    <value>Složka programu PopMan</value>
+  </data>
+  <data name="Import_Location_PopManRegistry" xml:space="preserve">
+    <value>Nastavení PopManu v registru</value>
+  </data>
+  <data name="Import_Location_PopManDataFolder" xml:space="preserve">
+    <value>Datová složka PopManu</value>
+  </data>
+  <data name="Import_Location_ThunderbirdProfile" xml:space="preserve">
+    <value>Profil Thunderbirdu</value>
+  </data>
+  <data name="Import_Location_Labelled" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Import_Location_Default" xml:space="preserve">
+    <value>{0} (výchozí)</value>
+  </data>
+  <data name="Import_Location_Chosen" xml:space="preserve">
+    <value>vybráno vámi</value>
+  </data>
+  <data name="Import_Safety_Title" xml:space="preserve">
+    <value>Co import dělá</value>
+  </data>
+  <data name="Import_Safety_Text" xml:space="preserve">
+    <value>Hesla se neimportují; zadáte je (nebo se přihlásíte) až potom. Nešifrovaná připojení se převedou na TLS. Importovaná pravidla začínají v režimu simulace, takže poštu nezmění ani nesmažou, dokud je nezapnete.</value>
+  </data>
+  <data name="Import_Preview_Banner" xml:space="preserve">
+    <value>Zkontrolujte, co se naimportuje. Položky s upozorněním budou po importu vyžadovat vaši pozornost.</value>
+  </data>
+  <data name="Import_Preview_Accounts" xml:space="preserve">
+    <value>Účty</value>
+  </data>
+  <data name="Import_Preview_NoAccounts" xml:space="preserve">
+    <value>Ve zdroji se nenašly žádné účty.</value>
+  </data>
+  <data name="Import_Preview_Rules" xml:space="preserve">
+    <value>Pravidla a seznamy odesílatelů</value>
+  </data>
+  <data name="Import_Preview_RulesHelp" xml:space="preserve">
+    <value>Všechna importovaná pravidla začínají v režimu simulace; akce, které by poštu smazaly, se jen zaznamenají.</value>
+  </data>
+  <data name="Import_Preview_Settings" xml:space="preserve">
+    <value>Obecná nastavení</value>
+  </data>
+  <data name="Import_Preview_SettingsApply" xml:space="preserve">
+    <value>Použít nastavení oznámení, režimu Nerušit a oznamovací oblasti</value>
+  </data>
+  <data name="Import_Preview_Unsupported" xml:space="preserve">
+    <value>Neimportuje se</value>
+  </data>
+  <data name="Import_Unsupported_Item" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Import_Account_Caption" xml:space="preserve">
+    <value>{0}, {1}, {2}</value>
+  </data>
+  <data name="Import_Include" xml:space="preserve">
+    <value>Importovat</value>
+  </data>
+  <data name="Import_AddAsNew" xml:space="preserve">
+    <value>Už existuje. Zaškrtněte, chcete-li ho přesto přidat jako nový účet.</value>
+  </data>
+  <data name="Import_Alternative_Password" xml:space="preserve">
+    <value>Místo toho použít {0} s heslem aplikace</value>
+  </data>
+  <data name="Import_Alternative_Server" xml:space="preserve">
+    <value>Místo toho použít {0} na portu {1}</value>
+  </data>
+  <data name="Import_Alternative_Other" xml:space="preserve">
+    <value>Místo toho použít alternativní připojení</value>
+  </data>
+  <data name="Import_Badge_Password" xml:space="preserve">
+    <value>Chybí heslo</value>
+  </data>
+  <data name="Import_Badge_SignIn" xml:space="preserve">
+    <value>Nutné přihlášení</value>
+  </data>
+  <data name="Import_Badge_TlsUpgraded" xml:space="preserve">
+    <value>Převedeno na TLS</value>
+  </data>
+  <data name="Import_Badge_Duplicate" xml:space="preserve">
+    <value>Už přidáno</value>
+  </data>
+  <data name="Import_Badge_Review" xml:space="preserve">
+    <value>Zkontrolujte</value>
+  </data>
+  <data name="Import_Error_Discovery" xml:space="preserve">
+    <value>Hledání existujících nastavení selhalo. Zvolte Procházet a vyberte je sami.</value>
+  </data>
+  <data name="Import_Error_Browse" xml:space="preserve">
+    <value>Dialog pro výběr souboru se nepodařilo otevřít.</value>
+  </data>
+  <data name="Import_Error_Read" xml:space="preserve">
+    <value>Nastavení se nepodařilo načíst: {0}</value>
+  </data>
+  <data name="Import_Error_Apply" xml:space="preserve">
+    <value>Import selhal a nic se nezměnilo: {0}</value>
+  </data>
+  <data name="Import_Error_SourceChanged" xml:space="preserve">
+    <value>Zdroj se po náhledu změnil. Nic se nenaimportovalo; načtěte ho znovu.</value>
+  </data>
+  <data name="Import_Error_NothingSelected" xml:space="preserve">
+    <value>Vyberte alespoň jednu položku k importu.</value>
+  </data>
+  <data name="Import_Result_Title" xml:space="preserve">
+    <value>Import dokončen</value>
+  </data>
+  <data name="Import_Result_Summary" xml:space="preserve">
+    <value>Importované účty: {0}, pravidla: {1}; přeskočené položky: {2}.</value>
+  </data>
+  <data name="Import_Result_SettingsApplied" xml:space="preserve">
+    <value>Obecná nastavení byla použita.</value>
+  </data>
+  <data name="Import_Result_AttentionTitle" xml:space="preserve">
+    <value>Dokončete nastavení</value>
+  </data>
+  <data name="Import_Result_AttentionHelp" xml:space="preserve">
+    <value>Tyto účty zůstanou pozastavené, dokud nezadáte heslo nebo se nepřihlásíte. Otevřete Účty a udělejte to hned.</value>
+  </data>
+  <data name="Import_Result_NeedsPassword" xml:space="preserve">
+    <value>{0}: zadejte heslo</value>
+  </data>
+  <data name="Import_Result_NeedsSignIn" xml:space="preserve">
+    <value>{0}: přihlaste se</value>
+  </data>
+  <data name="Import_OpenAccounts" xml:space="preserve">
+    <value>Otevřít Účty</value>
+  </data>
+  <data name="Import_Notice_WithArgument" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="Import_Notice_WithLine" xml:space="preserve">
+    <value>Řádek {1}: {0}</value>
+  </data>
+  <data name="Import_Notice_Other" xml:space="preserve">
+    <value>Neočekávaný problém. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Menu_ImportPopMan" xml:space="preserve">
+    <value>Importovat z _PopManu…</value>
+  </data>
+  <data name="Menu_ImportThunderbird" xml:space="preserve">
+    <value>Importovat z _Thunderbirdu…</value>
+  </data>
+  <data name="Empty_Import" xml:space="preserve">
+    <value>Přecházíte z PopManu nebo Thunderbirdu? Importujte jeho účty a pravidla.</value>
+  </data>
+  <data name="Empty_ImportPopMan" xml:space="preserve">
+    <value>Z PopManu…</value>
+  </data>
+  <data name="Empty_ImportThunderbird" xml:space="preserve">
+    <value>Z Thunderbirdu…</value>
+  </data>
+  <data name="Import_Notice_SourceEncodingUtf8" xml:space="preserve">
+    <value>Soubor je v kódování UTF-8.</value>
+  </data>
+  <data name="Import_Notice_SourceEncodingUtf8Detected" xml:space="preserve">
+    <value>Soubor vypadá jako UTF-8, které PopMan sám nepoužívá; zkontrolujte názvy s diakritikou.</value>
+  </data>
+  <data name="Import_Notice_SourceEncodingCodePage" xml:space="preserve">
+    <value>Soubor byl načten se starší znakovou sadou Windows</value>
+  </data>
+  <data name="Import_Notice_SourceLineEndingsNotCrlf" xml:space="preserve">
+    <value>Soubor nepoužívá konce řádků Windows; přesto byl načten.</value>
+  </data>
+  <data name="Import_Notice_SourceEmptyIniUseRegistry" xml:space="preserve">
+    <value>PopMan.ini je prázdný, PopMan tedy má nastavení v registru. Vyberte místo toho položku registru.</value>
+  </data>
+  <data name="Import_Notice_SourceAppMayBeRunning" xml:space="preserve">
+    <value>Program možná ještě běží; nejdřív ho zavřete, aby se uložila jeho nejnovější nastavení.</value>
+  </data>
+  <data name="Import_Notice_SourceUnknownSection" xml:space="preserve">
+    <value>Neznámá sekce byla přeskočena</value>
+  </data>
+  <data name="Import_Notice_SourceUnknownKey" xml:space="preserve">
+    <value>Neznámé nastavení bylo přeskočeno</value>
+  </data>
+  <data name="Import_Notice_SourceValueNameCaseMismatch" xml:space="preserve">
+    <value>Název nastavení se liší jen velikostí písmen; přesto byl načten</value>
+  </data>
+  <data name="Import_Notice_SourceValueIgnoredByPopMan" xml:space="preserve">
+    <value>PopMan sám tuto hodnotu ignoruje, proto se neimportovala</value>
+  </data>
+  <data name="Import_Notice_SourcePossiblyDoubleEscaped" xml:space="preserve">
+    <value>Text mohl být escapován dvakrát; po importu ho zkontrolujte</value>
+  </data>
+  <data name="Import_Notice_SourceUnsupportedValueType" xml:space="preserve">
+    <value>Hodnota registru má nepodporovaný typ a byla přeskočena</value>
+  </data>
+  <data name="Import_Notice_SourceLimitExceeded" xml:space="preserve">
+    <value>Bylo dosaženo limitu velikosti; zbytek se nenačetl</value>
+  </data>
+  <data name="Import_Notice_SourceFileMissing" xml:space="preserve">
+    <value>Soubor nebo složka neexistuje.</value>
+  </data>
+  <data name="Import_Notice_SourceFileTooLarge" xml:space="preserve">
+    <value>Soubor je příliš velký na soubor nastavení.</value>
+  </data>
+  <data name="Import_Notice_SourceFileUnreadable" xml:space="preserve">
+    <value>Soubor nelze přečíst.</value>
+  </data>
+  <data name="Import_Notice_SourceBinaryContent" xml:space="preserve">
+    <value>Soubor obsahuje binární data a není souborem nastavení</value>
+  </data>
+  <data name="Import_Notice_SourceParseErrors" xml:space="preserve">
+    <value>Některé řádky nešlo načíst a byly přeskočeny</value>
+  </data>
+  <data name="Import_Notice_SourcePasswordsNotImported" xml:space="preserve">
+    <value>Hesla se nikdy neimportují. Zadáte je, nebo se přihlásíte, až po importu.</value>
+  </data>
+  <data name="Import_Notice_SourceNoAccounts" xml:space="preserve">
+    <value>Nenašly se žádné účty.</value>
+  </data>
+  <data name="Import_Notice_SourceRulesFileNameRejected" xml:space="preserve">
+    <value>Název souboru s pravidly není bezpečný, proto se pravidla nenačetla.</value>
+  </data>
+  <data name="Import_Notice_AccountPasswordRequired" xml:space="preserve">
+    <value>Po importu zadejte heslo.</value>
+  </data>
+  <data name="Import_Notice_AccountPasswordWasSaved" xml:space="preserve">
+    <value>Heslo bylo uložené ve starém programu; neimportuje se.</value>
+  </data>
+  <data name="Import_Notice_AccountSignInRequired" xml:space="preserve">
+    <value>Po importu se přihlaste; tento poskytovatel hesla nepřijímá.</value>
+  </data>
+  <data name="Import_Notice_AccountSecurityUpgraded" xml:space="preserve">
+    <value>Nešifrované připojení bylo převedeno na TLS.</value>
+  </data>
+  <data name="Import_Notice_AccountImplicitTlsAvailable" xml:space="preserve">
+    <value>Jako alternativa je k dispozici přímé připojení TLS na jiném portu</value>
+  </data>
+  <data name="Import_Notice_AccountApopNotSupported" xml:space="preserve">
+    <value>Přihlášení APOP není podporováno; účet použije běžné přihlášení heslem přes TLS.</value>
+  </data>
+  <data name="Import_Notice_AccountPluginProtocol" xml:space="preserve">
+    <value>Účet používal protokol z doplňku PopManu a byl převeden na vestavěný</value>
+  </data>
+  <data name="Import_Notice_AccountProtocolCaseMismatch" xml:space="preserve">
+    <value>Název protokolu se liší velikostí písmen; přesto byl rozpoznán</value>
+  </data>
+  <data name="Import_Notice_AccountProtocolUnsupported" xml:space="preserve">
+    <value>Protokol není podporován</value>
+  </data>
+  <data name="Import_Notice_AccountMissingRequiredKey" xml:space="preserve">
+    <value>Chybí povinné nastavení</value>
+  </data>
+  <data name="Import_Notice_AccountNumberingGap" xml:space="preserve">
+    <value>Účty nejsou číslovány souvisle; PopMan sám by tu přestal číst</value>
+  </data>
+  <data name="Import_Notice_AccountHostInvalid" xml:space="preserve">
+    <value>Název serveru není platný.</value>
+  </data>
+  <data name="Import_Notice_AccountHostIpLiteral" xml:space="preserve">
+    <value>Server je zadán IP adresou; kontrola certifikátu může selhat.</value>
+  </data>
+  <data name="Import_Notice_AccountPortInvalid" xml:space="preserve">
+    <value>Port není platný, použil se výchozí</value>
+  </data>
+  <data name="Import_Notice_AccountUserNameMissing" xml:space="preserve">
+    <value>Chybí uživatelské jméno; zadejte ho po importu.</value>
+  </data>
+  <data name="Import_Notice_AccountMicrosoftOAuth" xml:space="preserve">
+    <value>Microsoft přijímá jen moderní přihlášení; účet ho použije a přihlásíte se po importu.</value>
+  </data>
+  <data name="Import_Notice_AccountGoogleGmailApi" xml:space="preserve">
+    <value>Gmail je nastaven pro moderní přihlášení; jako alternativa se nabízí IMAP s heslem aplikace.</value>
+  </data>
+  <data name="Import_Notice_AccountOAuthRegistrationUnavailable" xml:space="preserve">
+    <value>Registrace pro přihlášení není v této verzi k dispozici</value>
+  </data>
+  <data name="Import_Notice_AccountOAuthProviderUnsupported" xml:space="preserve">
+    <value>Moderní přihlášení u tohoto poskytovatele není podporováno.</value>
+  </data>
+  <data name="Import_Notice_AccountAuthMethodUnsupported" xml:space="preserve">
+    <value>Způsob přihlášení není podporován; použije se přihlášení heslem přes TLS</value>
+  </data>
+  <data name="Import_Notice_AccountRetrievalPolicyNotMapped" xml:space="preserve">
+    <value>Pravidla stahování se neimportují; nová pošta se jen zobrazuje.</value>
+  </data>
+  <data name="Import_Notice_AccountTimeoutNotMapped" xml:space="preserve">
+    <value>Časový limit připojení se neimportuje.</value>
+  </data>
+  <data name="Import_Notice_AccountMessageLimitNotMapped" xml:space="preserve">
+    <value>Limit velikosti zpráv se neimportuje.</value>
+  </data>
+  <data name="Import_Notice_AccountUidlSettingIgnored" xml:space="preserve">
+    <value>Nastavení UIDL není potřeba a bylo přeskočeno.</value>
+  </data>
+  <data name="Import_Notice_AccountFolderFromParameters" xml:space="preserve">
+    <value>Sledovaná složka byla převzata z parametrů doplňku</value>
+  </data>
+  <data name="Import_Notice_AccountParameterNotImported" xml:space="preserve">
+    <value>Parametr se neimportoval</value>
+  </data>
+  <data name="Import_Notice_AccountExpungeNotImported" xml:space="preserve">
+    <value>Nastavení trvalého mazání při ukončení se neimportuje.</value>
+  </data>
+  <data name="Import_Notice_AccountDuplicateExisting" xml:space="preserve">
+    <value>Tento účet už tu existuje.</value>
+  </data>
+  <data name="Import_Notice_AccountDuplicateInSource" xml:space="preserve">
+    <value>Stejný účet je ve zdroji vícekrát</value>
+  </data>
+  <data name="Import_Notice_AccountPreviouslyImported" xml:space="preserve">
+    <value>Tento účet už byl dříve naimportován.</value>
+  </data>
+  <data name="Import_Notice_AccountSameAddressExists" xml:space="preserve">
+    <value>Jiný účet se stejnou adresou už existuje.</value>
+  </data>
+  <data name="Import_Notice_AccountDisplayNameExists" xml:space="preserve">
+    <value>Účet se stejným názvem už existuje.</value>
+  </data>
+  <data name="Import_Notice_AccountAllFoldersCheckNotMapped" xml:space="preserve">
+    <value>Kontrola všech složek se neimportuje; sleduje se jen Doručená pošta. Změnit to můžete v Účtech.</value>
+  </data>
+  <data name="Import_Notice_AccountAutoCheckDisabled" xml:space="preserve">
+    <value>Automatická kontrola byla ve zdroji vypnutá.</value>
+  </data>
+  <data name="Import_Notice_AccountIsDefault" xml:space="preserve">
+    <value>Toto byl výchozí účet.</value>
+  </data>
+  <data name="Import_Notice_AccountServerTypeUnsupported" xml:space="preserve">
+    <value>Typ serveru není podporován</value>
+  </data>
+  <data name="Import_Notice_AccountLocalFoldersSkipped" xml:space="preserve">
+    <value>Místní složky nejsou poštovní účet a byly přeskočeny.</value>
+  </data>
+  <data name="Import_Notice_AccountDeferredToOtherAccount" xml:space="preserve">
+    <value>Tento účet ukládá poštu do doručené pošty jiného účtu.</value>
+  </data>
+  <data name="Import_Notice_AccountPollIntervalClamped" xml:space="preserve">
+    <value>Interval kontroly byl upraven do povoleného rozsahu (minuty)</value>
+  </data>
+  <data name="Import_Notice_AccountDisabledInSource" xml:space="preserve">
+    <value>Účet byl ve zdroji vypnutý a naimportuje se vypnutý.</value>
+  </data>
+  <data name="Import_Notice_AccountValidationFailed" xml:space="preserve">
+    <value>Nastavení účtu nejsou platná</value>
+  </data>
+  <data name="Import_Notice_RuleSyntaxError" xml:space="preserve">
+    <value>Pravidlo nelze přečíst</value>
+  </data>
+  <data name="Import_Notice_RuleUndefinedReference" xml:space="preserve">
+    <value>Pravidlo odkazuje na něco, co není definováno</value>
+  </data>
+  <data name="Import_Notice_RuleFileWouldBeRejectedByPopMan" xml:space="preserve">
+    <value>PopMan sám by tento soubor pravidel odmítl; pravidla zkontrolujte.</value>
+  </data>
+  <data name="Import_Notice_RuleAreaApproximated" xml:space="preserve">
+    <value>Podmínka pravidla byla převedena přibližně</value>
+  </data>
+  <data name="Import_Notice_RuleAreaUnsupported" xml:space="preserve">
+    <value>Podmínka pravidla není podporována</value>
+  </data>
+  <data name="Import_Notice_RuleRequiresBody" xml:space="preserve">
+    <value>Pravidlo čte tělo zprávy, které je k dispozici až po stažení.</value>
+  </data>
+  <data name="Import_Notice_RuleWordMatchApproximated" xml:space="preserve">
+    <value>Hledání celých slov bylo převedeno přibližně.</value>
+  </data>
+  <data name="Import_Notice_RuleRegexVerify" xml:space="preserve">
+    <value>Zkontrolujte regulární výraz; jeho syntaxe se může mírně lišit.</value>
+  </data>
+  <data name="Import_Notice_RuleRegexInvalid" xml:space="preserve">
+    <value>Regulární výraz není platný.</value>
+  </data>
+  <data name="Import_Notice_RuleConcatenationUnsupported" xml:space="preserve">
+    <value>Spojování textů v podmínce není podporováno.</value>
+  </data>
+  <data name="Import_Notice_RuleDeleteWasImmediate" xml:space="preserve">
+    <value>V PopManu toto pravidlo mazalo poštu okamžitě; zde ji jen simuluje, dokud ho nezapnete.</value>
+  </data>
+  <data name="Import_Notice_RuleSimulationMode" xml:space="preserve">
+    <value>Pravidlo se naimportuje v režimu simulace.</value>
+  </data>
+  <data name="Import_Notice_RuleMarkReadChangesServer" xml:space="preserve">
+    <value>Označení jako přečtené mění stav na serveru.</value>
+  </data>
+  <data name="Import_Notice_RulePrependSubjectAsCategory" xml:space="preserve">
+    <value>Předpona předmětu se místo toho zobrazí jako kategorie.</value>
+  </data>
+  <data name="Import_Notice_RuleActionUnsupported" xml:space="preserve">
+    <value>Akce pravidla není podporována</value>
+  </data>
+  <data name="Import_Notice_RuleSoundFileNotImported" xml:space="preserve">
+    <value>Zvukový soubor se neimportuje.</value>
+  </data>
+  <data name="Import_Notice_RuleColorInvalid" xml:space="preserve">
+    <value>Barva není platná a byla přeskočena.</value>
+  </data>
+  <data name="Import_Notice_RuleAccountUnmatched" xml:space="preserve">
+    <value>Pravidlo uvádí účet, který se neimportuje</value>
+  </data>
+  <data name="Import_Notice_RuleDisabledUnsupported" xml:space="preserve">
+    <value>Pravidlo bylo ve zdroji vypnuté; zvažte, zda ho chcete zapnout.</value>
+  </data>
+  <data name="Import_Notice_RuleNoSupportedActions" xml:space="preserve">
+    <value>Pravidlo nemá žádnou podporovanou akci.</value>
+  </data>
+  <data name="Import_Notice_RuleDuplicate" xml:space="preserve">
+    <value>Stejné pravidlo už existuje.</value>
+  </data>
+  <data name="Import_Notice_RuleTooLarge" xml:space="preserve">
+    <value>Pravidlo je příliš velké.</value>
+  </data>
+  <data name="Import_Notice_RuleBlackListWasDelete" xml:space="preserve">
+    <value>Černá listina v PopManu mazala poštu; zde ji jen simuluje, dokud ji nezapnete.</value>
+  </data>
+  <data name="Import_Notice_RuleWhiteListPartial" xml:space="preserve">
+    <value>Bílá listina se naimportuje jako pravidlo, které chrání odpovídající poštu před ostatními pravidly; ověřte, že dělá, co očekáváte.</value>
+  </data>
+  <data name="Import_Notice_RuleListEntryInvalid" xml:space="preserve">
+    <value>Položka seznamu odesílatelů není platná a byla přeskočena</value>
+  </data>
+  <data name="Import_Notice_SettingNotSupported" xml:space="preserve">
+    <value>Nastavení není podporováno</value>
+  </data>
+  <data name="Import_Notice_SettingObsolete" xml:space="preserve">
+    <value>Nastavení je zastaralé a bylo přeskočeno</value>
+  </data>
+  <data name="Import_Notice_SettingStartupPasswordPresent" xml:space="preserve">
+    <value>Heslo při spuštění se neimportuje; místo toho chraňte svůj účet Windows.</value>
+  </data>
+  <data name="Import_Notice_SettingValueOutOfRange" xml:space="preserve">
+    <value>Nastavení je mimo povolený rozsah a bylo přeskočeno</value>
+  </data>
+  <data name="Import_Notice_SettingLanguageUnsupported" xml:space="preserve">
+    <value>Jazyk není k dispozici; zůstane současný jazyk</value>
+  </data>
+  <data name="Import_Notice_SettingSoundFileNotImported" xml:space="preserve">
+    <value>Zvukový soubor se neimportuje.</value>
+  </data>
+  <data name="Import_Notice_SettingNotifyPolicyDiffers" xml:space="preserve">
+    <value>Oznámení tu fungují trochu jinak.</value>
+  </data>
+  <data name="Import_Notice_SettingAutoCheckDisabled" xml:space="preserve">
+    <value>Oznámení byla ve zdroji vypnutá; zkontrolujte nastavení oznámení.</value>
+  </data>
+  <data name="Import_Notice_SettingLayoutNotImported" xml:space="preserve">
+    <value>Rozložení okna se neimportuje.</value>
+  </data>
+  <data name="Import_Notice_SettingDeleteAlwaysSafe" xml:space="preserve">
+    <value>Mazání zde vždy vyžaduje potvrzení.</value>
+  </data>
+  <data name="Import_Notice_ApplyLedgerNotWritten" xml:space="preserve">
+    <value>Záznam o importu se nepodařilo uložit; při dalším importu se mohou nabídnout stejné položky.</value>
+  </data>
+  <data name="Import_Notice_ApplyRuleScopeUnresolved" xml:space="preserve">
+    <value>Pravidlo bylo omezené na účty, které se neimportovaly, proto se naimportovalo vypnuté.</value>
+  </data>
+  <data name="Accounts_Badge_Password" xml:space="preserve">
+    <value>Chybí heslo</value>
+  </data>
+  <data name="Accounts_Badge_SignIn" xml:space="preserve">
+    <value>Nutné přihlášení</value>
+  </data>
+  <data name="Accounts_Badge_PasswordTip" xml:space="preserve">
+    <value>Není uložené heslo. Vyberte účet a zvolte Změnit heslo.</value>
+  </data>
+  <data name="Accounts_Badge_SignInTip" xml:space="preserve">
+    <value>Účet není přihlášený. Vyberte ho a zvolte Přihlásit se.</value>
+  </data>
+  <data name="Accounts_SignInLabel" xml:space="preserve">
+    <value>Stav přihlášení</value>
+  </data>
+  <data name="Accounts_SignedIn" xml:space="preserve">
+    <value>Přihlášeno</value>
+  </data>
+  <data name="Accounts_NotSignedIn" xml:space="preserve">
+    <value>Nepřihlášeno. Přihlaste se a kontrola pošty se spustí.</value>
+  </data>
+  <data name="Accounts_SignInUnavailable" xml:space="preserve">
+    <value>Přihlášení není k dispozici: tato verze nemá pro registraci ID klienta. Vlastní přidáte v Nastavení &gt; Pokročilé: registrace OAuth.</value>
+  </data>
+  <data name="Accounts_RegistrationMissing" xml:space="preserve">
+    <value>Registrace „{0}“ už není k dispozici. Znovu ji přidejte v Nastavení &gt; Pokročilé: registrace OAuth.</value>
+  </data>
+  <data name="Accounts_SignIn" xml:space="preserve">
+    <value>Přihlásit se</value>
+  </data>
+  <data name="Accounts_SignInAgain" xml:space="preserve">
+    <value>Přihlásit znovu</value>
+  </data>
+  <data name="Accounts_SignOut" xml:space="preserve">
+    <value>Odhlásit</value>
+  </data>
+  <data name="Accounts_SignOut_Title" xml:space="preserve">
+    <value>Odhlášení</value>
+  </data>
+  <data name="Accounts_SignOut_Shared" xml:space="preserve">
+    <value>Stejné přihlášení zde používají i další účty (počet: {0}); přestanou fungovat také.</value>
+  </data>
+  <data name="Accounts_Registration" xml:space="preserve">
+    <value>Registrace</value>
+  </data>
+  <data name="Accounts_SignInHost" xml:space="preserve">
+    <value>Přihlašovací stránka</value>
+  </data>
+  <data name="Accounts_SignedInStatus" xml:space="preserve">
+    <value>Přihlášeno. Kontrola pošty je zapnutá.</value>
+  </data>
+  <data name="Accounts_SignedInPausedStatus" xml:space="preserve">
+    <value>Přihlášeno. Kontrola pošty zůstává pozastavená, dokud ji nezapnete.</value>
+  </data>
+  <data name="Accounts_SignedOutStatus" xml:space="preserve">
+    <value>Odhlášeno. Kontrola pošty u tohoto účtu je pozastavená.</value>
+  </data>
+  <data name="Accounts_SignIn_IdentityInUse" xml:space="preserve">
+    <value>Toto přihlášení už používá jiný účet zde. V okně přihlášení vyberte jiný účet.</value>
   </data>
 </root>

@@ -35,12 +35,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - [docs/implementation-status.md](docs/implementation-status.md) with the verified Phase 1 status.
 - Repository documentation: README, AGENTS.md, CLAUDE.md, SECURITY.md, CONTRIBUTING.md, this changelog, backlog, privacy, data retention, development guide and deployment notes for Windows, Linux and macOS.
 
+#### Phase 2: IMAP and POP3 (in progress)
+
+- Desktop composition registers the MailKit IMAP/POP3 providers and account discovery; the mock provider stays for demo mode.
+- Account wizard (File > Add account, Ctrl+N; the empty state; the Accounts window): e-mail address with a privacy note and an opt-in for the Thunderbird ISPDB, discovery with progress and cancel, recognized provider and alternative proposals (recommended and unverified badges), Microsoft and Google sign-in shown disabled with the Phase 3/4 explanation, app-password route with a confirmed link to the provider's help, manual settings, an in-memory connection test with a capability summary, IMAP folder selection, and a finish step that saves the account, stores the password and rolls back on failure. A prominent warning explains that POP3 deletion is permanent and that POP3 has no folders or read state.
+- Accounts window: real connection summary, Test connection, Change password, monitored-folder editing for IMAP, and a confirmation when switching an account from Read-only to Manage.
+- "Delete permanently" (Shift+Delete) for providers that support it and accounts in Manage mode, with a confirmation that names the accounts and says it cannot be undone.
+- Capability-specific reasons for unavailable commands (POP3 read state, flags and Trash; IMAP without MOVE/UIDPLUS) and status tooltips that explain Ambiguous and Rejected outcomes.
+- Diagnostics shows the rejected certificate of the last TLS failure; POP3 previews say that the whole message (up to 10 MB) is downloaded.
+- Headless end-to-end test of the wizard against the in-process fake IMAP server, and opt-in screenshot renders of every wizard page.
+
+#### Phases 3 to 5: sign-in and import (in progress, 2026-12-13)
+
+- Microsoft sign-in (MSAL with the Windows broker or the system browser) and Google sign-in (loopback redirect with PKCE) for IMAP/POP3, with a fail-closed protected token store. Not yet tried against real Microsoft or Google accounts; a client ID is required ([docs/authentication/developer-setup.md](docs/authentication/developer-setup.md)).
+- Account wizard: working "Sign in with Microsoft / Google" when a registration has a client ID, a clear message and a link to the Advanced settings when it has none, the sign-in host shown before signing in, protocol choice, connection test and folders with the token, refusal of an identity already used by another account. Gmail over IMAP/POP with OAuth only in Advanced mode after an explicit full-mailbox confirmation.
+- Settings > Advanced: OAuth registrations: list built-in and file registrations, add, edit and remove your own (Microsoft, Google, generic) with validation; changes apply without restart.
+- Accounts window: "Sign-in needed" and "Password missing" badges, Sign in again, Sign out (with revocation explained), registration and sign-in host.
+- Import from PopMan and Thunderbird (File menu and the empty main window): discovery and Browse, preview with per-item warnings, apply and a result summary. Passwords are never imported; plaintext connections are upgraded to TLS; rules start in simulation.
+- MailKit 5.1.0; POP3 `TOP` responses are size-limited; POP3 deletions delayed by LOGIN-DELAY are re-checked on later syncs; Microsoft-hosted mail servers are detected more broadly and never offered a password login.
+- Message window, per-account view settings and monitoring of all IMAP folders.
+
 ### Security
 
 - Transport security has no plaintext option: IMAP and POP3 accounts can only use implicit TLS or mandatory STARTTLS.
+- A server certificate whose names contain "; Issuer: … SHA-256: …" can no longer fake the fingerprint, issuer or validity shown for a rejected certificate (wizard, Accounts window, Diagnostics): the rejection detail now puts the fingerprint and dates first in a fixed format and escapes separators in the server-chosen names.
+- Expired and not-yet-valid server certificates are rejected even when issued by an extra trusted root (tests added).
+- Discovery never recommends, and the wizard refuses, a password for Microsoft-hosted mailboxes (`outlook.office365.com`), which allow only modern sign-in.
+- POP3 `RETR` is read with a byte limit, so a server that sends more than it announced cannot exhaust memory.
 - Portable mode fails closed: if its data folder cannot be restricted to the current user (for example on a FAT32 or exFAT USB drive), the application shows a localized error and does not start.
 - Log redaction covers quoted cookie values, several cookies on one line, JSON cookie properties, and camelCase secret names (`accessToken`, `refreshToken`, `idToken`, `clientSecret`, `sessionId`, `apiKey`, `codeVerifier`) in `key=value`, `key: value` and JSON form.
 - Avalonia diagnostics go to the redacting log file instead of the unredacted `Trace`/`OutputDebugString` channel.
+- The account wizard persists nothing before Finish: the connection test reads the typed password from a single-secret, read-only, in-memory store that is cleared afterwards. Password changes and the wizard fail closed when the system credential store is unavailable or locked. A rejected server certificate is shown for comparison only; there is no "accept anyway".
 
 ### Fixed
 
@@ -48,3 +73,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Disabling and re-enabling an account no longer discards the backoff, `Retry-After` or non-retryable delay of its last failure.
 - A mail provider instance is no longer disposed while a sync cycle, operation, preview or capability check still uses it (provider leases).
 - Configuration stores only opaque secret references; secret storage is designed to fail closed instead of falling back to plaintext.
+- POP3: a message with an oversized or malformed header no longer stops monitoring; it is listed without headers. New messages are reported again until the cache has stored them, so a failed listing or cache write loses none.
+- IMAP with QRESYNC: after a UIDVALIDITY change on a folder larger than the initial limit, messages cached under the old UIDVALIDITY are removed.
+- IMAP IDLE: a connection that silently stops responding is detected within one refresh interval instead of at the next poll, and a server that never answers DONE no longer blocks the wait.
+- Accounts window: Enter in the "New password" box saves the password (Escape cancels) instead of saving the other settings and reporting success; the header caption wraps instead of cutting off the access mode.
+- Main window: the message list keeps Received and Size readable at narrow widths by hiding Status, Account and Size (in that order) when space runs out; squeezed widths are no longer saved. The default window is 1280 px wide and every toolbar label fits at that width in English and Czech. Without accounts, Refresh, Refresh all and Pause are disabled and the status bar says "No accounts".
+- Account wizard: switching between IMAP and POP3 also switches a discovered server name (or warns when a typed name does not fit); the recommended-connection line names only the method that can be used now; form labels line up with their controls; user texts no longer mention internal phase numbers; Czech uses "Kontrola pošty" for the monitoring section everywhere.
+- Diagnostics: the secret-store line is localized (technical detail on its own line), and the accounts table shows state and last error first.

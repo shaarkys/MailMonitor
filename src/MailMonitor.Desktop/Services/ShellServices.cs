@@ -16,6 +16,12 @@ internal interface IDialogService
     /// user cancelled. The file is never opened afterwards.
     /// </summary>
     Task<bool> SaveFileAsync(string suggestedFileName, string fileTypeName, string extension, ReadOnlyMemory<byte> content);
+
+    /// <summary>Asks for an existing local file to read. Returns its local path, or null when cancelled. The file is not opened.</summary>
+    Task<string?> PickFileAsync(string title, string fileTypeName, IReadOnlyList<string> patterns);
+
+    /// <summary>Asks for an existing local folder. Returns its local path, or null when cancelled.</summary>
+    Task<string?> PickFolderAsync(string title);
 }
 
 internal interface IClipboardService
@@ -31,6 +37,15 @@ internal interface IWindowNavigator
     Task ShowAccountsAsync();
 
     Task ShowDiagnosticsAsync();
+
+    /// <summary>Opens the Accounts window with <paramref name="accountId"/> selected (navigation context menu).</summary>
+    Task ShowAccountSettingsAsync(Core.Accounts.AccountId accountId);
+
+    /// <summary>
+    /// Shows a new, non-modal message window. With <paramref name="activate"/> false the window opens without taking the
+    /// focus (single-click mode keeps the keyboard in the message list).
+    /// </summary>
+    void ShowMessageWindow(ViewModels.MessageWindowViewModel viewModel, bool activate);
 
     /// <summary>Brings the main window to the front (tray, second instance).</summary>
     void ShowMainWindow();

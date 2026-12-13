@@ -93,14 +93,8 @@
   <data name="Accounts_AccessMode" xml:space="preserve">
     <value>Access mode</value>
   </data>
-  <data name="Accounts_AddDemo" xml:space="preserve">
-    <value>Add demo account (mock provider)</value>
-  </data>
   <data name="Accounts_Color" xml:space="preserve">
     <value>Colour</value>
-  </data>
-  <data name="Accounts_DemoAdded" xml:space="preserve">
-    <value>Demo account added.</value>
   </data>
   <data name="Accounts_Disable" xml:space="preserve">
     <value>Disable</value>
@@ -139,7 +133,7 @@
     <value>Name</value>
   </data>
   <data name="Accounts_Phase2Note" xml:space="preserve">
-    <value>IMAP, POP3, Microsoft and Google accounts can be added in a later version. This version offers demo accounts only.</value>
+    <value>IMAP and POP3 accounts are added with the account wizard. Microsoft and Google accounts use browser sign-in when the build or your own registration provides a client ID.</value>
   </data>
   <data name="Accounts_PollInterval" xml:space="preserve">
     <value>Check every (minutes)</value>
@@ -450,7 +444,7 @@ Account: {1}</value>
     <value>Runtime: {0}</value>
   </data>
   <data name="Diagnostics_SecretStore" xml:space="preserve">
-    <value>Secret store: {0} – {1} {2}</value>
+    <value>Secret store: {0} – {1}.</value>
   </data>
   <data name="Diagnostics_Section_Accounts" xml:space="preserve">
     <value>Accounts</value>
@@ -477,7 +471,7 @@ Account: {1}</value>
     <value>Add demo accounts</value>
   </data>
   <data name="Empty_Text" xml:space="preserve">
-    <value>No accounts are set up yet. Real IMAP, POP3, Microsoft 365 and Gmail accounts arrive in the next phase. Until then you can try the application with demo accounts that use a simulated mail server: no network access and no credentials.</value>
+    <value>No accounts are set up yet. Add an IMAP or POP3 account with the wizard, or try the application with demo accounts that use a simulated mail server: no network access and no credentials.</value>
   </data>
   <data name="Empty_Title" xml:space="preserve">
     <value>No accounts</value>
@@ -678,6 +672,18 @@ Warnings: {3}</value>
   <data name="Operation_Unflag" xml:space="preserve">
     <value>Remove flag</value>
   </data>
+  <data name="Operation_RestoreFromTrash" xml:space="preserve">
+    <value>Restore from Trash</value>
+  </data>
+  <data name="Operation_Archive" xml:space="preserve">
+    <value>Archive</value>
+  </data>
+  <data name="Operation_ReportSpam" xml:space="preserve">
+    <value>Report spam</value>
+  </data>
+  <data name="Operation_MoveToFolder" xml:space="preserve">
+    <value>Move to folder</value>
+  </data>
   <data name="Preview_Attachments" xml:space="preserve">
     <value>Attachments (not opened)</value>
   </data>
@@ -806,6 +812,27 @@ Warnings: {3}</value>
   </data>
   <data name="Search_Watermark" xml:space="preserve">
     <value>Search (Ctrl+F)</value>
+  </data>
+  <data name="SecretStore_Backend_Memory" xml:space="preserve">
+    <value>memory only (not saved)</value>
+  </data>
+  <data name="SecretStore_Backend_Dpapi" xml:space="preserve">
+    <value>Windows DPAPI (current user)</value>
+  </data>
+  <data name="SecretStore_Backend_Unsupported" xml:space="preserve">
+    <value>no supported credential store</value>
+  </data>
+  <data name="SecretStore_Explain_Memory" xml:space="preserve">
+    <value>Passwords are kept in memory only and are lost when the application exits.</value>
+  </data>
+  <data name="SecretStore_Explain_Locked" xml:space="preserve">
+    <value>The encrypted vault is locked. Passwords cannot be read until it is unlocked.</value>
+  </data>
+  <data name="SecretStore_Explain_Unavailable" xml:space="preserve">
+    <value>Passwords cannot be stored securely, so they are not saved.</value>
+  </data>
+  <data name="Diagnostics_TechnicalDetail" xml:space="preserve">
+    <value>Technical detail: {0}</value>
   </data>
   <data name="SecretStore_Available" xml:space="preserve">
     <value>available</value>
@@ -1039,6 +1066,9 @@ Settings, the message cache and stored credentials would be readable by other us
   <data name="Status_RefreshFailed" xml:space="preserve">
     <value>Refresh failed. See the log for details.</value>
   </data>
+  <data name="Status_NoAccounts" xml:space="preserve">
+    <value>No accounts</value>
+  </data>
   <data name="Status_Refreshing" xml:space="preserve">
     <value>Refreshing…</value>
   </data>
@@ -1125,5 +1155,1810 @@ Settings, the message cache and stored credentials would be readable by other us
   </data>
   <data name="Tray_Tooltip_One" xml:space="preserve">
     <value>{1} – {0} unread message</value>
+  </data>
+  <data name="Tip_TogglePause" xml:space="preserve">
+    <value>Pause or resume automatic checking (Ctrl+P)</value>
+  </data>
+  <data name="Tip_UnreadOnly" xml:space="preserve">
+    <value>Show only unread messages in the current view (Ctrl+Shift+U). While on, it overrides the accounts' read filters.</value>
+  </data>
+  <data name="Search_Name" xml:space="preserve">
+    <value>Search messages</value>
+  </data>
+  <data name="Search_Clear" xml:space="preserve">
+    <value>Clear search (Esc)</value>
+  </data>
+  <data name="Tip_OpenDiagnostics" xml:space="preserve">
+    <value>Show details in Diagnostics</value>
+  </data>
+  <data name="EmptyList_Title" xml:space="preserve">
+    <value>No messages</value>
+  </data>
+  <data name="EmptyList_Text" xml:space="preserve">
+    <value>There is nothing to show here. Change the search or the filter, or check for new mail (F5).</value>
+  </data>
+  <data name="Flag_Flagged" xml:space="preserve">
+    <value>Flagged</value>
+  </data>
+  <data name="Flag_NotFlagged" xml:space="preserve">
+    <value>Not flagged</value>
+  </data>
+  <data name="Flag_Unknown" xml:space="preserve">
+    <value>Flag state unknown</value>
+  </data>
+  <data name="Attachment_Has" xml:space="preserve">
+    <value>Has attachments</value>
+  </data>
+  <data name="Attachment_None" xml:space="preserve">
+    <value>No attachments</value>
+  </data>
+  <data name="Attachment_Unknown" xml:space="preserve">
+    <value>Not known whether the message has attachments</value>
+  </data>
+  <data name="Protocol_Imap" xml:space="preserve">
+    <value>IMAP</value>
+  </data>
+  <data name="Protocol_Pop3" xml:space="preserve">
+    <value>POP3</value>
+  </data>
+  <data name="Protocol_MicrosoftGraph" xml:space="preserve">
+    <value>Microsoft 365 / Outlook.com</value>
+  </data>
+  <data name="Protocol_GmailApi" xml:space="preserve">
+    <value>Gmail</value>
+  </data>
+  <data name="Security_ImplicitTls" xml:space="preserve">
+    <value>SSL/TLS</value>
+  </data>
+  <data name="Security_StartTls" xml:space="preserve">
+    <value>STARTTLS (required)</value>
+  </data>
+  <data name="AuthKind_None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="AuthKind_Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="AuthKind_AppPassword" xml:space="preserve">
+    <value>App password</value>
+  </data>
+  <data name="AuthKind_OAuth2" xml:space="preserve">
+    <value>Sign-in in the browser (OAuth 2.0)</value>
+  </data>
+  <data name="Accounts_Added" xml:space="preserve">
+    <value>Account added.</value>
+  </data>
+  <data name="Accounts_AccessManageShort" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="Accounts_StateEnabledLong" xml:space="preserve">
+    <value>Monitoring enabled</value>
+  </data>
+  <data name="Accounts_StateDisabledLong" xml:space="preserve">
+    <value>Monitoring disabled</value>
+  </data>
+  <data name="Accounts_NotApplicable" xml:space="preserve">
+    <value>Not applicable</value>
+  </data>
+  <data name="Accounts_NotSet" xml:space="preserve">
+    <value>Not set</value>
+  </data>
+  <data name="Accounts_Add" xml:space="preserve">
+    <value>Add account…</value>
+  </data>
+  <data name="Accounts_AddTip" xml:space="preserve">
+    <value>Add a new mail account</value>
+  </data>
+  <data name="Accounts_EmptyTitle" xml:space="preserve">
+    <value>No accounts yet</value>
+  </data>
+  <data name="Accounts_EmptyText" xml:space="preserve">
+    <value>Add an account to start monitoring.</value>
+  </data>
+  <data name="Accounts_SelectPrompt" xml:space="preserve">
+    <value>Select an account on the left to see and edit its settings.</value>
+  </data>
+  <data name="Accounts_EmptyDetailTitle" xml:space="preserve">
+    <value>Monitor your mailboxes</value>
+  </data>
+  <data name="Accounts_EmptyDetailText" xml:space="preserve">
+    <value>Use Add account to set up the first mailbox. Its settings appear here.</value>
+  </data>
+  <data name="Accounts_Section_General" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="Accounts_Section_Monitoring" xml:space="preserve">
+    <value>Monitoring</value>
+  </data>
+  <data name="Accounts_Section_Connection" xml:space="preserve">
+    <value>Connection</value>
+  </data>
+  <data name="Accounts_State" xml:space="preserve">
+    <value>State</value>
+  </data>
+  <data name="Accounts_AccessModeHelp" xml:space="preserve">
+    <value>Read-only never changes anything on the server. Manage allows marking messages as read, flagging them and moving them to Trash.</value>
+  </data>
+  <data name="Accounts_Server" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Accounts_Security" xml:space="preserve">
+    <value>Security</value>
+  </data>
+  <data name="Accounts_UserName" xml:space="preserve">
+    <value>User name</value>
+  </data>
+  <data name="Accounts_Authentication" xml:space="preserve">
+    <value>Sign-in method</value>
+  </data>
+  <data name="Accounts_SaveChanges" xml:space="preserve">
+    <value>Save changes</value>
+  </data>
+  <data name="Accounts_TestConnection" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="Accounts_DuplicateTip" xml:space="preserve">
+    <value>Create a copy of this account. Credentials are never copied.</value>
+  </data>
+  <data name="Toolbar_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Toolbar_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Settings_DndUntilLabel" xml:space="preserve">
+    <value>Until</value>
+  </data>
+  <data name="Settings_DndHelp" xml:space="preserve">
+    <value>New-mail notifications are not shown during this time. Monitoring continues.</value>
+  </data>
+  <data name="Wizard_WindowTitle" xml:space="preserve">
+    <value>Add account</value>
+  </data>
+  <data name="Wizard_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Wizard_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Wizard_FindSettings" xml:space="preserve">
+    <value>Find settings</value>
+  </data>
+  <data name="Wizard_TestConnection" xml:space="preserve">
+    <value>Test connection</value>
+  </data>
+  <data name="Wizard_Finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="Wizard_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Wizard_Step" xml:space="preserve">
+    <value>Step {0} of {1}</value>
+  </data>
+  <data name="Wizard_Address_Title" xml:space="preserve">
+    <value>Which account do you want to monitor?</value>
+  </data>
+  <data name="Wizard_Address_Subtitle" xml:space="preserve">
+    <value>Enter the e-mail address. The wizard looks up the server settings; nothing is saved until you finish.</value>
+  </data>
+  <data name="Wizard_Results_Title" xml:space="preserve">
+    <value>Server settings found</value>
+  </data>
+  <data name="Wizard_Results_Subtitle" xml:space="preserve">
+    <value>Choose how to connect. Unverified proposals are confirmed by the connection test.</value>
+  </data>
+  <data name="Wizard_Settings_Title" xml:space="preserve">
+    <value>Connection settings</value>
+  </data>
+  <data name="Wizard_Settings_Subtitle" xml:space="preserve">
+    <value>Check the server and enter the password. It is used for the test and stored securely only when you finish.</value>
+  </data>
+  <data name="Wizard_Test_Title" xml:space="preserve">
+    <value>Connection test</value>
+  </data>
+  <data name="Wizard_Test_Subtitle" xml:space="preserve">
+    <value>The wizard connects over TLS, verifies the certificate and signs in. The mailbox is not changed.</value>
+  </data>
+  <data name="Wizard_Folders_Title" xml:space="preserve">
+    <value>Folders to monitor</value>
+  </data>
+  <data name="Wizard_Folders_Subtitle" xml:space="preserve">
+    <value>Choose the folders that are checked for new mail.</value>
+  </data>
+  <data name="Wizard_Finish_Title" xml:space="preserve">
+    <value>Almost done</value>
+  </data>
+  <data name="Wizard_Finish_Subtitle" xml:space="preserve">
+    <value>Name the account and check the summary. Finish saves the account and stores the password in the system credential store.</value>
+  </data>
+  <data name="Wizard_Section_Address" xml:space="preserve">
+    <value>E-mail address</value>
+  </data>
+  <data name="Wizard_EmailAddress" xml:space="preserve">
+    <value>E-mail address</value>
+  </data>
+  <data name="Wizard_YourName" xml:space="preserve">
+    <value>Account name</value>
+  </data>
+  <data name="Wizard_Optional" xml:space="preserve">
+    <value>Optional</value>
+  </data>
+  <data name="Wizard_Section_Privacy" xml:space="preserve">
+    <value>What the search contacts</value>
+  </data>
+  <data name="Wizard_Privacy_Text" xml:space="preserve">
+    <value>Only the domain of the address is used, never the full address or a password. Nothing is sent before you click Find settings.</value>
+  </data>
+  <data name="Wizard_Privacy_Presets" xml:space="preserve">
+    <value>Built-in settings of well-known providers (no network access).</value>
+  </data>
+  <data name="Wizard_Privacy_Domain" xml:space="preserve">
+    <value>The mail domain's own configuration over HTTPS (autoconfig.&lt;domain&gt; and &lt;domain&gt;/.well-known).</value>
+  </data>
+  <data name="Wizard_Privacy_Mx" xml:space="preserve">
+    <value>A DNS lookup of the domain's mail servers (MX) through your system's DNS resolver.</value>
+  </data>
+  <data name="Wizard_AllowIspdb" xml:space="preserve">
+    <value>Also ask the Thunderbird provider database (autoconfig.thunderbird.net). This sends the domain to a third party.</value>
+  </data>
+  <data name="Wizard_ConfigureManually" xml:space="preserve">
+    <value>Configure manually</value>
+  </data>
+  <data name="Wizard_Discovering" xml:space="preserve">
+    <value>Looking up the server settings…</value>
+  </data>
+  <data name="Wizard_DiscoveryCancelled" xml:space="preserve">
+    <value>The search was stopped. You can search again or configure the account manually.</value>
+  </data>
+  <data name="Wizard_DiscoveryFailed" xml:space="preserve">
+    <value>The settings could not be looked up. Configure the account manually.</value>
+  </data>
+  <data name="Wizard_Error_InvalidAddress" xml:space="preserve">
+    <value>Enter a valid e-mail address, for example name@example.com.</value>
+  </data>
+  <data name="Wizard_RecommendedMethod_AppPassword" xml:space="preserve">
+    <value>Recommended connection: {0} with an app password.</value>
+  </data>
+  <data name="Wizard_RecommendedMethod_Password" xml:space="preserve">
+    <value>Recommended connection: {0} with a password.</value>
+  </data>
+  <data name="Wizard_NoPasswordMethod" xml:space="preserve">
+    <value>This provider offers no connection that works with a password. Use modern sign-in, or configure the account manually.</value>
+  </data>
+  <data name="Wizard_Section_OAuth" xml:space="preserve">
+    <value>Modern sign-in</value>
+  </data>
+  <data name="Wizard_OAuth_SignIn" xml:space="preserve">
+    <value>Sign in with {0}</value>
+  </data>
+  <data name="Wizard_Section_Methods" xml:space="preserve">
+    <value>Connection methods</value>
+  </data>
+  <data name="Wizard_NoUsableCandidate" xml:space="preserve">
+    <value>None of the proposals works with a password; use modern sign-in above. Configure the account manually only if your provider allows IMAP or POP3 with a password.</value>
+  </data>
+  <data name="Wizard_Recommended" xml:space="preserve">
+    <value>Recommended</value>
+  </data>
+  <data name="Wizard_Unverified" xml:space="preserve">
+    <value>Unverified</value>
+  </data>
+  <data name="Wizard_HostOutsideDomain" xml:space="preserve">
+    <value>The server is outside your mail domain. Use it only if your provider documents it.</value>
+  </data>
+  <data name="Wizard_OpenHelp" xml:space="preserve">
+    <value>Provider help…</value>
+  </data>
+  <data name="Wizard_Section_Notes" xml:space="preserve">
+    <value>Before you continue</value>
+  </data>
+  <data name="Wizard_Section_Log" xml:space="preserve">
+    <value>What was contacted</value>
+  </data>
+  <data name="Wizard_LogLine" xml:space="preserve">
+    <value>{0} – {1}: {2}</value>
+  </data>
+  <data name="Wizard_Candidate_ApiEndpoint" xml:space="preserve">
+    <value>Web API (no IMAP/POP3 server)</value>
+  </data>
+  <data name="Wizard_Candidate_OAuthOnly" xml:space="preserve">
+    <value>Requires modern sign-in (OAuth).</value>
+  </data>
+  <data name="Wizard_Candidate_NotSupported" xml:space="preserve">
+    <value>Not supported by this version.</value>
+  </data>
+  <data name="Wizard_Section_Server" xml:space="preserve">
+    <value>Incoming server</value>
+  </data>
+  <data name="Wizard_Protocol" xml:space="preserve">
+    <value>Protocol</value>
+  </data>
+  <data name="Wizard_Host" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="Wizard_Port" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="Wizard_Security" xml:space="preserve">
+    <value>Encryption</value>
+  </data>
+  <data name="Wizard_SecurityHelp" xml:space="preserve">
+    <value>Connections are always encrypted with TLS and the certificate is verified. There is no unencrypted option.</value>
+  </data>
+  <data name="Wizard_Section_SignIn" xml:space="preserve">
+    <value>Sign-in</value>
+  </data>
+  <data name="Wizard_UserName" xml:space="preserve">
+    <value>User name</value>
+  </data>
+  <data name="Wizard_Authentication" xml:space="preserve">
+    <value>Sign-in method</value>
+  </data>
+  <data name="Wizard_Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Wizard_AppPassword" xml:space="preserve">
+    <value>App password</value>
+  </data>
+  <data name="Wizard_ShowPassword" xml:space="preserve">
+    <value>Show password</value>
+  </data>
+  <data name="Wizard_PasswordHelp" xml:space="preserve">
+    <value>The password is kept in memory for the test and stored only in the system credential store when you finish. It never appears in configuration files or logs.</value>
+  </data>
+  <data name="Wizard_Section_Monitoring" xml:space="preserve">
+    <value>Monitoring</value>
+  </data>
+  <data name="Wizard_MinimumPoll" xml:space="preserve">
+    <value>The provider allows a sign-in at most every {0} minutes, so the interval cannot be shorter.</value>
+  </data>
+  <data name="Wizard_Error_OAuthOnlyHost" xml:space="preserve">
+    <value>This server accepts only modern sign-in (Microsoft accounts). A password cannot be used here and is never sent to it; go back and choose Sign in with Microsoft.</value>
+  </data>
+  <data name="Wizard_Hint_HostLooksImap" xml:space="preserve">
+    <value>This server name looks like an IMAP server. POP3 usually uses a different server (for example pop.example.com); check the provider's settings.</value>
+  </data>
+  <data name="Wizard_Hint_HostLooksPop3" xml:space="preserve">
+    <value>This server name looks like a POP3 server. IMAP usually uses a different server (for example imap.example.com); check the provider's settings.</value>
+  </data>
+  <data name="Wizard_Error_InvalidHost" xml:space="preserve">
+    <value>Enter a valid server name without a protocol or path, for example imap.example.com.</value>
+  </data>
+  <data name="Wizard_Error_UserNameRequired" xml:space="preserve">
+    <value>Enter the user name.</value>
+  </data>
+  <data name="Wizard_Error_PasswordRequired" xml:space="preserve">
+    <value>Enter the password.</value>
+  </data>
+  <data name="Wizard_Error_PasswordTooLong" xml:space="preserve">
+    <value>The password is too long.</value>
+  </data>
+  <data name="Wizard_Error_TestAgain" xml:space="preserve">
+    <value>The connection settings changed after the test. Go back and test the connection again.</value>
+  </data>
+  <data name="Wizard_Pop3Warning_Title" xml:space="preserve">
+    <value>POP3: deletion is permanent</value>
+  </data>
+  <data name="Wizard_Pop3Warning_Text" xml:space="preserve">
+    <value>Messages deleted from a POP3 account are removed from the server permanently and cannot be restored. POP3 has no folders, no Trash and no read state on the server. Use IMAP if your provider offers it.</value>
+  </data>
+  <data name="Wizard_Testing" xml:space="preserve">
+    <value>Testing the connection…</value>
+  </data>
+  <data name="Wizard_TestRunning" xml:space="preserve">
+    <value>Connecting to the server, verifying the certificate and signing in…</value>
+  </data>
+  <data name="Wizard_Test_CancelledTitle" xml:space="preserve">
+    <value>Test stopped</value>
+  </data>
+  <data name="Wizard_Test_Cancelled" xml:space="preserve">
+    <value>The connection test was stopped. Test again to continue.</value>
+  </data>
+  <data name="Wizard_Test_SuccessTitle" xml:space="preserve">
+    <value>Connection works</value>
+  </data>
+  <data name="Wizard_Test_SuccessText" xml:space="preserve">
+    <value>Connected securely to {0} and signed in.</value>
+  </data>
+  <data name="Wizard_Test_FailedTitle" xml:space="preserve">
+    <value>The connection test failed</value>
+  </data>
+  <data name="Wizard_Capabilities" xml:space="preserve">
+    <value>What the server supports</value>
+  </data>
+  <data name="Wizard_Hint_Tls" xml:space="preserve">
+    <value>The server's certificate is not trusted for this server name, or TLS could not be established. Check the server name. If the certificate below is not the one your provider or administrator publishes, do not use this server.</value>
+  </data>
+  <data name="Wizard_Hint_Auth" xml:space="preserve">
+    <value>Check the user name and password. Many providers require an app password for mail programs instead of the normal password.</value>
+  </data>
+  <data name="Wizard_Hint_AuthWithHelp" xml:space="preserve">
+    <value>Check the user name and password. This provider requires an app password for mail programs; the provider help explains how to create one.</value>
+  </data>
+  <data name="Wizard_Hint_Policy" xml:space="preserve">
+    <value>The provider or your organization blocks this kind of access. For example, Outlook.com requires 'Let devices and apps use POP/IMAP' to be switched on, Gmail requires POP to be enabled, and organizations can disable IMAP/POP3 for your account. Change the setting or ask your administrator.</value>
+  </data>
+  <data name="Wizard_Hint_Network" xml:space="preserve">
+    <value>Check the server name, the port and your internet connection. A firewall may block the port.</value>
+  </data>
+  <data name="Wizard_Hint_SecretStore" xml:space="preserve">
+    <value>The system credential store is not available, so the password cannot be used safely.</value>
+  </data>
+  <data name="Wizard_Hint_Throttled" xml:space="preserve">
+    <value>The server is temporarily refusing sign-ins. Wait a few minutes and test again.</value>
+  </data>
+  <data name="Wizard_Certificate_Title" xml:space="preserve">
+    <value>Rejected server certificate</value>
+  </data>
+  <data name="Wizard_Certificate_Subject" xml:space="preserve">
+    <value>Issued to</value>
+  </data>
+  <data name="Wizard_Certificate_Issuer" xml:space="preserve">
+    <value>Issued by</value>
+  </data>
+  <data name="Wizard_Certificate_Validity" xml:space="preserve">
+    <value>Valid (UTC)</value>
+  </data>
+  <data name="Wizard_Certificate_Fingerprint" xml:space="preserve">
+    <value>SHA-256</value>
+  </data>
+  <data name="Wizard_Certificate_Reason" xml:space="preserve">
+    <value>Reason</value>
+  </data>
+  <data name="Wizard_Certificate_NoOverride" xml:space="preserve">
+    <value>For your security an untrusted certificate can never be accepted here. If your organization uses its own certificate authority, the administrator must install it in the operating system.</value>
+  </data>
+  <data name="Wizard_Retry" xml:space="preserve">
+    <value>Test again</value>
+  </data>
+  <data name="Wizard_Section_Folders" xml:space="preserve">
+    <value>Monitored folders</value>
+  </data>
+  <data name="Wizard_Folders_Help" xml:space="preserve">
+    <value>New mail is reported for the selected folders. Without a selection, the inbox is monitored.</value>
+  </data>
+  <data name="Wizard_Folders_ListFailed" xml:space="preserve">
+    <value>The folder list could not be loaded. The inbox will be monitored; you can change the folders later in Accounts.</value>
+  </data>
+  <data name="Wizard_Folders_None" xml:space="preserve">
+    <value>The server reported no folders. The inbox will be monitored.</value>
+  </data>
+  <data name="Wizard_Notifications" xml:space="preserve">
+    <value>Notify about new messages</value>
+  </data>
+  <data name="Wizard_Section_Summary" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="Wizard_FinishHelp" xml:space="preserve">
+    <value>The account is saved first, then the password is stored in the system credential store. If storing the password fails, the account is removed again.</value>
+  </data>
+  <data name="Wizard_Summary_Server" xml:space="preserve">
+    <value>{0}: {1}:{2} ({3})</value>
+  </data>
+  <data name="Wizard_Summary_User" xml:space="preserve">
+    <value>User name: {0} ({1})</value>
+  </data>
+  <data name="Wizard_Summary_Access" xml:space="preserve">
+    <value>Access: {0}; checked every {1} min</value>
+  </data>
+  <data name="Wizard_Summary_Folders" xml:space="preserve">
+    <value>Monitored folders: {0}</value>
+  </data>
+  <data name="Wizard_Summary_Inbox" xml:space="preserve">
+    <value>Inbox</value>
+  </data>
+  <data name="Wizard_Summary_Pop3Inbox" xml:space="preserve">
+    <value>POP3 has only the inbox.</value>
+  </data>
+  <data name="Wizard_Saving" xml:space="preserve">
+    <value>Saving the account…</value>
+  </data>
+  <data name="Wizard_SecretStoreUnavailable" xml:space="preserve">
+    <value>The system credential store is not available, so the password cannot be stored securely. The account was not saved. Passwords are never stored in plain text.</value>
+  </data>
+  <data name="Wizard_SecretStoreLocked" xml:space="preserve">
+    <value>The credential store is locked. Unlock it and press Finish again. The account was not saved.</value>
+  </data>
+  <data name="Wizard_SaveCancelled" xml:space="preserve">
+    <value>Saving was cancelled. The account was not saved.</value>
+  </data>
+  <data name="Wizard_SaveFailed" xml:space="preserve">
+    <value>The account could not be saved. See the log for details.</value>
+  </data>
+  <data name="Wizard_RollbackFailed" xml:space="preserve">
+    <value>The incomplete account could not be removed automatically; remove it in Accounts.</value>
+  </data>
+  <data name="Wizard_OpenHelpTitle" xml:space="preserve">
+    <value>Open provider help</value>
+  </data>
+  <data name="Wizard_OpenHelpMessage" xml:space="preserve">
+    <value>The official help page of the provider ({0}) opens in your web browser:
+
+{1}</value>
+  </data>
+  <data name="Wizard_OpenHelpFailed" xml:space="preserve">
+    <value>The help page could not be opened.</value>
+  </data>
+  <data name="Capability_Idle" xml:space="preserve">
+    <value>Instant notification of new mail (IDLE)</value>
+  </data>
+  <data name="Capability_NoIdle" xml:space="preserve">
+    <value>No instant notification (IDLE); new mail is found at the next check</value>
+  </data>
+  <data name="Capability_Move" xml:space="preserve">
+    <value>Move to Trash (MOVE or UIDPLUS)</value>
+  </data>
+  <data name="Capability_MoveNoTrash" xml:space="preserve">
+    <value>Moving works, but no Trash folder was found: Move to Trash is not available</value>
+  </data>
+  <data name="Capability_NoMove" xml:space="preserve">
+    <value>Neither MOVE nor UIDPLUS: Move to Trash is not available</value>
+  </data>
+  <data name="Capability_UidPlus" xml:space="preserve">
+    <value>Safe permanent deletion of selected messages only (UIDPLUS)</value>
+  </data>
+  <data name="Capability_NoUidPlus" xml:space="preserve">
+    <value>No UIDPLUS: permanent deletion is not offered</value>
+  </data>
+  <data name="Capability_QResync" xml:space="preserve">
+    <value>Fast incremental synchronization with reported deletions (QRESYNC)</value>
+  </data>
+  <data name="Capability_CondStore" xml:space="preserve">
+    <value>Incremental synchronization (CONDSTORE)</value>
+  </data>
+  <data name="Capability_NoCondStore" xml:space="preserve">
+    <value>No CONDSTORE/QRESYNC: each check compares the message list</value>
+  </data>
+  <data name="Capability_Top" xml:space="preserve">
+    <value>Headers without downloading the message (TOP)</value>
+  </data>
+  <data name="Capability_NoTop" xml:space="preserve">
+    <value>No TOP: small messages are downloaded to read their headers</value>
+  </data>
+  <data name="Capability_Uidl" xml:space="preserve">
+    <value>Stable message identifiers (UIDL): permanent deletion possible</value>
+  </data>
+  <data name="Capability_NoUidl" xml:space="preserve">
+    <value>No UIDL: messages cannot be identified reliably, deletion is not offered</value>
+  </data>
+  <data name="Capability_ExpireOnRetrieve" xml:space="preserve">
+    <value>The server deletes messages once they are downloaded (EXPIRE 0): preview and saving are disabled</value>
+  </data>
+  <data name="Capability_Pop3Limits" xml:space="preserve">
+    <value>POP3: no folders, no Trash, no read state and no flags on the server</value>
+  </data>
+  <data name="DiscoverySource_BuiltInPreset" xml:space="preserve">
+    <value>Built-in provider settings</value>
+  </data>
+  <data name="DiscoverySource_OAuthRegistry" xml:space="preserve">
+    <value>Built-in sign-in registry</value>
+  </data>
+  <data name="DiscoverySource_DomainAutoconfig" xml:space="preserve">
+    <value>Domain configuration (autoconfig)</value>
+  </data>
+  <data name="DiscoverySource_WellKnownAutoconfig" xml:space="preserve">
+    <value>Domain configuration (.well-known)</value>
+  </data>
+  <data name="DiscoverySource_MxHeuristic" xml:space="preserve">
+    <value>Mail servers of the domain (MX)</value>
+  </data>
+  <data name="DiscoverySource_Ispdb" xml:space="preserve">
+    <value>Thunderbird provider database</value>
+  </data>
+  <data name="DiscoverySource_Guess" xml:space="preserve">
+    <value>Guessed server name</value>
+  </data>
+  <data name="DiscoveryOutcome_Found" xml:space="preserve">
+    <value>found</value>
+  </data>
+  <data name="DiscoveryOutcome_NotFound" xml:space="preserve">
+    <value>nothing found</value>
+  </data>
+  <data name="DiscoveryOutcome_Failed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="DiscoveryOutcome_TimedOut" xml:space="preserve">
+    <value>timed out</value>
+  </data>
+  <data name="DiscoveryOutcome_Skipped" xml:space="preserve">
+    <value>skipped</value>
+  </data>
+  <data name="DiscoveryOutcome_Rejected" xml:space="preserve">
+    <value>rejected for security reasons</value>
+  </data>
+  <data name="Operation_DeletePermanently" xml:space="preserve">
+    <value>Permanent deletion</value>
+  </data>
+  <data name="Discovery_Note_OutlookEnableImapPop" xml:space="preserve">
+    <value>Outlook.com: POP and IMAP are off by default. Turn on 'Let devices and apps use POP/IMAP' in Outlook.com settings (Mail &gt; Forwarding and IMAP).</value>
+  </data>
+  <data name="Discovery_Note_Microsoft365TenantPolicy" xml:space="preserve">
+    <value>Microsoft 365: your organization may have disabled IMAP/POP3 or require administrator consent. Ask your administrator if sign-in is blocked.</value>
+  </data>
+  <data name="Discovery_Note_GmailEnablePop" xml:space="preserve">
+    <value>Gmail: POP must be enabled in Gmail settings (Forwarding and POP/IMAP) before POP3 works.</value>
+  </data>
+  <data name="Discovery_Note_GmailAppPasswordRequires2Sv" xml:space="preserve">
+    <value>Gmail: mail programs need an app password, which requires 2-Step Verification on your Google account.</value>
+  </data>
+  <data name="Discovery_Note_GoogleWorkspaceAdminPolicy" xml:space="preserve">
+    <value>Google Workspace: your administrator may restrict IMAP/POP access or app passwords.</value>
+  </data>
+  <data name="Discovery_Note_YahooAppPassword" xml:space="preserve">
+    <value>Yahoo: create an app password in your Yahoo account security settings.</value>
+  </data>
+  <data name="Discovery_Note_ICloudAppPassword" xml:space="preserve">
+    <value>iCloud: turn on two-factor authentication and create an app-specific password.</value>
+  </data>
+  <data name="Discovery_Note_ICloudUserNameLocalPart" xml:space="preserve">
+    <value>iCloud: the user name is usually the part before the @. If sign-in fails, try the full address.</value>
+  </data>
+  <data name="Discovery_Note_ICloudNoPop" xml:space="preserve">
+    <value>iCloud does not offer POP3; use IMAP.</value>
+  </data>
+  <data name="Discovery_Note_GmxEnableImapPop" xml:space="preserve">
+    <value>GMX: enable POP3/IMAP access in the GMX e-mail settings.</value>
+  </data>
+  <data name="Discovery_Note_GmxAppPasswordIf2Fa" xml:space="preserve">
+    <value>GMX: with two-factor authentication, create an application-specific password and re-enable POP3/IMAP.</value>
+  </data>
+  <data name="Discovery_Note_FastmailAppPassword" xml:space="preserve">
+    <value>Fastmail: create an app password; the regular password cannot be used.</value>
+  </data>
+  <data name="Discovery_Note_SeznamAppPasswordIf2Fa" xml:space="preserve">
+    <value>Seznam: with two-step verification, create an app password ('heslo pro aplikace').</value>
+  </data>
+  <data name="Discovery_Note_SeznamPop3LoginDelay" xml:space="preserve">
+    <value>Seznam POP3 allows a sign-in at most every 5 minutes, so deletions are confirmed later. IMAP is recommended.</value>
+  </data>
+  <data name="Discovery_Note_OAuthNotConfigured" xml:space="preserve">
+    <value>Modern sign-in is not configured in this build.</value>
+  </data>
+  <data name="Discovery_Note_OAuthBroadScope" xml:space="preserve">
+    <value>Modern sign-in for this protocol needs broad mailbox permissions.</value>
+  </data>
+  <data name="Discovery_Note_UnverifiedPreset" xml:space="preserve">
+    <value>These settings have not been verified against official provider documentation.</value>
+  </data>
+  <data name="Discovery_Note_HostOutsideEmailDomain" xml:space="preserve">
+    <value>The proposed server is outside your mail domain. Use it only if your provider documents it.</value>
+  </data>
+  <data name="Discovery_Note_StartTlsOnly" xml:space="preserve">
+    <value>This server uses STARTTLS. The connection is upgraded to TLS before signing in, otherwise it is refused.</value>
+  </data>
+  <data name="Discovery_Note_DomainAsserted" xml:space="preserve">
+    <value>Published by your mail domain (autoconfig).</value>
+  </data>
+  <data name="Discovery_Note_DetectedByMx" xml:space="preserve">
+    <value>Recognized from the domain's mail servers (MX). DNS answers are not authenticated, so check the server.</value>
+  </data>
+  <data name="Discovery_Note_ThirdPartyDatabase" xml:space="preserve">
+    <value>From the Thunderbird provider database (third party).</value>
+  </data>
+  <data name="Discovery_Note_GuessRequiresConnectionTest" xml:space="preserve">
+    <value>Guessed server name: it is used only after a successful connection test.</value>
+  </data>
+  <data name="Accounts_TestConnectionTip" xml:space="preserve">
+    <value>Connects to the server with the stored password and shows what it supports. Nothing in the mailbox changes.</value>
+  </data>
+  <data name="Accounts_Password" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Accounts_PasswordStored" xml:space="preserve">
+    <value>Stored in the system credential store</value>
+  </data>
+  <data name="Accounts_PasswordMissing" xml:space="preserve">
+    <value>No password is stored. The account cannot sign in until you set one.</value>
+  </data>
+  <data name="Accounts_ChangePassword" xml:space="preserve">
+    <value>Change password…</value>
+  </data>
+  <data name="Accounts_NewPassword" xml:space="preserve">
+    <value>New password</value>
+  </data>
+  <data name="Accounts_SavePassword" xml:space="preserve">
+    <value>Save password</value>
+  </data>
+  <data name="Accounts_PasswordSaved" xml:space="preserve">
+    <value>The password of {0} was saved.</value>
+  </data>
+  <data name="Accounts_PasswordStoreUnavailable" xml:space="preserve">
+    <value>The system credential store is not available, so the password was not saved. Passwords are never stored in plain text.</value>
+  </data>
+  <data name="Accounts_PasswordStoreLocked" xml:space="preserve">
+    <value>The system credential store is locked. Unlock it and try again; the password was not saved.</value>
+  </data>
+  <data name="Accounts_LoadFolders" xml:space="preserve">
+    <value>Load folders</value>
+  </data>
+  <data name="Accounts_FoldersCurrent" xml:space="preserve">
+    <value>Monitored: {0}</value>
+  </data>
+  <data name="Accounts_ManageConfirmTitle" xml:space="preserve">
+    <value>Allow changes to the mailbox?</value>
+  </data>
+  <data name="Accounts_ManageConfirmMessage" xml:space="preserve">
+    <value>In Manage mode, {0} can mark messages as read, flag them and move or delete them on the server. Read-only mode never changes the mailbox.</value>
+  </data>
+  <data name="Accounts_ManageConfirmPop3" xml:space="preserve">
+    <value>This is a POP3 account: deleting a message on POP3 is permanent and cannot be undone.</value>
+  </data>
+  <data name="Accounts_ManageConfirmButton" xml:space="preserve">
+    <value>Allow changes</value>
+  </data>
+  <data name="Accounts_AccessUnchanged" xml:space="preserve">
+    <value>The access mode was left unchanged.</value>
+  </data>
+  <data name="Reason_ImapNoMove" xml:space="preserve">
+    <value>The server of account {0} supports neither MOVE nor UIDPLUS, or has no Trash folder, so messages cannot be moved to Trash safely.</value>
+  </data>
+  <data name="Reason_Pop3NoTrash" xml:space="preserve">
+    <value>Account {0} uses POP3, which has no Trash folder. POP3 can only delete messages permanently.</value>
+  </data>
+  <data name="Reason_Pop3NoReadState" xml:space="preserve">
+    <value>Account {0} uses POP3, which keeps no read state on the server.</value>
+  </data>
+  <data name="Reason_Pop3NoFlags" xml:space="preserve">
+    <value>Account {0} uses POP3, which does not support flags.</value>
+  </data>
+  <data name="OperationState_AmbiguousHelp" xml:space="preserve">
+    <value>The server did not confirm the result, so it is not known whether the change happened. The next check shows the real state; nothing is repeated automatically.</value>
+  </data>
+  <data name="OperationState_RejectedHelp" xml:space="preserve">
+    <value>The server refused the change. The message was left as it was.</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Title" xml:space="preserve">
+    <value>Delete permanently</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Message_One" xml:space="preserve">
+    <value>Permanently delete {0} message from the server?
+
+This cannot be undone; the message will not go to Trash.
+
+Account: {1}</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Message_Few" xml:space="preserve">
+    <value>Permanently delete {0} messages from the server?
+
+This cannot be undone; the messages will not go to Trash.
+
+Accounts: {1}</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Message_Many" xml:space="preserve">
+    <value>Permanently delete {0} messages from the server?
+
+This cannot be undone; the messages will not go to Trash.
+
+Accounts: {1}</value>
+  </data>
+  <data name="Confirm_DeletePermanently_Button" xml:space="preserve">
+    <value>Delete permanently</value>
+  </data>
+  <data name="Command_AddAccount" xml:space="preserve">
+    <value>Add account…</value>
+  </data>
+  <data name="Command_DeletePermanently" xml:space="preserve">
+    <value>Delete permanently…</value>
+  </data>
+  <data name="Preview_Pop3FullDownload" xml:space="preserve">
+    <value>POP3 has no partial download: the preview downloads the whole message (up to 10 MB).</value>
+  </data>
+  <data name="Diagnostics_Column_Certificate" xml:space="preserve">
+    <value>Certificate</value>
+  </data>
+  <data name="Diagnostics_Certificate" xml:space="preserve">
+    <value>Rejected certificate: {0}; issuer {1}; valid {2} – {3}; SHA-256 {4}</value>
+  </data>
+  <data name="Nav_NoMonitoredFolders" xml:space="preserve">
+    <value>No monitored folders</value>
+  </data>
+  <data name="Status_TooManyMessageWindows" xml:space="preserve">
+    <value>At most {0} message windows can be open. Close one first.</value>
+  </data>
+  <data name="MessageWindow_Previous" xml:space="preserve">
+    <value>Previous</value>
+  </data>
+  <data name="MessageWindow_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="MessageWindow_PreviousTip" xml:space="preserve">
+    <value>Previous message in the list (Alt+Up)</value>
+  </data>
+  <data name="MessageWindow_NextTip" xml:space="preserve">
+    <value>Next message in the list (Alt+Down)</value>
+  </data>
+  <data name="MessageWindow_CloseTip" xml:space="preserve">
+    <value>Close the window (Esc)</value>
+  </data>
+  <data name="Command_OpenInWindow" xml:space="preserve">
+    <value>Open in new _window</value>
+  </data>
+  <data name="Command_UnreadOnly" xml:space="preserve">
+    <value>_Unread only</value>
+  </data>
+  <data name="Command_AccountSettings" xml:space="preserve">
+    <value>Account _settings…</value>
+  </data>
+  <data name="Column_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="View_FolderDisplay" xml:space="preserve">
+    <value>Folders</value>
+  </data>
+  <data name="View_FolderDisplay_Tree" xml:space="preserve">
+    <value>Folder tree</value>
+  </data>
+  <data name="View_FolderDisplay_Flat" xml:space="preserve">
+    <value>One list for all folders</value>
+  </data>
+  <data name="View_FolderDisplay_Help" xml:space="preserve">
+    <value>A folder tree shows the monitored folders under the account. One list shows the messages of all monitored folders together, with a Folder column.</value>
+  </data>
+  <data name="View_ReadFilter" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="View_ReadFilter_All" xml:space="preserve">
+    <value>All messages</value>
+  </data>
+  <data name="View_ReadFilter_Unread" xml:space="preserve">
+    <value>Unread only</value>
+  </data>
+  <data name="View_ReadFilter_Read" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="View_FlaggedOnly" xml:space="preserve">
+    <value>Flagged only</value>
+  </data>
+  <data name="View_ReadFilter_Help" xml:space="preserve">
+    <value>Applies when the account or one of its folders is selected, and to this account under All accounts. "Unread only" in the toolbar (Ctrl+Shift+U) overrides it for the current view.</value>
+  </data>
+  <data name="View_Pop3Note" xml:space="preserve">
+    <value>POP3 has no folders, no read state and no flags on the server, so these view options do not apply. All messages of the inbox are shown.</value>
+  </data>
+  <data name="Accounts_Section_View" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="Accounts_MonitorAll" xml:space="preserve">
+    <value>Monitor all folders</value>
+  </data>
+  <data name="Accounts_MonitorAllHelp" xml:space="preserve">
+    <value>Every folder on the server is monitored (new folders are found at each synchronization), at most {0} folders. Trash, Junk, Drafts and Sent only when included here:</value>
+  </data>
+  <data name="Accounts_IncludeTrash" xml:space="preserve">
+    <value>Include Trash</value>
+  </data>
+  <data name="Accounts_IncludeJunk" xml:space="preserve">
+    <value>Include Junk</value>
+  </data>
+  <data name="Accounts_IncludeDrafts" xml:space="preserve">
+    <value>Include Drafts</value>
+  </data>
+  <data name="Accounts_IncludeSent" xml:space="preserve">
+    <value>Include Sent</value>
+  </data>
+  <data name="Settings_Section_Reading" xml:space="preserve">
+    <value>Reading</value>
+  </data>
+  <data name="Settings_OpenMode" xml:space="preserve">
+    <value>Open messages</value>
+  </data>
+  <data name="Settings_OpenMode_DoubleClick" xml:space="preserve">
+    <value>In a new window on double-click</value>
+  </data>
+  <data name="Settings_OpenMode_SingleClick" xml:space="preserve">
+    <value>In a window on a single click</value>
+  </data>
+  <data name="Settings_OpenMode_PreviewOnly" xml:space="preserve">
+    <value>Only in the preview pane</value>
+  </data>
+  <data name="Settings_OpenMode_Help" xml:space="preserve">
+    <value>Enter also opens the selected message in a window; Ctrl and Shift clicks only select. Opening a message never marks it as read on the server. The preview pane stays available (F8).</value>
+  </data>
+  <data name="OAuth_ChoiceLabel" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="OAuth_Origin_BuiltIn" xml:space="preserve">
+    <value>built-in</value>
+  </data>
+  <data name="OAuth_Origin_ReleaseFile" xml:space="preserve">
+    <value>release file</value>
+  </data>
+  <data name="OAuth_Origin_DeveloperFile" xml:space="preserve">
+    <value>developer file</value>
+  </data>
+  <data name="OAuth_Origin_User" xml:space="preserve">
+    <value>your registration</value>
+  </data>
+  <data name="OAuth_Error_Cancelled" xml:space="preserve">
+    <value>The sign-in was cancelled. Nothing was saved.</value>
+  </data>
+  <data name="OAuth_Error_PolicyBlocked" xml:space="preserve">
+    <value>{0} or your organization blocked this sign-in (for example by a Conditional Access policy, a disabled account or a blocked app). Ask your administrator.</value>
+  </data>
+  <data name="OAuth_Error_NotConfigured" xml:space="preserve">
+    <value>Sign-in with {0} is not available: this build contains no application registration (client ID) for it. Add your own registration under Settings &gt; Advanced: OAuth registrations.</value>
+  </data>
+  <data name="OAuth_Error_ConsentRequired" xml:space="preserve">
+    <value>The requested permissions were not granted. Sign in again and allow access to your mailbox.</value>
+  </data>
+  <data name="OAuth_Error_InteractionRequired" xml:space="preserve">
+    <value>The sign-in did not complete. Sign in again and choose the account that belongs to this mailbox.</value>
+  </data>
+  <data name="OAuth_Error_Revoked" xml:space="preserve">
+    <value>Access was revoked at the provider. Sign in again.</value>
+  </data>
+  <data name="OAuth_Error_Network" xml:space="preserve">
+    <value>The sign-in service could not be reached. Check the internet connection and try again.</value>
+  </data>
+  <data name="OAuth_Error_SecretStore" xml:space="preserve">
+    <value>The system credential store is not available, so the sign-in cannot be stored. Nothing was saved.</value>
+  </data>
+  <data name="OAuth_Error_Unknown" xml:space="preserve">
+    <value>The sign-in failed. Details are in the log.</value>
+  </data>
+  <data name="OAuth_SignOut_Microsoft" xml:space="preserve">
+    <value>Signing out removes the stored sign-in from this computer and stops monitoring the account. Microsoft offers no way for an app to revoke its own access; to withdraw the permission completely, remove the app in your Microsoft account or ask your administrator.</value>
+  </data>
+  <data name="OAuth_SignOut_Google" xml:space="preserve">
+    <value>Signing out asks Google to revoke this app's access, removes the stored sign-in from this computer and stops monitoring the account. Other accounts here that use the same Google account and registration are signed out too.</value>
+  </data>
+  <data name="OAuth_SignOut_GenericRevocation" xml:space="preserve">
+    <value>Signing out asks the provider to revoke this app's access, removes the stored sign-in from this computer and stops monitoring the account.</value>
+  </data>
+  <data name="OAuth_SignOut_Generic" xml:space="preserve">
+    <value>Signing out removes the stored sign-in from this computer and stops monitoring the account. The provider's permission itself stays until you remove it there.</value>
+  </data>
+  <data name="OAuth_CallbackPage_Title" xml:space="preserve">
+    <value>Sign-in finished</value>
+  </data>
+  <data name="OAuth_CallbackPage_Message" xml:space="preserve">
+    <value>You can close this browser tab and return to MailMonitor.</value>
+  </data>
+  <data name="Wizard_OAuth_Unavailable" xml:space="preserve">
+    <value>Modern sign-in is not available in this build.</value>
+  </data>
+  <data name="Wizard_OAuth_MicrosoftReady" xml:space="preserve">
+    <value>Microsoft accepts only modern sign-in for IMAP and POP3. You sign in with Microsoft in a Microsoft window or in your browser; MailMonitor never sees your password.</value>
+  </data>
+  <data name="Wizard_OAuth_NoRegistration" xml:space="preserve">
+    <value>This build has no app-owned {0} registration yet, so sign-in cannot start. If you have your own registration (client ID) from the Microsoft Entra admin center, add it under Advanced. Never reuse the client ID of another application such as Outlook, Thunderbird or PopMan.</value>
+  </data>
+  <data name="Wizard_OAuth_NoImplementation" xml:space="preserve">
+    <value>This build cannot sign in with {0} yet. Use a password or app password if the provider allows it.</value>
+  </data>
+  <data name="Wizard_OAuth_GoogleStandardUnavailable" xml:space="preserve">
+    <value>Sign-in with Google in standard mode needs the Gmail API, which this version does not support yet. Use IMAP with an app password below. Advanced users can sign in for IMAP/POP with their own Google registration; that grants full mailbox access.</value>
+  </data>
+  <data name="Wizard_OAuth_GoogleAdvanced" xml:space="preserve">
+    <value>Advanced: sign in for IMAP/POP…</value>
+  </data>
+  <data name="Wizard_OAuth_Host" xml:space="preserve">
+    <value>The sign-in page opens at {0}.</value>
+  </data>
+  <data name="Wizard_OAuth_AdvancedLink" xml:space="preserve">
+    <value>Advanced: use your own registration…</value>
+  </data>
+  <data name="Wizard_SignIn_Title" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="Wizard_SignIn_Subtitle" xml:space="preserve">
+    <value>Check where the sign-in goes, choose the protocol and sign in. The provider shows its own sign-in page; your password is never entered here.</value>
+  </data>
+  <data name="Wizard_SignIn_Button" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="Wizard_SignIn_Busy" xml:space="preserve">
+    <value>Waiting for the sign-in…</value>
+  </data>
+  <data name="Wizard_SignIn_ProtocolRecommended" xml:space="preserve">
+    <value>{0} (recommended)</value>
+  </data>
+  <data name="Wizard_SignIn_Registration" xml:space="preserve">
+    <value>Registration</value>
+  </data>
+  <data name="Wizard_SignIn_ModeStandard" xml:space="preserve">
+    <value>Standard mode: the application's own registration.</value>
+  </data>
+  <data name="Wizard_SignIn_ModeAdvanced" xml:space="preserve">
+    <value>Advanced mode: a registration you or a developer supplied.</value>
+  </data>
+  <data name="Wizard_SignIn_RequestHost" xml:space="preserve">
+    <value>Sign-in request to</value>
+  </data>
+  <data name="Wizard_SignIn_TokenHosts" xml:space="preserve">
+    <value>Tokens sent only to</value>
+  </data>
+  <data name="Wizard_SignIn_PrivacyHelp" xml:space="preserve">
+    <value>Only the permission to read (and, with Manage, to change) mail over this protocol is requested. Tokens are stored in the system credential store and are never sent to any other server.</value>
+  </data>
+  <data name="Wizard_SignIn_BroadScopeTitle" xml:space="preserve">
+    <value>Full mailbox access</value>
+  </data>
+  <data name="Wizard_SignIn_BroadScopeText" xml:space="preserve">
+    <value>Gmail over IMAP or POP accepts only the permission https://mail.google.com/. It grants full access to the mailbox, including permanent deletion, even if this account stays read-only here. Prefer an app password or, in a later version, the Gmail API.</value>
+  </data>
+  <data name="Wizard_SignIn_BroadScopeConfirm" xml:space="preserve">
+    <value>I understand and want to grant full mailbox access</value>
+  </data>
+  <data name="Wizard_SignIn_ConfirmBroadScope" xml:space="preserve">
+    <value>Confirm the full mailbox access first.</value>
+  </data>
+  <data name="Wizard_SignIn_SignedInAs" xml:space="preserve">
+    <value>Signed in as {0}.</value>
+  </data>
+  <data name="Wizard_SignIn_AlreadyAdded" xml:space="preserve">
+    <value>This mailbox is already added with the same sign-in. Choose another account in the sign-in window, or edit the existing account.</value>
+  </data>
+  <data name="Wizard_SignIn_Required" xml:space="preserve">
+    <value>Sign in first.</value>
+  </data>
+  <data name="Wizard_Hint_OAuth" xml:space="preserve">
+    <value>The server refused the signed-in account. Outlook.com needs 'Let devices and apps use POP/IMAP' switched on, and organizations can turn IMAP/POP off for your mailbox. Change the setting or ask your administrator, then try again.</value>
+  </data>
+  <data name="Wizard_Summary_OAuth" xml:space="preserve">
+    <value>Sign-in: {0}, sign-in page at {1}</value>
+  </data>
+  <data name="OAuthSettings_Section" xml:space="preserve">
+    <value>Advanced: OAuth registrations</value>
+  </data>
+  <data name="OAuthSettings_SectionHelp" xml:space="preserve">
+    <value>Modern sign-in needs an application registration (client ID) at Microsoft or Google. Here you can see which registrations this build has and add your own.</value>
+  </data>
+  <data name="OAuthSettings_Open" xml:space="preserve">
+    <value>OAuth registrations…</value>
+  </data>
+  <data name="OAuthSettings_Error_Open" xml:space="preserve">
+    <value>The OAuth registrations could not be opened. Details are in the log.</value>
+  </data>
+  <data name="OAuthSettings_Title" xml:space="preserve">
+    <value>Advanced: OAuth registrations</value>
+  </data>
+  <data name="OAuthSettings_List" xml:space="preserve">
+    <value>Registrations</value>
+  </data>
+  <data name="OAuthSettings_ListHelp" xml:space="preserve">
+    <value>Built-in registrations and those from the release or developer file cannot be edited here. Changes apply immediately.</value>
+  </data>
+  <data name="OAuthSettings_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="OAuthSettings_Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="OAuthSettings_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="OAuthSettings_SelectPrompt" xml:space="preserve">
+    <value>Select a registration to see its details.</value>
+  </data>
+  <data name="OAuthSettings_NoReuse" xml:space="preserve">
+    <value>Use only a registration that you or your organization created. Never copy the client ID of another application such as Outlook, Thunderbird or PopMan.</value>
+  </data>
+  <data name="OAuthSettings_Provider_Microsoft" xml:space="preserve">
+    <value>Microsoft</value>
+  </data>
+  <data name="OAuthSettings_Provider_Google" xml:space="preserve">
+    <value>Google</value>
+  </data>
+  <data name="OAuthSettings_Provider_Other" xml:space="preserve">
+    <value>Other provider</value>
+  </data>
+  <data name="OAuthSettings_ClientId_Set" xml:space="preserve">
+    <value>Client ID set ({0})</value>
+  </data>
+  <data name="OAuthSettings_ClientId_NotSet" xml:space="preserve">
+    <value>No client ID</value>
+  </data>
+  <data name="OAuthSettings_Host" xml:space="preserve">
+    <value>Sign-in page at {0}</value>
+  </data>
+  <data name="OAuthSettings_Host_None" xml:space="preserve">
+    <value>No sign-in page</value>
+  </data>
+  <data name="OAuthSettings_Status_Rejected" xml:space="preserve">
+    <value>This registration is invalid and is not used. Edit or remove it.</value>
+  </data>
+  <data name="OAuthSettings_Status_NoSignIn" xml:space="preserve">
+    <value>This build cannot sign in with other providers yet; the registration is kept for later versions.</value>
+  </data>
+  <data name="OAuthSettings_Status_NoClientId" xml:space="preserve">
+    <value>No client ID: sign-in with this registration is not available. Add your own registration, or see the developer setup guide.</value>
+  </data>
+  <data name="OAuthSettings_Field_Id" xml:space="preserve">
+    <value>Identifier</value>
+  </data>
+  <data name="OAuthSettings_Field_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="OAuthSettings_Field_Provider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="OAuthSettings_Field_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="OAuthSettings_Field_ClientId" xml:space="preserve">
+    <value>Client ID</value>
+  </data>
+  <data name="OAuthSettings_Field_Host" xml:space="preserve">
+    <value>Sign-in</value>
+  </data>
+  <data name="OAuthSettings_Field_Tenant" xml:space="preserve">
+    <value>Tenant</value>
+  </data>
+  <data name="OAuthSettings_Field_ClientSecret" xml:space="preserve">
+    <value>Client secret</value>
+  </data>
+  <data name="OAuthSettings_Field_AuthorizationEndpoint" xml:space="preserve">
+    <value>Authorization URL</value>
+  </data>
+  <data name="OAuthSettings_Field_TokenEndpoint" xml:space="preserve">
+    <value>Token URL</value>
+  </data>
+  <data name="OAuthSettings_Field_RevocationEndpoint" xml:space="preserve">
+    <value>Revocation URL</value>
+  </data>
+  <data name="OAuthSettings_Field_ImapHosts" xml:space="preserve">
+    <value>IMAP servers</value>
+  </data>
+  <data name="OAuthSettings_Field_Pop3Hosts" xml:space="preserve">
+    <value>POP3 servers</value>
+  </data>
+  <data name="OAuthSettings_Field_Scopes" xml:space="preserve">
+    <value>Scopes</value>
+  </data>
+  <data name="OAuthSettings_Optional" xml:space="preserve">
+    <value>Optional</value>
+  </data>
+  <data name="OAuthSettings_Editor_AddTitle" xml:space="preserve">
+    <value>New registration</value>
+  </data>
+  <data name="OAuthSettings_Editor_EditTitle" xml:space="preserve">
+    <value>Edit registration</value>
+  </data>
+  <data name="OAuthSettings_Help_Microsoft" xml:space="preserve">
+    <value>A public client (mobile and desktop) registration from the Microsoft Entra admin center. Sign-in goes to login.microsoftonline.com; IMAP and POP3 tokens are sent only to outlook.office365.com.</value>
+  </data>
+  <data name="OAuthSettings_Help_Google" xml:space="preserve">
+    <value>A desktop app OAuth client from the Google Cloud console. IMAP/POP requires full mailbox access (https://mail.google.com/) and is offered only with your own registration.</value>
+  </data>
+  <data name="OAuthSettings_Help_Generic" xml:space="preserve">
+    <value>Any other OAuth 2.0 provider with PKCE and a loopback redirect. The registration is validated and stored, but this build cannot sign in with it yet.</value>
+  </data>
+  <data name="OAuthSettings_Tenant_Help" xml:space="preserve">
+    <value>common (personal and work accounts), consumers (personal only), organizations, or your tenant ID or domain.</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_Help" xml:space="preserve">
+    <value>Google issues a client secret even for desktop apps but does not treat it as confidential. It is stored in the system credential store, never in the settings file.</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_Stored" xml:space="preserve">
+    <value>Stored; leave empty to keep it</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_None" xml:space="preserve">
+    <value>Optional</value>
+  </data>
+  <data name="OAuthSettings_ClientSecret_Remove" xml:space="preserve">
+    <value>Remove the stored client secret</value>
+  </data>
+  <data name="OAuthSettings_Generic_Help" xml:space="preserve">
+    <value>Separate several servers or scopes with spaces or commas. All addresses must use https.</value>
+  </data>
+  <data name="OAuthSettings_Remove_Title" xml:space="preserve">
+    <value>Remove registration</value>
+  </data>
+  <data name="OAuthSettings_Remove_Message" xml:space="preserve">
+    <value>Remove the registration "{0}"?</value>
+  </data>
+  <data name="OAuthSettings_Remove_InUse" xml:space="preserve">
+    <value>The registration "{0}" is used by {1} account(s). They will not be able to sign in until you choose another registration. Remove it anyway?</value>
+  </data>
+  <data name="OAuthSettings_Error_SaveFailed" xml:space="preserve">
+    <value>The registration could not be saved. Details are in the log.</value>
+  </data>
+  <data name="OAuthSettings_Validation_IdRequired" xml:space="preserve">
+    <value>Enter an identifier.</value>
+  </data>
+  <data name="OAuthSettings_Validation_IdFormat" xml:space="preserve">
+    <value>The identifier may contain only lower-case letters, digits, '.', '_' and '-' (at most 64 characters).</value>
+  </data>
+  <data name="OAuthSettings_Validation_IdInUse" xml:space="preserve">
+    <value>Another registration already uses this identifier.</value>
+  </data>
+  <data name="OAuthSettings_Validation_NameRequired" xml:space="preserve">
+    <value>Enter a name (at most 100 characters).</value>
+  </data>
+  <data name="OAuthSettings_Validation_ClientIdRequired" xml:space="preserve">
+    <value>Enter the client ID of your registration.</value>
+  </data>
+  <data name="OAuthSettings_Validation_ClientIdFormat" xml:space="preserve">
+    <value>The client ID contains unsupported characters.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Tenant" xml:space="preserve">
+    <value>The tenant is not valid. Use common, consumers, organizations, a tenant ID or a domain.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Https" xml:space="preserve">
+    <value>The authorization and token URLs are required and every URL must be an absolute https address.</value>
+  </data>
+  <data name="OAuthSettings_Validation_HostsRequired" xml:space="preserve">
+    <value>Enter at least one IMAP or POP3 server.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Hosts" xml:space="preserve">
+    <value>Servers must be lower-case DNS names without wildcards or IP addresses.</value>
+  </data>
+  <data name="OAuthSettings_Validation_ScopesRequired" xml:space="preserve">
+    <value>Enter at least one valid scope.</value>
+  </data>
+  <data name="OAuthSettings_Validation_BuiltInHosts" xml:space="preserve">
+    <value>These servers belong to a built-in provider; their tokens may come only from that provider's own sign-in service. Choose Microsoft or Google as the provider.</value>
+  </data>
+  <data name="OAuthSettings_Validation_Other" xml:space="preserve">
+    <value>The registration is not valid: {0}</value>
+  </data>
+  <data name="Import_Title_PopMan" xml:space="preserve">
+    <value>Import from PopMan</value>
+  </data>
+  <data name="Import_Title_Thunderbird" xml:space="preserve">
+    <value>Import from Thunderbird</value>
+  </data>
+  <data name="Import_Subtitle" xml:space="preserve">
+    <value>Nothing changes until you choose Import. Passwords are never imported.</value>
+  </data>
+  <data name="Import_Step" xml:space="preserve">
+    <value>Step {0} of {1}</value>
+  </data>
+  <data name="Import_Next" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="Import_Apply" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Import_Discovering" xml:space="preserve">
+    <value>Looking for existing settings…</value>
+  </data>
+  <data name="Import_Reading" xml:space="preserve">
+    <value>Reading the settings…</value>
+  </data>
+  <data name="Import_Applying" xml:space="preserve">
+    <value>Importing…</value>
+  </data>
+  <data name="Import_Source_PopManTitle" xml:space="preserve">
+    <value>PopMan settings</value>
+  </data>
+  <data name="Import_Source_ThunderbirdTitle" xml:space="preserve">
+    <value>Thunderbird profiles</value>
+  </data>
+  <data name="Import_Source_PopManHelp" xml:space="preserve">
+    <value>Choose where PopMan keeps its settings: PopMan.ini next to the program, or the registry. If it is not listed, choose Browse and select PopMan.ini.</value>
+  </data>
+  <data name="Import_Source_ThunderbirdHelp" xml:space="preserve">
+    <value>Choose a Thunderbird profile. Only account settings are read; saved passwords and messages are never opened.</value>
+  </data>
+  <data name="Import_NoLocations" xml:space="preserve">
+    <value>No settings were found in the usual places. Choose Browse to select them yourself.</value>
+  </data>
+  <data name="Import_Browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="Import_Browse_PopManTitle" xml:space="preserve">
+    <value>Select PopMan.ini</value>
+  </data>
+  <data name="Import_Browse_PopManType" xml:space="preserve">
+    <value>PopMan settings</value>
+  </data>
+  <data name="Import_Browse_ThunderbirdTitle" xml:space="preserve">
+    <value>Select a Thunderbird profile folder</value>
+  </data>
+  <data name="Import_Location_PopManIni" xml:space="preserve">
+    <value>PopMan.ini file</value>
+  </data>
+  <data name="Import_Location_PopManFolder" xml:space="preserve">
+    <value>PopMan program folder</value>
+  </data>
+  <data name="Import_Location_PopManRegistry" xml:space="preserve">
+    <value>PopMan settings in the registry</value>
+  </data>
+  <data name="Import_Location_PopManDataFolder" xml:space="preserve">
+    <value>PopMan data folder</value>
+  </data>
+  <data name="Import_Location_ThunderbirdProfile" xml:space="preserve">
+    <value>Thunderbird profile</value>
+  </data>
+  <data name="Import_Location_Labelled" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Import_Location_Default" xml:space="preserve">
+    <value>{0} (default)</value>
+  </data>
+  <data name="Import_Location_Chosen" xml:space="preserve">
+    <value>chosen by you</value>
+  </data>
+  <data name="Import_Safety_Title" xml:space="preserve">
+    <value>What the import does</value>
+  </data>
+  <data name="Import_Safety_Text" xml:space="preserve">
+    <value>Passwords are not imported; you enter them (or sign in) afterwards. Unencrypted connections are upgraded to TLS. Imported rules start in simulation mode, so they never change or delete mail until you enable them.</value>
+  </data>
+  <data name="Import_Preview_Banner" xml:space="preserve">
+    <value>Check what will be imported. Items marked with a warning need your attention after the import.</value>
+  </data>
+  <data name="Import_Preview_Accounts" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="Import_Preview_NoAccounts" xml:space="preserve">
+    <value>No accounts were found in the source.</value>
+  </data>
+  <data name="Import_Preview_Rules" xml:space="preserve">
+    <value>Rules and sender lists</value>
+  </data>
+  <data name="Import_Preview_RulesHelp" xml:space="preserve">
+    <value>All imported rules start in simulation mode; actions that would delete mail are only logged.</value>
+  </data>
+  <data name="Import_Preview_Settings" xml:space="preserve">
+    <value>General settings</value>
+  </data>
+  <data name="Import_Preview_SettingsApply" xml:space="preserve">
+    <value>Apply the notification, do-not-disturb and tray settings</value>
+  </data>
+  <data name="Import_Preview_Unsupported" xml:space="preserve">
+    <value>Not imported</value>
+  </data>
+  <data name="Import_Unsupported_Item" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Import_Account_Caption" xml:space="preserve">
+    <value>{0}, {1}, {2}</value>
+  </data>
+  <data name="Import_Include" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="Import_AddAsNew" xml:space="preserve">
+    <value>Already exists. Check to add it as a new account anyway.</value>
+  </data>
+  <data name="Import_Alternative_Password" xml:space="preserve">
+    <value>Use {0} with an app password instead</value>
+  </data>
+  <data name="Import_Alternative_Server" xml:space="preserve">
+    <value>Use {0} on port {1} instead</value>
+  </data>
+  <data name="Import_Alternative_Other" xml:space="preserve">
+    <value>Use the alternative connection instead</value>
+  </data>
+  <data name="Import_Badge_Password" xml:space="preserve">
+    <value>Password needed</value>
+  </data>
+  <data name="Import_Badge_SignIn" xml:space="preserve">
+    <value>Sign-in needed</value>
+  </data>
+  <data name="Import_Badge_TlsUpgraded" xml:space="preserve">
+    <value>Upgraded to TLS</value>
+  </data>
+  <data name="Import_Badge_Duplicate" xml:space="preserve">
+    <value>Already added</value>
+  </data>
+  <data name="Import_Badge_Review" xml:space="preserve">
+    <value>Check settings</value>
+  </data>
+  <data name="Import_Error_Discovery" xml:space="preserve">
+    <value>Looking for existing settings failed. Choose Browse to select them yourself.</value>
+  </data>
+  <data name="Import_Error_Browse" xml:space="preserve">
+    <value>The file dialog could not be opened.</value>
+  </data>
+  <data name="Import_Error_Read" xml:space="preserve">
+    <value>The settings could not be read: {0}</value>
+  </data>
+  <data name="Import_Error_Apply" xml:space="preserve">
+    <value>The import failed and nothing was changed: {0}</value>
+  </data>
+  <data name="Import_Error_SourceChanged" xml:space="preserve">
+    <value>The source changed after the preview. Nothing was imported; read it again.</value>
+  </data>
+  <data name="Import_Error_NothingSelected" xml:space="preserve">
+    <value>Select at least one item to import.</value>
+  </data>
+  <data name="Import_Result_Title" xml:space="preserve">
+    <value>Import finished</value>
+  </data>
+  <data name="Import_Result_Summary" xml:space="preserve">
+    <value>Imported {0} account(s) and {1} rule(s); {2} item(s) skipped.</value>
+  </data>
+  <data name="Import_Result_SettingsApplied" xml:space="preserve">
+    <value>The general settings were applied.</value>
+  </data>
+  <data name="Import_Result_AttentionTitle" xml:space="preserve">
+    <value>Finish setting up</value>
+  </data>
+  <data name="Import_Result_AttentionHelp" xml:space="preserve">
+    <value>These accounts stay paused until you enter a password or sign in. Open Accounts to do it now.</value>
+  </data>
+  <data name="Import_Result_NeedsPassword" xml:space="preserve">
+    <value>{0}: enter the password</value>
+  </data>
+  <data name="Import_Result_NeedsSignIn" xml:space="preserve">
+    <value>{0}: sign in</value>
+  </data>
+  <data name="Import_OpenAccounts" xml:space="preserve">
+    <value>Open Accounts</value>
+  </data>
+  <data name="Import_Notice_WithArgument" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="Import_Notice_WithLine" xml:space="preserve">
+    <value>Line {1}: {0}</value>
+  </data>
+  <data name="Import_Notice_Other" xml:space="preserve">
+    <value>Unexpected problem. Details are in the log.</value>
+  </data>
+  <data name="Menu_ImportPopMan" xml:space="preserve">
+    <value>Import from _PopMan…</value>
+  </data>
+  <data name="Menu_ImportThunderbird" xml:space="preserve">
+    <value>Import from _Thunderbird…</value>
+  </data>
+  <data name="Empty_Import" xml:space="preserve">
+    <value>Moving from PopMan or Thunderbird? Import its accounts and rules.</value>
+  </data>
+  <data name="Empty_ImportPopMan" xml:space="preserve">
+    <value>From PopMan…</value>
+  </data>
+  <data name="Empty_ImportThunderbird" xml:space="preserve">
+    <value>From Thunderbird…</value>
+  </data>
+  <data name="Import_Notice_SourceEncodingUtf8" xml:space="preserve">
+    <value>The file is UTF-8 encoded.</value>
+  </data>
+  <data name="Import_Notice_SourceEncodingUtf8Detected" xml:space="preserve">
+    <value>The file looks like UTF-8, which PopMan itself does not use; check names with accented letters.</value>
+  </data>
+  <data name="Import_Notice_SourceEncodingCodePage" xml:space="preserve">
+    <value>The file was read with the legacy Windows code page</value>
+  </data>
+  <data name="Import_Notice_SourceLineEndingsNotCrlf" xml:space="preserve">
+    <value>The file does not use Windows line endings; it was read anyway.</value>
+  </data>
+  <data name="Import_Notice_SourceEmptyIniUseRegistry" xml:space="preserve">
+    <value>PopMan.ini is empty, so PopMan keeps its settings in the registry. Choose the registry entry instead.</value>
+  </data>
+  <data name="Import_Notice_SourceAppMayBeRunning" xml:space="preserve">
+    <value>The program may still be running; close it first so that its latest settings are saved.</value>
+  </data>
+  <data name="Import_Notice_SourceUnknownSection" xml:space="preserve">
+    <value>An unknown section was ignored</value>
+  </data>
+  <data name="Import_Notice_SourceUnknownKey" xml:space="preserve">
+    <value>An unknown setting was ignored</value>
+  </data>
+  <data name="Import_Notice_SourceValueNameCaseMismatch" xml:space="preserve">
+    <value>A setting name differs only in letter case; it was read anyway</value>
+  </data>
+  <data name="Import_Notice_SourceValueIgnoredByPopMan" xml:space="preserve">
+    <value>PopMan itself ignores this value, so it was not imported</value>
+  </data>
+  <data name="Import_Notice_SourcePossiblyDoubleEscaped" xml:space="preserve">
+    <value>A text may have been escaped twice; check it after the import</value>
+  </data>
+  <data name="Import_Notice_SourceUnsupportedValueType" xml:space="preserve">
+    <value>A registry value has an unsupported type and was ignored</value>
+  </data>
+  <data name="Import_Notice_SourceLimitExceeded" xml:space="preserve">
+    <value>A size limit was reached; the rest was not read</value>
+  </data>
+  <data name="Import_Notice_SourceFileMissing" xml:space="preserve">
+    <value>The file or folder does not exist.</value>
+  </data>
+  <data name="Import_Notice_SourceFileTooLarge" xml:space="preserve">
+    <value>The file is too large to be a settings file.</value>
+  </data>
+  <data name="Import_Notice_SourceFileUnreadable" xml:space="preserve">
+    <value>The file cannot be read.</value>
+  </data>
+  <data name="Import_Notice_SourceBinaryContent" xml:space="preserve">
+    <value>The file contains binary data and is not a settings file</value>
+  </data>
+  <data name="Import_Notice_SourceParseErrors" xml:space="preserve">
+    <value>Some lines could not be read and were skipped</value>
+  </data>
+  <data name="Import_Notice_SourcePasswordsNotImported" xml:space="preserve">
+    <value>Passwords are never imported. You enter them, or sign in, after the import.</value>
+  </data>
+  <data name="Import_Notice_SourceNoAccounts" xml:space="preserve">
+    <value>No accounts were found.</value>
+  </data>
+  <data name="Import_Notice_SourceRulesFileNameRejected" xml:space="preserve">
+    <value>The rules file name is not safe, so the rules were not read.</value>
+  </data>
+  <data name="Import_Notice_AccountPasswordRequired" xml:space="preserve">
+    <value>Enter the password after the import.</value>
+  </data>
+  <data name="Import_Notice_AccountPasswordWasSaved" xml:space="preserve">
+    <value>The password was saved in the old program; it is not imported.</value>
+  </data>
+  <data name="Import_Notice_AccountSignInRequired" xml:space="preserve">
+    <value>Sign in after the import; this provider does not accept passwords.</value>
+  </data>
+  <data name="Import_Notice_AccountSecurityUpgraded" xml:space="preserve">
+    <value>The unencrypted connection was upgraded to TLS.</value>
+  </data>
+  <data name="Import_Notice_AccountImplicitTlsAvailable" xml:space="preserve">
+    <value>A direct TLS connection on another port is available as an alternative</value>
+  </data>
+  <data name="Import_Notice_AccountApopNotSupported" xml:space="preserve">
+    <value>APOP sign-in is not supported; the account will use the normal password sign-in over TLS.</value>
+  </data>
+  <data name="Import_Notice_AccountPluginProtocol" xml:space="preserve">
+    <value>The account used a PopMan plug-in protocol and was mapped to the built-in one</value>
+  </data>
+  <data name="Import_Notice_AccountProtocolCaseMismatch" xml:space="preserve">
+    <value>The protocol name differs in letter case; it was recognized anyway</value>
+  </data>
+  <data name="Import_Notice_AccountProtocolUnsupported" xml:space="preserve">
+    <value>The protocol is not supported</value>
+  </data>
+  <data name="Import_Notice_AccountMissingRequiredKey" xml:space="preserve">
+    <value>A required setting is missing</value>
+  </data>
+  <data name="Import_Notice_AccountNumberingGap" xml:space="preserve">
+    <value>The accounts are not numbered consecutively; PopMan itself would stop reading here</value>
+  </data>
+  <data name="Import_Notice_AccountHostInvalid" xml:space="preserve">
+    <value>The server name is not valid.</value>
+  </data>
+  <data name="Import_Notice_AccountHostIpLiteral" xml:space="preserve">
+    <value>The server is given as an IP address; certificate checks may fail.</value>
+  </data>
+  <data name="Import_Notice_AccountPortInvalid" xml:space="preserve">
+    <value>The port is not valid and the default was used</value>
+  </data>
+  <data name="Import_Notice_AccountUserNameMissing" xml:space="preserve">
+    <value>The user name is missing; enter it after the import.</value>
+  </data>
+  <data name="Import_Notice_AccountMicrosoftOAuth" xml:space="preserve">
+    <value>Microsoft accepts only modern sign-in; the account uses it and you sign in after the import.</value>
+  </data>
+  <data name="Import_Notice_AccountGoogleGmailApi" xml:space="preserve">
+    <value>Gmail is set up for modern sign-in; IMAP with an app password is offered as an alternative.</value>
+  </data>
+  <data name="Import_Notice_AccountOAuthRegistrationUnavailable" xml:space="preserve">
+    <value>The sign-in registration is not available in this build</value>
+  </data>
+  <data name="Import_Notice_AccountOAuthProviderUnsupported" xml:space="preserve">
+    <value>Modern sign-in for this provider is not supported.</value>
+  </data>
+  <data name="Import_Notice_AccountAuthMethodUnsupported" xml:space="preserve">
+    <value>The sign-in method is not supported; password sign-in over TLS is used</value>
+  </data>
+  <data name="Import_Notice_AccountRetrievalPolicyNotMapped" xml:space="preserve">
+    <value>The download policy is not imported; new mail is only listed.</value>
+  </data>
+  <data name="Import_Notice_AccountTimeoutNotMapped" xml:space="preserve">
+    <value>The connection timeout is not imported.</value>
+  </data>
+  <data name="Import_Notice_AccountMessageLimitNotMapped" xml:space="preserve">
+    <value>The message size limit is not imported.</value>
+  </data>
+  <data name="Import_Notice_AccountUidlSettingIgnored" xml:space="preserve">
+    <value>The UIDL setting is not needed and was ignored.</value>
+  </data>
+  <data name="Import_Notice_AccountFolderFromParameters" xml:space="preserve">
+    <value>The monitored folder was taken from the plug-in parameters</value>
+  </data>
+  <data name="Import_Notice_AccountParameterNotImported" xml:space="preserve">
+    <value>A parameter was not imported</value>
+  </data>
+  <data name="Import_Notice_AccountExpungeNotImported" xml:space="preserve">
+    <value>The expunge-on-exit setting is not imported.</value>
+  </data>
+  <data name="Import_Notice_AccountDuplicateExisting" xml:space="preserve">
+    <value>This account already exists here.</value>
+  </data>
+  <data name="Import_Notice_AccountDuplicateInSource" xml:space="preserve">
+    <value>The same account appears more than once in the source</value>
+  </data>
+  <data name="Import_Notice_AccountPreviouslyImported" xml:space="preserve">
+    <value>This account was imported before.</value>
+  </data>
+  <data name="Import_Notice_AccountSameAddressExists" xml:space="preserve">
+    <value>Another account with the same address already exists.</value>
+  </data>
+  <data name="Import_Notice_AccountDisplayNameExists" xml:space="preserve">
+    <value>An account with the same name already exists.</value>
+  </data>
+  <data name="Import_Notice_AccountAllFoldersCheckNotMapped" xml:space="preserve">
+    <value>Checking all folders is not imported; only the Inbox is monitored. You can change this in Accounts.</value>
+  </data>
+  <data name="Import_Notice_AccountAutoCheckDisabled" xml:space="preserve">
+    <value>Automatic checking was off in the source.</value>
+  </data>
+  <data name="Import_Notice_AccountIsDefault" xml:space="preserve">
+    <value>This was the default account.</value>
+  </data>
+  <data name="Import_Notice_AccountServerTypeUnsupported" xml:space="preserve">
+    <value>The server type is not supported</value>
+  </data>
+  <data name="Import_Notice_AccountLocalFoldersSkipped" xml:space="preserve">
+    <value>Local folders are not a mail account and were skipped.</value>
+  </data>
+  <data name="Import_Notice_AccountDeferredToOtherAccount" xml:space="preserve">
+    <value>This account stores its mail in another account's inbox.</value>
+  </data>
+  <data name="Import_Notice_AccountPollIntervalClamped" xml:space="preserve">
+    <value>The check interval was adjusted to the allowed range (minutes)</value>
+  </data>
+  <data name="Import_Notice_AccountDisabledInSource" xml:space="preserve">
+    <value>The account was disabled in the source and is imported disabled.</value>
+  </data>
+  <data name="Import_Notice_AccountValidationFailed" xml:space="preserve">
+    <value>The account settings are not valid</value>
+  </data>
+  <data name="Import_Notice_RuleSyntaxError" xml:space="preserve">
+    <value>The rule cannot be read</value>
+  </data>
+  <data name="Import_Notice_RuleUndefinedReference" xml:space="preserve">
+    <value>The rule refers to something that is not defined</value>
+  </data>
+  <data name="Import_Notice_RuleFileWouldBeRejectedByPopMan" xml:space="preserve">
+    <value>PopMan itself would reject this rules file; check the rules.</value>
+  </data>
+  <data name="Import_Notice_RuleAreaApproximated" xml:space="preserve">
+    <value>A rule condition was approximated</value>
+  </data>
+  <data name="Import_Notice_RuleAreaUnsupported" xml:space="preserve">
+    <value>A rule condition is not supported</value>
+  </data>
+  <data name="Import_Notice_RuleRequiresBody" xml:space="preserve">
+    <value>The rule reads the message body, which is only available after download.</value>
+  </data>
+  <data name="Import_Notice_RuleWordMatchApproximated" xml:space="preserve">
+    <value>Whole-word matching was approximated.</value>
+  </data>
+  <data name="Import_Notice_RuleRegexVerify" xml:space="preserve">
+    <value>Check the regular expression; its syntax may differ slightly.</value>
+  </data>
+  <data name="Import_Notice_RuleRegexInvalid" xml:space="preserve">
+    <value>The regular expression is not valid.</value>
+  </data>
+  <data name="Import_Notice_RuleConcatenationUnsupported" xml:space="preserve">
+    <value>Joining texts in a condition is not supported.</value>
+  </data>
+  <data name="Import_Notice_RuleDeleteWasImmediate" xml:space="preserve">
+    <value>In PopMan this rule deleted mail immediately; here it only simulates until you enable it.</value>
+  </data>
+  <data name="Import_Notice_RuleSimulationMode" xml:space="preserve">
+    <value>The rule is imported in simulation mode.</value>
+  </data>
+  <data name="Import_Notice_RuleMarkReadChangesServer" xml:space="preserve">
+    <value>Marking as read changes the state on the server.</value>
+  </data>
+  <data name="Import_Notice_RulePrependSubjectAsCategory" xml:space="preserve">
+    <value>Prefixing the subject is shown as a category instead.</value>
+  </data>
+  <data name="Import_Notice_RuleActionUnsupported" xml:space="preserve">
+    <value>A rule action is not supported</value>
+  </data>
+  <data name="Import_Notice_RuleSoundFileNotImported" xml:space="preserve">
+    <value>The sound file is not imported.</value>
+  </data>
+  <data name="Import_Notice_RuleColorInvalid" xml:space="preserve">
+    <value>The colour is not valid and was ignored.</value>
+  </data>
+  <data name="Import_Notice_RuleAccountUnmatched" xml:space="preserve">
+    <value>The rule names an account that is not imported</value>
+  </data>
+  <data name="Import_Notice_RuleDisabledUnsupported" xml:space="preserve">
+    <value>The rule was disabled in the source; check whether you want to enable it.</value>
+  </data>
+  <data name="Import_Notice_RuleNoSupportedActions" xml:space="preserve">
+    <value>The rule has no supported action.</value>
+  </data>
+  <data name="Import_Notice_RuleDuplicate" xml:space="preserve">
+    <value>The same rule already exists.</value>
+  </data>
+  <data name="Import_Notice_RuleTooLarge" xml:space="preserve">
+    <value>The rule is too large.</value>
+  </data>
+  <data name="Import_Notice_RuleBlackListWasDelete" xml:space="preserve">
+    <value>The black list deleted mail in PopMan; here it only simulates until you enable it.</value>
+  </data>
+  <data name="Import_Notice_RuleWhiteListPartial" xml:space="preserve">
+    <value>The white list is imported as a rule that protects matching mail from other rules; check that it does what you expect.</value>
+  </data>
+  <data name="Import_Notice_RuleListEntryInvalid" xml:space="preserve">
+    <value>A sender list entry is not valid and was skipped</value>
+  </data>
+  <data name="Import_Notice_SettingNotSupported" xml:space="preserve">
+    <value>A setting is not supported</value>
+  </data>
+  <data name="Import_Notice_SettingObsolete" xml:space="preserve">
+    <value>A setting is obsolete and was ignored</value>
+  </data>
+  <data name="Import_Notice_SettingStartupPasswordPresent" xml:space="preserve">
+    <value>The startup password is not imported; protect your Windows account instead.</value>
+  </data>
+  <data name="Import_Notice_SettingValueOutOfRange" xml:space="preserve">
+    <value>A setting is out of range and was ignored</value>
+  </data>
+  <data name="Import_Notice_SettingLanguageUnsupported" xml:space="preserve">
+    <value>The language is not available; the current language is kept</value>
+  </data>
+  <data name="Import_Notice_SettingSoundFileNotImported" xml:space="preserve">
+    <value>The sound file is not imported.</value>
+  </data>
+  <data name="Import_Notice_SettingNotifyPolicyDiffers" xml:space="preserve">
+    <value>Notifications work slightly differently here.</value>
+  </data>
+  <data name="Import_Notice_SettingAutoCheckDisabled" xml:space="preserve">
+    <value>Notifications were turned off in the source; check the notification settings.</value>
+  </data>
+  <data name="Import_Notice_SettingLayoutNotImported" xml:space="preserve">
+    <value>The window layout is not imported.</value>
+  </data>
+  <data name="Import_Notice_SettingDeleteAlwaysSafe" xml:space="preserve">
+    <value>Deleting always asks for confirmation here.</value>
+  </data>
+  <data name="Import_Notice_ApplyLedgerNotWritten" xml:space="preserve">
+    <value>The import record could not be saved; importing again may offer the same items.</value>
+  </data>
+  <data name="Import_Notice_ApplyRuleScopeUnresolved" xml:space="preserve">
+    <value>The rule was limited to accounts that were not imported, so it was imported disabled.</value>
+  </data>
+  <data name="Accounts_Badge_Password" xml:space="preserve">
+    <value>Password needed</value>
+  </data>
+  <data name="Accounts_Badge_SignIn" xml:space="preserve">
+    <value>Sign-in needed</value>
+  </data>
+  <data name="Accounts_Badge_PasswordTip" xml:space="preserve">
+    <value>No password is stored. Select the account and choose Change password.</value>
+  </data>
+  <data name="Accounts_Badge_SignInTip" xml:space="preserve">
+    <value>The account has not signed in. Select it and choose Sign in.</value>
+  </data>
+  <data name="Accounts_SignInLabel" xml:space="preserve">
+    <value>Sign-in status</value>
+  </data>
+  <data name="Accounts_SignedIn" xml:space="preserve">
+    <value>Signed in</value>
+  </data>
+  <data name="Accounts_NotSignedIn" xml:space="preserve">
+    <value>Not signed in. Sign in to start monitoring.</value>
+  </data>
+  <data name="Accounts_SignInUnavailable" xml:space="preserve">
+    <value>Sign-in is not available: this build has no client ID for the registration. Add your own under Settings &gt; Advanced: OAuth registrations.</value>
+  </data>
+  <data name="Accounts_RegistrationMissing" xml:space="preserve">
+    <value>The registration "{0}" is no longer available. Add it again under Settings &gt; Advanced: OAuth registrations.</value>
+  </data>
+  <data name="Accounts_SignIn" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="Accounts_SignInAgain" xml:space="preserve">
+    <value>Sign in again</value>
+  </data>
+  <data name="Accounts_SignOut" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="Accounts_SignOut_Title" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="Accounts_SignOut_Shared" xml:space="preserve">
+    <value>{0} other account(s) here use the same sign-in and will stop working too.</value>
+  </data>
+  <data name="Accounts_Registration" xml:space="preserve">
+    <value>Registration</value>
+  </data>
+  <data name="Accounts_SignInHost" xml:space="preserve">
+    <value>Sign-in page</value>
+  </data>
+  <data name="Accounts_SignedInStatus" xml:space="preserve">
+    <value>Signed in. Monitoring is on.</value>
+  </data>
+  <data name="Accounts_SignedInPausedStatus" xml:space="preserve">
+    <value>Signed in. Monitoring stays paused until you turn it on.</value>
+  </data>
+  <data name="Accounts_SignedOutStatus" xml:space="preserve">
+    <value>Signed out. Monitoring of this account is paused.</value>
+  </data>
+  <data name="Accounts_SignIn_IdentityInUse" xml:space="preserve">
+    <value>Another account here already uses this sign-in. Choose a different account in the sign-in window.</value>
   </data>
 </root>

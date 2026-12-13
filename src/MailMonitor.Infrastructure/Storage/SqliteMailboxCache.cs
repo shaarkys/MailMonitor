@@ -454,6 +454,73 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         }
     }
 
+    public async Task<int> RetainScopesAsync(AccountId accountId, IReadOnlyCollection<string> scopeIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(scopeIds);
+        var retained = new HashSet<string>(scopeIds.Where(s => !string.IsNullOrEmpty(s)), StringComparer.Ordinal);
+        var account = accountId.ToString();
+        var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            using var transaction = connection.BeginTransaction();
+            var stale = new HashSet<string>(StringComparer.Ordinal);
+            await using (var select = CreateCommand(connection, transaction,
+                "SELECT DISTINCT scope_id FROM message_scopes WHERE account_id = $account " +
+                "UNION SELECT scope_id FROM cursors WHERE account_id = $account;"))
+            {
+                select.Parameters.AddWithValue("$account", account);
+                var reader = await select.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        var scope = reader.GetString(0);
+                        if (!retained.Contains(scope))
+                        {
+                            stale.Add(scope);
+                        }
+                    }
+                }
+            }
+
+            if (stale.Count == 0)
+            {
+                return 0;
+            }
+
+            foreach (var scope in stale)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var sql in new[]
+                {
+                    "DELETE FROM message_scopes WHERE account_id = $account AND scope_id = $scope;",
+                    "DELETE FROM cursors WHERE account_id = $account AND scope_id = $scope;",
+                })
+                {
+                    await using var command = CreateCommand(connection, transaction, sql);
+                    command.Parameters.AddWithValue("$account", account);
+                    command.Parameters.AddWithValue("$scope", scope);
+                    await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            int removed;
+            await using (var softRemove = CreateCommand(connection, transaction,
+                "UPDATE messages SET removed_utc = $now WHERE account_id = $account AND removed_utc IS NULL " +
+                "AND NOT EXISTS (SELECT 1 FROM message_scopes s WHERE s.account_id = messages.account_id AND s.provider_id = messages.provider_id);"))
+            {
+                softRemove.Parameters.AddWithValue("$now", NowMilliseconds());
+                softRemove.Parameters.AddWithValue("$account", account);
+                removed = await softRemove.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            transaction.Commit();
+            LogScopesRetired(_logger, account, stale.Count, removed);
+            return removed;
+        }
+    }
+
     public async Task DeleteAccountDataAsync(AccountId accountId, CancellationToken cancellationToken)
     {
         var account = accountId.ToString();
@@ -778,6 +845,16 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
             // An unknown read state (POP3) is not known to be read, so such messages stay visible.
             sql.Append(" AND (m.is_read IS NULL OR m.is_read = 0)");
         }
+
+        if (query.ReadMessagesOnly)
+        {
+            sql.Append(" AND m.is_read = 1");
+        }
+
+        if (query.FlaggedOnly)
+        {
+            sql.Append(" AND m.is_flagged = 1");
+        }
     }
 
     private static string SortExpression(MessageSortField field) => field switch
@@ -1091,4 +1168,7 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
 
     [LoggerMessage(EventId = 2011, Level = LogLevel.Warning, Message = "Skipped an unreadable cached value ({Item}).")]
     private static partial void LogInvalidRow(ILogger logger, string item);
+
+    [LoggerMessage(EventId = 2012, Level = LogLevel.Information, Message = "Retired {Scopes} unmonitored scope(s) of account {AccountId}; {Removed} message(s) removed from the cache.")]
+    private static partial void LogScopesRetired(ILogger logger, string accountId, int scopes, int removed);
 }

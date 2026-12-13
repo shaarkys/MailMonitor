@@ -1,4 +1,5 @@
 using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Internal;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Messages;
 using MailMonitor.Core.Providers;
@@ -11,8 +12,11 @@ namespace MailMonitor.Application.Operations;
 /// Executes write operations with local guards. Nothing is sent to the server unless every guard
 /// passes; outcomes are recorded in the cache and messages are never removed locally here (the next
 /// synchronization reflects the authoritative server state). Destructive operations are never retried.
+/// A permanent deletion the provider reports as <see cref="OperationState.Pending"/> (POP3 with LOGIN-DELAY) stays
+/// Pending and is resolved by the account's next successful synchronizations (<see cref="PendingOperationResolved"/>);
+/// other unfinished outcomes are recorded as Ambiguous (destructive) or Failed.
 /// </summary>
-public sealed partial class MessageOperationService : IMessageOperationService
+public sealed partial class MessageOperationService : IMessageOperationService, IDisposable
 {
     /// <summary>Error codes of locally rejected operations (stable, for UI mapping).</summary>
     public static class RejectionCodes
@@ -34,28 +38,52 @@ public sealed partial class MessageOperationService : IMessageOperationService
         public const string Cancelled = "Cancelled";
         public const string NoOutcomeReported = "NoOutcomeReported";
         public const string Unexpected = "Unexpected";
+
+        /// <summary>A deferred permanent deletion found the message still on the server.</summary>
+        public const string DeletionNotApplied = PendingDeletionVerifier.NotDeletedCode;
     }
 
     private readonly IAccountService _accountService;
     private readonly IMailProviderRegistry _providers;
     private readonly IMailboxCache _cache;
     private readonly ILogger<MessageOperationService> _logger;
+    private readonly PendingDeletionVerifier _pendingDeletions;
 
+    /// <param name="syncCoordinator">Source of the synchronization cycles that resolve pending deletions.</param>
     public MessageOperationService(
         IAccountService accountService,
         IMailProviderRegistry providers,
         IMailboxCache cache,
+        ISyncCoordinator syncCoordinator,
         ILogger<MessageOperationService> logger)
     {
         ArgumentNullException.ThrowIfNull(accountService);
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(cache);
+        ArgumentNullException.ThrowIfNull(syncCoordinator);
         ArgumentNullException.ThrowIfNull(logger);
         _accountService = accountService;
         _providers = providers;
         _cache = cache;
         _logger = logger;
+        _pendingDeletions = new PendingDeletionVerifier(syncCoordinator, accountService, cache, logger,
+            args => SafeEventInvoker.Raise(PendingOperationResolved, this, args, _logger, nameof(PendingOperationResolved)));
     }
+
+    /// <summary>
+    /// Raised (on a background thread) when a synchronization resolved a deletion that was reported as
+    /// <see cref="OperationState.Pending"/>: <see cref="OperationState.Confirmed"/> when the message is gone,
+    /// <see cref="OperationState.Failed"/> (<see cref="FailureCodes.DeletionNotApplied"/>) when it is still on the server.
+    /// The cache already holds the new state when the event is raised.
+    /// </summary>
+    public event EventHandler<PendingOperationResolvedEventArgs>? PendingOperationResolved;
+
+    /// <summary>Completes when the pending-deletion verifications queued so far have finished (tests).</summary>
+    internal Task WhenPendingVerificationIdleAsync() => _pendingDeletions.WhenIdleAsync();
+
+    internal int PendingVerificationCount => _pendingDeletions.TrackedCount;
+
+    public void Dispose() => _pendingDeletions.Dispose();
 
     public async Task<MessageOperationResult> ExecuteAsync(MessageOperationRequest request, CancellationToken cancellationToken)
     {
@@ -181,6 +209,12 @@ public sealed partial class MessageOperationService : IMessageOperationService
         }
 
         await RecordOutcomesAsync(request, outcomes).ConfigureAwait(false);
+        var pendingKeys = outcomes.Where(o => o.State == OperationState.Pending).Select(o => o.Key).ToList();
+        if (pendingKeys.Count > 0)
+        {
+            _pendingDeletions.Track(request.AccountId, pendingKeys);
+        }
+
         var confirmed = 0;
         var failed = 0;
         var ambiguous = 0;
@@ -190,11 +224,12 @@ public sealed partial class MessageOperationService : IMessageOperationService
             {
                 case OperationState.Confirmed: confirmed++; break;
                 case OperationState.Ambiguous: ambiguous++; break;
+                case OperationState.Pending: break;
                 default: failed++; break;
             }
         }
 
-        LogCompleted(_logger, request.OperationId, request.AccountId, request.Kind, confirmed, failed, ambiguous);
+        LogCompleted(_logger, request.OperationId, request.AccountId, request.Kind, confirmed, failed, ambiguous, pendingKeys.Count);
         return new MessageOperationResult(request.OperationId, outcomes);
     }
 
@@ -220,6 +255,11 @@ public sealed partial class MessageOperationService : IMessageOperationService
             if (!reported.TryGetValue(key, out var outcome))
             {
                 outcomes.Add(UnknownOutcome(key, request.Kind, FailureCodes.NoOutcomeReported, "The server did not report an outcome."));
+            }
+            else if (outcome.State == OperationState.Pending && request.Kind == MessageOperationKind.DeletePermanently)
+            {
+                // Sent, confirmation deferred (POP3 LOGIN-DELAY): resolved by the next synchronizations, never retried.
+                outcomes.Add(outcome);
             }
             else if (outcome.State == OperationState.Pending)
             {
@@ -283,6 +323,6 @@ public sealed partial class MessageOperationService : IMessageOperationService
     [LoggerMessage(Level = LogLevel.Error, Message = "Recording state {State} of operation {OperationId} (account {AccountId}) in the cache failed.")]
     private static partial void LogRecordFailed(ILogger logger, Guid operationId, AccountId accountId, OperationState state, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Operation {OperationId} ({Kind}) on account {AccountId} finished: {Confirmed} confirmed, {Failed} failed, {Ambiguous} ambiguous.")]
-    private static partial void LogCompleted(ILogger logger, Guid operationId, AccountId accountId, MessageOperationKind kind, int confirmed, int failed, int ambiguous);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Operation {OperationId} ({Kind}) on account {AccountId} finished: {Confirmed} confirmed, {Failed} failed, {Ambiguous} ambiguous, {Pending} pending verification.")]
+    private static partial void LogCompleted(ILogger logger, Guid operationId, AccountId accountId, MessageOperationKind kind, int confirmed, int failed, int ambiguous, int pending);
 }

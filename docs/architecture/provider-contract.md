@@ -103,7 +103,7 @@ folder for Graph, all label IDs for Gmail).
 | `Upserts` | New or changed messages as **complete** `MessageSummary` objects. The cache replaces the server-side metadata of an existing row and keeps its `LocalMessageState`. A provider whose server delivers partial updates (Graph delta) must complete the summary before returning it. Unknown values are `null`, never a misleading default (`IsRead = null` on POP3, `SizeBytes = null` when unknown). |
 | `Removed` | Keys the server **explicitly** reported as removed from the scope (Graph `@removed`, Gmail `messagesDeleted` or a monitored label removed, QRESYNC `VANISHED`, IMAP expunge notifications). |
 | `CompleteIdSet` | Only for `CompleteSnapshot`: every `ProviderMessageId` currently in the scope. |
-| `NextCursor` | The cursor to persist **together with** these changes. `null` means "no cursor" (POP3). |
+| `NextCursor` | The cursor to persist **together with** these changes. `null` means "no cursor". (POP3 returns an acknowledgement cursor, see 4.5.) |
 | `HasMore` | More pages are pending; the coordinator repeats the request with `NextCursor` in the same cycle (bounded number of pages per cycle; the persisted cursor continues in the next cycle). `HasMore = true` requires a non-null `NextCursor` that differs from the request's cursor. |
 
 The cache applies upserts, explicit removals, snapshot pruning and the cursor in **one transaction**
@@ -143,6 +143,20 @@ for this round. If a multi-page round was resumed after a restart, the final pag
   keys do not change on a cursor reset, so already cached messages are not "newly discovered" at all.
   Tests: `InvalidCursor_TriggersExactlyOneControlledFullResync`, `InvalidCursor_ResyncInterruptedAfterFirstPage_StaysInitialInTheNextCycle`.
 
+### 4.4a Push notifications (`IPushNotifyingMailProvider`)
+
+A provider whose server can push changes (IMAP IDLE) may additionally implement `IPushNotifyingMailProvider` and declare
+`PushNotifications`; callers must check both. `WaitForChangesAsync(folderId, maxWait, ct)` returns `true` when the server
+reported a change, `false` when `maxWait` elapsed or push is not usable (returning immediately), and throws
+`MailProviderException` when the push connection fails. It uses its own connection and never blocks sync or operations.
+Push only triggers a normal synchronization cycle; it never replaces `SynchronizeAsync`.
+
+The `SyncCoordinator` uses it while waiting for the next scheduled cycle, only when the account has no consecutive
+failures (backoff is unchanged). It races the push wait (bounded by the time until the next poll, watching the first
+monitored folder or the inbox) against the timer and the worker's wake signal (pause, settings change, manual refresh).
+After a push it waits until at least 5 s (`PushCoalesceInterval`) have passed since the last attempt, then runs a cycle.
+Push failures are logged and the timer continues; they are not sync errors. Tests: `SyncCoordinatorTests.BackgroundLoop_*Push*`.
+
 ### 4.5 Providers without server-side change tracking
 
 `SyncRequest` carries no list of already-cached IDs. POP3 and IMAP servers without CONDSTORE cannot report changes
@@ -152,14 +166,22 @@ since a cursor, so these providers:
   and to detect flag changes within one process lifetime;
 - after an application restart (empty map), re-read headers of at most `InitialMessageLimit` newest messages;
 - report `CompleteSnapshot` when the full ID list was obtained (POP3 `UIDL`, IMAP `UID SEARCH ALL`) — the snapshot
-  covers all IDs even if headers were fetched only for some — and `Partial` otherwise.
+  covers all IDs even if headers were fetched only for some — and `Partial` otherwise;
+- update the in-memory map only after the whole listing succeeded, and treat it as an unconfirmed cursor: POP3 issues
+  an acknowledgement cursor (`"pop3-ack:{instance}:{generation}"`, opaque to the coordinator) with every result and
+  re-offers new messages as `Upserts` until a request carries that cursor back, which the coordinator does only after
+  the cache committed the result. A listing whose application failed therefore loses no message;
+- **accepted risk (IMAP without CONDSTORE):** the flag window is updated when the snapshot is returned. If the cache
+  then fails to commit, a flag change seen in that round is not re-reported until the next restart, because the IMAP
+  cursor does not change between rounds and cannot confirm the commit. New and removed messages are unaffected (the
+  next snapshot carries them again); only read/flag state can stay stale.
 
 ### 4.6 Per-provider mapping (planned providers)
 
 | Provider | Cursor format | Initial / recovery | Steady state |
 | --- | --- | --- | --- |
 | IMAP | `"{uidValidity}:{highestModSeq}:{uidNext}"` (decimal; `highestModSeq` = 0 without CONDSTORE). Unparsable → `CursorInvalid`. | `UID SEARCH ALL` + headers of newest `InitialMessageLimit` → `CompleteSnapshot`. | UIDVALIDITY differs → `CursorInvalid`. QRESYNC: `Incremental` (VANISHED → `Removed`, changed flags → `Upserts`, new UIDs ≥ `uidNext`). CONDSTORE without QRESYNC: `CompleteSnapshot` (`UID SEARCH ALL` for expunges, `CHANGEDSINCE` for flags). Neither: `CompleteSnapshot` with flag refresh per 4.5. Folders are always opened read-only (EXAMINE) for sync. |
-| POP3 | none (`NextCursor = null`) | `UIDL` + `LIST` + `TOP n 0` for new UIDLs → `CompleteSnapshot`. | Same every poll; effective interval ≥ `LOGIN-DELAY` and preset minimum. Never `RETR` during sync. |
+| POP3 | Acknowledgement cursor `"pop3-ack:{instance}:{generation}"` (opaque; a cursor from another instance or generation simply means "not acknowledged"; never `CursorInvalid`). | `UIDL` + `LIST` + `TOP n 0` for new UIDLs → `CompleteSnapshot`; unparsable headers → summary without headers. | Same every poll; effective interval ≥ `LOGIN-DELAY` and preset minimum. Never `RETR` during sync. |
 | Microsoft Graph | Delta URL: `@odata.nextLink` while `HasMore`, `@odata.deltaLink` when the round is complete. Used verbatim, never modified. | First page `Partial` with `HasMore`; final page `CompleteSnapshot` only if the provider saw every page of the round (4.3), otherwise `Partial`. | `Incremental` (`@removed` → `Removed`; partial updates completed by a follow-up GET). `410`/`syncStateNotFound` → `CursorInvalid`. |
 | Gmail API | Decimal `historyId` (unsigned 64-bit). | `users.getProfile` → H0 before listing; `messages.list` for the label up to the cap → `CompleteSnapshot` if not capped, else `Partial`; `NextCursor = H0`. | `history.list` pages: `Incremental` (`messagesDeleted` and monitored-label removal → `Removed`); `NextCursor` = response `historyId` after the last page. 404 → `CursorInvalid`. |
 | Mock | Provider-defined. | Deterministic synthetic data. | Must be able to emit every `SyncResultKind` so the application paths can be tested. |

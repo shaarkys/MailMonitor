@@ -1,7 +1,9 @@
 # Authentication overview
 
-Status: architecture settled for Phase 1 (registry, audience guard, account binding); the interactive flows
-(`MailMonitor.Authentication`, Phases 3–4) are planned. Date: 2026-12-09.
+Status: architecture settled for Phase 1 (registry, audience guard, account binding); the shared token service and
+"Sign in with Microsoft" are implemented in `MailMonitor.Authentication` (Phase 3, 2026-12-13); Google (Phase 4) is
+in progress in `MailMonitor.Authentication.Google`. Date: 2026-12-13.
+Developer / advanced-mode registration: [developer-setup.md](developer-setup.md).
 Decision records: [ADR 0006](../adr/0006-authentication-architecture.md) (architecture),
 [ADR 0007](../adr/0007-gmail-imap-pop-oauth-scope.md) (Gmail IMAP/POP scope), [ADR 0005](../adr/0005-secret-storage.md)
 (token storage). Provider-specific research: [microsoft.md](microsoft.md), [google.md](google.md). Security
@@ -18,7 +20,10 @@ Code:
 | Built-in registry | `src/MailMonitor.Infrastructure/Resources/oauth-providers.json` (embedded resource) | Implemented |
 | Registry loader, merge and validation | `src/MailMonitor.Infrastructure/OAuth/OAuthRegistryLoader.cs`, `OAuthRegistrationValidator.cs`, `OAuthProviderRegistry.cs` | Implemented |
 | Token-audience guard | `src/MailMonitor.Security/Tokens/TokenAudienceGuard.cs` | Implemented |
-| MSAL / native-app flows, token cache | `MailMonitor.Authentication` | Planned (Phase 3 Microsoft, Phase 4 Google) |
+| Composite token provider (`OAuthTokenService`), provider-client contract (`IOAuthProviderClient`), scope policy, DI (`AddMailMonitorAuthentication`) | `src/MailMonitor.Authentication/` | Implemented (section 12) |
+| Microsoft MSAL flow (WAM / system browser), protected MSAL token cache | `src/MailMonitor.Authentication/Microsoft/` | Implemented; interactive flows not yet exercised against a real tenant ([microsoft.md §12](microsoft.md#12-implementation-phase-3)) |
+| Google native-app flow | `src/MailMonitor.Authentication.Google/` | In progress (Phase 4) |
+| Advanced-registration validation and host display for the UI | `src/MailMonitor.Infrastructure/OAuth/OAuthRegistrationInspector.cs` | Implemented |
 
 ## 1. End-user experience (acceptance criteria)
 
@@ -149,9 +154,11 @@ Merge rules:
   corrupt embedded resource is a build defect and fails startup.
 - Override files are strict JSON: **no comments**, no trailing commas, camelCase names, enum values by name only,
   maximum 1 MiB, the same ID at most once per file.
-- `clientSecret` values in `settings.json` are never written back (the configuration store drops them on save). An
-  advanced registration that needs a Google Desktop secret must currently get it from `oauth-providers.local.json`
-  or be re-entered (open item, [configuration.md §3.8](../architecture/configuration.md#38-advanced-oauth-registrations)).
+- `clientSecret` values in `settings.json` are never written back (the configuration store drops them on save). The
+  Google Desktop secret of an advanced registration entered in Settings > Advanced is kept in the OS-protected secret
+  store (`ISecretStore`, reference derived from the registration ID) and merged into the registry in memory only
+  (`OAuthRegistrationStore`, [configuration.md §3.8](../architecture/configuration.md#38-advanced-oauth-registrations));
+  a developer can still supply it through `oauth-providers.local.json`.
 
 ### 4.1 Example `oauth-providers.local.json`
 
@@ -228,9 +235,15 @@ Additional rules owned by the (planned) advanced-settings UI and sign-in flow, n
 - Before an advanced sign-in, show the display name, the authorization/token endpoint hosts and every allowed host,
   and require confirmation; changing an advanced registration's hosts or endpoints invalidates its stored grants.
 - A custom authorization server must never obtain tokens that are sent to Microsoft or Google resource hosts unless
-  its endpoints are the genuine Microsoft/Google ones (checklist T3). The validator does not yet compare custom
-  `allowedHosts` with built-in resource hosts; this check is an open item for the Phase 3/4 sign-in implementation
-  ([section 11](#11-open-items)).
+  its endpoints are the genuine Microsoft/Google ones (checklist T3). **Enforced by the loader** since Phase 3
+  (`OAuthRegistrationValidator.ValidateAgainstBuiltIns`): a non-built-in entry (developer file or
+  `customOAuthRegistrations`) whose resources list any allowed host of a built-in registration must have the same
+  client kind and the same authorization and token hosts as that built-in; otherwise it is rejected (event 3000).
+- `Msal` entries must use the authority `https://login.microsoftonline.com/<tenant>` (Entra global cloud, one path
+  segment). Other clouds and B2C/ADFS authorities are rejected.
+- The advanced-settings UI validates entries with `OAuthRegistrationInspector.ValidateCustom(candidate, registry)` (same
+  rules as the loader plus identifier uniqueness) and shows `OAuthRegistrationInspector.DescribeRecipients(...)`
+  (authorization host, token host, revocation host, resource hosts) before sign-in.
 - Resources with `requiresBroadScope` are refused in standard mode unless explicitly approved for the release.
 
 ## 6. Token-audience guard
@@ -348,7 +361,7 @@ A build without a production registration still works:
 
 | Situation | Behaviour |
 | --- | --- |
-| Built-in entry has no `clientId` (`IsConfigured == false`) | "Sign in with Microsoft/Google" is shown **disabled** with an explanation ("This build has no Microsoft sign-in registration. Use advanced settings to supply your own, or add an IMAP/POP3 account."). Token requests fail with `TokenFailureKind.NotConfigured`; affected existing accounts report `ProviderErrorCategory.Configuration` without retry. |
+| Built-in entry has no `clientId` (`IsConfigured == false`) | The account wizard's sign-in page does not offer a sign-in button for that registration; it explains that this build contains no application registration (client ID) for the provider and links to Settings > Advanced: OAuth registrations, where the user can add one ([developer-setup.md](developer-setup.md)). Password/app-password IMAP and POP3 stay available. Token requests fail with `TokenFailureKind.NotConfigured`; affected existing accounts report `ProviderErrorCategory.Configuration` without retry. |
 | Generic IMAP/POP3 with password or app password | Unaffected. |
 | Mock provider, unit and integration tests | Unaffected: tests use synthetic data, NSubstitute fakes of `IAccessTokenProvider`/`IOAuthProviderRegistry`, and scripted transcripts ([ADR 0010](../adr/0010-testing-strategy.md)). |
 | Developer wants real sign-in | Adds a client ID through `oauth-providers.local.json` ([section 4.1](#41-example-oauth-providerslocaljson)). |
@@ -358,11 +371,38 @@ A build without a production registration still works:
 
 | Item | Owner / phase |
 | --- | --- |
-| Google flow implementation: `Google.Apis.Auth` vs a small registry-driven RFC 6749/7636/8252 engine (D3); DPoP-bound Google refresh tokens | Phase 4 ([ADR 0006](../adr/0006-authentication-architecture.md) item 12) |
+| DPoP-bound Google refresh tokens (the Google flow itself is decided: D3 = own registry-driven RFC 6749/7636/8252 engine in `MailMonitor.Authentication.Google`, no `Google.Apis.Auth`; see [dependencies.md](../architecture/dependencies.md) D3) | Later ([ADR 0006](../adr/0006-authentication-architecture.md) item 12) |
 | Gmail IMAP/POP + OAuth restricted to advanced mode | Owner approval ([ADR 0007](../adr/0007-gmail-imap-pop-oauth-scope.md)) |
 | macOS/Linux brokers off in v1 | Owner approval ([ADR 0006](../adr/0006-authentication-architecture.md) item 8) |
-| Reject custom registrations that route tokens for built-in Microsoft/Google resource hosts through a non-genuine authorization server (checklist T3) | Phase 3/4 sign-in and advanced settings |
-| Enforce `requiresBroadScope` → advanced-only at sign-in (currently metadata only; the built-in `google` entry carries the `gmail-imap-pop` resource) | Phase 4 |
-| Persistent storage for an advanced registration's Google Desktop secret (schema v1 has no secret-reference field for it) | Phase 4, schema version bump |
+| ~~Enforce `requiresBroadScope` → advanced-only at sign-in~~ Done: `OAuthSignInService` offers a broad-scope resource only for Advanced-mode registrations, and the wizard requires an explicit full-mailbox confirmation before sign-in (`AccountWizardViewModel`) | Done (2026-12-13) |
+| ~~Persistent storage for an advanced registration's Google Desktop secret~~ Done without a schema change: the secret lives in `ISecretStore` under a reference derived from the registration ID (`OAuthRegistrationStore`) | Done (2026-12-13) |
 | Port-level binding of tokens (checklist T1) beyond the host-level guard | Phase 2–4 transport implementations |
 | Production registrations, Microsoft publisher verification, Google verification | Maintainers (external blocker) |
+
+## 12. Token service implementation (Phase 3)
+
+`OAuthTokenService` (`src/MailMonitor.Authentication/OAuthTokenService.cs`) is the application's `IAccessTokenProvider`
+(registered by `services.AddMailMonitorAuthentication()`). For every call it:
+
+1. requires `AuthenticationKind.OAuth2` with a `RegistrationId`, resolves the registration in `IOAuthProviderRegistry`,
+   and fails with `NotConfigured` when the registration is missing, has no client ID (`IsConfigured == false`; the
+   message names both fixes: a release build with the application's own registration, or Advanced mode with an own
+   client ID per [developer-setup.md](developer-setup.md)), has no resource for the protocol, or no
+   `IOAuthProviderClient` handles its `ClientKind`;
+2. selects the resource with `FindResource(protocol)` and the scopes with `Scopes.For(accessMode)` — exactly the
+   registry's list — and refuses the set (`NotConfigured`) when `OAuthScopePolicy` finds a scope the application never
+   needs (`Mail.Send`, `SMTP.Send`, `gmail.send`, `gmail.compose`, any `/.default`) or no resource scope at all;
+3. requires a bound `ProviderAccountId` for silent acquisition (`InteractionRequired` otherwise);
+4. serializes token operations per `AccountId` (one `SemaphoreSlim` per account: single-flight refresh; different
+   accounts run in parallel) and interactive sign-ins globally (one provider UI at a time);
+5. verifies the returned `AccessToken.ResourceId` equals the selected resource ID and that the token is not expired;
+   otherwise the token is discarded (`Unknown`);
+6. on interactive sign-in, rejects a result whose provider identity differs from
+   `OAuthSignInRequest.ExpectedProviderAccountId` (new init-only property; null for new accounts, where the caller must
+   reject an identity already bound to another account).
+
+Provider clients implement `IOAuthProviderClient` (`CanHandle`, `GetTokenSilentAsync`, `SignInInteractiveAsync`,
+`SignOutAsync`) and are registered with
+`services.TryAddEnumerable(ServiceDescriptor.Singleton<IOAuthProviderClient, TClient>())`. They receive prepared
+`OAuthTokenRequest` / `OAuthProviderSignInRequest` objects (resource, access mode, scopes, login hint, parent window,
+expected identity). Event IDs: 4000–4099 token service, 4100–4199 Microsoft.

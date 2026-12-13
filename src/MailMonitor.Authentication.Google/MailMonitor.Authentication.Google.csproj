@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Google sign-in ("Sign in with Google") for Gmail: RFC 8252 installed-app flow (system browser,
+    127.0.0.1 loopback redirect, PKCE S256), token refresh and revocation. Refresh tokens live only in
+    ISecretStore. See docs/authentication/google.md.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MailMonitor.Authentication.Google</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MailMonitor.Core\MailMonitor.Core.csproj" />
+    <ProjectReference Include="..\MailMonitor.Authentication\MailMonitor.Authentication.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MailMonitor.Authentication.Google.Tests" />
+  </ItemGroup>
+</Project>

@@ -5,11 +5,14 @@ using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Avalonia.Automation;
 using MailMonitor.Core.Configuration;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
+using MailMonitor.Desktop.Themes;
 using MailMonitor.Desktop.ViewModels;
 
 namespace MailMonitor.Desktop.Views;
@@ -22,8 +25,28 @@ internal sealed partial class MainWindow : Window
 {
     private const double MinColumnWidth = 16;
     private const double MaxColumnWidth = 2000;
+    private const string CompactClass = "compact";
+    private const double SearchWidth = 260;
+    private const double CompactSearchWidth = 180;
+
+    /// <summary>Subject width below which optional columns are hidden automatically.</summary>
+    private const double SubjectComfortWidth = 200;
+
+    /// <summary>Extra room needed before an automatically hidden column comes back (avoids flicker).</summary>
+    private const double ColumnRestoreHysteresis = 24;
+
+    /// <summary>Allowance for the vertical scroll bar and borders of the message list.</summary>
+    private const double GridChromeWidth = 20;
+
+    /// <summary>Columns hidden automatically when the list is narrow, least important first.</summary>
+    private static readonly string[] AutoHideOrder = ["Status", "Account", "Size"];
+
+    /// <summary>Label groups up to this priority are hidden before the search box shrinks (0: the search box shrinks first, so every label fits at the default width).</summary>
+    private const int SearchShrinkAfterPriority = 0;
 
     private readonly ContextMenu _columnMenu = new();
+    private readonly HashSet<DataGridColumn> _autoHiddenColumns = [];
+    private bool _fittingColumns;
     private DataGridCollectionView? _view;
     private MainWindowViewModel? _viewModel;
     private Func<bool> _hideOnClose = () => false;
@@ -31,6 +54,7 @@ internal sealed partial class MainWindow : Window
     private Action _requestExit = () => { };
     private bool _exitRequested;
     private bool _restoringSelection;
+    private bool _folderColumnAutoShown;
     private bool _hasBeenShown;
     private double _previewHeight = 220;
     private PixelRect? _normalBounds;
@@ -45,12 +69,135 @@ internal sealed partial class MainWindow : Window
         LabelGlyphColumns();
         MessageGrid.SelectionChanged += OnGridSelectionChanged;
         MessageGrid.AddHandler(PointerPressedEvent, OnGridPointerPressed, RoutingStrategies.Tunnel);
+        MessageGrid.AddHandler(PointerReleasedEvent, OnGridPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
+        MessageGrid.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
+        MessageGrid.DoubleTapped += OnGridDoubleTapped;
         SearchBox.KeyDown += OnSearchKeyDown;
+        CommandBarGrid.SizeChanged += (_, _) => UpdateCommandBarMode();
+        MessageGrid.SizeChanged += (_, _) => FitColumnsToWidth();
         PositionChanged += (_, _) => RememberNormalBounds();
         PropertyChanged += OnWindowPropertyChanged;
     }
 
     public MainWindowViewModel? ViewModel => _viewModel;
+
+    /// <summary>True when the command bar shows only icons because no label fits.</summary>
+    internal bool IsCommandBarCompact => CommandBar.Classes.Contains(CompactClass);
+
+    /// <summary>Tags of the columns hidden only because the message list is too narrow (not the user's choice).</summary>
+    internal IReadOnlyList<string> AutoHiddenColumns => [.. _autoHiddenColumns.Select(c => (string)c.Tag!)];
+
+    /// <summary>Number of command labels that are currently hidden (0 = every label visible).</summary>
+    internal int HiddenCommandLabelCount => CommandLabels().Count(l => !l.IsVisible);
+
+    /// <summary>Diagnostic text for layout tests: command width with every label, space for the commands, search width.</summary>
+    internal string CommandBarDiagnostics
+    {
+        get
+        {
+            var hidden = CommandLabels().Where(l => !l.IsVisible).ToList();
+            hidden.ForEach(l => SetLabelVisible(l, true));
+            var full = MeasureCommands();
+            hidden.ForEach(l => SetLabelVisible(l, false));
+            return FormattableString.Invariant($"commands={full:0} bar={CommandBarGrid.Bounds.Width:0} search={SearchBox.Width:0}");
+        }
+    }
+
+    /// <summary>Command bar label text blocks; their <c>Tag</c> is the collapse priority (1 collapses first).</summary>
+    private IEnumerable<TextBlock> CommandLabels() =>
+        CommandPanel.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("commandLabel"));
+
+    private static int CollapsePriority(TextBlock label) =>
+        label.Tag is string text && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? value
+            : int.MaxValue;
+
+    /// <summary>
+    /// Fits the command bar into the space left of the search box: labels are hidden group by group,
+    /// lowest priority first (view toggles, then the message-file tools), then the search box shrinks
+    /// to its compact width, then the message actions and finally the refresh labels are hidden. Every
+    /// button keeps its icon, tooltip and accessible name. Widths are measured each time, so language
+    /// and density changes need no cached values.
+    /// </summary>
+    private void UpdateCommandBarMode()
+    {
+        var total = CommandBarGrid.Bounds.Width;
+        if (total <= 0)
+        {
+            return;
+        }
+
+        var labels = CommandLabels().ToList();
+        foreach (var label in labels)
+        {
+            SetLabelVisible(label, true);
+        }
+
+        SearchBox.Width = SearchWidth;
+        double Available() => total - SearchBox.Width - SearchBox.Margin.Left - SearchBox.Margin.Right;
+
+        foreach (var level in labels.Select(CollapsePriority).Distinct().Order())
+        {
+            if (MeasureCommands() <= Available())
+            {
+                break;
+            }
+
+            if (level > SearchShrinkAfterPriority && SearchBox.Width > CompactSearchWidth)
+            {
+                SearchBox.Width = CompactSearchWidth;
+                if (MeasureCommands() <= Available())
+                {
+                    break;
+                }
+            }
+
+            foreach (var label in labels.Where(l => CollapsePriority(l) == level))
+            {
+                SetLabelVisible(label, false);
+            }
+        }
+
+        if (MeasureCommands() > Available())
+        {
+            SearchBox.Width = CompactSearchWidth;
+        }
+
+        CommandBar.Classes.Set(CompactClass, labels.Count > 0 && labels.All(l => !l.IsVisible));
+        CommandPanel.InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// Changes a label's visibility and invalidates the measure of every element up to the command
+    /// panel, so the next <see cref="MeasureCommands"/> does not return a cached size.
+    /// </summary>
+    private void SetLabelVisible(TextBlock label, bool visible)
+    {
+        if (label.IsVisible == visible)
+        {
+            return;
+        }
+
+        label.IsVisible = visible;
+        for (Visual? element = label; element is not null; element = element.GetVisualParent())
+        {
+            if (element is Layoutable layoutable)
+            {
+                layoutable.InvalidateMeasure();
+            }
+
+            if (ReferenceEquals(element, CommandPanel))
+            {
+                break;
+            }
+        }
+    }
+
+    private double MeasureCommands()
+    {
+        CommandPanel.Measure(Size.Infinity);
+        return CommandPanel.DesiredSize.Width;
+    }
 
     /// <summary>Connects the view model, restores the saved layout and wires shell behaviour.</summary>
     public void Attach(MainWindowViewModel viewModel, Func<bool> hideOnClose, Func<bool> hideOnMinimize, Action requestExit)
@@ -69,10 +216,12 @@ internal sealed partial class MainWindow : Window
         MessageGrid.ItemsSource = _view;
         viewModel.MessagesReplaced += OnMessagesReplaced;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        viewModel.DisplayOrderProvider = () => _view is { } view ? [.. view.OfType<MessageRowViewModel>()] : viewModel.Messages;
 
         ApplyUiPreferences(viewModel.InitialUiPreferences);
         BuildColumnMenu();
         ApplyPreviewVisibility(viewModel.IsPreviewVisible);
+        ApplyFolderColumn(viewModel.ShowFolderColumn);
 
         // Sorting runs in the cache (ADR 0009): the grid's sort column selects the cache query order.
         _view.SortDescriptions.CollectionChanged += (_, _) => PushSortToViewModel();
@@ -168,22 +317,26 @@ internal sealed partial class MainWindow : Window
                         (string)c.Tag!,
                         c.DisplayIndex,
                         MeasuredOrStoredWidth(c, stored.GetValueOrDefault((string)c.Tag!)),
-                        c.IsVisible)),
+                        (c.IsVisible && !(_folderColumnAutoShown && Equals(c.Tag, "Folder"))) || _autoHiddenColumns.Contains(c))),
             ],
         };
     }
 
-    /// <summary>Hidden or unmeasured columns report a width of 0; keep the stored width for them.</summary>
+    /// <summary>
+    /// Hidden or unmeasured columns report a width of 0; keep the stored width for them. A width below the column's
+    /// minimum (a column squeezed by a narrow window) is never stored.
+    /// </summary>
     private static double MeasuredOrStoredWidth(DataGridColumn column, ColumnLayout? stored)
     {
-        if (column.IsVisible && column.ActualWidth >= MinColumnWidth)
+        var minimum = Math.Max(MinColumnWidth, column.MinWidth);
+        if (column.IsVisible && column.ActualWidth >= minimum)
         {
             return column.ActualWidth;
         }
 
-        if (stored is { Width: >= MinColumnWidth and <= MaxColumnWidth })
+        if (stored is { } entry && entry.Width >= minimum && entry.Width <= MaxColumnWidth)
         {
-            return stored.Width;
+            return entry.Width;
         }
 
         return column.Width.IsAbsolute ? column.Width.Value : column.ActualWidth;
@@ -311,6 +464,7 @@ internal sealed partial class MainWindow : Window
             return;
         }
 
+        _autoHiddenColumns.Clear();
         var columns = MessageGrid.Columns.Where(c => c.Tag is string).ToDictionary(c => (string)c.Tag!, StringComparer.OrdinalIgnoreCase);
         foreach (var entry in layout.Where(l => l.Id is not null && columns.ContainsKey(l.Id)))
         {
@@ -318,7 +472,7 @@ internal sealed partial class MainWindow : Window
             column.IsVisible = entry.IsVisible;
             if (!column.Width.IsStar && entry.Width is >= MinColumnWidth and <= MaxColumnWidth)
             {
-                column.Width = new DataGridLength(entry.Width);
+                column.Width = new DataGridLength(Math.Max(entry.Width, column.MinWidth));
             }
         }
 
@@ -336,7 +490,69 @@ internal sealed partial class MainWindow : Window
         {
             ordered[index].DisplayIndex = Math.Min(index, MessageGrid.Columns.Count - 1);
         }
+
+        FitColumnsToWidth();
     }
+
+    /// <summary>
+    /// Keeps the subject readable in a narrow list: hides Status, then Account, then Size while the subject would get
+    /// less than <see cref="SubjectComfortWidth"/>, and brings them back (in reverse order) when there is room again.
+    /// Only columns the user left visible are hidden this way; the stored layout keeps them visible, and the column
+    /// menu still shows them as chosen.
+    /// </summary>
+    private void FitColumnsToWidth()
+    {
+        var available = MessageGrid.Bounds.Width - GridChromeWidth;
+        if (_fittingColumns || available <= 0)
+        {
+            return;
+        }
+
+        _fittingColumns = true;
+        try
+        {
+            double OtherColumns() => MessageGrid.Columns.Where(c => c.IsVisible && !c.Width.IsStar).Sum(WidthOf);
+            foreach (var tag in AutoHideOrder)
+            {
+                if (available - OtherColumns() >= SubjectComfortWidth)
+                {
+                    break;
+                }
+
+                if (FindColumn(tag) is { IsVisible: true } column)
+                {
+                    column.IsVisible = false;
+                    _autoHiddenColumns.Add(column);
+                }
+            }
+
+            foreach (var tag in AutoHideOrder.Reverse())
+            {
+                if (FindColumn(tag) is not { } column || !_autoHiddenColumns.Contains(column))
+                {
+                    continue;
+                }
+
+                if (available - OtherColumns() - WidthOf(column) < SubjectComfortWidth + ColumnRestoreHysteresis)
+                {
+                    break;
+                }
+
+                column.IsVisible = true;
+                _autoHiddenColumns.Remove(column);
+            }
+        }
+        finally
+        {
+            _fittingColumns = false;
+        }
+    }
+
+    private DataGridColumn? FindColumn(string tag) =>
+        MessageGrid.Columns.FirstOrDefault(c => string.Equals(c.Tag as string, tag, StringComparison.Ordinal));
+
+    private static double WidthOf(DataGridColumn column) =>
+        Math.Max(column.Width.IsAbsolute ? column.Width.Value : column.ActualWidth, column.MinWidth);
 
     private void ApplySort(string? columnId, bool descending)
     {
@@ -365,7 +581,7 @@ internal sealed partial class MainWindow : Window
     };
 
     /// <summary>
-    /// The read, flag and attachment headers show only a glyph; give them a tooltip and an accessible
+    /// The read, flag and attachment headers show only an icon; give them a tooltip and an accessible
     /// name, so mouse and screen-reader users can tell what the column contains.
     /// </summary>
     private void LabelGlyphColumns()
@@ -373,10 +589,23 @@ internal sealed partial class MainWindow : Window
         foreach (var column in MessageGrid.Columns.Where(c => c.Tag is "Read" or "Flag" or "Attachment"))
         {
             var name = ColumnName(column);
-            var glyph = new TextBlock { Text = column.Header as string ?? string.Empty };
-            ToolTip.SetTip(glyph, name);
-            AutomationProperties.SetName(glyph, name);
-            column.Header = glyph;
+            var icon = new PathIcon
+            {
+                Data = IconKeys.Find(column.Tag switch
+                {
+                    "Read" => IconKeys.Mail,
+                    "Flag" => "Icon.Flag",
+                    _ => IconKeys.Attachment,
+                }),
+                Width = 14,
+                Height = 14,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            icon.Classes.Add("muted");
+            var header = new Panel { Background = Avalonia.Media.Brushes.Transparent, Children = { icon } };
+            ToolTip.SetTip(header, name);
+            AutomationProperties.SetName(header, name);
+            column.Header = header;
         }
     }
 
@@ -393,10 +622,17 @@ internal sealed partial class MainWindow : Window
             Header = ColumnName(column),
             Tag = column,
             ToggleType = MenuItemToggleType.CheckBox,
-            IsChecked = column.IsVisible,
+            IsChecked = column.IsVisible || _autoHiddenColumns.Contains(column),
         };
         item.Click += (_, _) =>
         {
+            // A column hidden only for lack of space is shown as chosen; unchecking it hides it for good.
+            if (_autoHiddenColumns.Remove(column))
+            {
+                SyncColumnMenus();
+                return;
+            }
+
             // Keep at least one column visible.
             if (column.IsVisible && MessageGrid.Columns.Count(c => c.IsVisible) <= 1)
             {
@@ -405,6 +641,7 @@ internal sealed partial class MainWindow : Window
             }
 
             column.IsVisible = !column.IsVisible;
+            FitColumnsToWidth();
             SyncColumnMenus();
         };
         return item;
@@ -423,7 +660,7 @@ internal sealed partial class MainWindow : Window
             {
                 if (item.Tag is DataGridColumn column)
                 {
-                    item.IsChecked = column.IsVisible;
+                    item.IsChecked = column.IsVisible || _autoHiddenColumns.Contains(column);
                 }
             }
         }
@@ -488,6 +725,79 @@ internal sealed partial class MainWindow : Window
         {
             ApplyPreviewVisibility(_viewModel.IsPreviewVisible);
         }
+        else if (e.PropertyName == nameof(MainWindowViewModel.ShowFolderColumn) && _viewModel is not null)
+        {
+            ApplyFolderColumn(_viewModel.ShowFolderColumn);
+        }
+    }
+
+    /// <summary>
+    /// A flat account mixes folders, so the Folder column is shown while it is selected, unless the user already shows it.
+    /// The automatic state is not stored as the user's column choice.
+    /// </summary>
+    private void ApplyFolderColumn(bool show)
+    {
+        if (FindColumn("Folder") is not { } column)
+        {
+            return;
+        }
+
+        if (show && !column.IsVisible)
+        {
+            column.IsVisible = true;
+            _folderColumnAutoShown = true;
+            FitColumnsToWidth();
+            SyncColumnMenus();
+        }
+        else if (!show && _folderColumnAutoShown)
+        {
+            column.IsVisible = false;
+            _folderColumnAutoShown = false;
+            FitColumnsToWidth();
+            SyncColumnMenus();
+        }
+    }
+
+    /// <summary>True while the Folder column is shown only because a flat account is selected (tests).</summary>
+    internal bool IsFolderColumnAutoShown => _folderColumnAutoShown;
+
+    private static MessageRowViewModel? RowFromSource(object? source) =>
+        source is Visual visual && visual.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) is null
+            ? visual.FindAncestorOfType<DataGridRow>(includeSelf: true)?.DataContext as MessageRowViewModel
+            : null;
+
+    private void OnGridDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (_viewModel is not null && RowFromSource(e.Source) is { } row && _viewModel.ActivateMessage(row, MessageActivation.DoubleClick))
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Single-click mode: a plain left click opens or updates the message window; Ctrl/Shift clicks only select.</summary>
+    private void OnGridPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_viewModel is null || e.InitialPressMouseButton != MouseButton.Left || RowFromSource(e.Source) is not { } row)
+        {
+            return;
+        }
+
+        var modified = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Shift | KeyModifiers.Meta)) != 0;
+        _viewModel.ActivateMessage(row, modified ? MessageActivation.ModifiedClick : MessageActivation.Click);
+    }
+
+    /// <summary>Enter opens the selected message in a window (in the window modes) instead of moving to the next row.</summary>
+    private void OnGridKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_viewModel is null || e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None || MessageGrid.SelectedItems.Count != 1)
+        {
+            return;
+        }
+
+        if (MessageGrid.SelectedItem is MessageRowViewModel row && _viewModel.ActivateMessage(row, MessageActivation.Keyboard))
+        {
+            e.Handled = true;
+        }
     }
 
     private void ApplyPreviewVisibility(bool visible)
@@ -496,7 +806,7 @@ internal sealed partial class MainWindow : Window
         if (visible)
         {
             row.Height = new GridLength(_previewHeight);
-            ContentGrid.RowDefinitions[1].Height = new GridLength(4);
+            ContentGrid.RowDefinitions[1].Height = new GridLength(1);
         }
         else
         {

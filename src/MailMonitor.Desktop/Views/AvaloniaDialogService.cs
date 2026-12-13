@@ -60,6 +60,32 @@ internal sealed class AvaloniaDialogService : IDialogService, IClipboardService
         return true;
     }
 
+    public async Task<string?> PickFileAsync(string title, string fileTypeName, IReadOnlyList<string> patterns)
+    {
+        ArgumentNullException.ThrowIfNull(patterns);
+        var owner = Owner() ?? throw new InvalidOperationException("No window is available for the file dialog.");
+        var files = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType(fileTypeName) { Patterns = [.. patterns] }, FilePickerFileTypes.All],
+        }).ConfigureAwait(true);
+
+        // Only local files: the import reads paths, never provider-specific streams.
+        return files.Count == 1 ? files[0].TryGetLocalPath() : null;
+    }
+
+    public async Task<string?> PickFolderAsync(string title)
+    {
+        var owner = Owner() ?? throw new InvalidOperationException("No window is available for the folder dialog.");
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+        }).ConfigureAwait(true);
+        return folders.Count == 1 ? folders[0].TryGetLocalPath() : null;
+    }
+
     public async Task SetTextAsync(string text)
     {
         var clipboard = Owner()?.Clipboard ?? throw new InvalidOperationException("The clipboard is not available.");

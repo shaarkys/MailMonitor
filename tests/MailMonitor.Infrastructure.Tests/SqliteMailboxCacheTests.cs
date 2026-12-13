@@ -186,6 +186,35 @@ public sealed class SqliteMailboxCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task Retain_scopes_drops_unmonitored_scopes_their_cursors_and_messages_only_in_them()
+    {
+        var cache = await CreateCacheAsync();
+        await cache.ApplySyncResultAsync(_account, Inbox, Incremental([Message("a"), Message("shared")], cursor: "inbox-c"), Ct);
+        await cache.ApplySyncResultAsync(_account, Archive, Incremental([Message("b"), Message("shared")], cursor: "archive-c"), Ct);
+        await cache.ApplySyncResultAsync(_account, "Projects", Incremental([Message("p", isRead: false)], cursor: "projects-c"), Ct);
+        await cache.ApplySyncResultAsync(_otherAccount, Archive, Incremental([Message("x", account: _otherAccount)], cursor: "other-c"), Ct);
+
+        var removed = await cache.RetainScopesAsync(_account, [Inbox], Ct);
+
+        Assert.Equal(2, removed); // b and p; "shared" is still in the inbox
+        Assert.Equal(["a", "shared"], (await VisibleIdsAsync(cache, new MessageQuery { Accounts = [_account] })).Order());
+        Assert.Equal(2, await cache.CountAsync(new MessageQuery { Accounts = [_account], UnreadOnly = true }, Ct));
+        Assert.Empty(await VisibleIdsAsync(cache, new MessageQuery { Accounts = [_account], FolderId = Archive }));
+        Assert.Equal("inbox-c", await cache.GetCursorAsync(_account, Inbox, Ct));
+        Assert.Null(await cache.GetCursorAsync(_account, Archive, Ct));
+        Assert.Null(await cache.GetCursorAsync(_account, "Projects", Ct));
+
+        // Other accounts are untouched, and a repeated call is a no-op.
+        Assert.Equal(["x"], await VisibleIdsAsync(cache, new MessageQuery { Accounts = [_otherAccount] }));
+        Assert.Equal("other-c", await cache.GetCursorAsync(_otherAccount, Archive, Ct));
+        Assert.Equal(0, await cache.RetainScopesAsync(_account, [Inbox], Ct));
+
+        // A folder monitored again starts a fresh listing and its messages come back.
+        await cache.ApplySyncResultAsync(_account, Archive, Incremental([Message("b")], cursor: "archive-2"), Ct);
+        Assert.Equal(["a", "b", "shared"], (await VisibleIdsAsync(cache, new MessageQuery { Accounts = [_account] })).Order());
+    }
+
+    [Fact]
     public async Task Partial_result_never_removes_anything()
     {
         var cache = await CreateCacheAsync();

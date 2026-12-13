@@ -16,6 +16,13 @@ using NSubstitute;
 
 namespace MailMonitor.Desktop.Tests.Support;
 
+/// <summary>Adds one demo account without any dialog (the behaviour of the former Phase 1 launcher).</summary>
+internal sealed class DemoWizardLauncher(IAccountService accounts) : IAccountWizardLauncher
+{
+    public async Task<AccountSettings?> AddAccountAsync(CancellationToken cancellationToken) =>
+        await DemoAccountSeeder.AddDemoAccountAsync(accounts, cancellationToken);
+}
+
 /// <summary>Runs posted work immediately on the calling thread.</summary>
 internal sealed class ImmediateDispatcher : IUiDispatcher
 {
@@ -57,9 +64,12 @@ internal sealed class MainViewModelFixture
         AccountList = [.. accounts];
         Accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<AccountSettings>>(AccountList));
         Cache.QueryAsync(Arg.Any<MessageQuery>(), Arg.Any<CancellationToken>())
-            .Returns(call => Task.FromResult<IReadOnlyList<CachedMessage>>(Messages
-                .Where(m => call.Arg<MessageQuery>().Accounts.Count == 0 || call.Arg<MessageQuery>().Accounts.Contains(m.Summary.Key.AccountId))
-                .ToList()));
+            .Returns(call =>
+            {
+                var query = call.Arg<MessageQuery>();
+                Queries.Add(query);
+                return Task.FromResult<IReadOnlyList<CachedMessage>>([.. Messages.Where(m => Matches(query, m))]);
+            });
         Cache.CountAsync(Arg.Any<MessageQuery>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(Messages.Count));
         Cache.GetStatisticsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new CacheStatistics(Messages.Count, 4096, 1, "3.0")));
         Cache.GetStatusAsync(Arg.Any<AccountId>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<AccountRuntimeStatus?>(null));
@@ -69,6 +79,7 @@ internal sealed class MainViewModelFixture
         {
             var provider = Substitute.For<IMailProvider>();
             provider.Capabilities.Returns(Capabilities);
+            provider.GetFoldersAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<MailFolder>>([.. Folders]));
             return new MailProviderLease(provider);
         });
         Operations.ExecuteAsync(Arg.Any<MessageOperationRequest>(), Arg.Any<CancellationToken>())
@@ -81,7 +92,24 @@ internal sealed class MainViewModelFixture
             });
     }
 
+    /// <summary>Folders every provider returns from <see cref="IMailProvider.GetFoldersAsync"/>.</summary>
+    public List<MailFolder> Folders { get; } = [new MailFolder("INBOX", "Inbox", FolderRole.Inbox, FolderKind.Folder)];
+
+    /// <summary>Every query the view model sent to the cache, in order.</summary>
+    public List<MessageQuery> Queries { get; } = [];
+
     public List<AccountSettings> AccountList { get; set; }
+
+    /// <summary>Mirrors the SQLite filter semantics of the real cache for the properties the view model uses.</summary>
+    public static bool Matches(MessageQuery query, CachedMessage message)
+    {
+        var summary = message.Summary;
+        return (query.Accounts.Count == 0 || query.Accounts.Contains(summary.Key.AccountId))
+            && (string.IsNullOrEmpty(query.FolderId) || summary.FolderIds.Contains(query.FolderId))
+            && (!query.UnreadOnly || summary.IsRead != true)
+            && (!query.ReadMessagesOnly || summary.IsRead == true)
+            && (!query.FlaggedOnly || summary.IsFlagged == true);
+    }
 
     public List<CachedMessage> Messages { get; } = [];
 
@@ -101,11 +129,16 @@ internal sealed class MainViewModelFixture
 
     public InMemoryConfigurationStore ConfigurationStore { get; } = new();
 
+    /// <summary>The configuration updater shared with other view models (one instance per application, as in DI).</summary>
+    public ConfigurationUpdater Configuration => field ??= new ConfigurationUpdater(ConfigurationStore);
+
     public IDialogService Dialogs { get; } = Substitute.For<IDialogService>();
 
     public IClipboardService Clipboard { get; } = Substitute.For<IClipboardService>();
 
     public IWindowNavigator Navigator { get; } = Substitute.For<IWindowNavigator>();
+
+    public IAccountWizardLauncher Wizard { get; } = Substitute.For<IAccountWizardLauncher>();
 
     public IUserNotifier Notifier { get; } = Substitute.For<IUserNotifier>();
 
@@ -123,12 +156,13 @@ internal sealed class MainViewModelFixture
             Providers,
             Cache,
             SecretStore,
-            new ConfigurationUpdater(ConfigurationStore),
+            Configuration,
             new SafeMessageReader(new LinkInspector(), Time),
             Launcher,
             Dialogs,
             Clipboard,
             Navigator,
+            Wizard,
             new ImmediateDispatcher(),
             Notifier,
             Time,
@@ -145,7 +179,7 @@ internal sealed class MainViewModelFixture
         Color = "#1565C0",
     };
 
-    public CachedMessage AddMessage(AccountSettings account, string subject, bool? isRead = false, bool? isFlagged = false)
+    public CachedMessage AddMessage(AccountSettings account, string subject, bool? isRead = false, bool? isFlagged = false, string? folderId = null)
     {
         var message = new CachedMessage(
             new MessageSummary
@@ -157,6 +191,7 @@ internal sealed class MainViewModelFixture
                 IsRead = isRead,
                 IsFlagged = isFlagged,
                 SizeBytes = 2048,
+                FolderIds = folderId is null ? [] : [folderId],
             },
             new LocalMessageState());
         Messages.Add(message);

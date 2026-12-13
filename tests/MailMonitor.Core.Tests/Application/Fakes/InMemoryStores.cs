@@ -348,6 +348,26 @@ internal sealed class InMemoryMailboxCache : IMailboxCache
         return Task.CompletedTask;
     }
 
+    public Task<int> RetainScopesAsync(AccountId accountId, IReadOnlyCollection<string> scopeIds, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var retained = scopeIds.ToHashSet(StringComparer.Ordinal);
+            var stale = _messages.Where(m => m.Key.AccountId == accountId && !retained.Contains(m.Value.Scope)).Select(m => m.Key).ToList();
+            foreach (var key in stale)
+            {
+                _messages.Remove(key);
+            }
+
+            foreach (var cursorKey in _cursors.Keys.Where(k => k.Item1 == accountId && !retained.Contains(k.Item2)).ToList())
+            {
+                _cursors.Remove(cursorKey);
+            }
+
+            return Task.FromResult(stale.Count);
+        }
+    }
+
     public Task DeleteAccountDataAsync(AccountId accountId, CancellationToken cancellationToken)
     {
         if (FailDeleteAccountData)

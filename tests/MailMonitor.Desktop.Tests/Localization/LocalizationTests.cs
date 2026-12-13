@@ -67,6 +67,23 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
+    public void User_facing_texts_do_not_mention_internal_roadmap_phases()
+    {
+        foreach (var culture in new[] { CultureInfo.InvariantCulture, CultureInfo.GetCultureInfo("cs") })
+        {
+            Assert.All(Load(culture), entry => Assert.DoesNotMatch(@"(?i)\b(phase|fáze|fázi)\s+\d", entry.Value));
+        }
+    }
+
+    [Fact]
+    public void Czech_uses_one_term_for_the_monitoring_section()
+    {
+        var czech = Load(CultureInfo.GetCultureInfo("cs"));
+
+        Assert.Equal(czech[nameof(Strings.Accounts_Section_Monitoring)], czech[nameof(Strings.Wizard_Section_Monitoring)]);
+    }
+
+    [Fact]
     public void Every_key_used_in_axaml_exists()
     {
         var english = Load(CultureInfo.InvariantCulture);
@@ -254,9 +271,9 @@ public sealed class CultureDependentTests
             Strings.Culture = CultureInfo.GetCultureInfo("en");
 
             Assert.Equal(string.Empty, DisplayFormat.Size(null, approximate: false));
-            Assert.Equal("512 B", DisplayFormat.Size(512, approximate: false));
-            Assert.Equal("~1.5 KB", DisplayFormat.Size(1536, approximate: true));
-            Assert.Equal("2 MB", DisplayFormat.Size(2 * 1024 * 1024, approximate: false));
+            Assert.Equal("512\u00A0B", DisplayFormat.Size(512, approximate: false));
+            Assert.Equal("~1.5\u00A0KB", DisplayFormat.Size(1536, approximate: true));
+            Assert.Equal("2\u00A0MB", DisplayFormat.Size(2 * 1024 * 1024, approximate: false));
         }
         finally
         {

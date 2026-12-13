@@ -1,0 +1,424 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Shared visual language of every window: surfaces, a subtle command-bar button style, section
+    headers, status colours, thin splitters, empty states and dialog button rows. Spacing follows a
+    4 px grid. Only semantic status brushes (Theme.axaml) carry their own colours.
+  -->
+
+  <!-- ===== Windows and text ===== -->
+  <Style Selector=":is(Window)">
+    <Setter Property="FontSize" Value="{DynamicResource AppFontSize}" />
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.error, SelectableTextBlock.error">
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+  </Style>
+  <Style Selector="TextBlock.muted, SelectableTextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="TextBlock.success">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="TextBlock.unread">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!-- Section header inside a pane or dialog. -->
+  <Style Selector="TextBlock.heading">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <!-- Large heading (empty states, detail pane title). -->
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.caption">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <!-- Field label in a label/field grid. -->
+  <Style Selector="TextBlock.label">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,12,0" />
+  </Style>
+
+  <!-- Label with an access key in a label/field grid. -->
+  <Style Selector="Label.field">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="TimePicker.compact">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="Width" Value="160" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- ===== Icons ===== -->
+  <Style Selector="PathIcon">
+    <Setter Property="Width" Value="{DynamicResource IconSize}" />
+    <Setter Property="Height" Value="{DynamicResource IconSize}" />
+  </Style>
+  <Style Selector="PathIcon.small">
+    <Setter Property="Width" Value="{DynamicResource SmallIconSize}" />
+    <Setter Property="Height" Value="{DynamicResource SmallIconSize}" />
+  </Style>
+  <Style Selector="PathIcon.muted">
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+  </Style>
+  <Style Selector="PathIcon.error">
+    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+  </Style>
+  <Style Selector="PathIcon.warning">
+    <Setter Property="Foreground" Value="{DynamicResource WarningIconBrush}" />
+  </Style>
+  <Style Selector="PathIcon.success">
+    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+  </Style>
+  <Style Selector="PathIcon.sync">
+    <Setter Property="Foreground" Value="{DynamicResource SyncBrush}" />
+  </Style>
+  <Style Selector="PathIcon.flag">
+    <Setter Property="Foreground" Value="{DynamicResource FlagBrush}" />
+  </Style>
+  <Style Selector="PathIcon.accent">
+    <Setter Property="Foreground" Value="{DynamicResource UnreadDotBrush}" />
+  </Style>
+  <Style Selector="PathIcon.accentIcon">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+  </Style>
+  <Style Selector=":disabled PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource DisabledForegroundBrush}" />
+  </Style>
+
+  <!-- Icon + text content of a button or menu-like element. -->
+  <Style Selector="StackPanel.iconText">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="6" />
+  </Style>
+  <!-- Command buttons sit side by side: a tighter gap lets every label fit at the default window width. -->
+  <Style Selector=":is(Button).command StackPanel.iconText">
+    <Setter Property="Spacing" Value="4" />
+  </Style>
+  <Style Selector="StackPanel.iconText > TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.iconText > PathIcon">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- ===== Subtle command buttons (command bar, status bar, inline actions) ===== -->
+  <Style Selector="Button.command, ToggleButton.command">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="4,4" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="ToolTip.ShowOnDisabled" Value="True" />
+  </Style>
+  <Style Selector="Button.command /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.command /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="Button.command:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.command:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+  </Style>
+  <Style Selector="Button.command:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.command:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SubtlePressedBrush}" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+  </Style>
+  <Style Selector="Button.command:disabled /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.command:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource DisabledForegroundBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.command:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentLowBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.command:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListAccentMediumBrush}" />
+  </Style>
+  <Style Selector="ToggleButton.command:checked PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+  </Style>
+
+  <!--
+    Command bar. MainWindow hides labels group by group when the window is narrow (icon-only buttons
+    keep their tooltips) and adds the "compact" class when every label is hidden.
+  -->
+  <Style Selector="Border.commandBar">
+    <Setter Property="Background" Value="{DynamicResource ChromeBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="4" />
+  </Style>
+  <Style Selector="Rectangle.commandSeparator">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="20" />
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{DynamicResource PaneBorderBrush}" />
+  </Style>
+
+  <!-- ===== Menus ===== -->
+  <Style Selector="Menu.mainMenu">
+    <Setter Property="Background" Value="{DynamicResource ChromeBackgroundBrush}" />
+    <Setter Property="Padding" Value="2,0" />
+  </Style>
+  <Style Selector="Menu.mainMenu > MenuItem">
+    <Setter Property="Padding" Value="8,4" />
+  </Style>
+
+  <!-- ===== Splitters: 1 px visual line, 7 px invisible hit area (negative margin over the neighbours) ===== -->
+  <Style Selector="GridSplitter.vertical">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Margin" Value="-3,0" />
+    <Setter Property="ZIndex" Value="10" />
+    <Setter Property="MinWidth" Value="7" />
+    <Setter Property="ResizeDirection" Value="Columns" />
+  </Style>
+  <Style Selector="GridSplitter.horizontal">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Margin" Value="0,-3" />
+    <Setter Property="ZIndex" Value="10" />
+    <Setter Property="MinHeight" Value="7" />
+    <Setter Property="ResizeDirection" Value="Rows" />
+  </Style>
+  <Style Selector="Border.divider">
+    <Setter Property="Background" Value="{DynamicResource PaneBorderBrush}" />
+  </Style>
+
+  <!-- ===== Banner (non-blocking warning) ===== -->
+  <Style Selector="Border.banner">
+    <Setter Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
+    <Setter Property="Padding" Value="8,4" />
+  </Style>
+  <Style Selector="Border.banner TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+  </Style>
+  <Style Selector="Border.banner PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+  </Style>
+
+  <!-- ===== Status bar ===== -->
+  <Style Selector="Border.statusBar">
+    <Setter Property="Background" Value="{DynamicResource ChromeBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="MinHeight" Value="26" />
+  </Style>
+  <Style Selector="Border.statusBar StackPanel.iconText">
+    <Setter Property="Margin" Value="6,0" />
+  </Style>
+  <Style Selector="Border.statusBar PathIcon">
+    <Setter Property="Width" Value="{DynamicResource SmallIconSize}" />
+    <Setter Property="Height" Value="{DynamicResource SmallIconSize}" />
+  </Style>
+  <Style Selector="Border.statusBar Button.command">
+    <Setter Property="MinHeight" Value="22" />
+    <Setter Property="Padding" Value="0,0" />
+  </Style>
+  <Style Selector="Rectangle.statusSeparator">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Fill" Value="{DynamicResource PaneBorderBrush}" />
+  </Style>
+
+  <!-- ===== Unread count badge ===== -->
+  <Style Selector="Border.badge">
+    <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="5,0" />
+    <Setter Property="MinWidth" Value="18" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.badge > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource BadgeForegroundBrush}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- Status pill: short state labels (import preview, account list); neutral or warning. -->
+  <Style Selector="Border.pill">
+    <Setter Property="Background" Value="{DynamicResource ChromeBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="Margin" Value="4,0,0,4" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.pill > TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="Border.pill.warning">
+    <Setter Property="Background" Value="{DynamicResource WarningBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningBackgroundBrush}" />
+  </Style>
+  <Style Selector="Border.pill.warning > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
+  </Style>
+
+  <!-- Account colour marker -->
+  <Style Selector="Border.marker">
+    <Setter Property="Width" Value="4" />
+    <Setter Property="Height" Value="14" />
+    <Setter Property="CornerRadius" Value="2" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- ===== Navigation tree ===== -->
+  <Style Selector="TreeView.navigation">
+    <Setter Property="Background" Value="{DynamicResource PaneBackgroundBrush}" />
+    <Setter Property="Padding" Value="0,4" />
+  </Style>
+  <Style Selector="TreeView.navigation TreeViewItem">
+    <Setter Property="MinHeight" Value="26" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <!-- ===== Message list ===== -->
+  <Style Selector="DataGrid.messages, DataGrid.list">
+    <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="DataGrid.messages DataGridColumnHeader, DataGrid.list DataGridColumnHeader">
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="FontSize" Value="{DynamicResource AppFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />
+    <Setter Property="SeparatorBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="AreSeparatorsVisible" Value="True" />
+  </Style>
+  <Style Selector="DataGrid.messages DataGridCell, DataGrid.list DataGridCell">
+    <Setter Property="FontSize" Value="{DynamicResource AppFontSize}" />
+    <Setter Property="MinHeight" Value="20" />
+  </Style>
+  <Style Selector="DataGrid.messages DataGridCell TextBlock, DataGrid.list DataGridCell TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Read-only message body: no text-box chrome, it reads like a document. -->
+  <Style Selector="TextBox.readingPane">
+    <Setter Property="Padding" Value="0,8,0,0" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+  </Style>
+  <Style Selector="TextBox.readingPane /template/ Border#PART_BorderElement, TextBox.readingPane:pointerover /template/ Border#PART_BorderElement, TextBox.readingPane:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="TextBox.readingPane:focus-visible /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+  </Style>
+
+  <!-- Full-window read-only text (headers, error details): content surface, no rounded box. -->
+  <Style Selector="TextBox.codeView">
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+  <Style Selector="TextBox.codeView /template/ Border#PART_BorderElement, TextBox.codeView:pointerover /template/ Border#PART_BorderElement, TextBox.codeView:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+
+  <Style Selector="Border.rowStrip">
+    <Setter Property="Width" Value="3" />
+    <Setter Property="Margin" Value="0,2" />
+    <Setter Property="CornerRadius" Value="1.5" />
+  </Style>
+
+  <!-- ===== Cards, dialog sections and button rows ===== -->
+  <Style Selector="Border.card">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="12" />
+  </Style>
+  <!-- Section header of a card or dialog: icon + semibold title. -->
+  <Style Selector="StackPanel.sectionHeader">
+    <Setter Property="Orientation" Value="Horizontal" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="StackPanel.sectionHeader > PathIcon">
+    <Setter Property="Width" Value="{DynamicResource SmallIconSize}" />
+    <Setter Property="Height" Value="{DynamicResource SmallIconSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="StackPanel.sectionHeader > TextBlock">
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Master list of a master-detail window. -->
+  <Style Selector="ListBox.master">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Margin" Value="4,0" />
+  </Style>
+  <Style Selector="ListBox.master ListBoxItem">
+    <Setter Property="Padding" Value="8,6" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Margin" Value="0,1" />
+  </Style>
+  <Style Selector="Border.pane">
+    <Setter Property="Background" Value="{DynamicResource PaneBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+  </Style>
+  <!-- Bottom button row of a dialog: separated, chrome-coloured. -->
+  <Style Selector="Border.buttonRow">
+    <Setter Property="Background" Value="{DynamicResource ChromeBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="16,12" />
+  </Style>
+  <Style Selector="Border.buttonRow Button">
+    <Setter Property="MinWidth" Value="88" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.buttonRow Button.command">
+    <Setter Property="MinWidth" Value="0" />
+  </Style>
+
+  <!-- ===== Empty states ===== -->
+  <Style Selector="StackPanel.emptyState">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="MaxWidth" Value="440" />
+    <Setter Property="Spacing" Value="8" />
+    <Setter Property="Margin" Value="24" />
+  </Style>
+  <Style Selector="StackPanel.emptyState > PathIcon">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="Height" Value="40" />
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,0,4" />
+  </Style>
+  <Style Selector="StackPanel.emptyState > TextBlock">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+  <Style Selector="StackPanel.emptyState > StackPanel">
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,8,0,0" />
+  </Style>
+</Styles>

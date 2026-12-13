@@ -3,6 +3,7 @@ using MailMonitor.Application.Abstractions;
 using MailMonitor.Application.Accounts;
 using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
+using MailMonitor.Core.AccountSetup;
 using MailMonitor.Core.Providers;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Security.Text;
@@ -12,7 +13,10 @@ namespace MailMonitor.Desktop.Localization;
 /// <summary>Culture-aware display formatting. Timestamps are stored in UTC and converted only here.</summary>
 internal static class DisplayFormat
 {
-    /// <summary>Formats a size; empty when unknown, "~" prefix when the provider reported an estimate.</summary>
+    /// <summary>
+    /// Formats a size; empty when unknown, "~" prefix when the provider reported an estimate. The number follows the
+    /// formatting locale and the unit the UI language, like every other number in the app.
+    /// </summary>
     public static string Size(long? bytes, bool approximate)
     {
         if (bytes is not { } value || value < 0)
@@ -38,6 +42,8 @@ internal static class DisplayFormat
             text = UiCulture.Format(Strings.Size_Gigabytes, Math.Round(value / (1024d * 1024 * 1024), 1));
         }
 
+        // A no-break space keeps the number and its unit together when the text wraps (attachment list, side panels).
+        text = text.Replace(' ', '\u00A0');
         return approximate ? "~" + text : text;
     }
 
@@ -53,6 +59,31 @@ internal static class DisplayFormat
 
     public static string LocalDateTime(DateTimeOffset? utc, TimeZoneInfo timeZone) =>
         utc is { } value ? LocalDateTime(value, timeZone) : Strings.Common_Never;
+
+    public static string Protocol(MailProtocol protocol) => protocol switch
+    {
+        MailProtocol.Imap => Strings.Protocol_Imap,
+        MailProtocol.Pop3 => Strings.Protocol_Pop3,
+        MailProtocol.MicrosoftGraph => Strings.Protocol_MicrosoftGraph,
+        MailProtocol.GmailApi => Strings.Protocol_GmailApi,
+        MailProtocol.Mock => Strings.Protocol_Mock,
+        _ => Strings.State_Unknown,
+    };
+
+    public static string TransportSecurity(TransportSecurity security) => security switch
+    {
+        Core.Accounts.TransportSecurity.ImplicitTls => Strings.Security_ImplicitTls,
+        Core.Accounts.TransportSecurity.StartTlsRequired => Strings.Security_StartTls,
+        _ => Strings.State_Unknown,
+    };
+
+    public static string AuthenticationKind(AuthenticationKind kind) => kind switch
+    {
+        Core.Accounts.AuthenticationKind.Password => Strings.AuthKind_Password,
+        Core.Accounts.AuthenticationKind.AppPassword => Strings.AuthKind_AppPassword,
+        Core.Accounts.AuthenticationKind.OAuth2 => Strings.AuthKind_OAuth2,
+        _ => Strings.AuthKind_None,
+    };
 
     public static string ConnectionState(AccountConnectionState state) => state switch
     {
@@ -83,6 +114,11 @@ internal static class DisplayFormat
         MessageOperationKind.Flag => Strings.Operation_Flag,
         MessageOperationKind.Unflag => Strings.Operation_Unflag,
         MessageOperationKind.MoveToTrash => Strings.Operation_MoveToTrash,
+        MessageOperationKind.DeletePermanently => Strings.Operation_DeletePermanently,
+        MessageOperationKind.RestoreFromTrash => Strings.Operation_RestoreFromTrash,
+        MessageOperationKind.Archive => Strings.Operation_Archive,
+        MessageOperationKind.ReportSpam => Strings.Operation_ReportSpam,
+        MessageOperationKind.MoveToFolder => Strings.Operation_MoveToFolder,
         _ => kind.ToString(),
     };
 
@@ -167,6 +203,26 @@ internal static class DisplayFormat
     public static string CleanupStep(AccountCleanupStep step) =>
         Strings.ResourceManager.GetString(CleanupStepKey(step), Strings.Culture) ?? Strings.CleanupStep_Other;
 
+    /// <summary>Resource key of the localized text of an import notice code.</summary>
+    internal static string ImportNoticeKey(string code) => "Import_Notice_" + code;
+
+    /// <summary>
+    /// Localized import notice: the text of its code, followed by the (sanitized, shortened) argument and the source line
+    /// when present. Unknown codes fall back to a generic text; the argument is never interpreted.
+    /// </summary>
+    public static string ImportNotice(Core.Import.ImportNotice notice)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        var text = Strings.ResourceManager.GetString(ImportNoticeKey(notice.Code), Strings.Culture) ?? Strings.Import_Notice_Other;
+        var argument = string.IsNullOrWhiteSpace(notice.Argument) ? null : DisplayTextSanitizer.CleanSingleLine(notice.Argument, 80);
+        if (!string.IsNullOrEmpty(argument))
+        {
+            text = UiCulture.Format(Strings.Import_Notice_WithArgument, text, argument);
+        }
+
+        return notice.Line is { } line and > 0 ? UiCulture.Format(Strings.Import_Notice_WithLine, text, line) : text;
+    }
+
     /// <summary>Human-readable capability list (flag names; they are technical terms shown in diagnostics).</summary>
     public static string Capabilities(ProviderCapabilities capabilities) =>
         capabilities == ProviderCapabilities.None
@@ -174,4 +230,37 @@ internal static class DisplayFormat
             : string.Join(", ", Enum.GetValues<ProviderCapabilities>()
                 .Where(c => c != ProviderCapabilities.None && capabilities.HasFlag(c))
                 .Select(c => c.ToString()));
+
+    /// <summary>Localized provenance of a discovered configuration.</summary>
+    public static string DiscoverySource(DiscoverySource source) => source switch
+    {
+        Core.AccountSetup.DiscoverySource.BuiltInPreset => Strings.DiscoverySource_BuiltInPreset,
+        Core.AccountSetup.DiscoverySource.OAuthRegistry => Strings.DiscoverySource_OAuthRegistry,
+        Core.AccountSetup.DiscoverySource.DomainAutoconfig => Strings.DiscoverySource_DomainAutoconfig,
+        Core.AccountSetup.DiscoverySource.WellKnownAutoconfig => Strings.DiscoverySource_WellKnownAutoconfig,
+        Core.AccountSetup.DiscoverySource.MxHeuristic => Strings.DiscoverySource_MxHeuristic,
+        Core.AccountSetup.DiscoverySource.Ispdb => Strings.DiscoverySource_Ispdb,
+        Core.AccountSetup.DiscoverySource.Guess => Strings.DiscoverySource_Guess,
+        _ => Strings.State_Unknown,
+    };
+
+    /// <summary>Localized outcome of a discovery step.</summary>
+    public static string DiscoveryOutcome(DiscoveryStepOutcome outcome) => outcome switch
+    {
+        DiscoveryStepOutcome.Found => Strings.DiscoveryOutcome_Found,
+        DiscoveryStepOutcome.NotFound => Strings.DiscoveryOutcome_NotFound,
+        DiscoveryStepOutcome.Failed => Strings.DiscoveryOutcome_Failed,
+        DiscoveryStepOutcome.TimedOut => Strings.DiscoveryOutcome_TimedOut,
+        DiscoveryStepOutcome.Skipped => Strings.DiscoveryOutcome_Skipped,
+        DiscoveryStepOutcome.Rejected => Strings.DiscoveryOutcome_Rejected,
+        _ => Strings.State_Unknown,
+    };
+
+    /// <summary>One line of the discovery transparency log: "source – target: outcome". The target is a domain or URL, never the address.</summary>
+    public static string DiscoveryStep(DiscoveryStep step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        var target = DisplayTextSanitizer.CleanSingleLine(step.Target, 200);
+        return UiCulture.Format(Strings.Wizard_LogLine, DiscoverySource(step.Source), target, DiscoveryOutcome(step.Outcome));
+    }
 }

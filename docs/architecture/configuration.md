@@ -113,7 +113,10 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `authentication` | object | `{ "kind": "None" }` | Section 3.4. |
 | `accessMode` | `"ReadOnly"` \| `"Manage"` | `"ReadOnly"` | Least privilege by default. |
 | `isEnabled` | bool | `true` | Disabled accounts keep their settings and are not polled. |
-| `monitoredFolders` | array of string | `[]` | Folder/label IDs; empty = the provider's inbox. |
+| `monitoredFolders` | array of string | `[]` | Folder/label IDs; empty = the provider's inbox. Ignored while `monitorAllFolders` is on. |
+| `monitorAllFolders` | bool | `false` | IMAP (providers with folders) only; ignored for POP3. Every folder the provider lists is monitored, discovered again on each synchronization (`IMailProvider.GetFoldersAsync`), except Trash, Junk, Drafts and Sent unless included in `allFolders`. Folders with the "All mail" role are never included (they duplicate every other folder). At most 200 folders (`MonitoredFolderSelection.MaxFolders`); beyond that the first 200 (inbox first) are monitored and a warning is logged. A discovered folder that cannot be selected is skipped for that cycle without failing the others. |
+| `allFolders` | object | `{ "includeTrash": false, "includeJunk": false, "includeDrafts": false, "includeSent": false }` | Which special folders `monitorAllFolders` includes. |
+| `view` | object | `{ "folderDisplay": "FolderTree", "readFilter": "All", "flaggedOnly": false }` | Main-window view of the account; purely local, never sent to a server. `folderDisplay`: `"FolderTree"` (monitored folders as a tree under the account) \| `"Flat"` (account node only; it lists the messages of all monitored folders together with a Folder column). `readFilter`: `"All"` \| `"UnreadOnly"` (includes POP3 messages whose read state is unknown) \| `"ReadOnly"` (only messages known to be read; not applied to POP3). `flaggedOnly`: only messages known to be flagged. The filter applies when the account or one of its folders is selected and to the account's messages under "All accounts". The toolbar "Unread only" toggle (Ctrl+Shift+U, not persisted) overrides `readFilter` with `"UnreadOnly"` for the current view; `flaggedOnly` still applies. Undefined values in a hand-edited file are rejected like every enum (section 3.1). |
 | `pollInterval` | TimeSpan | `"00:05:00"` | Minimum `00:01:00` (`AccountSettings.MinimumPollInterval`); POP3 additionally respects the server's `LOGIN-DELAY`. |
 | `notifications` | object | `{ "enabled": true, "soundName": null }` | `soundName`: `null` = global default, `""` = silent. |
 | `color` | string \| null | `null` | `#RRGGBB`. |
@@ -147,6 +150,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `maxConcurrentSyncs` | integer | `4` | Bounded global sync concurrency. |
 | `cacheRetentionDays` | integer | `30` | Days removed-message rows and the notification ledger are kept. |
 | `maxDestructiveRuleActionsPerRun` | integer | `25` | Safety cap per rule execution pass. |
+| `messageOpenMode` | `"DoubleClickOpensWindow"` \| `"SingleClickOpensWindow"` \| `"PreviewPaneOnly"` | `"DoubleClickOpensWindow"` | Settings > Reading. Double-click (or Enter) opens the message in its own non-modal window; single-click mode opens or updates one reading window on a plain click (Ctrl/Shift clicks only select; Enter and double-click also bring it to the front); preview-pane-only never opens a window from the list (the Message menu "Open in new window" still does). Opening a message never changes its read state on the server. The preview pane is toggled independently (F8, `ui.previewPaneVisible`). |
 
 ### 3.6 UI preferences
 
@@ -161,10 +165,16 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `columns` | array of `{ "id": string, "displayIndex": int, "width": number, "isVisible": bool }` | `[]` (built-in layout) |
 | `sortColumn` | string \| null | `null` |
 | `sortDescending` | bool | `true` |
+| `messageWindow` | `{ "x": number \| null, "y": number \| null, "width": number \| null, "height": number \| null, "maximized": bool }` \| null | `null` (default size, centred) |
+
+`messageWindow` is the last normal-state placement of a message window, shared by all message windows (position in physical
+pixels, size in device-independent units). It is recorded when a message window closes; a placement that is no longer on any
+screen falls back to the default, and further windows opened at the same time are cascaded.
 
 Column `id`s are view-independent strings, so replacing the grid control keeps layouts. The IDs are `Account`, `Read`, `Sender`,
-`SenderAddress`, `Subject`, `Received`, `Size`, `Attachment`, `Flag`, `RuleMatches` and `Status`; they are matched case-insensitively,
-unknown IDs are ignored. Sorting by `Received`, `Subject`, `SenderAddress` or `Size` is executed by the cache over all matching
+`SenderAddress`, `Subject`, `Folder`, `Received`, `Size`, `Attachment`, `Flag`, `RuleMatches` and `Status`; they are matched case-insensitively,
+unknown IDs are ignored. The `Folder` column is hidden by default and shown automatically (without changing the saved layout)
+while a flat account is selected. Sorting by `Received`, `Subject`, `SenderAddress` or `Size` is executed by the cache over all matching
 messages; the other columns sort only the loaded rows (at most 5000)
 ([ADR 0009](../adr/0009-message-list-control.md)).
 

@@ -12,6 +12,7 @@ using MailMonitor.Desktop.Services;
 using MailMonitor.Desktop.Tests.Support;
 using MailMonitor.Desktop.ViewModels;
 using MailMonitor.Infrastructure.Paths;
+using MailMonitor.Security.Secrets;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -129,7 +130,7 @@ public sealed class AccountsViewModelTests
         accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<AccountSettings>>([account]));
         var dialogs = Substitute.For<IDialogService>();
         dialogs.ConfirmAsync(default!, default!, default!, default).ReturnsForAnyArgs(false);
-        var vm = new AccountsViewModel(accounts, dialogs, NullLogger<AccountsViewModel>.Instance);
+        var vm = new AccountsViewModel(accounts, dialogs, new DemoWizardLauncher(accounts), Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
         await vm.LoadAsync(Ct);
 
         await vm.RemoveCommand.ExecuteAsync(null);
@@ -150,7 +151,7 @@ public sealed class AccountsViewModelTests
         accounts.RemoveAsync(default, TestContext.Current.CancellationToken).ThrowsAsyncForAnyArgs(new AccountCleanupException(account.Id, [AccountCleanupStep.DeleteCachedData], [new IOException("locked")]));
         var dialogs = Substitute.For<IDialogService>();
         dialogs.ConfirmAsync(default!, default!, default!, default).ReturnsForAnyArgs(true);
-        var vm = new AccountsViewModel(accounts, dialogs, NullLogger<AccountsViewModel>.Instance);
+        var vm = new AccountsViewModel(accounts, dialogs, new DemoWizardLauncher(accounts), Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
         await vm.LoadAsync(Ct);
 
         await vm.RemoveCommand.ExecuteAsync(null);
@@ -167,7 +168,7 @@ public sealed class AccountsViewModelTests
         var accounts = Substitute.For<IAccountService>();
         accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<AccountSettings>>([account]));
         accounts.UpdateAsync(default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call => Task.FromResult(call.Arg<AccountSettings>()));
-        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), NullLogger<AccountsViewModel>.Instance);
+        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), new DemoWizardLauncher(accounts), Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
         await vm.LoadAsync(Ct);
         var editor = vm.SelectedItem!;
 
@@ -194,7 +195,7 @@ public sealed class AccountsViewModelTests
         var account = MainViewModelFixture.Account("Personal");
         var accounts = Substitute.For<IAccountService>();
         accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<AccountSettings>>([account]));
-        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), NullLogger<AccountsViewModel>.Instance);
+        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), new DemoWizardLauncher(accounts), Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
         await vm.LoadAsync(Ct);
 
         vm.SelectedItem!.PollIntervalMinutes = 0;
@@ -203,15 +204,132 @@ public sealed class AccountsViewModelTests
     }
 
     [Fact]
+    public async Task Add_account_delegates_to_the_wizard_launcher_and_selects_the_new_account()
+    {
+        var existing = MainViewModelFixture.Account("Personal");
+        var added = MainViewModelFixture.Account("Added");
+        List<AccountSettings> list = [existing];
+        var accounts = Substitute.For<IAccountService>();
+        accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<AccountSettings>>(list.ToList()));
+        var wizard = Substitute.For<IAccountWizardLauncher>();
+        wizard.AddAccountAsync(Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            list.Add(added);
+            return Task.FromResult<AccountSettings?>(added);
+        });
+        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), wizard, Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
+        await vm.LoadAsync(Ct);
+
+        await vm.AddAccountCommand.ExecuteAsync(null);
+
+        await wizard.Received(1).AddAccountAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(added.Id, vm.SelectedItem?.Id);
+        Assert.Equal(2, vm.Items.Count);
+        Assert.False(vm.IsError);
+        Assert.Equal(MailMonitor.Desktop.Resources.Strings.Accounts_Added, vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Cancelled_wizard_changes_nothing()
+    {
+        var existing = MainViewModelFixture.Account("Personal");
+        var accounts = Substitute.For<IAccountService>();
+        accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<AccountSettings>>([existing]));
+        var wizard = Substitute.For<IAccountWizardLauncher>();
+        wizard.AddAccountAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<AccountSettings?>(null));
+        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), wizard, Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
+        await vm.LoadAsync(Ct);
+
+        await vm.AddAccountCommand.ExecuteAsync(null);
+
+        Assert.Equal(existing.Id, vm.SelectedItem?.Id);
+        Assert.False(vm.HasStatus);
+    }
+
+    [Fact]
+    public async Task Failing_wizard_reports_an_error_without_details()
+    {
+        var accounts = Substitute.For<IAccountService>();
+        accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<AccountSettings>>([]));
+        var wizard = Substitute.For<IAccountWizardLauncher>();
+        wizard.AddAccountAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new IOException("secret detail"));
+        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), wizard, Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
+        await vm.LoadAsync(Ct);
+
+        await vm.AddAccountCommand.ExecuteAsync(null);
+
+        Assert.True(vm.IsError);
+        Assert.Equal(MailMonitor.Desktop.Resources.Strings.Accounts_Error, vm.StatusText);
+        Assert.True(vm.IsEmpty);
+    }
+
+    [Fact]
+    public async Task Empty_and_selection_states_follow_the_list()
+    {
+        var account = MainViewModelFixture.Account("Personal");
+        List<AccountSettings> list = [];
+        var accounts = Substitute.For<IAccountService>();
+        accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<AccountSettings>>(list.ToList()));
+        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), new DemoWizardLauncher(accounts), Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
+
+        await vm.LoadAsync(Ct);
+        Assert.True(vm.IsEmpty);
+        Assert.False(vm.HasItems);
+        Assert.False(vm.HasSelection);
+        Assert.False(vm.ShowSelectionPrompt);
+
+        list.Add(account);
+        await vm.LoadAsync(Ct);
+        Assert.False(vm.IsEmpty);
+        Assert.True(vm.HasSelection);
+
+        vm.SelectedItem = null;
+        Assert.True(vm.ShowSelectionPrompt);
+        Assert.False(vm.IsConnectionTestAvailable);
+    }
+
+    [Fact]
+    public void Editor_summarizes_the_connection_without_inventing_values()
+    {
+        var mock = MainViewModelFixture.Account("Demo") with { Protocol = MailProtocol.Mock, AccessMode = AccessMode.ReadOnly, IsEnabled = false };
+        var imap = MainViewModelFixture.Account("Work") with
+        {
+            Protocol = MailProtocol.Imap,
+            AccessMode = AccessMode.Manage,
+            Server = new ServerEndpoint("imap.example.com", 993, TransportSecurity.ImplicitTls),
+            UserName = "user\u202E@example.com",
+            Authentication = new AuthenticationSettings { Kind = AuthenticationKind.Password },
+        };
+        var options = new[]
+        {
+            new Option<AccessMode>(AccessMode.ReadOnly, "ro"),
+            new Option<AccessMode>(AccessMode.Manage, "rw"),
+        };
+
+        var demo = new AccountEditorViewModel(mock, options);
+        var work = new AccountEditorViewModel(imap, options);
+
+        Assert.Equal(MailMonitor.Desktop.Resources.Strings.Accounts_NotApplicable, demo.ServerText);
+        Assert.Equal(MailMonitor.Desktop.Resources.Strings.Accounts_NotSet, demo.UserNameText);
+        Assert.Equal(MailMonitor.Desktop.Themes.IconKeys.Pause, demo.StatusIconKey);
+        Assert.Equal("imap.example.com:993", work.ServerText);
+        Assert.Equal(MailMonitor.Desktop.Resources.Strings.Security_ImplicitTls, work.SecurityText);
+        Assert.Equal(MailMonitor.Desktop.Resources.Strings.AuthKind_Password, work.AuthenticationText);
+        Assert.DoesNotContain('\u202E', work.UserNameText);
+        Assert.Null(work.StatusIconKey);
+        Assert.Contains(MailMonitor.Desktop.Resources.Strings.Protocol_Imap, work.CaptionText, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Add_demo_account_uses_the_mock_protocol()
     {
         var accounts = Substitute.For<IAccountService>();
         accounts.GetAccountsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<AccountSettings>>([]));
         accounts.AddAsync(default!, TestContext.Current.CancellationToken).ReturnsForAnyArgs(call => Task.FromResult(call.Arg<AccountSettings>()));
-        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), NullLogger<AccountsViewModel>.Instance);
+        var vm = new AccountsViewModel(accounts, Substitute.For<IDialogService>(), new DemoWizardLauncher(accounts), Substitute.For<IConnectionTester>(), new InMemorySecretStore(), NullLogger<AccountsViewModel>.Instance);
         await vm.LoadAsync(Ct);
 
-        await vm.AddDemoAccountCommand.ExecuteAsync(null);
+        await vm.AddAccountCommand.ExecuteAsync(null);
 
         await accounts.Received(1).AddAsync(Arg.Is<AccountSettings>(a => a.Protocol == MailProtocol.Mock), Arg.Any<CancellationToken>());
     }
@@ -272,6 +390,45 @@ public sealed class DiagnosticsViewModelTests
         }
 
         Assert.DoesNotContain(Path.TrimEndingDirectorySeparator(Path.GetTempPath()), copied, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Secret_store_status_is_localized_and_keeps_the_technical_detail_on_its_own_line()
+    {
+        var previous = Strings.Culture;
+        try
+        {
+            Strings.Culture = System.Globalization.CultureInfo.GetCultureInfo("cs");
+
+            var memory = DiagnosticsViewModel.DescribeSecretStore(new SecretStoreStatus(
+                SecretStoreAvailability.Available,
+                MailMonitor.Security.Secrets.InMemorySecretStore.BackendName,
+                "Secrets are kept in memory only and are lost when the application exits."));
+            Assert.Equal(
+                string.Join(Environment.NewLine,
+                    "Úložiště tajných údajů: jen v paměti (neukládá se) – dostupné.",
+                    "Hesla jsou jen v paměti a po ukončení aplikace se ztratí."),
+                memory);
+            Assert.DoesNotContain("Secrets are kept", memory, StringComparison.Ordinal);
+
+            var broken = DiagnosticsViewModel.DescribeSecretStore(new SecretStoreStatus(
+                SecretStoreAvailability.Unavailable,
+                "Secret Service (libsecret)",
+                "The storage self-test failed (IOException).\u202E"));
+            var lines = broken.Split(Environment.NewLine);
+            Assert.Equal("Úložiště tajných údajů: Secret Service (libsecret) – nedostupné.", lines[0]);
+            Assert.Equal(Strings.SecretStore_Explain_Unavailable, lines[1]);
+            Assert.StartsWith("Technické podrobnosti: The storage self-test failed (IOException).", lines[2], StringComparison.Ordinal);
+            Assert.DoesNotContain("\u202E", broken, StringComparison.Ordinal);
+            Assert.Equal(3, lines.Length);
+
+            var ok = DiagnosticsViewModel.DescribeSecretStore(new SecretStoreStatus(SecretStoreAvailability.Available, "Windows DPAPI (current user)", null));
+            Assert.Equal("Úložiště tajných údajů: Windows DPAPI (aktuální uživatel) – dostupné.", ok);
+        }
+        finally
+        {
+            Strings.Culture = previous;
+        }
     }
 
     [Fact]

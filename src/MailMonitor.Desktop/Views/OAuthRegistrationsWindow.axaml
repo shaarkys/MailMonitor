@@ -1,0 +1,217 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        x:Class="MailMonitor.Desktop.Views.OAuthRegistrationsWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:OAuthRegistrationsViewModel"
+        Title="{loc:Str OAuthSettings_Title}"
+        Width="940" Height="660" MinWidth="760" MinHeight="500"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel>
+    <!-- Button row: list errors on the left, Close on the right. Every change is saved by the editor's own Save button,
+         and editor errors are shown next to it. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" IsCancel="True" Content="{loc:Str Common_Close}"
+                AutomationProperties.Name="{loc:Str Common_Close}" />
+        <DockPanel IsVisible="{Binding HasWindowError}" Margin="0,0,16,0" VerticalAlignment="Center">
+          <PathIcon DockPanel.Dock="Left" Classes="small error" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Error}" />
+          <TextBlock x:Name="ErrorTextBlock" Classes="error" Text="{Binding ErrorText}" TextWrapping="Wrap"
+                     AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="340,1,*">
+      <!-- Master: every registration in the registry -->
+      <DockPanel Grid.Column="0" Background="{DynamicResource PaneBackgroundBrush}">
+        <TextBlock DockPanel.Dock="Top" Classes="heading" Margin="12,12,12,4" Text="{loc:Str OAuthSettings_List}" />
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="8,0,8,4">
+          <Button x:Name="AddRegistrationButton" Classes="command" Command="{Binding AddCommand}" AutomationProperties.Name="{loc:Str OAuthSettings_Add}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Add}" />
+              <TextBlock Text="{loc:Str OAuthSettings_Add}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="EditRegistrationButton" Classes="command" Command="{Binding EditCommand}" AutomationProperties.Name="{loc:Str OAuthSettings_Edit}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Edit}" />
+              <TextBlock Text="{loc:Str OAuthSettings_Edit}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="RemoveRegistrationButton" Classes="command" Command="{Binding RemoveCommand}" AutomationProperties.Name="{loc:Str OAuthSettings_Remove}">
+            <StackPanel Classes="iconText">
+              <PathIcon Classes="error" Data="{StaticResource Icon.Delete}" />
+              <TextBlock Text="{loc:Str OAuthSettings_Remove}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="12,8,12,12">
+          <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str OAuthSettings_ListHelp}" />
+        </DockPanel>
+        <ListBox x:Name="RegistrationList" Classes="master" ItemsSource="{Binding Registrations}" SelectedItem="{Binding SelectedRegistration}"
+                 IsEnabled="{Binding IsListMode}" AutomationProperties.Name="{loc:Str OAuthSettings_List}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:OAuthRegistrationRow">
+              <DockPanel AutomationProperties.Name="{Binding DisplayName}">
+                <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,2,10,0" VerticalAlignment="Top" Data="{StaticResource Icon.Key}"
+                          Classes.success="{Binding IsConfigured}" Classes.muted="{Binding !IsConfigured}" />
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DisplayName}" />
+                  <TextBlock Classes="caption" Text="{Binding OriginText}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Classes="caption" Text="{Binding ClientIdText}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+
+      <Border Grid.Column="1" Classes="divider" />
+
+      <Panel Grid.Column="2" Background="{DynamicResource ContentBackgroundBrush}">
+        <!-- Detail of the selected registration (read only) -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsListMode}">
+          <StackPanel Margin="20,16" Spacing="12">
+            <StackPanel Classes="emptyState" IsVisible="{Binding SelectedRegistration, Converter={x:Static ObjectConverters.IsNull}}">
+              <PathIcon Data="{StaticResource Icon.Key}" />
+              <TextBlock Classes="muted" Text="{loc:Str OAuthSettings_SelectPrompt}" TextWrapping="Wrap" />
+            </StackPanel>
+            <Border x:Name="RegistrationDetail" Classes="card" IsVisible="{Binding SelectedRegistration, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="8" DataContext="{Binding SelectedRegistration}" x:DataType="vm:OAuthRegistrationRow">
+                <TextBlock Classes="title" Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="12" RowSpacing="6">
+                  <TextBlock Grid.Row="0" Classes="label" Text="{loc:Str OAuthSettings_Field_Id}" />
+                  <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Id}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="1" Classes="label" Text="{loc:Str OAuthSettings_Field_Provider}" />
+                  <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ProviderText}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="2" Classes="label" Text="{loc:Str OAuthSettings_Field_Source}" />
+                  <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding OriginText}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="3" Classes="label" Text="{loc:Str OAuthSettings_Field_ClientId}" />
+                  <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding ClientIdText}" TextWrapping="Wrap" />
+                  <TextBlock Grid.Row="4" Classes="label" Text="{loc:Str OAuthSettings_Field_Host}" />
+                  <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding HostText}" TextWrapping="Wrap" />
+                </Grid>
+                <Border Classes="banner" CornerRadius="4" Padding="10,6" IsVisible="{Binding HasStatus}">
+                  <DockPanel>
+                    <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,2,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                    <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
+                  </DockPanel>
+                </Border>
+              </StackPanel>
+            </Border>
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Shield}" />
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str OAuthSettings_NoReuse}" />
+            </DockPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Editor for the user's own registration -->
+        <DockPanel x:Name="Editor" IsVisible="{Binding IsEditing}">
+          <Border DockPanel.Dock="Bottom" Padding="20,10" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Spacing="8">
+                <Button x:Name="SaveRegistrationButton" Classes="accent" IsDefault="{Binding IsEditing}" Content="{loc:Str Common_Save}"
+                        Command="{Binding SaveEditCommand}" AutomationProperties.Name="{loc:Str Common_Save}" />
+                <Button x:Name="CancelEditButton" Content="{loc:Str Common_Cancel}" Command="{Binding CancelEditCommand}"
+                        AutomationProperties.Name="{loc:Str Common_Cancel}" />
+              </StackPanel>
+              <!-- Validation and save errors of the editor, right next to Save (announced to screen readers). -->
+              <DockPanel IsVisible="{Binding HasEditorError}" Margin="0,0,16,0" VerticalAlignment="Center">
+                <PathIcon DockPanel.Dock="Left" Classes="small error" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Error}" />
+                <TextBlock x:Name="EditorErrorTextBlock" Classes="error" Text="{Binding ErrorText}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+              </DockPanel>
+            </DockPanel>
+          </Border>
+          <ScrollViewer x:Name="EditorScroller" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="20,16" Spacing="12" Grid.IsSharedSizeScope="True">
+              <TextBlock Classes="title" Text="{Binding EditorTitle}" />
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str OAuthSettings_Field_Provider}" Target="ProviderBox" />
+                <ComboBox x:Name="ProviderBox" Grid.Row="0" Grid.Column="1" MinWidth="240" ItemsSource="{Binding ProviderOptions}"
+                          SelectedItem="{Binding SelectedProvider}" IsEnabled="{Binding !IsIdReadOnly}"
+                          AutomationProperties.Name="{loc:Str OAuthSettings_Field_Provider}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{Binding ProviderHelp}" />
+                <Label Grid.Row="2" Classes="field" Content="{loc:Str OAuthSettings_Field_Name}" Target="NameBox" />
+                <TextBox x:Name="NameBox" Grid.Row="2" Grid.Column="1" MaxLength="100" Text="{Binding EditDisplayName}"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_Name}" />
+                <Label Grid.Row="3" Classes="field" Content="{loc:Str OAuthSettings_Field_Id}" Target="IdBox" />
+                <TextBox x:Name="IdBox" Grid.Row="3" Grid.Column="1" MaxLength="64" Text="{Binding EditId}" IsReadOnly="{Binding IsIdReadOnly}"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_Id}" />
+                <Label Grid.Row="4" Classes="field" Content="{loc:Str OAuthSettings_Field_ClientId}" Target="ClientIdBox" />
+                <TextBox x:Name="ClientIdBox" Grid.Row="4" Grid.Column="1" MaxLength="256" Text="{Binding EditClientId}"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_ClientId}" />
+              </Grid>
+
+              <!-- Microsoft: tenant -->
+              <Grid RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8" IsVisible="{Binding IsMicrosoft}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str OAuthSettings_Field_Tenant}" Target="TenantBox" />
+                <TextBox x:Name="TenantBox" Grid.Row="0" Grid.Column="1" MaxLength="256" Text="{Binding EditTenant}"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_Tenant}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str OAuthSettings_Tenant_Help}" />
+              </Grid>
+
+              <!-- Google: optional desktop client secret -->
+              <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8" IsVisible="{Binding IsGoogle}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str OAuthSettings_Field_ClientSecret}" Target="ClientSecretBox" />
+                <TextBox x:Name="ClientSecretBox" Grid.Row="0" Grid.Column="1" PasswordChar="●" MaxLength="512" Text="{Binding EditClientSecret}"
+                         PlaceholderText="{Binding ClientSecretWatermark}" AutomationProperties.Name="{loc:Str OAuthSettings_Field_ClientSecret}" />
+                <CheckBox Grid.Row="1" Grid.Column="1" Content="{loc:Str OAuthSettings_ClientSecret_Remove}" IsChecked="{Binding RemoveClientSecret}"
+                          IsVisible="{Binding HasStoredSecret}" />
+                <TextBlock Grid.Row="2" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str OAuthSettings_ClientSecret_Help}" />
+              </Grid>
+
+              <!-- Generic provider: endpoints, hosts and scopes -->
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8" IsVisible="{Binding IsGeneric}">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str OAuthSettings_Field_AuthorizationEndpoint}" Target="AuthorizationBox" />
+                <TextBox x:Name="AuthorizationBox" Grid.Row="0" Grid.Column="1" MaxLength="2048" Text="{Binding EditAuthorizationEndpoint}" PlaceholderText="https://"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_AuthorizationEndpoint}" />
+                <Label Grid.Row="1" Classes="field" Content="{loc:Str OAuthSettings_Field_TokenEndpoint}" Target="TokenBox" />
+                <TextBox x:Name="TokenBox" Grid.Row="1" Grid.Column="1" MaxLength="2048" Text="{Binding EditTokenEndpoint}" PlaceholderText="https://"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_TokenEndpoint}" />
+                <Label Grid.Row="2" Classes="field" Content="{loc:Str OAuthSettings_Field_RevocationEndpoint}" Target="RevocationBox" />
+                <TextBox x:Name="RevocationBox" Grid.Row="2" Grid.Column="1" MaxLength="2048" Text="{Binding EditRevocationEndpoint}"
+                         PlaceholderText="{loc:Str OAuthSettings_Optional}" AutomationProperties.Name="{loc:Str OAuthSettings_Field_RevocationEndpoint}" />
+                <Label Grid.Row="3" Classes="field" Content="{loc:Str OAuthSettings_Field_ImapHosts}" Target="ImapHostsBox" />
+                <TextBox x:Name="ImapHostsBox" Grid.Row="3" Grid.Column="1" MaxLength="1024" Text="{Binding EditImapHosts}" PlaceholderText="imap.example.com"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_ImapHosts}" />
+                <Label Grid.Row="4" Classes="field" Content="{loc:Str OAuthSettings_Field_Pop3Hosts}" Target="Pop3HostsBox" />
+                <TextBox x:Name="Pop3HostsBox" Grid.Row="4" Grid.Column="1" MaxLength="1024" Text="{Binding EditPop3Hosts}" PlaceholderText="pop.example.com"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_Pop3Hosts}" />
+                <Label Grid.Row="5" Classes="field" Content="{loc:Str OAuthSettings_Field_Scopes}" Target="ScopesBox" />
+                <TextBox x:Name="ScopesBox" Grid.Row="5" Grid.Column="1" MaxLength="2048" Text="{Binding EditScopes}"
+                         AutomationProperties.Name="{loc:Str OAuthSettings_Field_Scopes}" />
+                <TextBlock Grid.Row="6" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str OAuthSettings_Generic_Help}" />
+              </Grid>
+
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Shield}" />
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str OAuthSettings_NoReuse}" />
+              </DockPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Panel>
+    </Grid>
+  </DockPanel>
+</Window>

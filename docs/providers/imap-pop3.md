@@ -1,6 +1,6 @@
 # IMAP and POP3 providers (MailKit)
 
-Status: design reference for `MailMonitor.Providers.Imap` and `MailMonitor.Providers.Pop3`.
+Status: design reference, implemented in Phase 2 by `MailMonitor.Providers.MailKit` (IMAP and POP3 in one project, ADR 0002). See [§10](#10-implementation-status-phase-2) for the implementation status and the decisions taken during implementation.
 Verified against primary sources on 2026-12-09. Anything marked **UNVERIFIED** must be checked before you rely on it.
 
 Related documents: `docs/providers/presets.md` (server settings), `docs/providers/autoconfig.md` (discovery), `docs/providers/gmail.md` and `docs/providers/microsoft-graph.md` (API providers, owned elsewhere). The OAuth token acquisition lives in the auth subsystem. This document only covers how an IMAP or POP3 provider *consumes* a token.
@@ -11,11 +11,11 @@ Related documents: `docs/providers/presets.md` (server settings), `docs/provider
 
 | Package | Version to use | Published | License | Source |
 | --- | --- | --- | --- | --- |
-| `MailKit` | **5.0.0** (latest stable on NuGet and latest GitHub tag as of 2026-12-09). Master `ReleaseNotes.md` is now headed "MailKit 5.1.0 (2026-12-09)", but no 5.1.0 package or tag existed when checked. | 2026-11-10 | MIT | https://api.nuget.org/v3-flatcontainer/mailkit/index.json, https://github.com/jstedfast/MailKit/blob/master/ReleaseNotes.md |
-| `MimeKit.Core` (transitive; MailKit 5.0.0 depends on `MimeKit.Core >= 5.0.0`) | 5.0.0 or 5.1.0 | 5.1.0 published 2026-12-09 | MIT | https://api.nuget.org/v3-flatcontainer/mimekit.core/index.json |
+| `MailKit` | **5.1.0** (pinned since 2026-12-13; was 5.0.0). Newest version on NuGet when re-checked 2026-12-13 (registration: published 2026-12-09T15:47:40Z, listed). | 2026-12-09 | MIT | https://api.nuget.org/v3-flatcontainer/mailkit/index.json, https://github.com/jstedfast/MailKit/blob/master/ReleaseNotes.md |
+| `MimeKit.Core` (pinned directly; MailKit 5.1.0 depends on `MimeKit.Core >= 5.1.0`) | 5.1.0 | 5.1.0 published 2026-12-09 | MIT | https://api.nuget.org/v3-flatcontainer/mimekit.core/index.json |
 | `MimeKit` (meta-package incl. S/MIME/PGP/DKIM) | not needed unless we verify DKIM/S/MIME | — | MIT | MimeKit ReleaseNotes 5.0.0 |
 
-MailKit 5.0.0 ships a `net10.0` target (nupkg `lib/net10.0/MailKit.dll`). On `net10.0`, its only extra dependency besides `MimeKit.Core` is `System.Formats.Asn1 >= 10.0.0` (NuGet catalog entry for mailkit 5.0.0).
+MailKit 5.0.0 and 5.1.0 ship a `net10.0` target (nupkg `lib/net10.0/MailKit.dll`). On `net10.0`, the only extra dependency besides `MimeKit.Core` is `System.Formats.Asn1 >= 10.0.0` (NuGet catalog entries for mailkit 5.0.0 and 5.1.0). Several MailKit source references below still point at tag 5.0.0; the behaviour they describe was not re-read line by line for 5.1.0 except where this section says so.
 
 ### 1.1 MailKit 5.0 breaking changes that affect this design
 
@@ -33,10 +33,10 @@ Source: https://github.com/jstedfast/MailKit/blob/master/ReleaseNotes.md, sectio
 | `CommandException.ErrorType` / `IsTransient` were added. `ProtocolException.ErrorType` was added. `Pop3CommandException.ResponseCode` (RFC 2449/3206) was added. | Classify errors for retry and backoff without string matching. |
 | `MailService` implements `IAsyncDisposable`. `DisposeAsync()` does **not** send LOGOUT/QUIT. | Always `await DisconnectAsync(true)` explicitly before disposing. This matters for POP3 commit (section 6). |
 
-MailKit 5.1.0 (release notes dated 2026-12-09 on master; **not yet on NuGet or tagged** when checked on 2026-12-09, https://api.nuget.org/v3-flatcontainer/mailkit/index.json, https://github.com/jstedfast/MailKit/tags). `MimeKit.Core` 5.1.0, which MailKit 5.1.0 depends on, is already published. Before pinning, re-check NuGet. Changes relevant to us:
+MailKit 5.1.0 (published on NuGet 2026-12-09T15:47:40Z, https://api.nuget.org/v3/registration5-gz-semver2/mailkit/5.1.0.json) is the pinned version since 2026-12-13. Before the move, advisories (GitHub Advisory Database: only GHSA-9j88-vvj5-vhgr, `< 4.16.0`), dependencies (`MimeKit.Core >= 5.1.0`, already pinned) and the release notes were re-checked; the provider suite passed 5 of 5 runs on 5.1.0. Changes relevant to us:
 
-- "After STARTTLS, IMAP and SMTP now require a successful `CAPABILITY` … exchange … Authentication uses the capabilities received over TLS." This is the main reason to move to 5.1.0. Whether 5.0.0 *always* re-reads IMAP CAPABILITY after STARTTLS is **UNVERIFIED** (see 2.1).
-- **Behaviour change:** client-side `OrderBy.Arrival`/`ReverseArrival` now sort by `IMessageSummary.InternalDate` and throw `ArgumentException` if the summaries were fetched without `MessageSummaryItems.InternalDate`. `OrderBy.Index`/`ReverseIndex` keep the 5.0 order. If we sort locally by arrival, always fetch `InternalDate`.
+- "After STARTTLS, IMAP and SMTP now require a successful `CAPABILITY` … exchange … Authentication uses the capabilities received over TLS." Verified in the 5.1.0 source (`ImapClient.cs` and `AsyncImapClient.cs` at tag 5.1.0): after the handshake MailKit resets the capabilities, sends `CAPABILITY` and throws `ImapProtocolException` ("did not provide capabilities after STARTTLS") unless it is answered `OK`. Regression test: `ConnectionSecurityTests.Imap_CapabilityRefusedAfterStartTls_FailsAndSendsNoCredentials`. For POP3, 5.1.0 re-issues `CAPA` after `STLS` (`Pop3Client.cs` at tag 5.1.0) but does not require it to succeed (CAPA is optional, RFC 2449). The providers keep their own check after connecting (`IsSecure`, `IsEncrypted`, TLS 1.2/1.3) as defence in depth; it no longer depends on MailKit internals (section 2.1).
+- **Behaviour change:** client-side `OrderBy.Arrival`/`ReverseArrival` now sort by `IMessageSummary.InternalDate` and throw `ArgumentException` if the summaries were fetched without `MessageSummaryItems.InternalDate`. `OrderBy.Index`/`ReverseIndex` keep the 5.0 order. The providers do not use client-side `OrderBy` (checked 2026-12-13); if local sorting by arrival is added, always fetch `InternalDate`.
 - UIDVALIDITY truncation and header-name validation (see 5.2 and 5.3).
 
 ---
@@ -57,7 +57,7 @@ API: `ImapClient.Connect(string host, int port, SecureSocketOptions options, Can
 
 Enforce this in one place, a `TransportSecurity` value object mapped to `SslOnConnect | StartTls` only. Validation rejects every other value at preset, autoconfig and UI level. Never downgrade automatically from `SslOnConnect` to `StartTls`, or from TLS to plaintext, after a failure. The user must change it explicitly, and the UI shows a warning.
 
-STARTTLS capability re-check: on 5.0.0, check after `Connect(..., StartTls)` that `client.IsSecure == true` before authenticating. A MailKit-internal guarantee that CAPABILITY is re-read over TLS exists only in 5.1.0 per the release notes.
+STARTTLS capability re-check: MailKit 5.1.0 (pinned) re-reads IMAP `CAPABILITY` over TLS and fails the connect when that fails (section 1.1). The providers still check after `Connect(..., StartTls)` that `client.IsSecure` and `IsEncrypted` are true and that TLS 1.2 or 1.3 was negotiated before authenticating (defence in depth, kept deliberately).
 
 ### 2.2 TLS parameters
 
@@ -342,7 +342,8 @@ request: set of UIDL strings U chosen by the user (never indexes)
    deleted   = U ∩ map  − currentUids
    notDeleted = U ∩ map ∩ currentUids
    report per uid; only "deleted" may be shown as deleted (spec §7.4)
-7. if LOGIN-DELAY is advertised, schedule step 6 after client.LoginDelay instead of immediately; UI shows "pending confirmation"
+7. if LOGIN-DELAY is advertised, skip step 6 and report Pending; the application resolves it from the next
+   synchronizations (UIDL gone → Confirmed, still listed → Failed; see section 10); UI shows "pending confirmation"
 ```
 
 Do **not** use `DeleteMessages(IList<int>)` / `DeleteMessages(int, int)` in step 4. In 5.0.0 (https://raw.githubusercontent.com/jstedfast/MailKit/5.0.0/MailKit/Net/Pop3/Pop3Client.cs): without `PIPELINING` each DELE goes through `SendCommand` → `engine.Run(true, …)`, which throws `Pop3CommandException` on the first `-ERR`, so the remaining DELEs are never sent. With `PIPELINING` all DELEs are sent, then `Run(true)` throws for the first failed command without reporting which index failed. In both cases the DELEs that succeeded stay marked, and a following `Disconnect(true)` would commit a partial set the user never saw as such.
@@ -394,8 +395,104 @@ Log fields: accountId (not address), host, port, security mode, negotiated TLS p
 ## 9. Verification checklist for implementers
 
 - Unit tests with a scripted IMAP/POP3 server (MailKit's test suite pattern, or GreenMail/Dovecot in a container) for: STARTTLS stripping → connection must fail; `Auto` rejected by validation; UIDVALIDITY change; QRESYNC VANISHED; no-UIDPLUS server → no EXPUNGE sent; POP3 drop before QUIT → nothing reported deleted; POP3 QUIT `-ERR` → verify pass reports not deleted; missing TOP → fallback honours size limit and `EXPIRE 0`.
-- Before release: re-run `https://api.nuget.org/v3-flatcontainer/mailkit/index.json`. If MailKit 5.1.0 is published, move to it (STARTTLS CAPABILITY re-read) and apply the `OrderBy.Arrival` change (section 1.1).
+- Done 2026-12-13: moved to MailKit 5.1.0 (STARTTLS CAPABILITY re-read; `OrderBy.Arrival` not used, section 1.1). Before release, re-run `https://api.nuget.org/v3-flatcontainer/mailkit/index.json` for anything newer.
 - Run the IMAP4rev2 implied-capability tests in 5.1 and the POP3 per-index DELE failure test (mock server returning `-ERR` for one DELE, with and without `PIPELINING`).
+
+## 10. Implementation status (Phase 2)
+
+Implemented in `src/MailMonitor.Providers.MailKit` (`ImapMailProvider`, `Pop3MailProvider`, `MailKitProviderFactory`,
+DI: `AddMailKitProviders(Action<MailKitProviderOptions>?)`). Tests: `tests/MailMonitor.Provider.Tests`, which run against
+in-process fake IMAP and POP3 servers (loopback, TLS with a certificate generated at test time). The fake servers implement
+only the protocol subset MailKit uses; behaviour against real servers (Gmail, Outlook, Dovecot, Exchange) is **not yet
+verified** (no Docker/GreenMail on the development machine, no internet tests).
+
+Connection and TLS:
+
+- `SslOnConnect` for implicit TLS, mandatory `StartTls` for STARTTLS; `IsSecure && IsEncrypted` are asserted after connect,
+  before any credential is sent. STARTTLS not offered → `TlsFailure` (test asserts that the server never saw
+  LOGIN/USER/PASS).
+- Certificates: OS validation with revocation checking (`CheckCertificateRevocation`, default on). Extra roots via
+  `MailKitProviderOptions.AdditionalTrustedRoots` (custom-root chain policy, still checking the host name). A rejected
+  certificate gives `TlsFailure` whose detail contains the policy errors, SHA-256 fingerprint, validity, issuer and
+  subject, in that order (`CertificateRejectionText` in `MailMonitor.Security`). The server-chosen names come last and
+  have `;` escaped, and the parser anchors on the fixed-format fingerprint and dates, so a certificate whose CN contains
+  "; Issuer: … SHA-256: …" cannot fake the fingerprint, issuer or validity shown to the user (regression test with such
+  a certificate). Expired and not-yet-valid leaves are rejected even when issued by an extra trusted root (tested).
+  Invalid certificates are never accepted.
+- A connect or handshake that exceeds `ConnectTimeout` is reported as `Network` ("timed out"), not as a TLS failure.
+
+Authentication:
+
+- Password/app password from `ISecretStore` (UTF-8 buffer cleared after use); `SecretStoreException` →
+  `CredentialStoreUnavailable`. OAuth2 through `IAccessTokenProvider` with the token-audience guard before sending;
+  without a token provider → `Configuration`.
+- `PolicyBlocked` detection: MailKit's IMAP `AuthenticationException` carries no server text, so the provider captures
+  `[ALERT]` texts (`MailStore.Alert`) during authentication and matches them, together with the exception message,
+  against the policy markers of §3 (e.g. "IMAP is disabled", `BasicAuthBlocked`). Other authentication failures →
+  `AuthenticationFailed`.
+
+IMAP decisions:
+
+- Push: `IPushNotifyingMailProvider.WaitForChangesAsync` uses a second connection with `ImapIdleSession`; IDLE is
+  re-issued every `IdleRefreshInterval` (capped at 25 minutes). Each wait is split into rounds of at most one refresh
+  interval, and each round has its own watchdog (`round + 2 min`, §5.4): a connection that stops answering (NAT drop,
+  sleep/resume) is detected within one refresh interval, not only at the next poll. If the server never answers DONE,
+  the wait gives up after a bounded grace and the connection is discarded (`Network`).
+- Initial and recovery listings (first sync, UIDVALIDITY change, cursor reset) are always a `CompleteSnapshot` whose
+  `CompleteIdSet` holds every UID from `UID SEARCH ALL`; only the headers are limited to the newest
+  `InitialMessageLimit`. Cached messages under an old UIDVALIDITY are therefore pruned even on large QRESYNC folders.
+- Flag window without CONDSTORE: the in-memory flag window is updated when the provider returns a snapshot. If the
+  cache then fails to commit, a flag change made in that window is not re-reported until the next full snapshot or
+  restart (accepted risk, provider-contract §4.5); new and removed messages are not affected. The watched folder is the first monitored folder, else the
+  inbox. Without IDLE the call returns `false` immediately. The `SyncCoordinator` uses it only while the account has no
+  consecutive failures; push-triggered cycles are coalesced to at least 5 s after the previous attempt.
+- Moves need MOVE or UIDPLUS (COPY + `\Deleted` + `UID EXPUNGE`); with neither, MoveToTrash/Archive/ReportSpam/MoveToFolder
+  are not offered and plain `EXPUNGE` is never used. `PermanentDelete` requires UIDPLUS and is never offered for Gmail.
+- A dropped connection after a destructive command was sent → `Ambiguous`; keys with a stale UIDVALIDITY → `Failed`
+  without touching other messages.
+
+POP3 decisions:
+
+- Every call uses a fresh session. Sessions that used `RETR` close **without** `QUIT`, so a server that deletes retrieved
+  messages on UPDATE never enters that state; with `EXPIRE 0` no `RETR` is sent at all (`RawMime` is withdrawn and the
+  no-TOP header fallback is disabled).
+- Without `TOP`, headers come from a full `RETR` up to `Pop3HeaderFallbackMaxBytes` (default 256 KiB); larger messages keep
+  only UIDL and size. `RETR` (header fallback and download) is read with a byte limit: a server that sends more than
+  the limit is cut off (session discarded without `QUIT`, `LimitExceeded`), and after such a lie the header fallback
+  is disabled for that provider instance.
+- `TOP n 0` is read with a byte limit too (`Pop3HeaderMaxBytes`, default 512 KiB; MailKit buffers the response in memory):
+  a header block larger than that (a hostile server, or one that ignores the line count and sends the whole message)
+  is cut off and the session discarded without `QUIT`. During synchronization the message is remembered (by UIDL;
+  without UIDL by message number and size) and listed with UIDL and size only; the same call repeats the listing in a
+  new session, at most 3 times, unless the server advertises `LOGIN-DELAY` (then the call fails with `LimitExceeded`
+  and the next poll lists the message without headers). The same in-call repeat applies to the `RETR` fallback.
+  Header retrieval for one message (`GetHeadersAsync`) fails with `LimitExceeded`.
+- A header block that MimeKit cannot parse (for example a header over the 64 KiB `MaxHeaderLength`) is listed as a
+  message without headers (keyed and sized normally) instead of failing the whole listing, as §7 requires.
+- Listing state is committed only after the whole listing succeeded. New messages are re-offered as upserts until the
+  coordinator hands back the cursor issued with them (`pop3-ack:{instance}:{generation}`), so a listing whose
+  application failed (cache error, dropped connection during `TOP`) loses no message (provider-contract §4.2).
+- **Servers without UIDL** (the Phase 2 decision of capabilities.md §3): listing still works; messages are keyed by
+  `"hdr:"` + SHA-256 of the re-serialized header block (`#n` suffix for duplicates within one listing), a warning is
+  logged, `PermanentDelete` is not offered, and headers/raw retrieval by key are refused. Keys are never derived from the
+  Message-ID alone.
+- Deletion: fresh `UIDL` in the deleting session, a per-message `UIDL n` re-check, one `DELE` per message, `QUIT`, then a
+  new verifying session. Gone → `Confirmed`; still present → `Failed`; connection lost before `QUIT` → `Failed` (RFC 1939:
+  nothing committed); `QUIT` sent but response lost and verification impossible → `Ambiguous`; verification blocked by
+  `LOGIN-DELAY` → `Pending`. A `-ERR` on one `DELE` fails that message only; `RSET` is never sent.
+- `Pending` deletions are resolved by the application without another login (`MessageOperationService` with the
+  internal `PendingDeletionVerifier`): the outcome stays `Pending` in the cache, and after each successful
+  synchronization cycle of the account the message is looked up in the cache. Gone (a complete UIDL listing no longer
+  contained it) → `Confirmed`; still cached after 2 successful cycles that completed after the deletion → `Failed`
+  (`DeletionNotApplied`, "still on the server"). Two cycles because the first may have listed the maildrop before the
+  deleting session's `QUIT`. A later operation on the message supersedes the check; failed cycles do not count;
+  nothing is ever re-sent. The state is persisted by the cache, so after a restart pending deletions of POP3 accounts
+  are picked up again on the account's first successful cycle. Resolutions raise
+  `MessageOperationService.PendingOperationResolved`. Accepted limitation: a POP3 listing that is `Partial` (duplicate
+  or invalid UIDLs on the server) does not prune, so a deleted message can then be reported `Failed`.
+
+Not done in Phase 2: OAuth sign-in UI for IMAP/POP3 (token acquisition is a later phase), GreenMail/real-server
+integration tests.
 
 ## Sources
 

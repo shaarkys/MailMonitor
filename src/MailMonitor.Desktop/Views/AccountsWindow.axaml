@@ -2,90 +2,484 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MailMonitor.Desktop.ViewModels"
         xmlns:loc="using:MailMonitor.Desktop.Localization"
+        xmlns:th="using:MailMonitor.Desktop.Themes"
+        xmlns:svc="using:MailMonitor.Desktop.Services"
         x:Class="MailMonitor.Desktop.Views.AccountsWindow"
         x:ClassModifier="internal"
         x:DataType="vm:AccountsViewModel"
         Title="{loc:Str Accounts_Title}"
-        Width="720" Height="440" MinWidth="560" MinHeight="320"
+        Width="940" Height="640" MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="10">
-    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-      <Button x:Name="CloseButton" DockPanel.Dock="Right" MinWidth="90" IsCancel="True" Content="{loc:Str Common_Close}"
-              AutomationProperties.Name="{loc:Str Common_Close}" />
-      <TextBlock Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" Classes.error="{Binding IsError}"
-                 TextWrapping="Wrap" VerticalAlignment="Center" />
-    </DockPanel>
+  <DockPanel>
+    <!-- Window button row: status on the left, "Add account" (primary) and Close on the right. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="AddAccountButton" Classes="accent" Command="{Binding AddAccountCommand}"
+                  ToolTip.Tip="{loc:Str Accounts_AddTip}" AutomationProperties.Name="{loc:Str Accounts_Add}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Add}" />
+              <TextBlock Text="{loc:Str Accounts_Add}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="CloseButton" IsCancel="True" Content="{loc:Str Common_Close}"
+                  AutomationProperties.Name="{loc:Str Common_Close}" />
+        </StackPanel>
+        <DockPanel IsVisible="{Binding HasStatus}" Margin="0,0,16,0" VerticalAlignment="Center">
+          <Panel DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,1,6,0">
+            <PathIcon Classes="small error" Data="{StaticResource Icon.Error}" IsVisible="{Binding IsError}" />
+            <PathIcon Classes="small success" Data="{StaticResource Icon.CheckmarkCircle}" IsVisible="{Binding !IsError}" />
+          </Panel>
+          <TextBlock x:Name="StatusTextBlock" Text="{Binding StatusText}" Classes.error="{Binding IsError}" TextWrapping="Wrap" />
+        </DockPanel>
+      </DockPanel>
+    </Border>
 
-    <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,0,0">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="{loc:Str Accounts_AddDemo}" Command="{Binding AddDemoAccountCommand}"
-                AutomationProperties.Name="{loc:Str Accounts_AddDemo}" />
-        <TextBlock Classes="muted" Text="{loc:Str Accounts_Phase2Note}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="480" />
-      </StackPanel>
-    </StackPanel>
-
-    <Grid ColumnDefinitions="220,10,*">
-      <ListBox Grid.Column="0" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
-               AutomationProperties.Name="{loc:Str Accounts_List}">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="vm:AccountEditorViewModel">
-            <DockPanel AutomationProperties.Name="{Binding OriginalName}">
-              <Border DockPanel.Dock="Left" Width="4" Height="14" Margin="0,0,6,0" Background="{Binding MarkerBrush}" />
-              <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding EnabledText}" Margin="6,0,0,0" />
-              <TextBlock Text="{Binding OriginalName}" TextTrimming="CharacterEllipsis" />
-            </DockPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-
-      <Border Grid.Column="2" IsVisible="{Binding HasSelection}">
-        <Grid DataContext="{Binding SelectedItem}" x:DataType="vm:AccountEditorViewModel"
-              ColumnDefinitions="Auto,10,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*">
-          <Label Grid.Row="0" Content="{loc:Str Accounts_Name}" Target="NameBox" VerticalAlignment="Center" />
-          <TextBox x:Name="NameBox" Grid.Row="0" Grid.Column="2" Margin="0,2" MaxLength="100" Text="{Binding DisplayName}"
-                   AutomationProperties.Name="{loc:Str Accounts_Name}" />
-
-          <Label Grid.Row="1" Content="{loc:Str Accounts_Protocol}" VerticalAlignment="Center" />
-          <TextBlock Grid.Row="1" Grid.Column="2" Margin="0,2" Text="{Binding ProtocolText}" VerticalAlignment="Center" />
-
-          <Label Grid.Row="2" Content="{loc:Str Accounts_AccessMode}" Target="AccessBox" VerticalAlignment="Center" />
-          <ComboBox x:Name="AccessBox" Grid.Row="2" Grid.Column="2" Margin="0,2" MinWidth="200"
-                    ItemsSource="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).AccessModeOptions}"
-                    SelectedItem="{Binding SelectedAccessMode}"
-                    AutomationProperties.Name="{loc:Str Accounts_AccessMode}" />
-
-          <Label Grid.Row="3" Content="{loc:Str Accounts_PollInterval}" Target="PollBox" VerticalAlignment="Center" />
-          <NumericUpDown x:Name="PollBox" Grid.Row="3" Grid.Column="2" Width="140" HorizontalAlignment="Left" Margin="0,2"
-                         Minimum="1" Maximum="1440" Increment="1" FormatString="0" Value="{Binding PollIntervalMinutes}"
-                         AutomationProperties.Name="{loc:Str Accounts_PollInterval}" />
-
-          <Label Grid.Row="4" Content="{loc:Str Accounts_Color}" Target="ColorBox" VerticalAlignment="Center" />
-          <ComboBox x:Name="ColorBox" Grid.Row="4" Grid.Column="2" Margin="0,2" MinWidth="140"
-                    ItemsSource="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).Colors}"
-                    SelectedItem="{Binding SelectedColor}"
-                    AutomationProperties.Name="{loc:Str Accounts_Color}">
-            <ComboBox.ItemTemplate>
-              <DataTemplate x:DataType="vm:ColorOption">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                  <Border Width="14" Height="14" Background="{Binding Brush}" />
-                  <TextBlock Text="{Binding Hex}" />
-                </StackPanel>
+    <Grid ColumnDefinitions="300,1,*">
+      <!-- Master: account list -->
+      <DockPanel Grid.Column="0" Background="{DynamicResource PaneBackgroundBrush}">
+        <TextBlock DockPanel.Dock="Top" Classes="heading" Margin="12,12,12,4" Text="{loc:Str Accounts_List}" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="12,8,12,12">
+          <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Accounts_Phase2Note}" />
+        </DockPanel>
+        <Panel>
+          <ListBox x:Name="AccountList" Classes="master" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                   IsVisible="{Binding HasItems}"
+                   AutomationProperties.Name="{loc:Str Accounts_List}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:AccountEditorViewModel">
+                <DockPanel AutomationProperties.Name="{Binding AutomationName}" ToolTip.Tip="{Binding StatusToolTip}">
+                  <Border DockPanel.Dock="Left" Classes="marker" Height="30" Margin="0,0,10,0" Background="{Binding MarkerBrush}" />
+                  <PathIcon DockPanel.Dock="Right" Classes="small muted" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Data="{Binding StatusIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
+                            IsVisible="{Binding HasStatusIcon}" />
+                  <!-- Imported or signed-out accounts: a password or sign-in is needed before monitoring can run. -->
+                  <Border DockPanel.Dock="Right" Classes="pill warning" Margin="6,0,0,0" IsVisible="{Binding NeedsAttention}"
+                          ToolTip.Tip="{Binding AttentionToolTip}">
+                    <TextBlock Text="{Binding AttentionText}" />
+                  </Border>
+                  <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding OriginalName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="caption" Text="{Binding ListCaptionText}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DockPanel>
               </DataTemplate>
-            </ComboBox.ItemTemplate>
-          </ComboBox>
+            </ListBox.ItemTemplate>
+          </ListBox>
 
-          <StackPanel Grid.Row="5" Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
-            <Button Content="{loc:Str Common_Save}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SaveCommand}"
-                    AutomationProperties.Name="{loc:Str Common_Save}" />
-            <Button Content="{Binding ToggleEnabledText}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).ToggleEnabledCommand}"
-                    AutomationProperties.Name="{Binding ToggleEnabledText}" />
-            <Button Content="{loc:Str Accounts_Duplicate}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).DuplicateCommand}"
-                    AutomationProperties.Name="{loc:Str Accounts_Duplicate}" />
-            <Button Content="{loc:Str Accounts_Remove}" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).RemoveCommand}"
-                    AutomationProperties.Name="{loc:Str Accounts_Remove}" />
+          <!-- Empty list -->
+          <TextBlock x:Name="EmptyListState" Classes="muted" Margin="12,8" TextWrapping="Wrap"
+                     IsVisible="{Binding IsEmpty}" Text="{loc:Str Accounts_EmptyTitle}" />
+        </Panel>
+      </DockPanel>
+
+      <Border Grid.Column="1" Classes="divider" />
+
+      <!-- Detail -->
+      <Panel Grid.Column="2" Background="{DynamicResource ContentBackgroundBrush}">
+        <StackPanel x:Name="SelectionPromptState" Classes="emptyState" IsVisible="{Binding ShowSelectionPrompt}">
+          <PathIcon Data="{StaticResource Icon.Person}" />
+          <TextBlock Classes="muted" Text="{loc:Str Accounts_SelectPrompt}" />
+        </StackPanel>
+        <StackPanel x:Name="EmptyDetailState" Classes="emptyState" IsVisible="{Binding IsEmpty}">
+          <PathIcon Data="{StaticResource Icon.MailMultiple}" />
+          <TextBlock Classes="title" Text="{loc:Str Accounts_EmptyDetailTitle}" />
+          <TextBlock Classes="muted" Text="{loc:Str Accounts_EmptyDetailText}" />
+          <StackPanel Orientation="Horizontal">
+            <Button Classes="accent" Command="{Binding AddAccountCommand}" AutomationProperties.Name="{loc:Str Accounts_Add}">
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Icon.Add}" />
+                <TextBlock Text="{loc:Str Accounts_Add}" />
+              </StackPanel>
+            </Button>
           </StackPanel>
-        </Grid>
-      </Border>
+        </StackPanel>
+
+        <DockPanel x:Name="DetailPane" IsVisible="{Binding HasSelection}">
+          <!-- Header: account identity and account actions -->
+          <Border DockPanel.Dock="Top" Padding="20,16,16,12" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel DataContext="{Binding SelectedItem}" x:DataType="vm:AccountEditorViewModel">
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <Button x:Name="TestConnectionButton" Classes="command"
+                        IsVisible="{Binding CanTestConnection}"
+                        Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).TestConnectionCommand}"
+                        ToolTip.Tip="{loc:Str Accounts_TestConnectionTip}" AutomationProperties.Name="{loc:Str Accounts_TestConnection}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Plug}" />
+                    <TextBlock Text="{loc:Str Accounts_TestConnection}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="DuplicateButton" Classes="command"
+                        Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).DuplicateCommand}"
+                        ToolTip.Tip="{loc:Str Accounts_DuplicateTip}" AutomationProperties.Name="{loc:Str Accounts_Duplicate}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Copy}" />
+                    <TextBlock Text="{loc:Str Accounts_Duplicate}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="RemoveButton" Classes="command"
+                        Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).RemoveCommand}"
+                        ToolTip.Tip="{loc:Str Accounts_Remove}" AutomationProperties.Name="{loc:Str Accounts_Remove}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Classes="error" Data="{StaticResource Icon.Delete}" />
+                    <TextBlock Text="{loc:Str Accounts_Remove}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <Border DockPanel.Dock="Left" Classes="marker" Width="6" Height="36" CornerRadius="3" Margin="0,0,12,0"
+                      Background="{Binding MarkerBrush}" />
+              <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
+                <TextBlock x:Name="DetailTitle" Classes="title" Text="{Binding OriginalName}" TextTrimming="CharacterEllipsis" />
+                <!-- Wraps instead of trimming: the access mode at the end of the caption must stay readable. -->
+                <TextBlock Classes="muted" Text="{Binding CaptionText}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
+          <!-- Footer: saves the edited settings of the selected account -->
+          <Border DockPanel.Dock="Bottom" Padding="20,10" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <!-- Not the default button while a new password is typed: Enter there saves the password (see NewPasswordBox). -->
+              <Button x:Name="SaveButton" Classes="accent" Command="{Binding SaveCommand}"
+                      IsDefault="{Binding !SelectedItem.IsChangingPassword, FallbackValue=True}"
+                      ToolTip.Tip="{loc:Str Accounts_SaveChanges}" AutomationProperties.Name="{loc:Str Accounts_SaveChanges}">
+                <StackPanel Classes="iconText">
+                  <PathIcon Data="{StaticResource Icon.Save}" />
+                  <TextBlock Text="{loc:Str Accounts_SaveChanges}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="20,16" Spacing="12" Grid.IsSharedSizeScope="True"
+                        DataContext="{Binding SelectedItem}" x:DataType="vm:AccountEditorViewModel">
+              <!-- General -->
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <StackPanel Classes="sectionHeader">
+                    <PathIcon Data="{StaticResource Icon.Settings}" />
+                    <TextBlock Text="{loc:Str Accounts_Section_General}" />
+                  </StackPanel>
+                  <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{loc:Str Accounts_Name}" />
+                    <TextBox x:Name="NameBox" Grid.Row="0" Grid.Column="1" MaxLength="100"
+                             Text="{Binding DisplayName}" AutomationProperties.Name="{loc:Str Accounts_Name}" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{loc:Str Accounts_Color}" />
+                    <ComboBox x:Name="ColorBox" Grid.Row="1" Grid.Column="1" MinWidth="160"
+                              ItemsSource="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).Colors}"
+                              SelectedItem="{Binding SelectedColor}"
+                              AutomationProperties.Name="{loc:Str Accounts_Color}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ColorOption">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Brush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Hex}" VerticalAlignment="Center" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{loc:Str Accounts_State}" />
+                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                      <StackPanel Classes="iconText" VerticalAlignment="Center">
+                        <Panel>
+                          <PathIcon Classes="small success" Data="{StaticResource Icon.Pulse}" IsVisible="{Binding IsEnabled}" />
+                          <PathIcon Classes="small muted" Data="{StaticResource Icon.Pause}" IsVisible="{Binding !IsEnabled}" />
+                        </Panel>
+                        <TextBlock Text="{Binding EnabledLongText}" />
+                      </StackPanel>
+                      <Button x:Name="ToggleEnabledButton" Content="{Binding ToggleEnabledText}"
+                              Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).ToggleEnabledCommand}"
+                              AutomationProperties.Name="{Binding ToggleEnabledText}" />
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- Monitoring -->
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <StackPanel Classes="sectionHeader">
+                    <PathIcon Data="{StaticResource Icon.Timer}" />
+                    <TextBlock Text="{loc:Str Accounts_Section_Monitoring}" />
+                  </StackPanel>
+                  <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{loc:Str Accounts_PollInterval}" />
+                    <NumericUpDown x:Name="PollBox" Grid.Row="0" Grid.Column="1" Width="140" HorizontalAlignment="Left"
+                                   Minimum="1" Maximum="1440" Increment="1" FormatString="0" Value="{Binding PollIntervalMinutes}"
+                                   AutomationProperties.Name="{loc:Str Accounts_PollInterval}" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{loc:Str Accounts_AccessMode}" />
+                    <ComboBox x:Name="AccessBox" Grid.Row="1" Grid.Column="1" MinWidth="220"
+                              ItemsSource="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).AccessModeOptions}"
+                              SelectedItem="{Binding SelectedAccessMode}"
+                              AutomationProperties.Name="{loc:Str Accounts_AccessMode}" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="caption" TextWrapping="Wrap"
+                               Text="{loc:Str Accounts_AccessModeHelp}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+
+              <!-- View: how the account appears in the main window (local only) -->
+              <Border x:Name="ViewCard" Classes="card">
+                <StackPanel Spacing="8">
+                  <StackPanel Classes="sectionHeader">
+                    <PathIcon Data="{StaticResource Icon.Eye}" />
+                    <TextBlock Text="{loc:Str Accounts_Section_View}" />
+                  </StackPanel>
+                  <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8" IsVisible="{Binding HasViewOptions}">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{loc:Str View_FolderDisplay}" />
+                    <ComboBox x:Name="FolderDisplayBox" Grid.Row="0" Grid.Column="1" MinWidth="220"
+                              ItemsSource="{Binding FolderDisplayOptions}" SelectedItem="{Binding SelectedFolderDisplay}"
+                              AutomationProperties.Name="{loc:Str View_FolderDisplay}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str View_FolderDisplay_Help}" />
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{loc:Str View_ReadFilter}" />
+                    <ComboBox x:Name="ReadFilterBox" Grid.Row="2" Grid.Column="1" MinWidth="220"
+                              ItemsSource="{Binding ReadFilterOptions}" SelectedItem="{Binding SelectedReadFilter}"
+                              AutomationProperties.Name="{loc:Str View_ReadFilter}" />
+                    <StackPanel Grid.Row="3" Grid.Column="1" Spacing="4">
+                      <CheckBox x:Name="FlaggedOnlyBox" Content="{loc:Str View_FlaggedOnly}" IsChecked="{Binding FlaggedOnly}" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str View_ReadFilter_Help}" />
+                    </StackPanel>
+                  </Grid>
+                  <DockPanel IsVisible="{Binding IsPop3}">
+                    <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str View_Pop3Note}" />
+                  </DockPanel>
+                </StackPanel>
+              </Border>
+
+              <!-- Connection: summary, password and connection test -->
+              <Border Classes="card">
+                <StackPanel Spacing="8">
+                  <StackPanel Classes="sectionHeader">
+                    <PathIcon Data="{StaticResource Icon.Server}" />
+                    <TextBlock Text="{loc:Str Accounts_Section_Connection}" />
+                  </StackPanel>
+                  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Classes="label muted" Text="{loc:Str Accounts_Protocol}" />
+                    <SelectableTextBlock x:Name="ProtocolText" Grid.Row="0" Grid.Column="1" Text="{Binding ProtocolText}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Classes="label muted" Text="{loc:Str Accounts_Server}" />
+                    <SelectableTextBlock x:Name="ServerText" Grid.Row="1" Grid.Column="1" Text="{Binding ServerText}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="2" Classes="label muted" Text="{loc:Str Accounts_Security}" />
+                    <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SecurityText}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="3" Classes="label muted" Text="{loc:Str Accounts_UserName}" />
+                    <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="{Binding UserNameText}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Classes="label muted" Text="{loc:Str Accounts_Authentication}" />
+                    <SelectableTextBlock Grid.Row="4" Grid.Column="1" Text="{Binding AuthenticationText}" TextWrapping="Wrap" />
+                    <!-- Top-aligned with the first line (state and "Change password"), not centred on the whole block. -->
+                    <TextBlock Grid.Row="5" Classes="label muted" VerticalAlignment="Top" Margin="0,7,0,0" Text="{loc:Str Accounts_Password}" IsVisible="{Binding IsPasswordAccount}" />
+                    <StackPanel Grid.Row="5" Grid.Column="1" Spacing="6" IsVisible="{Binding IsPasswordAccount}">
+                      <DockPanel>
+                        <Button x:Name="ChangePasswordButton" DockPanel.Dock="Right" Classes="command" Margin="8,0,0,0"
+                                Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).BeginChangePasswordCommand}"
+                                IsVisible="{Binding !IsChangingPassword}" AutomationProperties.Name="{loc:Str Accounts_ChangePassword}">
+                          <StackPanel Classes="iconText">
+                            <PathIcon Data="{StaticResource Icon.Key}" />
+                            <TextBlock Text="{loc:Str Accounts_ChangePassword}" />
+                          </StackPanel>
+                        </Button>
+                        <DockPanel VerticalAlignment="Center">
+                          <Panel DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top">
+                            <PathIcon Classes="small success" Data="{StaticResource Icon.LockClosed}" IsVisible="{Binding !IsPasswordMissing}" />
+                            <PathIcon Classes="small warning" Data="{StaticResource Icon.Warning}" IsVisible="{Binding IsPasswordMissing}" />
+                          </Panel>
+                          <TextBlock Text="{Binding PasswordStateText}" TextWrapping="Wrap" />
+                        </DockPanel>
+                      </DockPanel>
+                      <DockPanel IsVisible="{Binding IsChangingPassword}">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+                          <Button x:Name="SavePasswordButton" Classes="accent" Content="{loc:Str Accounts_SavePassword}"
+                                  Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SavePasswordCommand}"
+                                  AutomationProperties.Name="{loc:Str Accounts_SavePassword}" />
+                          <Button Content="{loc:Str Common_Cancel}"
+                                  Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).CancelChangePasswordCommand}"
+                                  AutomationProperties.Name="{loc:Str Common_Cancel}" />
+                        </StackPanel>
+                        <TextBox x:Name="NewPasswordBox" PasswordChar="•" MaxLength="1024" Text="{Binding NewPassword}"
+                                 PlaceholderText="{loc:Str Accounts_NewPassword}" AutomationProperties.Name="{loc:Str Accounts_NewPassword}">
+                          <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SavePasswordCommand}" />
+                            <KeyBinding Gesture="Escape" Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).CancelChangePasswordCommand}" />
+                          </TextBox.KeyBindings>
+                        </TextBox>
+                      </DockPanel>
+                    </StackPanel>
+
+                    <!-- Modern sign-in: state, Sign in (again) and Sign out; registration and sign-in page host. -->
+                    <TextBlock Grid.Row="6" Classes="label muted" VerticalAlignment="Top" Margin="0,7,0,0" Text="{loc:Str Accounts_SignInLabel}" IsVisible="{Binding IsOAuthAccount}" />
+                    <DockPanel x:Name="SignInPanel" Grid.Row="6" Grid.Column="1" IsVisible="{Binding IsOAuthAccount}">
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0" VerticalAlignment="Top">
+                        <Button x:Name="SignInAgainButton" Classes="command"
+                                Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SignInAgainCommand}"
+                                IsVisible="{Binding CanSignIn}" AutomationProperties.Name="{Binding SignInButtonText}">
+                          <StackPanel Classes="iconText">
+                            <PathIcon Data="{StaticResource Icon.Person}" />
+                            <TextBlock Text="{Binding SignInButtonText}" />
+                          </StackPanel>
+                        </Button>
+                        <Button x:Name="SignOutButton" Classes="command"
+                                Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SignOutCommand}"
+                                IsVisible="{Binding IsSignedIn}" AutomationProperties.Name="{loc:Str Accounts_SignOut}">
+                          <StackPanel Classes="iconText">
+                            <PathIcon Data="{StaticResource Icon.SignOut}" />
+                            <TextBlock Text="{loc:Str Accounts_SignOut}" />
+                          </StackPanel>
+                        </Button>
+                      </StackPanel>
+                      <DockPanel VerticalAlignment="Top" Margin="0,7,0,0">
+                        <Panel DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top">
+                          <PathIcon Classes="small success" Data="{StaticResource Icon.CheckmarkCircle}" IsVisible="{Binding IsSignedIn}" />
+                          <PathIcon Classes="small warning" Data="{StaticResource Icon.Warning}" IsVisible="{Binding IsSignInMissing}" />
+                        </Panel>
+                        <StackPanel Spacing="4">
+                          <TextBlock x:Name="SignInStateText" Text="{Binding SignInStateText}" TextWrapping="Wrap" />
+                          <StackPanel Classes="iconText" IsVisible="{Binding IsSigningIn}">
+                            <ProgressBar IsIndeterminate="True" Width="60" />
+                            <TextBlock Classes="muted" Text="{loc:Str Wizard_SignIn_Busy}" />
+                          </StackPanel>
+                        </StackPanel>
+                      </DockPanel>
+                    </DockPanel>
+                    <TextBlock Grid.Row="7" Classes="label muted" Text="{loc:Str Accounts_Registration}" IsVisible="{Binding IsOAuthAccount}" />
+                    <SelectableTextBlock x:Name="RegistrationText" Grid.Row="7" Grid.Column="1" Text="{Binding RegistrationText}" TextWrapping="Wrap" IsVisible="{Binding IsOAuthAccount}" />
+                    <TextBlock Grid.Row="8" Classes="label muted" Text="{loc:Str Accounts_SignInHost}" IsVisible="{Binding IsOAuthAccount}" />
+                    <SelectableTextBlock x:Name="SignInHostText" Grid.Row="8" Grid.Column="1" Text="{Binding SignInHostText}" TextWrapping="Wrap" IsVisible="{Binding IsOAuthAccount}" />
+                  </Grid>
+
+                  <!-- Last connection test -->
+                  <StackPanel Classes="iconText" IsVisible="{Binding IsTesting}">
+                    <ProgressBar IsIndeterminate="True" Width="60" />
+                    <TextBlock Classes="muted" Text="{loc:Str Wizard_Testing}" />
+                  </StackPanel>
+                  <Border x:Name="TestResultPanel" Padding="12" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardBorderBrush}"
+                          Background="{DynamicResource ContentBackgroundBrush}" IsVisible="{Binding HasTestResult}">
+                    <StackPanel Spacing="6">
+                      <DockPanel>
+                        <Panel DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top">
+                          <PathIcon Classes="success" Data="{StaticResource Icon.CheckmarkCircle}" IsVisible="{Binding TestSucceeded}" />
+                          <PathIcon Classes="error" Data="{StaticResource Icon.DismissCircle}" IsVisible="{Binding TestFailed}" />
+                        </Panel>
+                        <StackPanel Spacing="2">
+                          <TextBlock x:Name="TestMessageText" FontWeight="SemiBold" Text="{Binding TestMessage}" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" Text="{Binding TestHint}" IsVisible="{Binding HasTestHint}" TextWrapping="Wrap" />
+                        </StackPanel>
+                      </DockPanel>
+                      <ItemsControl ItemsSource="{Binding CapabilityItems}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:CapabilityItem">
+                            <DockPanel Margin="0,1">
+                              <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,1,8,0" VerticalAlignment="Top"
+                                        Classes.success="{Binding IsSupported}" Classes.warning="{Binding IsLimitation}"
+                                        Data="{Binding IconKey, Converter={x:Static th:IconKeyConverter.Instance}}" />
+                              <TextBlock TextWrapping="Wrap" Text="{Binding Text}" />
+                            </DockPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}"
+                            DataContext="{Binding Certificate}" x:DataType="svc:TlsFailureDetails">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Row="0" Classes="label muted" Text="{loc:Str Wizard_Certificate_Subject}" />
+                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Subject}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="1" Classes="label muted" Text="{loc:Str Wizard_Certificate_Issuer}" />
+                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Issuer}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="2" Classes="label muted" Text="{loc:Str Wizard_Certificate_Validity}" />
+                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap">
+                          <SelectableTextBlock.Text>
+                            <MultiBinding StringFormat="{}{0} – {1}">
+                              <Binding Path="ValidFrom" />
+                              <Binding Path="ValidTo" />
+                            </MultiBinding>
+                          </SelectableTextBlock.Text>
+                        </SelectableTextBlock>
+                        <TextBlock Grid.Row="3" Classes="label muted" Text="{loc:Str Wizard_Certificate_Fingerprint}" />
+                        <SelectableTextBlock Grid.Row="3" Grid.Column="1" FontSize="12" Text="{Binding Fingerprint}" TextWrapping="Wrap"
+                                             FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </StackPanel>
+              </Border>
+
+              <!-- Monitored folders (IMAP): edited after the folder list was loaded by a connection test -->
+              <Border x:Name="FoldersCard" Classes="card" IsVisible="{Binding IsImap}">
+                <StackPanel Spacing="8">
+                  <StackPanel Classes="sectionHeader">
+                    <PathIcon Data="{StaticResource Icon.Folder}" />
+                    <TextBlock Text="{loc:Str Wizard_Section_Folders}" />
+                  </StackPanel>
+                  <CheckBox x:Name="MonitorAllFoldersBox" IsChecked="{Binding MonitorAllFolders}"
+                            Content="{loc:Str Accounts_MonitorAll}" AutomationProperties.Name="{loc:Str Accounts_MonitorAll}" />
+                  <StackPanel Margin="28,0,0,0" Spacing="2" IsVisible="{Binding MonitorAllFolders}">
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{x:Static vm:AccountEditorViewModel.MonitorAllFoldersHelp}" />
+                    <WrapPanel>
+                      <CheckBox Margin="0,0,16,0" Content="{loc:Str Folder_Trash}" IsChecked="{Binding IncludeTrash}"
+                                AutomationProperties.Name="{loc:Str Accounts_IncludeTrash}" />
+                      <CheckBox Margin="0,0,16,0" Content="{loc:Str Folder_Junk}" IsChecked="{Binding IncludeJunk}"
+                                AutomationProperties.Name="{loc:Str Accounts_IncludeJunk}" />
+                      <CheckBox Margin="0,0,16,0" Content="{loc:Str Folder_Drafts}" IsChecked="{Binding IncludeDrafts}"
+                                AutomationProperties.Name="{loc:Str Accounts_IncludeDrafts}" />
+                      <CheckBox Margin="0,0,16,0" Content="{loc:Str Folder_Sent}" IsChecked="{Binding IncludeSent}"
+                                AutomationProperties.Name="{loc:Str Accounts_IncludeSent}" />
+                    </WrapPanel>
+                  </StackPanel>
+                  <!-- The explicit folder list applies only while "monitor all folders" is off; hidden otherwise so it cannot
+                       suggest that only these folders are monitored. -->
+                  <StackPanel Spacing="8" IsVisible="{Binding !MonitorAllFolders}">
+                    <DockPanel IsVisible="{Binding !HasLoadedFolders}" IsEnabled="{Binding IsExplicitFolderSelectionEnabled}">
+                      <Button x:Name="LoadFoldersButton" DockPanel.Dock="Right" Classes="command" Margin="8,0,0,0"
+                              Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).TestConnectionCommand}"
+                              AutomationProperties.Name="{loc:Str Accounts_LoadFolders}">
+                        <StackPanel Classes="iconText">
+                          <PathIcon Data="{StaticResource Icon.Refresh}" />
+                          <TextBlock Text="{loc:Str Accounts_LoadFolders}" />
+                        </StackPanel>
+                      </Button>
+                      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding MonitoredFoldersText}" />
+                    </DockPanel>
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_Folders_Help}" />
+                    <ItemsControl ItemsSource="{Binding Folders}" IsVisible="{Binding HasLoadedFolders}" IsEnabled="{Binding IsExplicitFolderSelectionEnabled}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FolderChoiceViewModel">
+                          <CheckBox IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel Classes="iconText">
+                              <PathIcon Classes="small muted" Data="{Binding IconKey, Converter={x:Static th:IconKeyConverter.Instance}}" />
+                              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                          </CheckBox>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Panel>
     </Grid>
   </DockPanel>
 </Window>

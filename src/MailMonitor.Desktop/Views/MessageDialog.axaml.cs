@@ -30,6 +30,15 @@ internal sealed partial class MessageDialog : Window
         dialog.MessageText.Text = message;
         dialog.ConfirmButton.Content = confirmText;
         AutomationProperties.SetName(dialog.ConfirmButton, confirmText);
+        if (isDestructive)
+        {
+            // A destructive confirmation is not the primary (accent) action and shows a warning icon.
+            dialog.ConfirmButton.Classes.Remove("accent");
+            dialog.DialogIcon.Data = Themes.IconKeys.Find(Themes.IconKeys.Ambiguous);
+            dialog.DialogIcon.Classes.Remove("accentIcon");
+            dialog.DialogIcon.Classes.Add("warning");
+        }
+
         dialog.ConfirmButton.IsDefault = !isDestructive;
         dialog.CancelButton.IsDefault = isDestructive;
         dialog.Opened += (_, _) => (isDestructive ? dialog.CancelButton : dialog.ConfirmButton).Focus();

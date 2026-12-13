@@ -5,6 +5,7 @@ using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Platform;
 using MailMonitor.Core.Providers;
@@ -15,6 +16,7 @@ using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
 using MailMonitor.Infrastructure.Paths;
 using MailMonitor.Security.Redaction;
+using MailMonitor.Security.Secrets;
 using MailMonitor.Security.Text;
 using Microsoft.Extensions.Logging;
 
@@ -30,7 +32,8 @@ internal sealed record AccountDiagnosticsRow(
     string NextScheduled,
     string LastError,
     int ConsecutiveFailures,
-    string Capabilities);
+    string Capabilities,
+    string Certificate = "");
 
 /// <summary>
 /// Diagnostics: per-account runtime status, cache statistics, versions, secret store and paths. The
@@ -118,7 +121,8 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
                     DisplayFormat.LocalDateTime(status.NextScheduledUtc, zone),
                     DisplayFormat.AccountErrorWithDetail(status.LastError),
                     status.ConsecutiveFailures,
-                    DisplayFormat.Capabilities(CapabilitiesOf(account))));
+                    DisplayFormat.Capabilities(CapabilitiesOf(account)),
+                    RejectedCertificate(status.LastError)));
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -154,16 +158,7 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
         try
         {
             var status = await _secretStore.GetStatusAsync(CancellationToken.None).ConfigureAwait(true);
-            SecretStoreText = UiCulture.Format(
-                Strings.Diagnostics_SecretStore,
-                DisplayTextSanitizer.CleanSingleLine(status.BackendName, 100),
-                status.Availability switch
-                {
-                    SecretStoreAvailability.Available => Strings.SecretStore_Available,
-                    SecretStoreAvailability.Locked => Strings.SecretStore_Locked,
-                    _ => Strings.SecretStore_Unavailable,
-                },
-                DisplayTextSanitizer.CleanSingleLine(status.Detail, 300));
+            SecretStoreText = DescribeSecretStore(status);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -175,6 +170,53 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
             UiCulture.Format(Strings.Diagnostics_ConfigDir, _paths.ConfigDirectory),
             UiCulture.Format(Strings.Diagnostics_DataDir, _paths.DataDirectory),
             UiCulture.Format(Strings.Diagnostics_LogDir, _paths.LogDirectory));
+    }
+
+    /// <summary>
+    /// Localized secret-store summary: backend and availability, a localized explanation, and the
+    /// store's own (English, technical) detail on a separate, clearly marked line.
+    /// </summary>
+    internal static string DescribeSecretStore(SecretStoreStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        var isMemory = string.Equals(status.BackendName, InMemorySecretStore.BackendName, StringComparison.Ordinal);
+        var backend = isMemory
+            ? Strings.SecretStore_Backend_Memory
+            : status.BackendName switch
+            {
+                "Windows DPAPI (current user)" => Strings.SecretStore_Backend_Dpapi,
+                "unsupported platform" => Strings.SecretStore_Backend_Unsupported,
+                _ => DisplayTextSanitizer.CleanSingleLine(status.BackendName, 100),
+            };
+        var availability = status.Availability switch
+        {
+            SecretStoreAvailability.Available => Strings.SecretStore_Available,
+            SecretStoreAvailability.Locked => Strings.SecretStore_Locked,
+            _ => Strings.SecretStore_Unavailable,
+        };
+
+        var lines = new List<string> { UiCulture.Format(Strings.Diagnostics_SecretStore, backend, availability) };
+        var explanation = isMemory
+            ? Strings.SecretStore_Explain_Memory
+            : status.Availability switch
+            {
+                SecretStoreAvailability.Locked => Strings.SecretStore_Explain_Locked,
+                SecretStoreAvailability.Unavailable => Strings.SecretStore_Explain_Unavailable,
+                _ => null,
+            };
+        if (explanation is not null)
+        {
+            lines.Add(explanation);
+        }
+
+        // The in-memory store's detail only repeats the localized explanation.
+        var detail = isMemory ? string.Empty : DisplayTextSanitizer.CleanSingleLine(status.Detail, 300);
+        if (detail.Length > 0)
+        {
+            lines.Add(UiCulture.Format(Strings.Diagnostics_TechnicalDetail, detail));
+        }
+
+        return string.Join(Environment.NewLine, lines);
     }
 
     /// <summary>Plain-text report of everything shown (before redaction).</summary>
@@ -193,6 +235,10 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
             report.AppendLine(CultureInfo.InvariantCulture, $"  {Strings.Diagnostics_Column_LastAttempt}: {row.LastAttempt}; {Strings.Diagnostics_Column_LastSuccess}: {row.LastSuccess}; {Strings.Diagnostics_Column_NextScheduled}: {row.NextScheduled}");
             report.AppendLine(CultureInfo.InvariantCulture, $"  {Strings.Diagnostics_Column_Failures}: {row.ConsecutiveFailures}; {Strings.Diagnostics_Column_LastError}: {row.LastError}");
             report.AppendLine(CultureInfo.InvariantCulture, $"  {Strings.Diagnostics_Column_Capabilities}: {row.Capabilities}");
+            if (row.Certificate.Length > 0)
+            {
+                report.AppendLine(CultureInfo.InvariantCulture, $"  {row.Certificate}");
+            }
         }
 
         report.AppendLine().AppendLine(PathsText);
@@ -249,6 +295,29 @@ internal sealed partial class DiagnosticsViewModel : ObservableObject
             DiagnosticsLog.Failed(_logger, "clipboard", ex.GetType().Name);
             StatusText = Strings.Status_ClipboardFailed;
         }
+    }
+
+    /// <summary>
+    /// Identifying data of the certificate rejected by the last failed synchronization, or empty when the last
+    /// error was not a certificate failure (or its stored, length-limited detail no longer contains the data).
+    /// </summary>
+    internal static string RejectedCertificate(string? lastError)
+    {
+        if (!SyncCoordinator.TryParseLastError(lastError, out var category, out var detail)
+            || category != ProviderErrorCategory.TlsFailure
+            || !TlsFailureDetails.TryParse(detail, out var certificate)
+            || certificate is null)
+        {
+            return string.Empty;
+        }
+
+        return UiCulture.Format(
+            Strings.Diagnostics_Certificate,
+            certificate.Subject,
+            certificate.Issuer,
+            certificate.ValidFrom,
+            certificate.ValidTo,
+            certificate.Fingerprint);
     }
 
     private ProviderCapabilities CapabilitiesOf(AccountSettings account)

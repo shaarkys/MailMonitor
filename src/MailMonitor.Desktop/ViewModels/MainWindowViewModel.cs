@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 using Avalonia.Media;
@@ -5,6 +6,7 @@ using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Messages;
@@ -27,13 +29,34 @@ internal sealed class MessagesReplacedEventArgs(IReadOnlySet<MessageKey> previou
     public IReadOnlySet<MessageKey> PreviouslySelected { get; } = previouslySelected;
 }
 
+/// <summary>How the user asked to open a message from the list.</summary>
+internal enum MessageActivation
+{
+    /// <summary>A plain left click without modifier keys.</summary>
+    Click = 0,
+
+    /// <summary>A click with Ctrl or Shift (multi-selection); never opens a window.</summary>
+    ModifiedClick = 1,
+
+    DoubleClick = 2,
+
+    /// <summary>The Enter key on the selected message.</summary>
+    Keyboard = 3,
+}
+
+/// <summary>Effective read-state and flag filter of one account's messages in the current list.</summary>
+internal readonly record struct ListFilter(ReadStateFilter Read, bool FlaggedOnly);
+
 /// <summary>
 /// Main window state: navigation, message list (from the local cache), preview, commands and status
 /// bar. Background events (sync, status, account changes) are marshalled to the UI thread.
 /// </summary>
-internal sealed partial class MainWindowViewModel : ObservableObject, IDisposable
+internal sealed partial class MainWindowViewModel : ObservableObject, IDisposable, IMessageWindowHost
 {
     public const int MaxListedMessages = 5000;
+
+    /// <summary>Upper bound of simultaneously open message windows.</summary>
+    public const int MaxMessageWindows = 20;
     public const int MaxSearchLength = 200;
 
     /// <summary>Largest message saved as .eml.</summary>
@@ -55,6 +78,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly IDialogService _dialogs;
     private readonly IClipboardService _clipboard;
     private readonly IWindowNavigator _navigator;
+    private readonly IAccountWizardLauncher _wizard;
+    private readonly IImportLauncher? _importLauncher;
     private readonly IUiDispatcher _dispatcher;
     private readonly IUserNotifier _notifier;
     private readonly TimeProvider _time;
@@ -64,9 +89,16 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly Debouncer _previewDebouncer;
     private readonly AllAccountsNodeViewModel _allAccountsNode = new();
     private readonly SemaphoreSlim _accountsReloadGate = new(1, 1);
+    private readonly SafeMessageReader _messageReader;
+    private readonly IExternalLauncher _launcher;
+    private readonly Dictionary<MessageKey, MessageWindowViewModel> _messageWindows = [];
+    private readonly ConcurrentDictionary<AccountId, IReadOnlyDictionary<string, string>> _folderLabels = new();
+    private readonly HashSet<AccountId> _folderLabelRequests = [];
 
     private volatile FrozenDictionary<AccountId, AccountSettings> _accountSnapshot = FrozenDictionary<AccountId, AccountSettings>.Empty;
-    private volatile MessageQuery _currentQuery = new() { Limit = MaxListedMessages };
+    private volatile IReadOnlyList<MessageQuery> _currentQueries = [new() { Limit = MaxListedMessages }];
+    private MessageWindowViewModel? _followWindow;
+    private WindowPlacement? _messageWindowPlacement;
     private IReadOnlyList<MessageRowViewModel> _selection = [];
     private MessageSortField _sortField = MessageSortField.ReceivedUtc;
     private bool _sortDescending = true;
@@ -89,10 +121,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         IDialogService dialogs,
         IClipboardService clipboard,
         IWindowNavigator navigator,
+        IAccountWizardLauncher wizard,
         IUiDispatcher dispatcher,
         IUserNotifier notifier,
         TimeProvider timeProvider,
-        ILogger<MainWindowViewModel> logger)
+        ILogger<MainWindowViewModel> logger,
+        IImportLauncher? importLauncher = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(sync);
@@ -106,6 +140,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(navigator);
+        ArgumentNullException.ThrowIfNull(wizard);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(notifier);
         ArgumentNullException.ThrowIfNull(timeProvider);
@@ -120,10 +155,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _dialogs = dialogs;
         _clipboard = clipboard;
         _navigator = navigator;
+        _wizard = wizard;
         _dispatcher = dispatcher;
         _notifier = notifier;
         _time = timeProvider;
         _logger = logger;
+        _messageReader = messageReader;
+        _launcher = launcher;
+        _importLauncher = importLauncher;
 
         Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger);
         _searchDebouncer = new Debouncer(timeProvider, SearchDebounce, ReloadMessagesAsync, OnBackgroundFailure);
@@ -171,6 +210,23 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial bool UnreadOnly { get; set; }
 
+    /// <summary>How messages open from the list (Settings > Reading).</summary>
+    [ObservableProperty]
+    public partial MessageOpenMode OpenMode { get; set; }
+
+    /// <summary>The selected node is an account shown flat: the list mixes folders and shows the Folder column.</summary>
+    [ObservableProperty]
+    public partial bool ShowFolderColumn { get; set; }
+
+    /// <summary>Open message windows (for tests and the shell).</summary>
+    internal IReadOnlyCollection<MessageWindowViewModel> MessageWindows => [.. _messageWindows.Values.Distinct()];
+
+    /// <summary>Supplies the rows in the order the list shows them (the grid may sort loaded rows); defaults to <see cref="Messages"/>.</summary>
+    internal Func<IReadOnlyList<MessageRowViewModel>>? DisplayOrderProvider { get; set; }
+
+    /// <summary>Last bounds of a message window, shared by all of them.</summary>
+    internal WindowPlacement? MessageWindowPlacement => _messageWindowPlacement;
+
     [ObservableProperty]
     public partial bool IsPreviewVisible { get; set; }
 
@@ -209,15 +265,27 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     public bool HasSecretStoreWarning => SecretStoreWarning is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasAccounts))]
+    [NotifyPropertyChangedFor(nameof(HasAccounts), nameof(ShowNoMessages))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshSelectedCommand), nameof(RefreshAllCommand), nameof(TogglePauseCommand))]
     public partial bool HasNoAccounts { get; set; }
 
     public bool HasAccounts => !HasNoAccounts;
+
+    /// <summary>True when the current list (after filters and search) is empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNoMessages))]
+    public partial bool IsMessageListEmpty { get; set; }
+
+    /// <summary>Shows the "no messages" empty state over the message list (accounts exist, list is empty).</summary>
+    public bool ShowNoMessages => HasAccounts && IsMessageListEmpty;
 
     [ObservableProperty]
     public partial int TotalUnread { get; set; }
 
     public string PauseMenuText => IsPaused ? Strings.Command_Resume : Strings.Command_Pause;
+
+    /// <summary>Short pause/resume label of the command bar (no access key).</summary>
+    public string PauseToolbarText => IsPaused ? Strings.Toolbar_Resume : Strings.Toolbar_Pause;
 
     public string MarkReadToolTip => Describe(MessageOperationKind.MarkRead, Strings.Tip_MarkRead);
 
@@ -226,6 +294,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     public string FlagToolTip => Describe(MessageOperationKind.Flag, Strings.Tip_Flag);
 
     public string MoveToTrashToolTip => Describe(MessageOperationKind.MoveToTrash, Strings.Tip_MoveToTrash);
+
+    /// <summary>
+    /// "Delete permanently" exists only while every selected message belongs to an account in manage mode whose provider
+    /// supports irreversible deletion; otherwise the command is hidden, not merely disabled.
+    /// </summary>
+    public bool IsDeletePermanentlyAvailable => GetAvailability(MessageOperationKind.DeletePermanently).IsAllowed;
 
     public string SaveAsEmlToolTip => SingleSelectionReason(requireRawMime: true) ?? Strings.Tip_SaveAsEml;
 
@@ -238,12 +312,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         InitialUiPreferences = configuration.Ui;
         IsPreviewVisible = configuration.Ui.PreviewPaneVisible;
         IsPaused = _sync.IsPaused;
+        OpenMode = NormalizeOpenMode(configuration.General.MessageOpenMode);
+        _messageWindowPlacement = configuration.Ui.MessageWindow;
 
         if (!_subscribed)
         {
             _accounts.AccountsChanged += OnAccountsChanged;
             _sync.StatusChanged += OnStatusChanged;
             _sync.SyncCompleted += OnSyncCompleted;
+            _configuration.GeneralSettingsSaved += OnGeneralSettingsSaved;
             _subscribed = true;
         }
 
@@ -270,14 +347,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     public Task SaveUiPreferencesAsync(UiPreferences preferences, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(preferences);
-        return _configuration.UpdateUiAsync(_ => preferences with { PreviewPaneVisible = IsPreviewVisible }, cancellationToken);
+        var placement = _messageWindowPlacement;
+        return _configuration.UpdateUiAsync(
+            current => preferences with { PreviewPaneVisible = IsPreviewVisible, MessageWindow = placement ?? current.MessageWindow },
+            cancellationToken);
     }
 
-    internal AccountSettings? FindAccount(AccountId accountId) =>
+    public AccountSettings? FindAccount(AccountId accountId) =>
         _accountSnapshot.TryGetValue(accountId, out var account) ? account : null;
 
     internal OperationAvailability GetAvailability(MessageOperationKind kind) =>
-        OperationPlanner.Evaluate([.. _selection.Select(r => r.Key)], kind, FindAccount, CapabilitiesOf);
+        GetAvailability(kind, [.. _selection.Select(r => r.Key)]);
+
+    public OperationAvailability GetAvailability(MessageOperationKind kind, IReadOnlyList<MessageKey> keys) =>
+        OperationPlanner.Evaluate(keys, kind, FindAccount, CapabilitiesOf);
 
     /// <summary>Shows the preview of the single selected message (or clears it).</summary>
     internal void ShowPreviewForSelection()
@@ -316,8 +399,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             _accounts.AccountsChanged -= OnAccountsChanged;
             _sync.StatusChanged -= OnStatusChanged;
             _sync.SyncCompleted -= OnSyncCompleted;
+            _configuration.GeneralSettingsSaved -= OnGeneralSettingsSaved;
         }
 
+        foreach (var window in _messageWindows.Values.Distinct().ToList())
+        {
+            window.Dispose();
+        }
+
+        _messageWindows.Clear();
         _searchDebouncer.Dispose();
         _reloadDebouncer.Dispose();
         _previewDebouncer.Dispose();
@@ -371,10 +461,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
     }
 
+    partial void OnHasNoAccountsChanged(bool value) => UpdateMonitoringStatus();
+
+    /// <summary>Without accounts nothing is monitored, so the status bar must not claim that monitoring runs.</summary>
+    private void UpdateMonitoringStatus() =>
+        MonitoringStatusText = HasNoAccounts ? Strings.Status_NoAccounts : IsPaused ? Strings.Status_Paused : Strings.Status_Running;
+
     partial void OnIsPausedChanged(bool value)
     {
-        MonitoringStatusText = value ? Strings.Status_Paused : Strings.Status_Running;
+        UpdateMonitoringStatus();
         OnPropertyChanged(nameof(PauseMenuText));
+        OnPropertyChanged(nameof(PauseToolbarText));
     }
 
     private void UpdateQuery()
@@ -386,17 +483,108 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
 
         var node = SelectedNode ?? _allAccountsNode;
-        _currentQuery = new MessageQuery
+        _currentQueries = BuildQueries(node, _accountSnapshot, search.Length == 0 ? null : search, UnreadOnly, _sortField, _sortDescending);
+        ShowFolderColumn = node is AccountNodeViewModel { IsFlat: true };
+        if (ShowFolderColumn && _initialized && node is AccountNodeViewModel flat)
         {
-            Accounts = node.AccountId is { } id ? [id] : [],
+            _ = EnsureFolderLabelsAsync(flat);
+        }
+    }
+
+    /// <summary>
+    /// The read-state and flag filter of one account: the global "Unread only" toggle overrides the account's read filter
+    /// for the current view; the account's "flagged only" still applies. POP3 has no read state, so "read only" does not
+    /// apply there (it would always be empty).
+    /// </summary>
+    internal static ListFilter EffectiveFilter(AccountSettings? account, bool unreadOnly)
+    {
+        var view = AccountNodeViewModel.Normalize(account?.View);
+        var read = unreadOnly ? ReadStateFilter.UnreadOnly : view.ReadFilter;
+        if (read == ReadStateFilter.ReadOnly && account?.Protocol == MailProtocol.Pop3)
+        {
+            read = ReadStateFilter.All;
+        }
+
+        return new ListFilter(read, view.FlaggedOnly);
+    }
+
+    /// <summary>
+    /// Cache queries of the current list. A single account (or one of its folders) is one query with that account's
+    /// filter. "All accounts" is one query when every account uses the same filter, otherwise one query per group of
+    /// accounts with equal filters; their results are merged in the same order (<see cref="CompareMessages"/>).
+    /// </summary>
+    internal static IReadOnlyList<MessageQuery> BuildQueries(
+        NavigationNodeViewModel node,
+        IReadOnlyDictionary<AccountId, AccountSettings> accounts,
+        string? search,
+        bool unreadOnly,
+        MessageSortField sortField,
+        bool descending)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        ArgumentNullException.ThrowIfNull(accounts);
+        var template = new MessageQuery
+        {
             FolderId = node.FolderId,
-            SearchText = search.Length == 0 ? null : search,
-            UnreadOnly = UnreadOnly,
-            SortBy = _sortField,
-            Descending = _sortDescending,
+            SearchText = search,
+            SortBy = sortField,
+            Descending = descending,
             Limit = MaxListedMessages,
         };
+
+        if (node.AccountId is { } accountId)
+        {
+            return [WithFilter(template with { Accounts = [accountId] }, EffectiveFilter(accounts.GetValueOrDefault(accountId), unreadOnly))];
+        }
+
+        var groups = accounts.Values
+            .OrderBy(a => a.SortOrder)
+            .ThenBy(a => a.Id.ToString(), StringComparer.Ordinal)
+            .GroupBy(a => EffectiveFilter(a, unreadOnly))
+            .ToList();
+        if (groups.Count <= 1)
+        {
+            return [WithFilter(template, groups.Count == 1 ? groups[0].Key : EffectiveFilter(null, unreadOnly))];
+        }
+
+        return [.. groups.Select(g => WithFilter(template with { Accounts = [.. g.Select(a => a.Id)] }, g.Key))];
     }
+
+    private static MessageQuery WithFilter(MessageQuery query, ListFilter filter) => query with
+    {
+        UnreadOnly = filter.Read == ReadStateFilter.UnreadOnly,
+        ReadMessagesOnly = filter.Read == ReadStateFilter.ReadOnly,
+        FlaggedOnly = filter.FlaggedOnly,
+    };
+
+    /// <summary>Order of merged query results; mirrors the cache's ORDER BY, with the message key as a stable tie-breaker.</summary>
+    internal static int CompareMessages(CachedMessage x, CachedMessage y, MessageSortField field, bool descending)
+    {
+        ArgumentNullException.ThrowIfNull(x);
+        ArgumentNullException.ThrowIfNull(y);
+        var a = x.Summary;
+        var b = y.Summary;
+        var result = field switch
+        {
+            MessageSortField.Sender => string.Compare(a.From?.Address, b.From?.Address, StringComparison.OrdinalIgnoreCase),
+            MessageSortField.Subject => string.Compare(a.Subject, b.Subject, StringComparison.OrdinalIgnoreCase),
+            MessageSortField.Size => Nullable.Compare(a.SizeBytes, b.SizeBytes),
+            MessageSortField.Account => string.CompareOrdinal(a.Key.AccountId.ToString(), b.Key.AccountId.ToString()),
+            _ => a.ReceivedUtc.CompareTo(b.ReceivedUtc),
+        };
+        if (descending)
+        {
+            result = -result;
+        }
+
+        return result != 0 ? result : string.CompareOrdinal(a.Key.ToString(), b.Key.ToString());
+    }
+
+    private static MessageOpenMode NormalizeOpenMode(MessageOpenMode mode) =>
+        Enum.IsDefined(mode) ? mode : MessageOpenMode.DoubleClickOpensWindow;
+
+    private void OnGeneralSettingsSaved(object? sender, GeneralSettings saved) =>
+        _dispatcher.Post(() => OpenMode = NormalizeOpenMode(saved.MessageOpenMode));
 
     /// <summary>
     /// Maps a grid column identifier to the cache sort field whose order it displays, or null when the
@@ -439,14 +627,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private string Describe(MessageOperationKind kind, string defaultTip) =>
         GetAvailability(kind) is { IsAllowed: false, Reason: { } reason } ? reason : defaultTip;
 
-    private string? SingleSelectionReason(bool requireRawMime)
-    {
-        if (_selection.Count != 1)
-        {
-            return Strings.Reason_SingleSelection;
-        }
+    private string? SingleSelectionReason(bool requireRawMime) =>
+        _selection.Count != 1 ? Strings.Reason_SingleSelection : SingleMessageReason(_selection[0].Key, requireRawMime);
 
-        if (FindAccount(_selection[0].Key.AccountId) is not { } account)
+    public string? SingleMessageReason(MessageKey key, bool requireRawMime)
+    {
+        if (FindAccount(key.AccountId) is not { } account)
         {
             return Strings.Reason_AccountMissing;
         }
@@ -479,14 +665,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         MarkUnreadCommand.NotifyCanExecuteChanged();
         ToggleFlagCommand.NotifyCanExecuteChanged();
         MoveToTrashCommand.NotifyCanExecuteChanged();
+        DeletePermanentlyCommand.NotifyCanExecuteChanged();
         ViewHeadersCommand.NotifyCanExecuteChanged();
         SaveAsEmlCommand.NotifyCanExecuteChanged();
         CopySenderCommand.NotifyCanExecuteChanged();
         CopySubjectCommand.NotifyCanExecuteChanged();
+        OpenSelectedInWindowCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(MarkReadToolTip));
         OnPropertyChanged(nameof(MarkUnreadToolTip));
         OnPropertyChanged(nameof(FlagToolTip));
         OnPropertyChanged(nameof(MoveToTrashToolTip));
+        OnPropertyChanged(nameof(IsDeletePermanentlyAvailable));
         OnPropertyChanged(nameof(SaveAsEmlToolTip));
         OnPropertyChanged(nameof(ViewHeadersToolTip));
     }
@@ -539,6 +728,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             if (existing.TryGetValue(account.Id, out var node))
             {
                 node.UpdateSettings(account);
+                KeepSelectionValid(node);
                 var current = Navigation.IndexOf(node);
                 if (current != position)
                 {
@@ -547,7 +737,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             }
             else
             {
-                node = new AccountNodeViewModel(account, LoadFoldersAsync);
+                node = new AccountNodeViewModel(account, LoadFoldersAsync, ChangeAccountViewAsync, OpenAccountSettingsAsync);
                 Navigation.Insert(position, node);
                 if (statuses.GetValueOrDefault(account.Id) is { } status)
                 {
@@ -564,6 +754,77 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         UpdateAccountSummary();
         NotifySelectionDependents();
+        CloseMessageWindowsOfRemovedAccounts();
+        RefreshMessageWindows();
+    }
+
+    /// <summary>Message windows of a removed account close: they must not keep showing its downloaded content.</summary>
+    private void CloseMessageWindowsOfRemovedAccounts()
+    {
+        foreach (var window in _messageWindows.Values.Distinct().Where(w => !_accountSnapshot.ContainsKey(w.Key.AccountId)).ToList())
+        {
+            window.CloseForRemovedAccount();
+        }
+    }
+
+    /// <summary>A selected folder that is no longer shown (flat view, folder no longer monitored) falls back to its account.</summary>
+    private void KeepSelectionValid(AccountNodeViewModel node)
+    {
+        if (SelectedNode is FolderNodeViewModel folder && folder.AccountId == node.Settings.Id && !node.Children.Contains(folder))
+        {
+            SelectedNode = node;
+        }
+    }
+
+    /// <summary>Saves a view option chosen from the account's context menu and applies it to the list right away.</summary>
+    private async Task ChangeAccountViewAsync(AccountNodeViewModel node, AccountViewSettings view)
+    {
+        if (FindAccount(node.Settings.Id) is not { } current)
+        {
+            return;
+        }
+
+        try
+        {
+            var updated = await _accounts.UpdateAsync(current with { View = view }, CancellationToken.None).ConfigureAwait(true);
+            _accountSnapshot = _accountSnapshot.Values.Select(a => a.Id == updated.Id ? updated : a).ToFrozenDictionary(a => a.Id);
+            node.UpdateSettings(updated);
+            KeepSelectionValid(node);
+            UpdateQuery();
+            if (_initialized)
+            {
+                _reloadDebouncer.Cancel();
+                LastReload = ReloadMessagesAsync(CancellationToken.None);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.ViewChangeFailed(_logger, node.Settings.Id, ex.GetType().Name);
+            StatusMessage = Strings.Accounts_Error;
+        }
+    }
+
+    private Task OpenAccountSettingsAsync(AccountNodeViewModel node) => _navigator.ShowAccountSettingsAsync(node.Settings.Id);
+
+    /// <summary>Loads the folder names of a flat account once, so the Folder column shows localized names.</summary>
+    private async Task EnsureFolderLabelsAsync(AccountNodeViewModel node)
+    {
+        var accountId = node.Settings.Id;
+        if (_folderLabels.ContainsKey(accountId) || !_folderLabelRequests.Add(accountId))
+        {
+            return;
+        }
+
+        try
+        {
+            await LoadFoldersAsync(node, CancellationToken.None).ConfigureAwait(true);
+            _reloadDebouncer.Trigger();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Logged by LoadFoldersAsync; the column keeps the server's folder names.
+            _folderLabelRequests.Remove(accountId);
+        }
     }
 
     private async Task<Dictionary<AccountId, AccountRuntimeStatus?>> LoadStatusesAsync(
@@ -584,14 +845,22 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         var settings = node.Settings;
         try
         {
-            return await Task.Run(
+            var folders = await Task.Run(
                     async () =>
                     {
                         using var lease = _providers.AcquireProvider(settings);
                         return await lease.Provider.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
                     },
                     cancellationToken)
-                .ConfigureAwait(true);
+                .ConfigureAwait(true) ?? [];
+            var labels = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var folder in folders.Where(f => f is not null && !string.IsNullOrEmpty(f.Id)).Take(MonitoredFolderSelection.MaxFolders * 5))
+            {
+                labels.TryAdd(folder.Id, FolderNodeViewModel.LabelFor(folder));
+            }
+
+            _folderLabels[settings.Id] = labels;
+            return folders;
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -623,7 +892,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private Task ReloadMessagesAsync(CancellationToken cancellationToken)
     {
         var version = Interlocked.Increment(ref _loadVersion);
-        var query = _currentQuery;
+        var queries = _currentQueries;
         var accounts = _accountSnapshot;
         var timeZone = _time.LocalTimeZone;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -632,7 +901,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         {
             try
             {
-                var result = await LoadAsync(query, accounts, timeZone, cancellationToken).ConfigureAwait(false);
+                var result = await LoadAsync(queries, accounts, timeZone, cancellationToken).ConfigureAwait(false);
                 _dispatcher.Post(() =>
                 {
                     try
@@ -666,13 +935,33 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     }
 
     private async Task<LoadResult> LoadAsync(
-        MessageQuery query,
+        IReadOnlyList<MessageQuery> queries,
         FrozenDictionary<AccountId, AccountSettings> accounts,
         TimeZoneInfo timeZone,
         CancellationToken cancellationToken)
     {
-        var messages = await _cache.QueryAsync(query, cancellationToken).ConfigureAwait(false);
-        var total = await _cache.CountAsync(query with { Offset = 0 }, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<CachedMessage> messages;
+        var total = 0;
+        if (queries.Count == 1)
+        {
+            messages = await _cache.QueryAsync(queries[0], cancellationToken).ConfigureAwait(false);
+            total = await _cache.CountAsync(queries[0] with { Offset = 0 }, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            // Each group query returns its first rows in the list order; merging them and keeping the first
+            // MaxListedMessages gives the same rows a single query would have returned.
+            var merged = new List<CachedMessage>();
+            foreach (var query in queries)
+            {
+                merged.AddRange(await _cache.QueryAsync(query, cancellationToken).ConfigureAwait(false));
+                total += await _cache.CountAsync(query with { Offset = 0 }, cancellationToken).ConfigureAwait(false);
+            }
+
+            var first = queries[0];
+            merged.Sort((x, y) => CompareMessages(x, y, first.SortBy, first.Descending));
+            messages = merged.Count > MaxListedMessages ? merged.GetRange(0, MaxListedMessages) : merged;
+        }
 
         var unread = new Dictionary<AccountId, int>();
         foreach (var accountId in accounts.Keys)
@@ -706,7 +995,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             }
 
             var name = account is null ? Strings.Common_UnknownAccount : DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100);
-            rows.Add(new MessageRowViewModel(message, name, brush, timeZone));
+            string? folderName = null;
+            if (message.Summary.FolderIds.Count > 0 && _folderLabels.TryGetValue(accountId, out var labels))
+            {
+                labels.TryGetValue(message.Summary.FolderIds[0], out folderName);
+            }
+
+            rows.Add(new MessageRowViewModel(message, name, brush, timeZone, folderName));
         }
 
         return new LoadResult(rows, total, unread, statistics);
@@ -716,7 +1011,28 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     {
         var previouslySelected = _selection.Select(r => r.Key).ToHashSet();
         Messages.ReplaceAll(result.Rows);
+        IsMessageListEmpty = result.Rows.Count == 0;
         MessagesReplaced?.Invoke(this, new MessagesReplacedEventArgs(previouslySelected));
+        if (_messageWindows.Count > 0)
+        {
+            var byKey = new Dictionary<MessageKey, MessageRowViewModel>();
+            foreach (var row in result.Rows)
+            {
+                byKey.TryAdd(row.Key, row);
+            }
+
+            foreach (var window in _messageWindows.Values.Distinct().ToList())
+            {
+                if (byKey.TryGetValue(window.Key, out var current))
+                {
+                    window.UpdateRow(current);
+                }
+                else
+                {
+                    window.Refresh();
+                }
+            }
+        }
 
         MessageCountText = result.Rows.Count < result.Total
             ? UiCulture.Format(Strings.Status_MessagesShown, result.Rows.Count, result.Total)
@@ -828,14 +1144,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     // ----- Commands --------------------------------------------------------------------------
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasAccounts))]
     private async Task RefreshSelectedAsync()
     {
         var accountId = SelectedNode?.AccountId ?? (_selection.Count > 0 ? _selection[0].Key.AccountId : null);
         await RefreshCoreAsync(accountId).ConfigureAwait(true);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasAccounts))]
     private Task RefreshAllAsync() => RefreshCoreAsync(null);
 
     private async Task RefreshCoreAsync(AccountId? accountId)
@@ -855,7 +1171,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _reloadDebouncer.Trigger();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasAccounts))]
     private void TogglePause()
     {
         if (_sync.IsPaused)
@@ -894,9 +1210,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     /// <summary>Always asks for confirmation; the dialog names the affected accounts.</summary>
     [RelayCommand(CanExecute = nameof(CanMoveToTrash))]
-    private async Task MoveToTrashAsync()
+    private Task MoveToTrashAsync() => ConfirmAndMoveToTrashAsync(_selection);
+
+    public async Task ConfirmAndMoveToTrashAsync(IReadOnlyList<MessageRowViewModel> rows)
     {
-        var rows = _selection;
+        ArgumentNullException.ThrowIfNull(rows);
         if (rows.Count == 0)
         {
             return;
@@ -918,12 +1236,45 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         await ExecuteOperationAsync(MessageOperationKind.MoveToTrash, rows).ConfigureAwait(true);
     }
 
+    private bool CanDeletePermanently() => IsDeletePermanentlyAvailable;
+
+    /// <summary>
+    /// Irreversible deletion. The confirmation is stronger than for Move to Trash: it names the accounts, says that the
+    /// messages cannot be restored, and Cancel is the default button.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDeletePermanently))]
+    private async Task DeletePermanentlyAsync()
+    {
+        var rows = _selection;
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        var keys = rows.Select(r => r.Key).ToList();
+        var message = UiCulture.FormatCount(
+            nameof(Strings.Confirm_DeletePermanently_Message_One)[..^4],
+            rows.Count,
+            OperationPlanner.DescribeAccounts(keys, FindAccount));
+        var confirmed = await _dialogs.ConfirmAsync(
+                Strings.Confirm_DeletePermanently_Title, message, Strings.Confirm_DeletePermanently_Button, isDestructive: true)
+            .ConfigureAwait(true);
+        if (!confirmed)
+        {
+            StatusMessage = Strings.Status_Cancelled;
+            return;
+        }
+
+        await ExecuteOperationAsync(MessageOperationKind.DeletePermanently, rows).ConfigureAwait(true);
+    }
+
     /// <summary>
     /// Runs the operation with one request per account. Rows show pending immediately and the final
     /// outcome afterwards; nothing is removed from the list until a synchronization confirms it.
     /// </summary>
-    internal async Task ExecuteOperationAsync(MessageOperationKind kind, IReadOnlyList<MessageRowViewModel> rows)
+    public async Task ExecuteOperationAsync(MessageOperationKind kind, IReadOnlyList<MessageRowViewModel> rows)
     {
+        ArgumentNullException.ThrowIfNull(rows);
         var keys = rows.Select(r => r.Key).ToList();
         var availability = OperationPlanner.Evaluate(keys, kind, FindAccount, CapabilitiesOf);
         if (!availability.IsAllowed)
@@ -996,6 +1347,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             _notifier.ShowError(Strings.Notify_OperationFailedTitle, StatusMessage);
         }
 
+        RefreshMessageWindows();
         _reloadDebouncer.Trigger();
         if (kind.IsDestructive())
         {
@@ -1036,14 +1388,16 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private bool CanUseSingleMessage() => SingleSelectionReason(requireRawMime: false) is null;
 
     [RelayCommand(CanExecute = nameof(CanUseSingleMessage))]
-    private async Task ViewHeadersAsync()
+    private Task ViewHeadersAsync() => _selection.Count == 1 ? ShowHeadersAsync(_selection[0]) : Task.CompletedTask;
+
+    public async Task ShowHeadersAsync(MessageRowViewModel row)
     {
-        if (_selection.Count != 1 || FindAccount(_selection[0].Key.AccountId) is not { } account)
+        ArgumentNullException.ThrowIfNull(row);
+        if (FindAccount(row.Key.AccountId) is not { } account)
         {
             return;
         }
 
-        var row = _selection[0];
         try
         {
             var headers = await Task.Run(async () =>
@@ -1067,14 +1421,16 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     /// <summary>Downloads the raw message and lets the user choose where to save it. The file is never opened.</summary>
     [RelayCommand(CanExecute = nameof(CanSaveAsEml))]
-    private async Task SaveAsEmlAsync()
+    private Task SaveAsEmlAsync() => _selection.Count == 1 ? SaveMessageAsEmlAsync(_selection[0]) : Task.CompletedTask;
+
+    public async Task SaveMessageAsEmlAsync(MessageRowViewModel row)
     {
-        if (_selection.Count != 1 || FindAccount(_selection[0].Key.AccountId) is not { } account)
+        ArgumentNullException.ThrowIfNull(row);
+        if (FindAccount(row.Key.AccountId) is not { } account || SingleMessageReason(row.Key, requireRawMime: true) is not null)
         {
             return;
         }
 
-        var row = _selection[0];
         try
         {
             using var buffer = new LimitedMemoryStream(MaxSaveBytes);
@@ -1134,6 +1490,198 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void TogglePreview() => IsPreviewVisible = !IsPreviewVisible;
 
+    /// <summary>Ctrl+Shift+U: the global "Unread only" filter (overrides the accounts' read filters while on).</summary>
+    [RelayCommand]
+    private void ToggleUnreadOnly() => UnreadOnly = !UnreadOnly;
+
+    // ----- Message windows ------------------------------------------------------------------
+
+    private bool HasSingleSelection() => _selection.Count == 1;
+
+    /// <summary>Message menu / context menu "Open in new window": available in every open mode.</summary>
+    [RelayCommand(CanExecute = nameof(HasSingleSelection))]
+    private void OpenSelectedInWindow()
+    {
+        if (_selection.Count == 1)
+        {
+            OpenMessageWindow(_selection[0], reuseReadingWindow: OpenMode == MessageOpenMode.SingleClickOpensWindow, activate: true);
+        }
+    }
+
+    /// <summary>
+    /// Handles a click, double-click or Enter on a message according to <see cref="OpenMode"/>. Returns true when a
+    /// message window was opened, updated or focused. Opening never marks the message read.
+    /// <list type="bullet">
+    /// <item>Double-click mode: double-click and Enter open the message in its own window (or focus the window that shows it).</item>
+    /// <item>Single-click mode: a plain click opens or updates the reading window without taking the focus from the list;
+    /// double-click and Enter do the same and bring it to the front. Ctrl/Shift clicks only select.</item>
+    /// <item>Preview pane only: nothing opens.</item>
+    /// </list>
+    /// Only a single selected message is opened; with several selected messages nothing opens.
+    /// </summary>
+    internal bool ActivateMessage(MessageRowViewModel row, MessageActivation activation)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (activation == MessageActivation.ModifiedClick || _selection.Count > 1)
+        {
+            return false;
+        }
+
+        return OpenMode switch
+        {
+            MessageOpenMode.DoubleClickOpensWindow when activation is MessageActivation.DoubleClick or MessageActivation.Keyboard =>
+                OpenMessageWindow(row, reuseReadingWindow: false, activate: true),
+            MessageOpenMode.SingleClickOpensWindow => OpenMessageWindow(row, reuseReadingWindow: true, activate: activation != MessageActivation.Click),
+            _ => false,
+        };
+    }
+
+    /// <summary>Opens <paramref name="row"/> in a message window, or focuses the window that already shows it.</summary>
+    internal bool OpenMessageWindow(MessageRowViewModel row, bool reuseReadingWindow, bool activate)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (_messageWindows.TryGetValue(row.Key, out var existing))
+        {
+            if (activate)
+            {
+                existing.RequestActivation();
+            }
+
+            return true;
+        }
+
+        if (reuseReadingWindow && _followWindow is { IsOpen: true } reading)
+        {
+            Navigate(reading, row);
+            if (activate)
+            {
+                reading.RequestActivation();
+            }
+
+            return true;
+        }
+
+        if (FindAccount(row.Key.AccountId) is null)
+        {
+            StatusMessage = Strings.Reason_AccountMissing;
+            return false;
+        }
+
+        if (_messageWindows.Values.Distinct().Count() >= MaxMessageWindows)
+        {
+            StatusMessage = UiCulture.Format(Strings.Status_TooManyMessageWindows, MaxMessageWindows);
+            return false;
+        }
+
+        var preview = new PreviewViewModel(_providers, _messageReader, _launcher, _dialogs, _time, _logger);
+        var window = new MessageWindowViewModel(this, row, preview);
+        _messageWindows[row.Key] = window;
+        if (reuseReadingWindow)
+        {
+            _followWindow = window;
+        }
+
+        try
+        {
+            _navigator.ShowMessageWindow(window, activate);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.MessageWindowFailed(_logger, ex.GetType().Name);
+            _messageWindows.Remove(row.Key);
+            if (ReferenceEquals(_followWindow, window))
+            {
+                _followWindow = null;
+            }
+
+            window.Dispose();
+            StatusMessage = Strings.Notify_WindowFailed;
+            return false;
+        }
+
+        _ = window.LoadAsync();
+        return true;
+    }
+
+    public MessageRowViewModel? FindAdjacent(MessageKey key, int offset)
+    {
+        var rows = DisplayOrderProvider?.Invoke() ?? Messages;
+        for (var index = 0; index < rows.Count; index++)
+        {
+            if (rows[index].Key == key)
+            {
+                var target = index + offset;
+                return target >= 0 && target < rows.Count ? rows[target] : null;
+            }
+        }
+
+        return null;
+    }
+
+    public void Navigate(MessageWindowViewModel window, MessageRowViewModel target)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Key == window.Key)
+        {
+            return;
+        }
+
+        if (_messageWindows.TryGetValue(target.Key, out var other) && !ReferenceEquals(other, window))
+        {
+            other.RequestActivation();
+            return;
+        }
+
+        if (_messageWindows.TryGetValue(window.Key, out var mapped) && ReferenceEquals(mapped, window))
+        {
+            _messageWindows.Remove(window.Key);
+        }
+
+        _messageWindows[target.Key] = window;
+        _ = window.ShowMessageAsync(target);
+    }
+
+    public void OnMessageWindowClosed(MessageWindowViewModel window, WindowPlacement? placement)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        foreach (var key in _messageWindows.Where(p => ReferenceEquals(p.Value, window)).Select(p => p.Key).ToList())
+        {
+            _messageWindows.Remove(key);
+        }
+
+        if (ReferenceEquals(_followWindow, window))
+        {
+            _followWindow = null;
+        }
+
+        if (placement is not null && !_disposed)
+        {
+            _messageWindowPlacement = placement;
+            _ = SaveMessageWindowPlacementAsync(placement);
+        }
+    }
+
+    private async Task SaveMessageWindowPlacementAsync(WindowPlacement placement)
+    {
+        try
+        {
+            await _configuration.UpdateUiAsync(ui => ui with { MessageWindow = placement }, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.PlacementSaveFailed(_logger, ex.GetType().Name);
+        }
+    }
+
+    private void RefreshMessageWindows()
+    {
+        foreach (var window in _messageWindows.Values.Distinct().ToList())
+        {
+            window.Refresh();
+        }
+    }
+
     [RelayCommand]
     private void ClearSearch() => SearchText = string.Empty;
 
@@ -1146,11 +1694,63 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private Task OpenDiagnosticsAsync() => _navigator.ShowDiagnosticsAsync();
 
+    /// <summary>True when the import from PopMan and Thunderbird is available (File menu, empty state).</summary>
+    public bool CanImport => _importLauncher is not null;
+
+    [RelayCommand]
+    private Task ImportFromPopManAsync() => ImportAsync(Core.Import.ImportSourceKind.PopMan);
+
+    [RelayCommand]
+    private Task ImportFromThunderbirdAsync() => ImportAsync(Core.Import.ImportSourceKind.Thunderbird);
+
+    private async Task ImportAsync(Core.Import.ImportSourceKind source)
+    {
+        if (_importLauncher is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var outcome = await _importLauncher.ImportAsync(source, CancellationToken.None).ConfigureAwait(true);
+            if (outcome.OpenAccounts)
+            {
+                await _navigator.ShowAccountsAsync().ConfigureAwait(true);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.ImportFailed(_logger, ex.GetType().Name);
+            var title = source == Core.Import.ImportSourceKind.PopMan ? Strings.Import_Title_PopMan : Strings.Import_Title_Thunderbird;
+            await _dialogs.ShowMessageAsync(title, UiCulture.Format(Strings.Import_Error_Apply, Strings.Import_Notice_Other)).ConfigureAwait(true);
+        }
+    }
+
     [RelayCommand]
     private void Exit() => _navigator.RequestExit();
 
     [RelayCommand]
     private void DismissSecretStoreWarning() => SecretStoreWarning = null;
+
+    /// <summary>Opens the account wizard (File menu, empty state).</summary>
+    [RelayCommand]
+    private async Task AddAccountAsync()
+    {
+        try
+        {
+            var added = await _wizard.AddAccountAsync(CancellationToken.None).ConfigureAwait(true);
+            if (added is not null)
+            {
+                StatusMessage = Strings.Accounts_Added;
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.AddAccountFailed(_logger, ex.GetType().Name);
+            StatusMessage = Strings.Accounts_Error;
+            _notifier.ShowError(Strings.Notify_ErrorTitle, Strings.Accounts_Error);
+        }
+    }
 
     [RelayCommand]
     private async Task AddDemoAccountsAsync()
@@ -1170,6 +1770,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
 internal static partial class MainLog
 {
+    [LoggerMessage(Level = LogLevel.Error, Message = "The import window failed ({ErrorType})")]
+    public static partial void ImportFailed(ILogger logger, string errorType);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Provider for account {AccountId} is unavailable ({ErrorType})")]
     public static partial void ProviderUnavailable(ILogger logger, AccountId accountId, string errorType);
 
@@ -1206,9 +1809,21 @@ internal static partial class MainLog
     [LoggerMessage(Level = LogLevel.Warning, Message = "Clipboard access failed ({ErrorType})")]
     public static partial void ClipboardFailed(ILogger logger, string errorType);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Adding an account failed ({ErrorType})")]
+    public static partial void AddAccountFailed(ILogger logger, string errorType);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo accounts created: {Count}")]
     public static partial void DemoAccountsSeeded(ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Creating demo accounts failed ({ErrorType})")]
     public static partial void DemoSeedFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Changing the view settings of account {AccountId} failed ({ErrorType})")]
+    public static partial void ViewChangeFailed(ILogger logger, AccountId accountId, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Opening a message window failed ({ErrorType})")]
+    public static partial void MessageWindowFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the message window position failed ({ErrorType})")]
+    public static partial void PlacementSaveFailed(ILogger logger, string errorType);
 }

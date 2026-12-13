@@ -1,6 +1,6 @@
 # Google OAuth for MailMonitor (Desktop / Installed App)
 
-Status: research baseline, verified against primary sources on 2026-12-09 unless marked **UNVERIFIED**.
+Status: research baseline, verified against primary sources on 2026-12-09 unless marked **UNVERIFIED**. Implementation (`src/MailMonitor.Authentication.Google`, 2026-12-13): see [§11](#11-implementation-mailmonitorauthenticationgoogle); unit-tested with fakes only, **no live Google flow has been run**.
 Scope: Google identity and authorization for Gmail / Google Workspace accounts. Gmail data access (API, IMAP, POP) is covered in [`docs/providers/gmail.md`](../providers/gmail.md).
 
 Binding inputs: `Instructions.MD` §7.2 (Gmail), §10 (least privilege), §11 (secure credential storage), §13 (migration: fresh OAuth, never reuse PopMan credentials), plus the OAuth amendment (provider registry, three auth modes, no intermediary backend).
@@ -369,6 +369,156 @@ Do not implement custom crypto: use `System.Security.Cryptography.RandomNumberGe
 | IMAP/POP | XOAUTH2 failure challenge (base64 JSON `{"status":"401","schemes":"bearer","scope":"https://mail.google.com/"}`) | Token invalid/insufficient | Send empty response, refresh once, then `ReauthRequired` [xoauth2] |
 
 ---
+
+## 11. Implementation (`MailMonitor.Authentication.Google`)
+
+Added 2026-12-13. Code: `src/MailMonitor.Authentication.Google/`, tests: `tests/MailMonitor.Authentication.Google.Tests/`.
+No NuGet package was added: the flow is a small own RFC 6749/7636/8252 client on `HttpClient`
+(`IHttpClientFactory`) and `System.Net.Sockets`, as recommended in §6. `Google.Apis.Auth` is not used (plaintext
+`FileDataStore` default, no `state`/`nonce`/`sub` binding, bind/choose port race; §6).
+
+### 11.1 Components
+
+| Type | Role |
+| --- | --- |
+| `GoogleOAuthClient : IOAuthProviderClient` | The flow. Registered for `OAuthTokenService` by `AddGoogleAuthentication()`. |
+| `GoogleRefreshTokenStore` | Refresh tokens in `ISecretStore` only. |
+| `GoogleBroadScopeConsent` | ADR 0007 gate for `https://mail.google.com/` (§11.4). |
+| `IBrowserLauncher` / `ExternalLauncherBrowserLauncher` | Opens the authorization URL in the system browser (https only) through the platform `IExternalLauncher`; the desktop layer may replace it. |
+| `GoogleOAuthOptions` | Limits and the text of the browser completion page (§11.6). |
+| `Internal/LoopbackRedirectListener` | One-shot loopback HTTP receiver. |
+| `Internal/GoogleTokenClient`, `Internal/GoogleIdTokenReader`, `Internal/PkceGenerator` | Token/refresh/revoke calls, ID-token claims, CSPRNG values. |
+
+`CanHandle` is true only for `NativeAppPkce` registrations whose authorization endpoint is
+`https://accounts.google.com/...`, token endpoint `https://oauth2.googleapis.com/...` (default port, no user info) and
+revocation endpoint absent or on `oauth2.googleapis.com`. That covers the built-in `google` entry and advanced
+registrations with the user's own Google client; registrations with other endpoints are a generic OAuth provider and
+never get Google handling (§9).
+
+### 11.2 Interactive sign-in
+
+1. Refuses registrations without a client ID or with non-https endpoints (`NotConfigured`) and broad-scope resources
+   without the acknowledgement (§11.4), **before** anything is opened.
+2. Scopes: `openid email` + exactly `OAuthProviderSignInRequest.Scopes` (registry scope set for the access mode).
+   `include_granted_scopes` is never sent.
+3. `state`, `nonce` and the PKCE verifier are 32 CSPRNG bytes each (base64url, 43 characters); challenge
+   `BASE64URL(SHA256(verifier))`, `code_challenge_method=S256`. They live only in memory for the duration of the call.
+4. Listener: TCP socket bound to `127.0.0.1` port 0 (fallback `[::1]` only if the IPv4 bind fails), `ExclusiveAddressUse`
+   on Windows, `SO_REUSEADDR` cleared after bind on Linux/macOS (failure logged as the accepted deviation of checklist
+   R4). Redirect URI `http://127.0.0.1:{port}/` (path-less, per Google's documented loopback form; checklist R1 path
+   variant not used).
+5. Authorization URL parameters: `client_id`, `redirect_uri`, `response_type=code`, `scope`, `state`, `nonce`,
+   `code_challenge(_method)`, `access_type=offline`, `prompt=select_account consent`, `login_hint` (when given).
+   `prompt=consent` is always sent so Google reliably returns a refresh token (§2.1, §10 "no refresh_token"); sign-in
+   runs only on explicit user action, so the extra consent screen is acceptable.
+6. The listener accepts at most 8 concurrent connections, reads at most 8 KiB of request head within 5 s per
+   connection, and accepts only `GET /` with `Host` equal to the bound `127.0.0.1:{port}`, a single `state` equal to the
+   pending value (constant-time comparison), strict percent-encoding, no duplicate parameters, and a `code` or `error`.
+   Anything else gets 400/404/405/431 and **does not consume** the pending flow; after 20 invalid requests the flow is
+   aborted. Browser pre-connects that never send a request are dropped silently. The valid request gets a static HTML
+   page (no scripts, no external resources, `Content-Security-Policy: default-src 'none'`, `no-store`,
+   `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`) and the socket is closed when the call returns.
+7. Timeout: `InteractiveTimeout` (default 10 min, via `TimeProvider`) → `TokenAcquisitionException(Cancelled)`.
+   Cancellation of the caller's token → `OperationCanceledException`. Browser not started → `Unknown`.
+8. RFC 9207: a present `iss` must equal `https://accounts.google.com` (else discarded before any token request). A
+   missing `iss` is accepted unless `GoogleOAuthOptions.RequireIssuerParameter` is set (default **off**, because Google's
+   behavior for Desktop loopback redirects is UNVERIFIED, §2.2 / open item 10). Turn it on after developer testing.
+9. Code exchange (form POST, `client_secret` sent only when the registration has one), then:
+   ID-token claims (§11.3); `sub` must equal `ExpectedProviderAccountId` when set (re-authentication), else
+   `InteractionRequired`; the returned `scope` must contain every requested resource scope, else `ConsentRequired`
+   (granular consent unchecked); `refresh_token` must be present, else `InteractionRequired`. Every rejection only
+   **discards** the tokens locally; nothing is revoked on error paths (§2.5).
+10. The refresh token is written to the secret store (an unavailable store throws `SecretStoreException`, nothing is
+    kept: fail closed); the access token is cached in memory; the result is `(sub, email, granted scopes)`.
+
+### 11.3 ID token
+
+Read from the token-endpoint response only. Checked: `iss` ∈ {`https://accounts.google.com`, `accounts.google.com`},
+`aud` contains the client ID (with several audiences, or when present, `azp` must equal it), `exp` (5 min skew), `iat`
+not in the future, `nonce` equal to the request's, `sub` and `email` present. Payload at most 16 KiB, JSON depth 8.
+**The signature is not verified**: the token arrives directly from Google's token endpoint over validated TLS, which
+OIDC Core §3.1.3.7 item 6 and Google's OpenID Connect guide [oidc] accept instead of signature validation. This is a
+deliberate deviation from checklist M5 ("signature via JWKS"), which would need a JWKS fetch and cache; the ID token is
+never sent anywhere or used as a credential. The userinfo endpoint is not used.
+
+### 11.4 `https://mail.google.com/` (ADR 0007)
+
+A resource is "broad" when `RequiresBroadScope` is true **or** any of its scope sets contains `https://mail.google.com/`
+(an entry that forgot the flag is still treated as broad).
+
+- `GoogleBroadScopeConsent.GetRequirement(registration, protocol)` tells the UI whether the broad-access warning is
+  needed (`AdvancedModeAndAcknowledgementRequired` for the `gmail-imap-pop` resource).
+- Interactive: the UI shows the warning ("This grants full mailbox access, including permanent deletion. Prefer the
+  Gmail API profile.") and, after the user confirms, calls
+  `using (consent.Acknowledge(registrationId, resourceId, account.Mode)) await tokenProvider.SignInInteractiveAsync(...)`.
+  The acknowledgement is single-use, valid for 15 minutes and withdrawn on dispose. Without it, or with
+  `Mode = Standard`, the sign-in fails with `ConsentRequired` before the browser opens.
+- Silent: a broad resource is refused with `NotConfigured` unless `OAuthAccountSettings.Mode == Advanced`.
+
+The acknowledgement is a side channel because neither `OAuthSignInRequest` (Core) nor `OAuthProviderSignInRequest`
+(`MailMonitor.Authentication`) has a field for it. **Proposed contract change** (not made, files not owned): add
+`bool BroadScopeAcknowledged` and the account's `OAuthConfigurationMode` to both requests; the side channel can then be
+removed.
+
+### 11.5 Silent refresh, sign-out, storage
+
+- Access tokens: memory cache per (registration, `sub`, resource, scope set); renewed 5 minutes before expiry. The
+  refresh request does not send `scope`; the returned `scope` must contain the request's scope set (Manage requested
+  but only read-only granted → `ConsentRequired`). A rotated refresh token is stored.
+- Refresh tokens: `ISecretStore` under `GoogleRefreshTokenStore.GetReference(registrationId, sub)`, a deterministic
+  `secret:<guid>` derived from SHA-256 of `mailmonitor/google-refresh-token/v1`, the lower-case registration ID and the
+  case-sensitive `sub` (google.md §7 key `google:{registryEntryId}:{sub}`). No reference is persisted in
+  `settings.json`; the account's existing `OAuthAccountSettings.ProviderAccountId` is enough. Several Google accounts
+  (different `sub`) are independent; two local accounts with the same `sub` and registration share one grant, exactly
+  as Google does (§2.5).
+- Error mapping (refresh): `invalid_grant` → `Revoked`, the dead refresh token is deleted, no retry;
+  `admin_policy_enforced`/`org_internal` → `PolicyBlocked`; `invalid_client`/`unauthorized_client`/`invalid_scope`/
+  `invalid_request` → `NotConfigured`; network errors, timeouts, 5xx without OAuth error, redirects, oversized or
+  malformed bodies → `Network`. Secret-store failures propagate as `SecretStoreException` (the sync coordinator maps
+  them to `CredentialStoreUnavailable`) and no request is sent.
+- Error mapping (authorization callback): `access_denied` → `Cancelled`; `admin_policy_enforced`, `org_internal`,
+  `client_user_mismatch` → `PolicyBlocked`; `consent_required` → `ConsentRequired`; configuration errors →
+  `NotConfigured`; `server_error`/`temporarily_unavailable` → `Network`. Messages are generic and never repeat
+  `error_description` (checklist M4). Code exchange `invalid_grant` → `InteractionRequired`, `access_denied` →
+  `ConsentRequired`.
+- Sign-out (`SignOutAsync`, or `SignOutWithOutcomeAsync` for the outcome): removes cached access tokens, POSTs
+  `token=<refresh token>` to the revocation endpoint (best effort; `invalid_token` counts as revoked), then deletes the
+  secret. Outcome `Revoked`, `NoStoredGrant` or `RevocationFailed` (local deletion still done, logged as a warning).
+  A secret-store failure throws `SecretStoreException` before anything is revoked. Callers must warn first when
+  another account shares the same `sub` and registration (§2.5).
+- HTTP: named client `MailMonitor.Authentication.Google`: no redirects (a 3xx is a failure), no cookies, no automatic
+  decompression, TLS 1.2/1.3 with default certificate validation, `HttpClientFactory` request logging removed,
+  per-request timeout 30 s via `TimeProvider`, response bodies limited to 64 KiB, JSON depth 8, strict field types.
+- Logging: event IDs 4400–4426. Only registration ID, resource ID, outcome category and sanitized OAuth error codes are
+  logged; never codes, tokens, state, nonce, verifier, client secret, e-mail address or provider text. A canary test
+  checks this.
+
+### 11.6 Integration notes (for the desktop layer)
+
+- Call `services.AddGoogleAuthentication(o => { o.CallbackPageTitle = ...; o.CallbackPageMessage = ...; })` with
+  localized texts from `Strings.resx` (defaults are English). An `ISecretStore` and an `IExternalLauncher` (or a custom
+  `IBrowserLauncher`) must be registered.
+- Show the §11.4 warning and acknowledgement for Gmail IMAP/POP + OAuth; offer it only in Advanced mode.
+- `TokenFailureKind.Cancelled` covers both "user denied in the browser" and "timed out".
+
+### 11.7 Not implemented / deviations
+
+- **DPoP** for Google refresh tokens (checklist T8 says "adopt"; §2.5 says out of scope for v1): not implemented.
+  Refresh tokens are bearer tokens protected only by the OS secret store.
+- ID-token signature validation (§11.3).
+- The "reject when `iss` is missing" default (§11.2 item 8).
+- Warning when another account shares the `sub` (caller's responsibility).
+- `refresh_token_expires_in` (time-based access) is parsed and logged as a flag but not persisted or shown.
+
+### 11.8 Verification status
+
+Unit tests (`tests/MailMonitor.Authentication.Google.Tests`, no network except the test's own loopback connections to
+the listener, fake `HttpMessageHandler`, fake browser that performs the redirect, `FakeTimeProvider`): happy path with
+PKCE/redirect/secret checks, state mismatch and other invalid callbacks, error mapping (callback, code exchange,
+refresh), timeout and cancellation (port closed afterwards), refresh caching and rotation, `invalid_grant`, revocation
+outcomes, secret store unavailable (fail closed), broad-scope refusal and acknowledgement, multiple accounts, ID-token
+claim validation, strict JSON parsing, log canaries, DI registration. **UNVERIFIED:** a real sign-in against Google
+(needs a developer client, §5.2), the Linux/macOS `SO_REUSEADDR` clearing, and IPv6 fallback (not exercised).
 
 ## Sources
 

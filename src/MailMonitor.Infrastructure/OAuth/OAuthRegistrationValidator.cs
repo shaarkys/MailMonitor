@@ -85,6 +85,11 @@ internal static partial class OAuthRegistrationValidator
                     return "an MSAL public client must not carry a client secret";
                 }
 
+                if (!IsMicrosoftAuthority(registration.Authority))
+                {
+                    return $"an MSAL authority must be https://{MicrosoftAuthorityHost}/<tenant> (Microsoft Entra global cloud)";
+                }
+
                 break;
 
             case OAuthClientKind.NativeAppPkce:
@@ -127,7 +132,54 @@ internal static partial class OAuthRegistrationValidator
         return ValidateResources(registration.Resources) ?? ValidateEmailDomains(registration.EmailDomains);
     }
 
+    /// <summary>
+    /// Token-audience rule for entries that are not built-in (checklist T3): an entry that would obtain tokens for a
+    /// host served by a built-in registration (for example outlook.office365.com or imap.gmail.com) must use that
+    /// built-in's genuine authorization server (same client kind, same authorization and token hosts). Otherwise a
+    /// custom authorization server could mint tokens that the application sends to Microsoft or Google hosts, or a
+    /// lookalike entry could make the UI present a foreign server as Microsoft/Google. Returns null when allowed.
+    /// </summary>
+    public static string? ValidateAgainstBuiltIns(OAuthProviderRegistration candidate, IEnumerable<OAuthProviderRegistration> builtIns)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        ArgumentNullException.ThrowIfNull(builtIns);
+        foreach (var builtIn in builtIns)
+        {
+            var protectedHosts = builtIn.Resources.SelectMany(r => r.AllowedHosts).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var overlaps = candidate.Resources.Any(r => r.AllowedHosts.Any(protectedHosts.Contains));
+            if (!overlaps)
+            {
+                continue;
+            }
+
+            var genuine = candidate.ClientKind == builtIn.ClientKind
+                && HostEquals(OAuthRegistrationInspector.GetAuthorizationHost(candidate), OAuthRegistrationInspector.GetAuthorizationHost(builtIn))
+                && HostEquals(OAuthRegistrationInspector.GetTokenHost(candidate), OAuthRegistrationInspector.GetTokenHost(builtIn));
+            if (!genuine)
+            {
+                return $"resources for hosts of the built-in '{builtIn.Id}' registration may only be obtained from its genuine authorization server";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>True for https://login.microsoftonline.com/&lt;single tenant segment&gt; (optionally with a trailing slash).</summary>
+    public static bool IsMicrosoftAuthority(string? authority) =>
+        Uri.TryCreate(authority, UriKind.Absolute, out var uri)
+        && IsSecureEndpoint(uri)
+        && uri.IsDefaultPort
+        && string.IsNullOrEmpty(uri.Query)
+        && string.Equals(uri.Host, MicrosoftAuthorityHost, StringComparison.OrdinalIgnoreCase)
+        && uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries) is [var tenant]
+        && TenantPattern().IsMatch(tenant);
+
+    public const string MicrosoftAuthorityHost = "login.microsoftonline.com";
+
     public static bool IsValidId(string? id) => id is not null && IdPattern().IsMatch(id);
+
+    private static bool HostEquals(string? left, string? right) =>
+        left is not null && right is not null && string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     public static bool IsSecureEndpoint(Uri endpoint) =>
         endpoint.IsAbsoluteUri

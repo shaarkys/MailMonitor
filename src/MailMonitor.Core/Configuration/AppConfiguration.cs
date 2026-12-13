@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Authentication;
 using MailMonitor.Core.Rules;
@@ -9,6 +10,34 @@ public enum ThemePreference
     System = 0,
     Light = 1,
     Dark = 2,
+}
+
+/// <summary>
+/// Enum converter for configuration enums declared with a type-level <see cref="JsonConverterAttribute"/>: member names
+/// only, integers rejected, exactly like the configuration store's own enum converters (an undefined numeric value can
+/// never be loaded).
+/// </summary>
+public sealed class StrictStringEnumConverter<TEnum> : JsonStringEnumConverter<TEnum>
+    where TEnum : struct, Enum
+{
+    public StrictStringEnumConverter()
+        : base(namingPolicy: null, allowIntegerValues: false)
+    {
+    }
+}
+
+/// <summary>How a message is opened from the message list.</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<MessageOpenMode>))]
+public enum MessageOpenMode
+{
+    /// <summary>A double-click (or Enter) opens the message in its own window.</summary>
+    DoubleClickOpensWindow = 0,
+
+    /// <summary>A plain single click opens or updates a message window; Ctrl/Shift clicks only select.</summary>
+    SingleClickOpensWindow = 1,
+
+    /// <summary>Messages are read in the preview pane only.</summary>
+    PreviewPaneOnly = 2,
 }
 
 /// <summary>Application-wide behaviour settings.</summary>
@@ -52,6 +81,9 @@ public sealed record GeneralSettings
 
     /// <summary>Upper bound of destructive rule actions per rule execution pass.</summary>
     public int MaxDestructiveRuleActionsPerRun { get; init; } = 25;
+
+    /// <summary>How a message is opened from the list. Opening never changes the read state on the server.</summary>
+    public MessageOpenMode MessageOpenMode { get; init; } = MessageOpenMode.DoubleClickOpensWindow;
 }
 
 /// <summary>Persisted window/layout preferences; purely cosmetic and safe to reset.</summary>
@@ -78,6 +110,23 @@ public sealed record UiPreferences
     public string? SortColumn { get; init; }
 
     public bool SortDescending { get; init; } = true;
+
+    /// <summary>Last normal-state bounds of a message window (shared by all message windows); null = default.</summary>
+    public WindowPlacement? MessageWindow { get; init; }
+}
+
+/// <summary>Position (physical pixels) and size (device-independent units) of a window in its normal state.</summary>
+public sealed record WindowPlacement
+{
+    public double? X { get; init; }
+
+    public double? Y { get; init; }
+
+    public double? Width { get; init; }
+
+    public double? Height { get; init; }
+
+    public bool Maximized { get; init; }
 }
 
 public sealed record ColumnLayout(string Id, int DisplayIndex, double Width, bool IsVisible);

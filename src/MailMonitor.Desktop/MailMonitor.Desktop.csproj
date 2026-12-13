@@ -5,6 +5,8 @@
     <RootNamespace>MailMonitor.Desktop</RootNamespace>
     <AssemblyName>MailMonitor</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Generated from the vector drawing in Platform/AppIconFactory.cs (see AppIconTests.Generate_executable_icon). -->
+    <ApplicationIcon>Assets\MailMonitor.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
   </PropertyGroup>
@@ -14,6 +16,9 @@
     <ProjectReference Include="..\MailMonitor.Security\MailMonitor.Security.csproj" />
     <ProjectReference Include="..\MailMonitor.Infrastructure\MailMonitor.Infrastructure.csproj" />
     <ProjectReference Include="..\MailMonitor.Providers.Mock\MailMonitor.Providers.Mock.csproj" />
+    <ProjectReference Include="..\MailMonitor.Providers.MailKit\MailMonitor.Providers.MailKit.csproj" />
+    <ProjectReference Include="..\MailMonitor.Authentication\MailMonitor.Authentication.csproj" />
+    <ProjectReference Include="..\MailMonitor.Authentication.Google\MailMonitor.Authentication.Google.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />

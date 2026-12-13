@@ -2,10 +2,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:MailMonitor.Desktop.ViewModels"
         xmlns:loc="using:MailMonitor.Desktop.Localization"
+        xmlns:th="using:MailMonitor.Desktop.Themes"
+        xmlns:views="using:MailMonitor.Desktop.Views"
+        xmlns:acc="using:MailMonitor.Core.Accounts"
         x:Class="MailMonitor.Desktop.Views.MainWindow"
         x:ClassModifier="internal"
         x:DataType="vm:MainWindowViewModel"
-        Width="1100" Height="700" MinWidth="640" MinHeight="400"
+        Width="1280" Height="720" MinWidth="640" MinHeight="400"
         WindowStartupLocation="CenterScreen">
 
   <Window.KeyBindings>
@@ -21,156 +24,366 @@
     <KeyBinding Gesture="Ctrl+Shift+C" Command="{Binding CopySenderCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+T" Command="{Binding CopySubjectCommand}" />
     <KeyBinding Gesture="F8" Command="{Binding TogglePreviewCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+U" Command="{Binding ToggleUnreadOnlyCommand}" />
     <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding AddAccountCommand}" />
   </Window.KeyBindings>
 
   <DockPanel>
     <!-- Main menu (access keys via "_") -->
-    <Menu DockPanel.Dock="Top" AutomationProperties.Name="{loc:Str Menu_Main}">
+    <Menu DockPanel.Dock="Top" Classes="mainMenu" AutomationProperties.Name="{loc:Str Menu_Main}">
       <MenuItem Header="{loc:Str Menu_File}">
-        <MenuItem Header="{loc:Str Command_SaveAsEml}" InputGesture="Ctrl+S" Command="{Binding SaveAsEmlCommand}" />
+        <MenuItem x:Name="AddAccountMenuItem" Header="{loc:Str Command_AddAccount}" InputGesture="Ctrl+N" Command="{Binding AddAccountCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Add}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_SaveAsEml}" InputGesture="Ctrl+S" Command="{Binding SaveAsEmlCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Save}" /></MenuItem.Icon>
+        </MenuItem>
+        <Separator IsVisible="{Binding CanImport}" />
+        <MenuItem x:Name="ImportPopManMenuItem" Header="{loc:Str Menu_ImportPopMan}" Command="{Binding ImportFromPopManCommand}" IsVisible="{Binding CanImport}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Open}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem x:Name="ImportThunderbirdMenuItem" Header="{loc:Str Menu_ImportThunderbird}" Command="{Binding ImportFromThunderbirdCommand}" IsVisible="{Binding CanImport}" />
         <Separator />
-        <MenuItem Header="{loc:Str Command_Accounts}" Command="{Binding OpenAccountsCommand}" />
-        <MenuItem Header="{loc:Str Command_Settings}" InputGesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
+        <MenuItem Header="{loc:Str Command_Accounts}" Command="{Binding OpenAccountsCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.People}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_Settings}" InputGesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Settings}" /></MenuItem.Icon>
+        </MenuItem>
         <Separator />
-        <MenuItem Header="{loc:Str Command_Exit}" Command="{Binding ExitCommand}" />
+        <MenuItem Header="{loc:Str Command_Exit}" Command="{Binding ExitCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.SignOut}" /></MenuItem.Icon>
+        </MenuItem>
       </MenuItem>
       <MenuItem Header="{loc:Str Menu_Message}">
-        <MenuItem Header="{loc:Str Command_MarkRead}" InputGesture="Ctrl+Q" Command="{Binding MarkReadCommand}" />
-        <MenuItem Header="{loc:Str Command_MarkUnread}" InputGesture="Ctrl+U" Command="{Binding MarkUnreadCommand}" />
-        <MenuItem Header="{loc:Str Command_ToggleFlag}" InputGesture="Insert" Command="{Binding ToggleFlagCommand}" />
-        <MenuItem Header="{loc:Str Command_MoveToTrash}" InputGesture="Delete" Command="{Binding MoveToTrashCommand}" />
+        <MenuItem Header="{loc:Str Command_OpenInWindow}" InputGesture="Enter" Command="{Binding OpenSelectedInWindowCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.WindowNew}" /></MenuItem.Icon>
+        </MenuItem>
         <Separator />
-        <MenuItem Header="{loc:Str Command_ViewHeaders}" InputGesture="Ctrl+H" Command="{Binding ViewHeadersCommand}" />
-        <MenuItem Header="{loc:Str Command_CopySender}" InputGesture="Ctrl+Shift+C" Command="{Binding CopySenderCommand}" />
+        <MenuItem Header="{loc:Str Command_MarkRead}" InputGesture="Ctrl+Q" Command="{Binding MarkReadCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.MailRead}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_MarkUnread}" InputGesture="Ctrl+U" Command="{Binding MarkUnreadCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.MailUnread}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_ToggleFlag}" InputGesture="Insert" Command="{Binding ToggleFlagCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Flag}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_MoveToTrash}" InputGesture="Delete" Command="{Binding MoveToTrashCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Delete}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem x:Name="DeletePermanentlyMenuItem" Header="{loc:Str Command_DeletePermanently}" InputGesture="Shift+Delete"
+                  Command="{Binding DeletePermanentlyCommand}" IsVisible="{Binding IsDeletePermanentlyAvailable}">
+          <MenuItem.Icon><PathIcon Classes="error" Data="{StaticResource Icon.Delete}" /></MenuItem.Icon>
+        </MenuItem>
+        <Separator />
+        <MenuItem Header="{loc:Str Command_ViewHeaders}" InputGesture="Ctrl+H" Command="{Binding ViewHeadersCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Code}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_CopySender}" InputGesture="Ctrl+Shift+C" Command="{Binding CopySenderCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Copy}" /></MenuItem.Icon>
+        </MenuItem>
         <MenuItem Header="{loc:Str Command_CopySubject}" InputGesture="Ctrl+Shift+T" Command="{Binding CopySubjectCommand}" />
       </MenuItem>
       <MenuItem Header="{loc:Str Menu_View}">
-        <MenuItem Header="{loc:Str Command_TogglePreview}" InputGesture="F8" Command="{Binding TogglePreviewCommand}" />
-        <MenuItem x:Name="ColumnsMenu" Header="{loc:Str Menu_Columns}" />
+        <MenuItem Header="{loc:Str Command_TogglePreview}" InputGesture="F8" Command="{Binding TogglePreviewCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.PanelBottom}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem x:Name="UnreadOnlyMenuItem" Header="{loc:Str Command_UnreadOnly}" InputGesture="Ctrl+Shift+U"
+                  ToggleType="CheckBox" IsChecked="{Binding UnreadOnly}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Filter}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem x:Name="ColumnsMenu" Header="{loc:Str Menu_Columns}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.TextColumns}" /></MenuItem.Icon>
+        </MenuItem>
         <Separator />
-        <MenuItem Header="{loc:Str Command_Diagnostics}" Command="{Binding OpenDiagnosticsCommand}" />
+        <MenuItem Header="{loc:Str Command_Diagnostics}" Command="{Binding OpenDiagnosticsCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Pulse}" /></MenuItem.Icon>
+        </MenuItem>
       </MenuItem>
       <MenuItem Header="{loc:Str Menu_Monitoring}">
-        <MenuItem Header="{loc:Str Command_RefreshSelected}" InputGesture="F5" Command="{Binding RefreshSelectedCommand}" />
-        <MenuItem Header="{loc:Str Command_RefreshAll}" InputGesture="Shift+F5" Command="{Binding RefreshAllCommand}" />
-        <MenuItem Header="{Binding PauseMenuText}" InputGesture="Ctrl+P" Command="{Binding TogglePauseCommand}" />
+        <MenuItem Header="{loc:Str Command_RefreshSelected}" InputGesture="F5" Command="{Binding RefreshSelectedCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_RefreshAll}" InputGesture="Shift+F5" Command="{Binding RefreshAllCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Sync}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{Binding PauseMenuText}" InputGesture="Ctrl+P" Command="{Binding TogglePauseCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Pause}" /></MenuItem.Icon>
+        </MenuItem>
       </MenuItem>
     </Menu>
 
-    <!-- Toolbar -->
-    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1" Padding="4,2">
-      <DockPanel>
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
-          <TextBox x:Name="SearchBox" Width="220" Text="{Binding SearchText}"
-                   PlaceholderText="{loc:Str Search_Watermark}"
-                   AutomationProperties.Name="{loc:Str Search_Watermark}"
-                   MaxLength="200" />
-          <ToggleButton Classes="toolbar" IsChecked="{Binding UnreadOnly}" Content="{loc:Str Filter_UnreadOnly}"
-                        AutomationProperties.Name="{loc:Str Filter_UnreadOnly}" />
+    <!--
+      Command bar: commands on the left, search box in its own right-aligned column, so the two never
+      overlap. When the commands do not fit, MainWindow adds the "compact" class: icon-only buttons.
+    -->
+    <Border x:Name="CommandBar" DockPanel.Dock="Top" Classes="commandBar">
+      <Grid x:Name="CommandBarGrid" ColumnDefinitions="*,Auto">
+        <StackPanel x:Name="CommandPanel" Grid.Column="0" Orientation="Horizontal" Spacing="2" ClipToBounds="True">
+          <Button Classes="command" Command="{Binding RefreshSelectedCommand}"
+                  ToolTip.Tip="{loc:Str Tip_RefreshSelected}" AutomationProperties.Name="{loc:Str Toolbar_Refresh}"
+                  AutomationProperties.HelpText="{loc:Str Tip_RefreshSelected}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Refresh}" />
+              <TextBlock Classes="commandLabel" Tag="5" Text="{loc:Str Toolbar_Refresh}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding RefreshAllCommand}"
+                  ToolTip.Tip="{loc:Str Tip_RefreshAll}" AutomationProperties.Name="{loc:Str Toolbar_RefreshAll}"
+                  AutomationProperties.HelpText="{loc:Str Tip_RefreshAll}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Sync}" />
+              <TextBlock Classes="commandLabel" Tag="4" Text="{loc:Str Toolbar_RefreshAll}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding TogglePauseCommand}"
+                  ToolTip.Tip="{loc:Str Tip_TogglePause}" AutomationProperties.Name="{Binding PauseToolbarText}"
+                  AutomationProperties.HelpText="{loc:Str Tip_TogglePause}">
+            <StackPanel Classes="iconText">
+              <Panel>
+                <PathIcon Data="{StaticResource Icon.Pause}" IsVisible="{Binding !IsPaused}" />
+                <PathIcon Data="{StaticResource Icon.Play}" IsVisible="{Binding IsPaused}" />
+              </Panel>
+              <TextBlock Classes="commandLabel" Tag="4" Text="{Binding PauseToolbarText}" />
+            </StackPanel>
+          </Button>
+
+          <Rectangle Classes="commandSeparator" />
+
+          <Button Classes="command" Command="{Binding MarkReadCommand}"
+                  ToolTip.Tip="{Binding MarkReadToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_MarkRead}" AutomationProperties.HelpText="{Binding MarkReadToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.MailRead}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_MarkRead}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding MarkUnreadCommand}"
+                  ToolTip.Tip="{Binding MarkUnreadToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_MarkUnread}" AutomationProperties.HelpText="{Binding MarkUnreadToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.MailUnread}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_MarkUnread}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding ToggleFlagCommand}"
+                  ToolTip.Tip="{Binding FlagToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_Flag}" AutomationProperties.HelpText="{Binding FlagToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Flag}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_Flag}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding MoveToTrashCommand}"
+                  ToolTip.Tip="{Binding MoveToTrashToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_Trash}" AutomationProperties.HelpText="{Binding MoveToTrashToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Delete}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_Trash}" />
+            </StackPanel>
+          </Button>
+
+          <Rectangle Classes="commandSeparator" />
+
+          <Button Classes="command" Command="{Binding ViewHeadersCommand}"
+                  ToolTip.Tip="{Binding ViewHeadersToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_Headers}" AutomationProperties.HelpText="{Binding ViewHeadersToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Code}" />
+              <TextBlock Classes="commandLabel" Tag="2" Text="{loc:Str Toolbar_Headers}" />
+            </StackPanel>
+          </Button>
+          <Button Classes="command" Command="{Binding SaveAsEmlCommand}"
+                  ToolTip.Tip="{Binding SaveAsEmlToolTip}"
+                  AutomationProperties.Name="{loc:Str Toolbar_SaveEml}" AutomationProperties.HelpText="{Binding SaveAsEmlToolTip}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Save}" />
+              <TextBlock Classes="commandLabel" Tag="2" Text="{loc:Str Toolbar_SaveEml}" />
+            </StackPanel>
+          </Button>
+
+          <Rectangle Classes="commandSeparator" />
+
+          <ToggleButton Classes="command" IsChecked="{Binding IsPreviewVisible}"
+                        ToolTip.Tip="{loc:Str Tip_TogglePreview}" AutomationProperties.Name="{loc:Str Toolbar_Preview}"
+                        AutomationProperties.HelpText="{loc:Str Tip_TogglePreview}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.PanelBottom}" />
+              <TextBlock Classes="commandLabel" Tag="1" Text="{loc:Str Toolbar_Preview}" />
+            </StackPanel>
+          </ToggleButton>
+          <ToggleButton Classes="command" IsChecked="{Binding UnreadOnly}"
+                        ToolTip.Tip="{loc:Str Tip_UnreadOnly}" AutomationProperties.Name="{loc:Str Filter_UnreadOnly}"
+                        AutomationProperties.HelpText="{loc:Str Tip_UnreadOnly}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Filter}" />
+              <TextBlock Classes="commandLabel" Tag="1" Text="{loc:Str Filter_UnreadOnly}" />
+            </StackPanel>
+          </ToggleButton>
         </StackPanel>
-        <StackPanel Orientation="Horizontal">
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_Refresh}" Command="{Binding RefreshSelectedCommand}"
-                  ToolTip.Tip="{loc:Str Tip_RefreshSelected}" AutomationProperties.Name="{loc:Str Tip_RefreshSelected}" />
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_RefreshAll}" Command="{Binding RefreshAllCommand}"
-                  ToolTip.Tip="{loc:Str Tip_RefreshAll}" AutomationProperties.Name="{loc:Str Tip_RefreshAll}" />
-          <Button Classes="toolbar" Content="{Binding PauseMenuText}" Command="{Binding TogglePauseCommand}"
-                  AutomationProperties.Name="{Binding PauseMenuText}" />
-          <Separator Classes="toolbar" />
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_MarkRead}" Command="{Binding MarkReadCommand}"
-                  ToolTip.Tip="{Binding MarkReadToolTip}" ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.Name="{loc:Str Toolbar_MarkRead}" AutomationProperties.HelpText="{Binding MarkReadToolTip}" />
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_MarkUnread}" Command="{Binding MarkUnreadCommand}"
-                  ToolTip.Tip="{Binding MarkUnreadToolTip}" ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.Name="{loc:Str Toolbar_MarkUnread}" AutomationProperties.HelpText="{Binding MarkUnreadToolTip}" />
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_Flag}" Command="{Binding ToggleFlagCommand}"
-                  ToolTip.Tip="{Binding FlagToolTip}" ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.Name="{loc:Str Toolbar_Flag}" AutomationProperties.HelpText="{Binding FlagToolTip}" />
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_Trash}" Command="{Binding MoveToTrashCommand}"
-                  ToolTip.Tip="{Binding MoveToTrashToolTip}" ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.Name="{loc:Str Toolbar_Trash}" AutomationProperties.HelpText="{Binding MoveToTrashToolTip}" />
-          <Separator Classes="toolbar" />
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_Headers}" Command="{Binding ViewHeadersCommand}"
-                  ToolTip.Tip="{Binding ViewHeadersToolTip}" ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.Name="{loc:Str Toolbar_Headers}" />
-          <Button Classes="toolbar" Content="{loc:Str Toolbar_SaveEml}" Command="{Binding SaveAsEmlCommand}"
-                  ToolTip.Tip="{Binding SaveAsEmlToolTip}" ToolTip.ShowOnDisabled="True"
-                  AutomationProperties.Name="{loc:Str Toolbar_SaveEml}" />
-          <Separator Classes="toolbar" />
-          <ToggleButton Classes="toolbar" Content="{loc:Str Toolbar_Preview}" IsChecked="{Binding IsPreviewVisible}"
-                        ToolTip.Tip="{loc:Str Tip_TogglePreview}" AutomationProperties.Name="{loc:Str Tip_TogglePreview}" />
-        </StackPanel>
-      </DockPanel>
+
+        <TextBox x:Name="SearchBox" Grid.Column="1" Margin="8,0,2,0" VerticalAlignment="Center"
+                 Width="260" MinWidth="160" MaxWidth="320"
+                 Text="{Binding SearchText}"
+                 PlaceholderText="{loc:Str Search_Watermark}"
+                 ToolTip.Tip="{loc:Str Search_Watermark}"
+                 AutomationProperties.Name="{loc:Str Search_Name}"
+                 MaxLength="200">
+          <TextBox.InnerLeftContent>
+            <PathIcon Classes="small muted" Margin="8,0,0,0" Data="{StaticResource Icon.Search}" />
+          </TextBox.InnerLeftContent>
+          <TextBox.InnerRightContent>
+            <Button x:Name="ClearSearchButton" Classes="command" MinHeight="0" Padding="4" Margin="0,0,2,0"
+                    Command="{Binding ClearSearchCommand}" IsTabStop="False"
+                    IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    ToolTip.Tip="{loc:Str Search_Clear}" AutomationProperties.Name="{loc:Str Search_Clear}">
+              <PathIcon Classes="small" Data="{StaticResource Icon.Dismiss}" />
+            </Button>
+          </TextBox.InnerRightContent>
+        </TextBox>
+      </Grid>
     </Border>
 
     <!-- Secret store warning (non-blocking) -->
     <Border DockPanel.Dock="Top" Classes="banner" IsVisible="{Binding HasSecretStoreWarning}">
       <DockPanel>
-        <Button DockPanel.Dock="Right" Classes="toolbar" Content="{loc:Str Common_Dismiss}"
-                Command="{Binding DismissSecretStoreWarningCommand}" AutomationProperties.Name="{loc:Str Common_Dismiss}" />
+        <Button DockPanel.Dock="Right" Classes="command" Command="{Binding DismissSecretStoreWarningCommand}"
+                ToolTip.Tip="{loc:Str Common_Dismiss}" AutomationProperties.Name="{loc:Str Common_Dismiss}">
+          <PathIcon Classes="small" Data="{StaticResource Icon.Dismiss}" />
+        </Button>
+        <PathIcon DockPanel.Dock="Left" Margin="0,0,8,0" Data="{StaticResource Icon.Warning}" VerticalAlignment="Center" />
         <TextBlock Text="{Binding SecretStoreWarning}" TextWrapping="Wrap" VerticalAlignment="Center" />
       </DockPanel>
     </Border>
 
-    <!-- Status bar -->
-    <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,1,0,0" Padding="6,2">
-      <StackPanel Orientation="Horizontal" Spacing="16">
-        <TextBlock Text="{Binding MonitoringStatusText}" />
-        <TextBlock Classes="error" Text="{Binding AccountErrorsText}" IsVisible="{Binding HasAccountErrors}" />
-        <TextBlock Text="{Binding LastSyncText}" />
-        <TextBlock Text="{Binding MessageCountText}" />
-        <TextBlock Classes="muted" Text="{Binding CacheInfoText}" />
-        <TextBlock Text="{Binding StatusMessage}" IsVisible="{Binding HasStatusMessage}" />
-      </StackPanel>
+    <!-- Status bar: monitoring state | errors (opens diagnostics) | last sync | message count | cache size ... status message -->
+    <Border DockPanel.Dock="Bottom" Classes="statusBar">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Margin="8,0" VerticalAlignment="Center" Classes="muted"
+                   Text="{Binding StatusMessage}" IsVisible="{Binding HasStatusMessage}" TextTrimming="CharacterEllipsis" />
+        <StackPanel Orientation="Horizontal" Spacing="2" ClipToBounds="True">
+          <StackPanel Classes="iconText" ToolTip.Tip="{Binding MonitoringStatusText}">
+            <Panel>
+              <PathIcon Classes="success" Data="{StaticResource Icon.Pulse}" IsVisible="{Binding !IsPaused}" />
+              <PathIcon Classes="muted" Data="{StaticResource Icon.Pause}" IsVisible="{Binding IsPaused}" />
+            </Panel>
+            <TextBlock Text="{Binding MonitoringStatusText}" />
+          </StackPanel>
+          <Button Classes="command" IsVisible="{Binding HasAccountErrors}" Command="{Binding OpenDiagnosticsCommand}"
+                  ToolTip.Tip="{loc:Str Tip_OpenDiagnostics}" AutomationProperties.Name="{Binding AccountErrorsText}"
+                  AutomationProperties.HelpText="{loc:Str Tip_OpenDiagnostics}">
+            <StackPanel Classes="iconText">
+              <PathIcon Classes="error" Data="{StaticResource Icon.Error}" />
+              <TextBlock Classes="error" Text="{Binding AccountErrorsText}" TextDecorations="Underline" />
+            </StackPanel>
+          </Button>
+          <Rectangle Classes="statusSeparator" />
+          <StackPanel Classes="iconText">
+            <PathIcon Classes="muted" Data="{StaticResource Icon.Clock}" />
+            <TextBlock Text="{Binding LastSyncText}" />
+          </StackPanel>
+          <Rectangle Classes="statusSeparator" />
+          <StackPanel Classes="iconText">
+            <PathIcon Classes="muted" Data="{StaticResource Icon.Mail}" />
+            <TextBlock Text="{Binding MessageCountText}" />
+          </StackPanel>
+          <Rectangle Classes="statusSeparator" />
+          <StackPanel Classes="iconText">
+            <PathIcon Classes="muted" Data="{StaticResource Icon.Database}" />
+            <TextBlock Classes="muted" Text="{Binding CacheInfoText}" />
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
     </Border>
 
-    <Grid x:Name="BodyGrid" ColumnDefinitions="220,4,*">
+    <Grid x:Name="BodyGrid" ColumnDefinitions="220,1,*">
       <!-- Navigation -->
-      <TreeView x:Name="NavigationTree" Grid.Column="0"
+      <TreeView x:Name="NavigationTree" Grid.Column="0" Classes="navigation"
                 ItemsSource="{Binding Navigation}"
                 SelectedItem="{Binding SelectedNode}"
                 AutomationProperties.Name="{loc:Str Nav_Name}">
         <TreeView.Styles>
           <Style Selector="TreeViewItem" x:DataType="vm:NavigationNodeViewModel">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-            <Setter Property="MinHeight" Value="22" />
-            <Setter Property="Padding" Value="0" />
           </Style>
         </TreeView.Styles>
         <TreeView.DataTemplates>
           <TreeDataTemplate DataType="vm:AllAccountsNodeViewModel" ItemsSource="{Binding Children}">
-            <DockPanel AutomationProperties.Name="{Binding Name}">
-              <TextBlock DockPanel.Dock="Right" Margin="6,0" FontWeight="SemiBold" Text="{Binding UnreadText}" />
-              <TextBlock FontWeight="SemiBold" Text="{Binding Name}" />
+            <DockPanel AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0">
+              <Border DockPanel.Dock="Right" Classes="badge" IsVisible="{Binding HasUnread}">
+                <TextBlock Text="{Binding UnreadText}" />
+              </Border>
+              <PathIcon DockPanel.Dock="Left" Margin="0,0,8,0" Data="{StaticResource Icon.MailMultiple}" />
+              <TextBlock FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
           </TreeDataTemplate>
           <TreeDataTemplate DataType="vm:AccountNodeViewModel" ItemsSource="{Binding Children}">
-            <DockPanel ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding AutomationName}">
-              <Border DockPanel.Dock="Left" Width="4" Height="14" Margin="0,0,5,0" Background="{Binding MarkerBrush}" />
-              <TextBlock DockPanel.Dock="Right" Margin="6,0" FontWeight="SemiBold" Text="{Binding UnreadText}" />
-              <TextBlock DockPanel.Dock="Right" Margin="4,0,0,0" Classes="statusGlyph"
-                         Classes.syncing="{Binding IsSynchronizing}" Classes.error="{Binding IsError}" Classes.paused="{Binding IsPaused}"
-                         Text="●" />
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <DockPanel ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding AutomationName}" Margin="0,0,8,0"
+                       Background="Transparent">
+              <DockPanel.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="{loc:Str View_FolderDisplay_Tree}" ToggleType="Radio" GroupName="FolderDisplay"
+                            IsChecked="{Binding IsFolderTree, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            Command="{Binding SetFolderDisplayCommand}" CommandParameter="{x:Static acc:FolderDisplayMode.FolderTree}" />
+                  <MenuItem Header="{loc:Str View_FolderDisplay_Flat}" ToggleType="Radio" GroupName="FolderDisplay"
+                            IsChecked="{Binding IsFlat, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            Command="{Binding SetFolderDisplayCommand}" CommandParameter="{x:Static acc:FolderDisplayMode.Flat}" />
+                  <Separator IsVisible="{Binding SupportsFolderOptions}" />
+                  <MenuItem Header="{loc:Str View_ReadFilter_All}" ToggleType="Radio" GroupName="ReadFilter"
+                            IsChecked="{Binding IsReadFilterAll, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            Command="{Binding SetReadFilterCommand}" CommandParameter="{x:Static acc:ReadStateFilter.All}" />
+                  <MenuItem Header="{loc:Str View_ReadFilter_Unread}" ToggleType="Radio" GroupName="ReadFilter"
+                            IsChecked="{Binding IsReadFilterUnread, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            Command="{Binding SetReadFilterCommand}" CommandParameter="{x:Static acc:ReadStateFilter.UnreadOnly}" />
+                  <MenuItem Header="{loc:Str View_ReadFilter_Read}" ToggleType="Radio" GroupName="ReadFilter"
+                            IsChecked="{Binding IsReadFilterRead, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            Command="{Binding SetReadFilterCommand}" CommandParameter="{x:Static acc:ReadStateFilter.ReadOnly}" />
+                  <MenuItem Header="{loc:Str View_FlaggedOnly}" ToggleType="CheckBox"
+                            IsChecked="{Binding IsFlaggedOnly, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            Command="{Binding ToggleFlaggedOnlyCommand}" />
+                  <Separator IsVisible="{Binding SupportsFolderOptions}" />
+                  <MenuItem Header="{loc:Str Command_AccountSettings}" Command="{Binding OpenAccountSettingsCommand}">
+                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Settings}" /></MenuItem.Icon>
+                  </MenuItem>
+                </ContextMenu>
+              </DockPanel.ContextMenu>
+              <Border DockPanel.Dock="Left" Classes="marker" Margin="0,0,8,0" Background="{Binding MarkerBrush}" />
+              <Border DockPanel.Dock="Right" Classes="badge" Margin="4,0,0,0" IsVisible="{Binding HasUnread}">
+                <TextBlock Text="{Binding UnreadText}" />
+              </Border>
+              <PathIcon DockPanel.Dock="Right" Classes="small" Margin="4,0,0,0"
+                        Classes.error="{Binding IsError}" Classes.sync="{Binding IsSynchronizing}" Classes.muted="{Binding IsPaused}"
+                        Data="{Binding StatusIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
+                        IsVisible="{Binding HasStatusIcon}" />
+              <PathIcon DockPanel.Dock="Right" Classes="small muted" Margin="4,0,0,0"
+                        Data="{StaticResource Icon.LockClosed}" IsVisible="{Binding IsReadOnly}" />
+              <PathIcon DockPanel.Dock="Right" Classes="small muted" Margin="4,0,0,0" ToolTip.Tip="{loc:Str View_FolderDisplay_Flat}"
+                        Data="{StaticResource Icon.TextBulletList}" IsVisible="{Binding IsFlat}" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
           </TreeDataTemplate>
           <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
-            <DockPanel AutomationProperties.Name="{Binding Name}">
-              <TextBlock DockPanel.Dock="Right" Margin="6,0" Text="{Binding UnreadText}" />
-              <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+            <DockPanel AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0">
+              <TextBlock DockPanel.Dock="Right" Margin="4,0,0,0" FontWeight="SemiBold" Classes="muted"
+                         Text="{Binding UnreadText}" IsVisible="{Binding HasUnread}" VerticalAlignment="Center" />
+              <PathIcon DockPanel.Dock="Left" Margin="0,0,8,0"
+                        Data="{Binding IconKey, Converter={x:Static th:IconKeyConverter.Instance}}" />
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
             </DockPanel>
           </TreeDataTemplate>
           <DataTemplate DataType="vm:PlaceholderNodeViewModel">
-            <TextBlock Classes="muted" FontStyle="Italic" Text="{Binding Name}" />
+            <TextBlock Classes="muted" FontStyle="Italic" Text="{Binding Name}" VerticalAlignment="Center" />
           </DataTemplate>
         </TreeView.DataTemplates>
       </TreeView>
 
-      <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="{DynamicResource PaneBorderBrush}"
-                    AutomationProperties.Name="{loc:Str Splitter_Navigation}" />
+      <Border Grid.Column="1" Classes="divider" />
+      <GridSplitter Grid.Column="1" Classes="vertical" AutomationProperties.Name="{loc:Str Splitter_Navigation}" />
 
-      <Grid x:Name="ContentGrid" Grid.Column="2" RowDefinitions="*,4,220">
-        <DataGrid x:Name="MessageGrid" Grid.Row="0"
+      <Grid x:Name="ContentGrid" Grid.Column="2" RowDefinitions="*,1,220" Background="{DynamicResource ContentBackgroundBrush}">
+        <DataGrid x:Name="MessageGrid" Grid.Row="0" Classes="messages"
                   SelectionMode="Extended"
                   IsReadOnly="True"
                   CanUserReorderColumns="True"
@@ -183,46 +396,75 @@
                   AutomationProperties.Name="{loc:Str Grid_Name}">
           <DataGrid.KeyBindings>
             <KeyBinding Gesture="Delete" Command="{Binding MoveToTrashCommand}" />
+            <KeyBinding Gesture="Shift+Delete" Command="{Binding DeletePermanentlyCommand}" />
             <KeyBinding Gesture="Insert" Command="{Binding ToggleFlagCommand}" />
           </DataGrid.KeyBindings>
           <DataGrid.ContextMenu>
             <ContextMenu>
-              <MenuItem Header="{loc:Str Command_MarkRead}" InputGesture="Ctrl+Q" Command="{Binding MarkReadCommand}" />
-              <MenuItem Header="{loc:Str Command_MarkUnread}" InputGesture="Ctrl+U" Command="{Binding MarkUnreadCommand}" />
-              <MenuItem Header="{loc:Str Command_ToggleFlag}" InputGesture="Insert" Command="{Binding ToggleFlagCommand}" />
-              <MenuItem Header="{loc:Str Command_MoveToTrash}" InputGesture="Delete" Command="{Binding MoveToTrashCommand}" />
+              <MenuItem Header="{loc:Str Command_OpenInWindow}" InputGesture="Enter" Command="{Binding OpenSelectedInWindowCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.WindowNew}" /></MenuItem.Icon>
+              </MenuItem>
               <Separator />
-              <MenuItem Header="{loc:Str Command_ViewHeaders}" InputGesture="Ctrl+H" Command="{Binding ViewHeadersCommand}" />
-              <MenuItem Header="{loc:Str Command_SaveAsEml}" InputGesture="Ctrl+S" Command="{Binding SaveAsEmlCommand}" />
-              <MenuItem Header="{loc:Str Command_CopySender}" InputGesture="Ctrl+Shift+C" Command="{Binding CopySenderCommand}" />
+              <MenuItem Header="{loc:Str Command_MarkRead}" InputGesture="Ctrl+Q" Command="{Binding MarkReadCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.MailRead}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="{loc:Str Command_MarkUnread}" InputGesture="Ctrl+U" Command="{Binding MarkUnreadCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.MailUnread}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="{loc:Str Command_ToggleFlag}" InputGesture="Insert" Command="{Binding ToggleFlagCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Flag}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="{loc:Str Command_MoveToTrash}" InputGesture="Delete" Command="{Binding MoveToTrashCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Delete}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="{loc:Str Command_DeletePermanently}" InputGesture="Shift+Delete"
+                        Command="{Binding DeletePermanentlyCommand}" IsVisible="{Binding IsDeletePermanentlyAvailable}">
+                <MenuItem.Icon><PathIcon Classes="error" Data="{StaticResource Icon.Delete}" /></MenuItem.Icon>
+              </MenuItem>
+              <Separator />
+              <MenuItem Header="{loc:Str Command_ViewHeaders}" InputGesture="Ctrl+H" Command="{Binding ViewHeadersCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Code}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="{loc:Str Command_SaveAsEml}" InputGesture="Ctrl+S" Command="{Binding SaveAsEmlCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Save}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem Header="{loc:Str Command_CopySender}" InputGesture="Ctrl+Shift+C" Command="{Binding CopySenderCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Copy}" /></MenuItem.Icon>
+              </MenuItem>
               <MenuItem Header="{loc:Str Command_CopySubject}" InputGesture="Ctrl+Shift+T" Command="{Binding CopySubjectCommand}" />
               <Separator />
-              <MenuItem Header="{loc:Str Command_RefreshSelected}" InputGesture="F5" Command="{Binding RefreshSelectedCommand}" />
+              <MenuItem Header="{loc:Str Command_RefreshSelected}" InputGesture="F5" Command="{Binding RefreshSelectedCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+              </MenuItem>
             </ContextMenu>
           </DataGrid.ContextMenu>
           <DataGrid.Columns>
-            <DataGridTemplateColumn Tag="Account" Header="{loc:Str Column_Account}" Width="120" SortMemberPath="AccountName">
+            <DataGridTemplateColumn Tag="Account" Header="{loc:Str Column_Account}" Width="140" MinWidth="70" SortMemberPath="AccountName">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:MessageRowViewModel">
-                  <DockPanel Margin="4,0">
-                    <Border DockPanel.Dock="Left" Width="4" Height="12" Margin="0,0,4,0" Background="{Binding AccountBrush}" />
-                    <TextBlock Text="{Binding AccountName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <DockPanel Margin="6,0,4,0">
+                    <Border DockPanel.Dock="Left" Classes="marker" Height="12" Margin="0,0,6,0" Background="{Binding AccountBrush}" />
+                    <TextBlock Text="{Binding AccountName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AccountName}" />
                   </DockPanel>
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Tag="Read" Header="{loc:Str Column_Read}" Width="28" SortMemberPath="ReadSortKey">
+            <DataGridTemplateColumn Tag="Read" Header="{loc:Str Column_Read}" Width="30" SortMemberPath="ReadSortKey" CanUserResize="False">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:MessageRowViewModel">
-                  <TextBlock Text="{Binding ReadText}" ToolTip.Tip="{Binding ReadToolTip}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                             AutomationProperties.Name="{Binding ReadToolTip}" />
+                  <Panel Background="Transparent" ToolTip.Tip="{Binding ReadToolTip}" AutomationProperties.Name="{Binding ReadToolTip}">
+                    <PathIcon Width="8" Height="8" Classes="accent" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{StaticResource Icon.Circle}" IsVisible="{Binding IsUnread}" />
+                    <PathIcon Classes="small muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{StaticResource Icon.QuestionCircle}" IsVisible="{Binding IsReadUnknown}" />
+                  </Panel>
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Tag="Sender" Header="{loc:Str Column_Sender}" Width="170" SortMemberPath="SenderName">
+            <DataGridTemplateColumn Tag="Sender" Header="{loc:Str Column_Sender}" Width="160" MinWidth="90" SortMemberPath="SenderName">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:MessageRowViewModel">
-                  <TextBlock Margin="4,0" Text="{Binding SenderName}" Classes.unread="{Binding IsUnread}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Margin="6,0" Text="{Binding SenderName}" Classes.unread="{Binding IsUnread}" TextTrimming="CharacterEllipsis" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
@@ -231,106 +473,143 @@
             <DataGridTemplateColumn Tag="Subject" Header="{loc:Str Column_Subject}" Width="*" MinWidth="120" SortMemberPath="Subject">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:MessageRowViewModel">
-                  <TextBlock Margin="4,0" Text="{Binding Subject}" Classes.unread="{Binding IsUnread}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <DockPanel Margin="6,0">
+                    <Border DockPanel.Dock="Left" Classes="rowStrip" Margin="0,3,6,3" Background="{Binding HighlightBrush}"
+                            IsVisible="{Binding HasHighlight}" />
+                    <TextBlock Text="{Binding Subject}" Classes.unread="{Binding IsUnread}" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTextColumn Tag="Received" Header="{loc:Str Column_Received}" Width="130" x:DataType="vm:MessageRowViewModel"
-                                Binding="{Binding ReceivedText}" SortMemberPath="ReceivedLocal" />
-            <DataGridTextColumn Tag="Size" Header="{loc:Str Column_Size}" Width="70" x:DataType="vm:MessageRowViewModel"
-                                Binding="{Binding SizeText}" SortMemberPath="SizeSortKey" />
-            <DataGridTextColumn Tag="Attachment" Header="{loc:Str Column_Attachment}" Width="32" x:DataType="vm:MessageRowViewModel"
-                                Binding="{Binding AttachmentText}" SortMemberPath="AttachmentText" />
-            <DataGridTextColumn Tag="Flag" Header="{loc:Str Column_Flag}" Width="32" x:DataType="vm:MessageRowViewModel"
-                                Binding="{Binding FlagText}" SortMemberPath="FlagText" />
-            <DataGridTextColumn Tag="RuleMatches" Header="{loc:Str Column_RuleMatches}" Width="110" x:DataType="vm:MessageRowViewModel"
-                                Binding="{Binding RuleMatchesText}" SortMemberPath="RuleMatchesText" IsVisible="False" />
-            <DataGridTemplateColumn Tag="Status" Header="{loc:Str Column_Status}" Width="150" SortMemberPath="StatusText">
+            <DataGridTemplateColumn Tag="Folder" Header="{loc:Str Column_Folder}" Width="130" MinWidth="70" SortMemberPath="FolderName" IsVisible="False">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:MessageRowViewModel">
-                  <TextBlock Margin="4,0" Text="{Binding StatusText}" Classes.error="{Binding IsOperationFailed}" Classes.muted="{Binding IsOperationPending}"
-                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Margin="6,0" Classes="muted" Text="{Binding FolderName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FolderName}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Tag="Received" Header="{loc:Str Column_Received}" Width="125" MinWidth="110" SortMemberPath="ReceivedLocal">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:MessageRowViewModel">
+                  <TextBlock Margin="6,0" Text="{Binding ReceivedText}" Classes.unread="{Binding IsUnread}" TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Tag="Size" Header="{loc:Str Column_Size}" Width="100" MinWidth="64" SortMemberPath="SizeSortKey">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:MessageRowViewModel">
+                  <TextBlock Margin="6,0" Classes="muted" HorizontalAlignment="Right" Text="{Binding SizeText}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Tag="Attachment" Header="{loc:Str Column_Attachment}" Width="30" SortMemberPath="AttachmentText" CanUserResize="False">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:MessageRowViewModel">
+                  <Panel Background="Transparent" ToolTip.Tip="{Binding AttachmentToolTip}" AutomationProperties.Name="{Binding AttachmentToolTip}">
+                    <PathIcon Classes="small muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{Binding AttachmentIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
+                              IsVisible="{Binding AttachmentIconKey, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </Panel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Tag="Flag" Header="{loc:Str Column_Flag}" Width="30" SortMemberPath="FlagText" CanUserResize="False">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:MessageRowViewModel">
+                  <Panel Background="Transparent" ToolTip.Tip="{Binding FlagToolTip}" AutomationProperties.Name="{Binding FlagToolTip}">
+                    <PathIcon Classes="small" Classes.flag="{Binding IsFlaggedKnown}" Classes.muted="{Binding !IsFlaggedKnown}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{Binding FlagIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
+                              IsVisible="{Binding FlagIconKey, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  </Panel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Tag="RuleMatches" Header="{loc:Str Column_RuleMatches}" Width="110" x:DataType="vm:MessageRowViewModel"
+                                Binding="{Binding RuleMatchesText}" SortMemberPath="RuleMatchesText" IsVisible="False" />
+            <DataGridTemplateColumn Tag="Status" Header="{loc:Str Column_Status}" Width="155" MinWidth="80" SortMemberPath="StatusText">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:MessageRowViewModel">
+                  <DockPanel Margin="6,0" Background="Transparent" ToolTip.Tip="{Binding StatusToolTip}" AutomationProperties.Name="{Binding StatusToolTip}">
+                    <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,6,0" VerticalAlignment="Center"
+                              Classes.muted="{Binding IsOperationPending}" Classes.success="{Binding IsOperationConfirmed}"
+                              Classes.warning="{Binding IsOperationAmbiguous}" Classes.error="{Binding IsOperationFailedNotAmbiguous}"
+                              Data="{Binding StatusIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
+                              IsVisible="{Binding HasStatusIcon}" />
+                    <TextBlock Text="{Binding StatusText}" Classes.error="{Binding IsOperationFailed}" Classes.muted="{Binding IsOperationPending}"
+                               TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
           </DataGrid.Columns>
         </DataGrid>
 
-        <!-- Empty state: no accounts configured -->
-        <Border Grid.Row="0" IsVisible="{Binding HasNoAccounts}" Padding="24" VerticalAlignment="Top">
-          <StackPanel Spacing="8" MaxWidth="560" HorizontalAlignment="Left">
-            <TextBlock Classes="heading" Text="{loc:Str Empty_Title}" />
-            <TextBlock TextWrapping="Wrap" Text="{loc:Str Empty_Text}" />
+        <!-- Empty state: no accounts configured (covers the list and the preview pane) -->
+        <Border Grid.Row="0" Grid.RowSpan="3" ZIndex="20" Background="{DynamicResource ContentBackgroundBrush}"
+                IsVisible="{Binding HasNoAccounts}">
+          <StackPanel x:Name="NoAccountsState" Classes="emptyState">
+            <PathIcon Data="{StaticResource Icon.People}" />
+            <TextBlock Classes="title" Text="{loc:Str Empty_Title}" />
+            <TextBlock Classes="muted" Text="{loc:Str Empty_Text}" />
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="{loc:Str Empty_AddDemo}" Command="{Binding AddDemoAccountsCommand}"
-                      AutomationProperties.Name="{loc:Str Empty_AddDemo}" />
-              <Button Content="{loc:Str Command_Accounts}" Command="{Binding OpenAccountsCommand}"
-                      AutomationProperties.Name="{loc:Str Command_Accounts}" />
+              <Button x:Name="AddAccountButton" Classes="accent" Command="{Binding AddAccountCommand}"
+                      AutomationProperties.Name="{loc:Str Accounts_Add}">
+                <StackPanel Classes="iconText">
+                  <PathIcon Data="{StaticResource Icon.Add}" />
+                  <TextBlock Text="{loc:Str Accounts_Add}" />
+                </StackPanel>
+              </Button>
+              <Button x:Name="AddDemoButton" Command="{Binding AddDemoAccountsCommand}"
+                      AutomationProperties.Name="{loc:Str Empty_AddDemo}">
+                <StackPanel Classes="iconText">
+                  <PathIcon Data="{StaticResource Icon.Play}" />
+                  <TextBlock Text="{loc:Str Empty_AddDemo}" />
+                </StackPanel>
+              </Button>
+              <Button Command="{Binding OpenAccountsCommand}" AutomationProperties.Name="{loc:Str Accounts_Title}">
+                <StackPanel Classes="iconText">
+                  <PathIcon Data="{StaticResource Icon.People}" />
+                  <AccessText Text="{loc:Str Command_Accounts}" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+            <!-- Moving from PopMan or Thunderbird: import accounts and rules. -->
+            <StackPanel x:Name="EmptyImport" Spacing="6" Margin="0,8,0,0" IsVisible="{Binding CanImport}">
+              <TextBlock Classes="muted" Text="{loc:Str Empty_Import}" TextWrapping="Wrap" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="EmptyImportPopManButton" Command="{Binding ImportFromPopManCommand}" AutomationProperties.Name="{loc:Str Empty_ImportPopMan}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Open}" />
+                    <TextBlock Text="{loc:Str Empty_ImportPopMan}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="EmptyImportThunderbirdButton" Command="{Binding ImportFromThunderbirdCommand}" AutomationProperties.Name="{loc:Str Empty_ImportThunderbird}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Open}" />
+                    <TextBlock Text="{loc:Str Empty_ImportThunderbird}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
             </StackPanel>
           </StackPanel>
         </Border>
 
-        <GridSplitter x:Name="PreviewSplitter" Grid.Row="1" ResizeDirection="Rows" Background="{DynamicResource PaneBorderBrush}"
+        <!-- Empty state: accounts exist, but the current list is empty -->
+        <StackPanel Grid.Row="0" Classes="emptyState" Margin="24,48,24,24" VerticalAlignment="Top" IsVisible="{Binding ShowNoMessages}"
+                    IsHitTestVisible="False">
+          <PathIcon Data="{StaticResource Icon.Inbox}" />
+          <TextBlock Classes="title" Text="{loc:Str EmptyList_Title}" />
+          <TextBlock Classes="muted" Text="{loc:Str EmptyList_Text}" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Classes="divider" IsVisible="{Binding IsPreviewVisible}" />
+        <GridSplitter x:Name="PreviewSplitter" Grid.Row="1" Classes="horizontal"
                       IsVisible="{Binding IsPreviewVisible}" AutomationProperties.Name="{loc:Str Splitter_Preview}" />
 
         <!-- Safe plain-text preview -->
         <Panel Grid.Row="2" IsVisible="{Binding IsPreviewVisible}">
-        <Border Padding="6,4" DataContext="{Binding Preview}"
-                x:DataType="vm:PreviewViewModel" AutomationProperties.Name="{loc:Str Preview_Name}">
-          <Grid>
-            <TextBlock Classes="muted" Text="{Binding PlaceholderText}" IsVisible="{Binding !HasMessage}" />
-            <Grid ColumnDefinitions="*,6,280" IsVisible="{Binding HasMessage}">
-              <DockPanel Grid.Column="0">
-                <StackPanel DockPanel.Dock="Top" Spacing="1">
-                  <SelectableTextBlock FontWeight="SemiBold" Text="{Binding Subject}" TextWrapping="Wrap" />
-                  <SelectableTextBlock Text="{Binding From}" />
-                  <SelectableTextBlock Classes="muted" Text="{Binding To}" />
-                  <TextBlock Classes="muted" Text="{Binding DateText}" />
-                  <TextBlock Classes="muted" Text="{loc:Str Preview_Loading}" IsVisible="{Binding IsLoading}" />
-                  <TextBlock Classes="muted" Text="{Binding NoticeText}" IsVisible="{Binding HasNotice}" TextWrapping="Wrap" />
-                  <Border Classes="banner" IsVisible="{Binding HasBlockedResources}" Margin="0,2">
-                    <TextBlock Text="{Binding BlockedResourcesText}" />
-                  </Border>
-                </StackPanel>
-                <TextBox Margin="0,4,0,0" Text="{Binding Body}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         AutomationProperties.Name="{loc:Str Preview_Body}" />
-              </DockPanel>
-              <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
-                <StackPanel Spacing="2">
-                  <TextBlock Classes="heading" Text="{loc:Str Preview_Attachments}" IsVisible="{Binding HasAttachments}" />
-                  <ItemsControl ItemsSource="{Binding Attachments}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:AttachmentItemViewModel">
-                        <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap"
-                                             Classes.error="{Binding IsPotentiallyDangerous}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="heading" Text="{loc:Str Preview_Links}" IsVisible="{Binding HasLinks}" />
-                  <ItemsControl ItemsSource="{Binding Links}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:LinkItemViewModel">
-                        <Border BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1" Padding="0,2">
-                          <StackPanel Spacing="1">
-                            <SelectableTextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" />
-                            <SelectableTextBlock Classes="muted" Text="{Binding HostText}" TextWrapping="Wrap" />
-                            <TextBlock Classes="error" Text="{Binding RisksText}" TextWrapping="Wrap" />
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <TextBlock Text="{Binding VerdictText}" Classes.error="{Binding IsBlocked}" VerticalAlignment="Center" />
-                              <Button Classes="toolbar" Content="{loc:Str Link_OpenButton}" Command="{Binding OpenCommand}"
-                                      IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding AutomationName}" />
-                            </StackPanel>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </ScrollViewer>
-            </Grid>
-          </Grid>
-        </Border>
+          <views:PreviewPane DataContext="{Binding Preview}" />
         </Panel>
       </Grid>
     </Grid>

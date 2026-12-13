@@ -2,6 +2,13 @@
 
 - **Status:** Accepted for items 1–7; **Proposed — owner approval required** for item 8 (password migration remains deferred pending this ADR's approval, a legal review and fixture verification)
 - **Date:** 2026-12-09
+- **Implementation note (2026-12-13):** The settings import for items 2 to 7 is implemented for PopMan and, with
+  the same defaults, for Thunderbird. It imports no passwords: `Pass` is checked for presence only, and Thunderbird's
+  `logins.json` and `key4.db` are never opened. Plaintext is upgraded to STARTTLS required, with an implicit-TLS
+  alternative. Rules are imported in simulation, and delete becomes move to Trash. Duplicates can be skipped or
+  added as new; merge and replace are not implemented. Verified with synthetic fixtures only. See
+  [popman.md §11](../migration/popman.md#11-implementation-notes-2026-12-13) and
+  [thunderbird.md](../migration/thunderbird.md). Item 8 is still not implemented.
 - **Related spec sections:** `Instructions.MD` §2 (licensing, no reuse of assets or registrations), §11 (password migration), §12 (PopMan compatibility and migration), §8.5 (imported destructive rules)
 
 ## Context

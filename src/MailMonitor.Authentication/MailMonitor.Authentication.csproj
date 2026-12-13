@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    OAuth sign-in: the composite IAccessTokenProvider (OAuthTokenService) that dispatches to
+    provider-specific IOAuthProviderClient implementations, plus the Microsoft client (MSAL.NET public
+    client, WAM broker on Windows, system browser elsewhere, OS-protected token cache).
+    See docs/authentication/overview.md and docs/authentication/microsoft.md.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MailMonitor.Authentication</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MailMonitor.Core\MailMonitor.Core.csproj" />
+    <ProjectReference Include="..\MailMonitor.Security\MailMonitor.Security.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Identity.Client" />
+    <PackageReference Include="Microsoft.Identity.Client.Broker" />
+    <PackageReference Include="Microsoft.Identity.Client.Extensions.Msal" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MailMonitor.Authentication.Tests" />
+  </ItemGroup>
+</Project>

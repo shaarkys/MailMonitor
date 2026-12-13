@@ -11,9 +11,16 @@ using MailMonitor.Desktop.Tests.Headless;
 
 namespace MailMonitor.Desktop.Tests.Headless;
 
-/// <summary>Headless Avalonia application: the real App (styles, themes) without the shell/host.</summary>
+/// <summary>
+/// Headless Avalonia application: the real App (styles, themes) without the shell/host. Rendering uses
+/// Skia with the bundled Inter font, so layout uses real text metrics and the screenshot tests can
+/// capture real frames (<see cref="ScreenshotTests"/>).
+/// </summary>
 internal static class TestAppBuilder
 {
     public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions());
+        AppBuilder.Configure<App>()
+            .UseSkia()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+            .WithInterFont();
 }

@@ -244,16 +244,4 @@ public sealed class ServiceTests
         await Assert.ThrowsAsync<MessageTooLargeException>(() => stream.WriteAsync(new byte[1], 0, 1, TestContext.Current.CancellationToken));
         Assert.Throws<MessageTooLargeException>(() => stream.SetLength(11));
     }
-
-    [Fact]
-    public void Icon_pixels_contain_an_opaque_envelope_and_a_paused_badge()
-    {
-        var normal = AppIconFactory.RenderPixels(paused: false);
-        var paused = AppIconFactory.RenderPixels(paused: true);
-
-        Assert.Equal(AppIconFactory.Size * AppIconFactory.Size, normal.Length);
-        Assert.Equal(0u, normal[0] >> 24);
-        Assert.Equal(0xFFu, normal[(16 * AppIconFactory.Size) + 8] >> 24);
-        Assert.NotEqual(normal, paused);
-    }
 }

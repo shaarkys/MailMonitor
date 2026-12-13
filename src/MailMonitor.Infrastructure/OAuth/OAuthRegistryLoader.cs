@@ -17,6 +17,8 @@ namespace MailMonitor.Infrastructure.OAuth;
 /// <item><see cref="AppConfiguration.CustomOAuthRegistrations"/> (advanced mode): never built-in and
 /// never allowed to reuse an existing identifier.</item>
 /// </list>
+/// Entries that are not built-in and list a token host of a built-in registration (for example
+/// outlook.office365.com) must use that built-in's genuine authorization server (checklist T3).
 /// Invalid entries or files are rejected with a logged reason; loading never fails because of them.
 /// Files are JSON without comments.
 /// </summary>
@@ -48,16 +50,23 @@ public sealed partial class OAuthRegistryLoader
     }
 
     /// <summary>Loads and merges every layer. Reads only small local files.</summary>
-    public IReadOnlyList<OAuthProviderRegistration> Load(AppConfiguration? configuration)
+    public IReadOnlyList<OAuthProviderRegistration> Load(AppConfiguration? configuration) => LoadWithOrigins(configuration).Registrations;
+
+    /// <summary>
+    /// Loads and merges every layer like <see cref="Load"/> and also reports which layer supplied each accepted
+    /// registration (or, for built-in entries, its client identity), for display in the advanced settings.
+    /// </summary>
+    public OAuthRegistrySnapshot LoadWithOrigins(AppConfiguration? configuration)
     {
+        var origins = new Dictionary<string, OAuthRegistrationOrigin>(StringComparer.OrdinalIgnoreCase);
         var builtIns = LoadBuiltInEntries();
         var builtInIds = new HashSet<string>(builtIns.Select(e => e.Id!), StringComparer.OrdinalIgnoreCase);
 
         // Working set keeps insertion order: built-ins first, then additions.
         var entries = new List<(OAuthRegistrationEntry Entry, bool IsBuiltIn)>(builtIns.Select(e => (e, true)));
 
-        ApplyOverrideFile(_releaseOverridesPath, "release", entries, builtInIds, allowNewEntries: false);
-        ApplyOverrideFile(_localOverridesPath, "developer", entries, builtInIds, allowNewEntries: true);
+        ApplyOverrideFile(_releaseOverridesPath, "release", entries, builtInIds, allowNewEntries: false, origins, OAuthRegistrationOrigin.ReleaseFile);
+        ApplyOverrideFile(_localOverridesPath, "developer", entries, builtInIds, allowNewEntries: true, origins, OAuthRegistrationOrigin.DeveloperFile);
 
         var result = new List<OAuthProviderRegistration>();
         foreach (var (entry, isBuiltIn) in entries)
@@ -66,6 +75,10 @@ public sealed partial class OAuthRegistryLoader
             if (registration is not null)
             {
                 reason = OAuthRegistrationValidator.Validate(registration);
+                if (reason is null && !isBuiltIn)
+                {
+                    reason = OAuthRegistrationValidator.ValidateAgainstBuiltIns(registration, result.Where(r => r.IsBuiltIn));
+                }
             }
 
             if (registration is null || reason is not null)
@@ -75,6 +88,7 @@ public sealed partial class OAuthRegistryLoader
             }
 
             result.Add(registration);
+            origins.TryAdd(registration.Id, OAuthRegistrationOrigin.BuiltIn);
         }
 
         foreach (var custom in configuration?.CustomOAuthRegistrations ?? [])
@@ -95,7 +109,9 @@ public sealed partial class OAuthRegistryLoader
                 IsBuiltIn = false,
                 RedirectUris = ResolveRedirectUris(custom.RedirectUris?.Select(u => u?.OriginalString), custom.ClientId, out var redirectError),
             };
-            var reason = redirectError ?? OAuthRegistrationValidator.Validate(registration);
+            var reason = redirectError
+                ?? OAuthRegistrationValidator.Validate(registration)
+                ?? OAuthRegistrationValidator.ValidateAgainstBuiltIns(registration, result.Where(r => r.IsBuiltIn));
             if (reason is not null)
             {
                 LogEntryRejected(_logger, SafeId(custom.Id), "custom", reason);
@@ -103,11 +119,13 @@ public sealed partial class OAuthRegistryLoader
             }
 
             result.Add(registration);
+            origins[registration.Id] = OAuthRegistrationOrigin.User;
         }
 
         var configuredCount = result.Count(r => r.IsConfigured);
         LogRegistryLoaded(_logger, result.Count, configuredCount);
-        return result;
+        var acceptedOrigins = result.ToDictionary(r => r.Id, r => origins.GetValueOrDefault(r.Id, OAuthRegistrationOrigin.BuiltIn), StringComparer.OrdinalIgnoreCase);
+        return new OAuthRegistrySnapshot(result, acceptedOrigins);
     }
 
     private static List<OAuthRegistrationEntry> LoadBuiltInEntries()
@@ -124,7 +142,9 @@ public sealed partial class OAuthRegistryLoader
         string origin,
         List<(OAuthRegistrationEntry Entry, bool IsBuiltIn)> entries,
         HashSet<string> builtInIds,
-        bool allowNewEntries)
+        bool allowNewEntries,
+        Dictionary<string, OAuthRegistrationOrigin> origins,
+        OAuthRegistrationOrigin layer)
     {
         if (string.IsNullOrEmpty(path) || !File.Exists(path))
         {
@@ -178,7 +198,10 @@ public sealed partial class OAuthRegistryLoader
             var index = entries.FindIndex(e => string.Equals(e.Entry.Id, entry.Id, StringComparison.OrdinalIgnoreCase));
             if (builtInIds.Contains(entry.Id!))
             {
-                ApplyClientIdentityOverride(entries, index, entry, origin);
+                if (ApplyClientIdentityOverride(entries, index, entry, origin))
+                {
+                    origins[entry.Id!] = layer;
+                }
             }
             else if (!allowNewEntries)
             {
@@ -191,17 +214,18 @@ public sealed partial class OAuthRegistryLoader
             else
             {
                 entries.Add((entry, false));
+                origins[entry.Id!] = layer;
                 LogEntryAdded(_logger, entry.Id!, origin);
             }
         }
     }
 
     /// <summary>
-    /// Applies client ID / secret / tenant to a built-in entry. Anything else (endpoints, hosts,
+    /// Applies client ID / secret / tenant to a built-in entry and returns whether it was applied. Anything else (endpoints, hosts,
     /// scopes, redirects) rejects the whole override, and an override that would make the entry
     /// invalid is discarded so the built-in stays usable.
     /// </summary>
-    private void ApplyClientIdentityOverride(
+    private bool ApplyClientIdentityOverride(
         List<(OAuthRegistrationEntry Entry, bool IsBuiltIn)> entries,
         int index,
         OAuthRegistrationEntry overrideEntry,
@@ -211,7 +235,7 @@ public sealed partial class OAuthRegistryLoader
         {
             LogEntryRejected(_logger, SafeId(overrideEntry.Id), origin,
                 "overrides of built-in registrations may only set clientId, clientSecret and tenant");
-            return;
+            return false;
         }
 
         var current = entries[index].Entry;
@@ -225,11 +249,12 @@ public sealed partial class OAuthRegistryLoader
         if (reason is not null)
         {
             LogEntryRejected(_logger, SafeId(overrideEntry.Id), origin, reason);
-            return;
+            return false;
         }
 
         entries[index] = (candidate, true);
         LogOverrideApplied(_logger, overrideEntry.Id!, origin);
+        return true;
     }
 
     private static OAuthProviderRegistration? Materialize(OAuthRegistrationEntry entry, bool isBuiltIn, out string? reason)

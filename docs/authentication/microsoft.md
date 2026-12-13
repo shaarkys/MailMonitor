@@ -436,3 +436,39 @@ Consequence: the "legacy password" auth mode must be **disabled** for Microsoft-
 7. CAE on Exchange IMAP/POP: does a revoked long-lived (cp1) outlook.office.com token fail at `AUTHENTICATE`, and are open sessions dropped? (UNVERIFIED; 7.2).
 8. WAM access-token caching and account enumeration when the MSAL cache file is unavailable (UNVERIFIED; 9.1).
 9. Sign-in-frequency CA behaviour under WAM for a third-party app (UNVERIFIED; 7.3).
+
+---
+
+## 12. Implementation (Phase 3)
+
+Code: `src/MailMonitor.Authentication/Microsoft/`. Shared plumbing: [overview.md §12](overview.md#12-token-service-implementation-phase-3).
+Registration steps for developers and advanced mode: [developer-setup.md](developer-setup.md). Re-verified 2026-12-13
+against the WAM, using-web-browsers, desktop-app-configuration and IMAP/POP OAuth Learn pages.
+
+| Concern | Implementation |
+| --- | --- |
+| Client selection | `MicrosoftOAuthClient` handles every registration with `clientKind = Msal`. |
+| Authority | `MicrosoftAuthority.Resolve`: only `https://login.microsoftonline.com/<tenant>`; `tenant` overrides the path segment; `common` becomes `consumers` / `organizations` when `accountTypes` is `Personal` / `WorkOrSchool`. |
+| Public client | `MsalClientFactory`: one `IPublicClientApplication` per (client ID, authority), kept for the process lifetime; `WithRedirectUri("http://localhost")`; `WithParentActivityOrWindow(IParentWindowProvider)`; MSAL logging at warning level with PII logging off. |
+| Windows | `WithBroker(new BrokerOptions(Windows) { Title, ListOperatingSystemAccounts = false })` (option `UseWindowsBroker`, default on). The parent window comes from `IParentWindowProvider` (default `NullParentWindowProvider` returns zero; the desktop layer must register one that returns the active window's HWND — the WAM page says the handle "is now required"). Interactive calls keep the caller's synchronization context (`ConfigureAwait(true)`) so WAM runs on the UI thread. |
+| Other platforms | System browser with loopback `http://localhost` (random port). `WithUseEmbeddedWebView(false)` is set explicitly; `Microsoft.Identity.Client.Desktop` is not referenced. No ROPC, device code or implicit flow exists in the code. PKCE: MSAL performs it for the authorization code flow (Learn: the code "cannot be exchanged ... without a temporary secret that only your app knows, as described by the PKCE protocol"); the S256 method is from MSAL source, **verify** in a spike. |
+| Interactive | `prompt=select_account`; `WithAccount` for re-authentication when the account is cached, otherwise `WithLoginHint(e-mail)`; result accepted only when `HomeAccountId.Identifier` equals the expected one (mismatch: `InteractionRequired`, nothing removed from the cache); timeout `InteractiveTimeout` (10 min) → `Cancelled`. |
+| Silent | `GetAccountAsync(ProviderAccountId)` then `AcquireTokenSilent(scopes, account)`; account missing → `MsalUiRequiredException(user_null)` → `InteractionRequired`; result for another account is discarded. Never opens UI. |
+| Scopes | Exactly the registry's resource scopes (IMAP: `https://outlook.office.com/IMAP.AccessAsUser.All`; POP: `https://outlook.office.com/POP.AccessAsUser.All`); MSAL adds `openid profile offline_access`. One resource per request. `cp1` (CAE) is **not** declared: IMAP/POP have no claims-challenge channel (§7.2). |
+| Token | `AccessToken(value, ExpiresOn, resource.Id, granted scopes)`; the composite service re-checks the resource ID. The MailKit connector re-checks it and the host (`TokenAudienceGuard`) before XOAUTH2. |
+| Cache | `MsalTokenCachePersistence`: `MsalCacheHelper` with DPAPI file (Windows), Keychain service `<App>.MSAL` (macOS), Secret Service schema `<appId>.msal` in the `default` collection (Linux); file `msal-<sha256(clientId)[..16]>.cache` in `AppPaths.SecretsDirectory` (from `SecretStoreOptions`). `VerifyPersistence()` must succeed before the cache is registered; on failure the client is not created and every Microsoft token call fails with a `TokenAcquisitionException` ("Secure storage ... is unavailable ... never stored unprotected"); creation is retried on the next call. This deliberately replaces the "in-memory for this session" option of §9.1 with **fail closed** (same policy as `OsSecretStore`). |
+| Sign-out | `RemoveAsync(account)` on the MSAL cache. Microsoft provides no revocation endpoint for public clients; consent is revoked by the user in the Microsoft account / My Apps portals (URLs unverified, §11 item 6). |
+| Error mapping | `MicrosoftErrorMapper` (table below). Messages contain only the AADSTS number and correlation ID; the MSAL exception (whose message can contain the sign-in name) is not attached; logs record exception type, MSAL error code, AADSTS number and correlation ID (event 4120). |
+
+Error mapping (AADSTS number first, then MSAL type and error code):
+
+| Input | `TokenFailureKind` |
+| --- | --- |
+| AADSTS65001, 65004, 90094, 90095; `MsalUiRequiredException` with `Classification = ConsentRequired`; `consent_required` / `access_denied` without a known number | `ConsentRequired` |
+| AADSTS53000–53004, 50105, 50057 | `PolicyBlocked` |
+| AADSTS50173; `invalid_grant` without a known number | `Revoked` |
+| Other `MsalUiRequiredException` (incl. 50076 MFA, 50079, 70008, 700082, `user_null`) | `InteractionRequired` — §8 says these are satisfied interactively, so they are not `PolicyBlocked` |
+| AADSTS700016, 50011, 7000218, 70002, 50194, 500208, 9002331, 70011, 50020, 16000, 500011 | `NotConfigured` (registration problem) |
+| HTTP 429 / 5xx, `temporarily_unavailable`, `service_not_available`, `request_timeout`, `HttpRequestException`, `SocketException`, internal HTTP timeouts | `Network` |
+| `authentication_canceled`, interactive timeout | `Cancelled` |
+| Cache self-test failure, anything else | `Unknown` |

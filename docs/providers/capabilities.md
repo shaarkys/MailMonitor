@@ -85,11 +85,11 @@ messages are detected by UIDL disappearing from a `CompleteSnapshot`.
 
 | Server support | Flags | Notes |
 | --- | --- | --- |
-| Always | `ExactSize` (`LIST`), `RawMime` (`RETR`, explicit user action only) | `RETR` is refused when the server advertises `EXPIRE 0` unless the user accepts that the server may then delete the message ([imap-pop3.md §6.1](imap-pop3.md#61-protocol-facts-rfc-1939--rfc-2449)). |
+| Always | `ExactSize` (`LIST`), `RawMime` (`RETR`, explicit user action only) | With `EXPIRE 0` the Phase 2 provider withdraws `RawMime` and refuses `RETR` (`NotSupported`); a later opt-in may allow it once the user accepts that the server may then delete the message ([imap-pop3.md §6.1](imap-pop3.md#61-protocol-facts-rfc-1939--rfc-2449)). |
 | `UIDL` | `PermanentDelete` | `DELE` + `QUIT`, UIDL → message number mapped in a fresh session, verified by reconnecting. `Confirmed` only after verification; `Ambiguous` if `QUIT` was sent but not confirmed ([provider-contract.md §5](../architecture/provider-contract.md#5-operation-contract)). Always irreversible wording and confirmation. |
 | `TOP` (advertised in `CAPA`, or a successful `TOP 1 0` probe when there is no `CAPA`) | `HeadersOnlyRetrieval` | Headers via `TOP n 0`. |
 | no `TOP` | — | List shows size and UIDL only; an optional per-account full download below a configurable size limit fills headers (refused with `EXPIRE 0`). The UI states "server cannot send headers separately". |
-| no `UIDL` | no `PermanentDelete` | Without UIDL there is no persistent message identity (message numbers are session-only, RFC 1939). Deletion is never offered. How such an account keys messages and notifications (session-scoped keys with notifications marked best-effort, or refusing the account) is a Phase 2 decision; it must never fall back to the RFC 5322 Message-ID alone (spec §6). |
+| no `UIDL` | no `PermanentDelete` | Without UIDL there is no persistent message identity (message numbers are session-only, RFC 1939). Deletion is never offered. Phase 2 decision: listing still works; messages are keyed by `"hdr:"` + SHA-256 of the header block (duplicates get a `#n` suffix), header/raw retrieval by key is refused and a warning is logged. It never falls back to the RFC 5322 Message-ID alone (spec §6). See [imap-pop3.md §10](imap-pop3.md#10-implementation-status-phase-2). |
 | `LOGIN-DELAY n` | — | Minimum poll interval `n` seconds (Gmail POP advertises 300). |
 
 Provider notes:

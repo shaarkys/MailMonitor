@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+             xmlns:loc="using:MailMonitor.Desktop.Localization"
+             x:Class="MailMonitor.Desktop.Views.PreviewPane"
+             x:ClassModifier="internal"
+             x:DataType="vm:PreviewViewModel">
+  <!-- Safe plain-text preview, shared by the main window's preview pane and the message windows. -->
+  <Border Padding="12,8" AutomationProperties.Name="{loc:Str Preview_Name}">
+    <Grid>
+      <StackPanel Classes="iconText" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasMessage}">
+        <PathIcon Classes="muted" Data="{StaticResource Icon.Eye}" />
+        <TextBlock Classes="muted" Text="{Binding PlaceholderText}" />
+      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasMessage}">
+        <DockPanel Grid.Column="0">
+          <StackPanel DockPanel.Dock="Top" Spacing="2">
+            <SelectableTextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Subject}" TextWrapping="Wrap" />
+            <SelectableTextBlock Text="{Binding From}" TextWrapping="Wrap" />
+            <SelectableTextBlock Classes="muted" Text="{Binding To}" TextWrapping="Wrap" />
+            <TextBlock Classes="muted" Text="{Binding DateText}" />
+            <TextBlock Classes="muted" Text="{loc:Str Preview_Loading}" IsVisible="{Binding IsLoading}" />
+            <TextBlock Classes="muted" Text="{Binding NoticeText}" IsVisible="{Binding HasNotice}" TextWrapping="Wrap" />
+            <Border Classes="banner" IsVisible="{Binding HasBlockedResources}" Margin="0,4" CornerRadius="4">
+              <StackPanel Classes="iconText">
+                <PathIcon Classes="small" Data="{StaticResource Icon.Shield}" />
+                <TextBlock Text="{Binding BlockedResourcesText}" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <TextBox Classes="readingPane" Margin="0,8,0,0" Text="{Binding Body}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto"
+                   AutomationProperties.Name="{loc:Str Preview_Body}" />
+        </DockPanel>
+        <Border Grid.Column="1" Width="240" Margin="12,0,0,0" Padding="12,0,0,0" BorderThickness="1,0,0,0"
+                BorderBrush="{DynamicResource PaneBorderBrush}"
+                IsVisible="{Binding HasSidePanel}">
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="4">
+              <StackPanel Classes="iconText" IsVisible="{Binding HasAttachments}">
+                <PathIcon Classes="small" Data="{StaticResource Icon.Attach}" />
+                <TextBlock Classes="heading" Margin="0" Text="{loc:Str Preview_Attachments}" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Attachments}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AttachmentItemViewModel">
+                    <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,1"
+                                         Classes.error="{Binding IsPotentiallyDangerous}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Classes="iconText" Margin="0,4,0,0" IsVisible="{Binding HasLinks}">
+                <PathIcon Classes="small" Data="{StaticResource Icon.Link}" />
+                <TextBlock Classes="heading" Margin="0" Text="{loc:Str Preview_Links}" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Links}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:LinkItemViewModel">
+                    <Border BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1" Padding="0,4">
+                      <StackPanel Spacing="2">
+                        <SelectableTextBlock Text="{Binding DisplayText}" TextWrapping="Wrap" />
+                        <SelectableTextBlock Classes="muted" Text="{Binding HostText}" TextWrapping="Wrap" />
+                        <TextBlock Classes="error" Text="{Binding RisksText}" TextWrapping="Wrap"
+                                   IsVisible="{Binding RisksText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <!-- The verdict wraps; the Open button keeps its full width (the side panel is only 240 px wide). -->
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Grid.Column="0" Text="{Binding VerdictText}" Classes.error="{Binding IsBlocked}"
+                                     TextWrapping="Wrap" VerticalAlignment="Center" />
+                          <Button Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Top" Classes="command" Command="{Binding OpenCommand}"
+                                  IsVisible="{Binding CanOpen}" AutomationProperties.Name="{Binding AutomationName}">
+                            <StackPanel Classes="iconText">
+                              <PathIcon Classes="small" Data="{StaticResource Icon.Open}" />
+                              <TextBlock Text="{loc:Str Link_OpenButton}" />
+                            </StackPanel>
+                          </Button>
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+      </Grid>
+    </Grid>
+  </Border>
+</UserControl>

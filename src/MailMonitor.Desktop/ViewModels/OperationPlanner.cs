@@ -57,12 +57,22 @@ internal static class OperationPlanner
 
             if ((capabilitiesOf(account) & required) != required)
             {
-                return OperationAvailability.Denied(UiCulture.Format(Strings.Reason_CapabilityMissing, name));
+                return OperationAvailability.Denied(CapabilityReason(account.Protocol, kind, name));
             }
         }
 
         return OperationAvailability.Allowed;
     }
+
+    /// <summary>Why an account cannot run an operation, in protocol terms where the reason is a protocol limit.</summary>
+    internal static string CapabilityReason(MailProtocol protocol, MessageOperationKind kind, string accountName) => (protocol, kind) switch
+    {
+        (MailProtocol.Pop3, MessageOperationKind.MarkRead or MessageOperationKind.MarkUnread) => UiCulture.Format(Strings.Reason_Pop3NoReadState, accountName),
+        (MailProtocol.Pop3, MessageOperationKind.Flag or MessageOperationKind.Unflag) => UiCulture.Format(Strings.Reason_Pop3NoFlags, accountName),
+        (MailProtocol.Pop3, MessageOperationKind.MoveToTrash) => UiCulture.Format(Strings.Reason_Pop3NoTrash, accountName),
+        (MailProtocol.Imap, MessageOperationKind.MoveToTrash) => UiCulture.Format(Strings.Reason_ImapNoMove, accountName),
+        _ => UiCulture.Format(Strings.Reason_CapabilityMissing, accountName),
+    };
 
     public static IReadOnlyList<MessageOperationRequest> BuildRequests(
         IEnumerable<MessageKey> selection,

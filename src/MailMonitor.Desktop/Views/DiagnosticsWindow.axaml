@@ -6,51 +6,92 @@
         x:ClassModifier="internal"
         x:DataType="vm:DiagnosticsViewModel"
         Title="{loc:Str Diagnostics_Title}"
-        Width="900" Height="560" MinWidth="560" MinHeight="360"
+        Width="960" Height="620" MinWidth="600" MinHeight="420"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="10">
-    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-        <Button Content="{loc:Str Diagnostics_Refresh}" Command="{Binding RefreshCommand}" AutomationProperties.Name="{loc:Str Diagnostics_Refresh}" />
-        <Button Content="{loc:Str Diagnostics_Copy}" Command="{Binding CopyReportCommand}" AutomationProperties.Name="{loc:Str Diagnostics_Copy}" />
-        <Button x:Name="CloseButton" MinWidth="90" IsCancel="True" Content="{loc:Str Common_Close}" AutomationProperties.Name="{loc:Str Common_Close}" />
-      </StackPanel>
-      <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" />
-    </DockPanel>
+  <DockPanel>
+    <!-- Button row: status on the left, actions and Close (Esc) on the right. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Command="{Binding RefreshCommand}" AutomationProperties.Name="{loc:Str Diagnostics_Refresh}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Refresh}" />
+              <TextBlock Text="{loc:Str Diagnostics_Refresh}" />
+            </StackPanel>
+          </Button>
+          <Button Command="{Binding CopyReportCommand}" AutomationProperties.Name="{loc:Str Diagnostics_Copy}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Copy}" />
+              <TextBlock Text="{loc:Str Diagnostics_Copy}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="CloseButton" IsCancel="True" IsDefault="True" Content="{loc:Str Common_Close}"
+                  AutomationProperties.Name="{loc:Str Common_Close}" />
+        </StackPanel>
+        <TextBlock Classes="muted" Text="{Binding StatusText}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0" />
+      </DockPanel>
+    </Border>
 
-    <Grid RowDefinitions="Auto,*,Auto">
-      <Grid Grid.Row="0" ColumnDefinitions="*,12,*" Margin="0,0,0,8">
-        <StackPanel Grid.Column="0" Spacing="2">
-          <TextBlock Classes="heading" Text="{loc:Str Diagnostics_Section_System}" />
-          <SelectableTextBlock Text="{Binding SystemText}" TextWrapping="Wrap" />
-        </StackPanel>
-        <StackPanel Grid.Column="2" Spacing="2">
-          <TextBlock Classes="heading" Text="{loc:Str Diagnostics_Section_Storage}" />
-          <SelectableTextBlock Text="{Binding CacheText}" TextWrapping="Wrap" />
-          <SelectableTextBlock Text="{Binding SecretStoreText}" TextWrapping="Wrap" />
-        </StackPanel>
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+      <Grid Grid.Row="0" ColumnDefinitions="*,*" ColumnSpacing="12">
+        <Border Grid.Column="0" Classes="card">
+          <StackPanel Spacing="4">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Info}" />
+              <TextBlock Text="{loc:Str Diagnostics_Section_System}" />
+            </StackPanel>
+            <SelectableTextBlock Text="{Binding SystemText}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
+        <Border Grid.Column="1" Classes="card">
+          <StackPanel Spacing="4">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Database}" />
+              <TextBlock Text="{loc:Str Diagnostics_Section_Storage}" />
+            </StackPanel>
+            <SelectableTextBlock Text="{Binding CacheText}" TextWrapping="Wrap" />
+            <SelectableTextBlock Text="{Binding SecretStoreText}" TextWrapping="Wrap" />
+          </StackPanel>
+        </Border>
       </Grid>
 
-      <DataGrid Grid.Row="1" ItemsSource="{Binding Accounts}" IsReadOnly="True" HeadersVisibility="Column"
-                CanUserReorderColumns="True" CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
-                AutomationProperties.Name="{loc:Str Diagnostics_Section_Accounts}">
-        <DataGrid.Columns>
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Account}" Binding="{Binding Name}" Width="130" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_State}" Binding="{Binding State}" Width="100" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Auth}" Binding="{Binding Authentication}" Width="110" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastAttempt}" Binding="{Binding LastAttempt}" Width="120" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastSuccess}" Binding="{Binding LastSuccess}" Width="120" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_NextScheduled}" Binding="{Binding NextScheduled}" Width="120" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Failures}" Binding="{Binding ConsecutiveFailures}" Width="70" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastError}" Binding="{Binding LastError}" Width="220" />
-          <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Capabilities}" Binding="{Binding Capabilities}" Width="400" />
-        </DataGrid.Columns>
-      </DataGrid>
-
-      <StackPanel Grid.Row="2" Spacing="2" Margin="0,8,0,0">
-        <TextBlock Classes="heading" Text="{loc:Str Diagnostics_Section_Paths}" />
-        <SelectableTextBlock Text="{Binding PathsText}" TextWrapping="Wrap" />
+      <StackPanel Grid.Row="1" Classes="sectionHeader" Margin="0">
+        <PathIcon Data="{StaticResource Icon.People}" />
+        <TextBlock Text="{loc:Str Diagnostics_Section_Accounts}" />
       </StackPanel>
+
+      <Border Grid.Row="2" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+        <DataGrid Classes="list" ItemsSource="{Binding Accounts}" IsReadOnly="True" HeadersVisibility="Column"
+                  CanUserReorderColumns="True" CanUserResizeColumns="True" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="{DynamicResource PaneBorderBrush}"
+                  RowHeight="{DynamicResource MessageRowHeight}"
+                  AutomationProperties.Name="{loc:Str Diagnostics_Section_Accounts}">
+          <DataGrid.Columns>
+            <!-- The most useful facts first (state, last error), so they stay visible without scrolling. The state column sizes to
+                 its (localized) content, so longer Czech states such as "Synchronizace" are never cut off. -->
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Account}" Binding="{Binding Name}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_State}" Binding="{Binding State}" Width="Auto" MinWidth="100" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastError}" Binding="{Binding LastError}" Width="320" MinWidth="160" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Failures}" Binding="{Binding ConsecutiveFailures}" Width="Auto" MinWidth="70" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Auth}" Binding="{Binding Authentication}" Width="Auto" MinWidth="110" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastAttempt}" Binding="{Binding LastAttempt}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_LastSuccess}" Binding="{Binding LastSuccess}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_NextScheduled}" Binding="{Binding NextScheduled}" Width="150" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Capabilities}" Binding="{Binding Capabilities}" Width="400" />
+            <DataGridTextColumn x:DataType="vm:AccountDiagnosticsRow" Header="{loc:Str Diagnostics_Column_Certificate}" Binding="{Binding Certificate}" Width="400" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </Border>
+
+      <Border Grid.Row="3" Classes="card">
+        <StackPanel Spacing="4">
+          <StackPanel Classes="sectionHeader">
+            <PathIcon Data="{StaticResource Icon.Folder}" />
+            <TextBlock Text="{loc:Str Diagnostics_Section_Paths}" />
+          </StackPanel>
+          <SelectableTextBlock Text="{Binding PathsText}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
     </Grid>
   </DockPanel>
 </Window>

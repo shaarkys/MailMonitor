@@ -100,6 +100,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 
     public bool HasLinks => Links.Count > 0;
 
+    public bool HasSidePanel => HasAttachments || HasLinks;
+
     /// <summary>The most recent load (for tests).</summary>
     public Task CurrentLoad { get; private set; } = Task.CompletedTask;
 
@@ -141,6 +143,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         Links.Clear();
         OnPropertyChanged(nameof(HasAttachments));
         OnPropertyChanged(nameof(HasLinks));
+        OnPropertyChanged(nameof(HasSidePanel));
     }
 
     private async Task LoadAsync(MessageRowViewModel row, AccountSettings account, CancellationToken cancellationToken)
@@ -151,11 +154,18 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         From = row.SenderName;
         Subject = row.Subject;
         DateText = row.ReceivedText;
+        var fullDownload = account.Protocol == MailProtocol.Pop3;
+        if (fullDownload)
+        {
+            // POP3 has no partial fetch: the whole message is downloaded (up to MaxPreviewBytes).
+            NoticeText = Strings.Preview_Pop3FullDownload;
+        }
+
         try
         {
             var view = await Task.Run(() => DownloadAndReadAsync(row, account, cancellationToken), cancellationToken).ConfigureAwait(true);
             cancellationToken.ThrowIfCancellationRequested();
-            Apply(view);
+            Apply(view, fullDownload);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -165,7 +175,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         {
             PreviewLog.LoadFailed(_logger, row.Key.AccountId, ex.GetType().Name, (ex as MailProviderException)?.Category);
             Body = string.Empty;
-            NoticeText = DescribeFailure(ex);
+            NoticeText = fullDownload ? Strings.Preview_Pop3FullDownload + " " + DescribeFailure(ex) : DescribeFailure(ex);
         }
         finally
         {
@@ -188,7 +198,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         return await _reader.ReadAsync(buffer, SafeReadOptions.Default, cancellationToken).ConfigureAwait(false);
     }
 
-    private void Apply(SafeMessageView view)
+    private void Apply(SafeMessageView view, bool fullDownload)
     {
         if (view.From.Length > 0)
         {
@@ -209,6 +219,11 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         Body = view.BodySource == BodySource.None ? Strings.Preview_NoTextBody : view.PlainText;
 
         var notices = new List<string>();
+        if (fullDownload)
+        {
+            notices.Add(Strings.Preview_Pop3FullDownload);
+        }
+
         if (view.BodySource == BodySource.ConvertedFromHtml)
         {
             notices.Add(Strings.Preview_ConvertedFromHtml);
@@ -236,6 +251,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(HasAttachments));
         OnPropertyChanged(nameof(HasLinks));
+        OnPropertyChanged(nameof(HasSidePanel));
     }
 
     private static string DescribeFailure(Exception ex) => ex switch

@@ -158,11 +158,13 @@ public sealed class MainWindowSmokeTests
         var grid = window.FindControl<DataGrid>("MessageGrid")!;
 
         var read = grid.Columns.Single(c => Equals(c.Tag, "Read"));
-        var header = Assert.IsType<TextBlock>(read.Header);
+        var header = Assert.IsType<Panel>(read.Header);
+        var icon = Assert.IsType<PathIcon>(Assert.Single(header.Children));
 
         Assert.Equal(MailMonitor.Desktop.Resources.Strings.Column_Read_Name, MainWindow.ColumnName(read));
         Assert.Equal(MailMonitor.Desktop.Resources.Strings.Column_Read_Name, Avalonia.Automation.AutomationProperties.GetName(header));
-        Assert.Equal(MailMonitor.Desktop.Resources.Strings.Column_Read, header.Text);
+        Assert.Equal(MailMonitor.Desktop.Resources.Strings.Column_Read_Name, ToolTip.GetTip(header));
+        Assert.NotNull(icon.Data);
         Assert.Equal(
             MailMonitor.Desktop.Resources.Strings.Column_Subject,
             MainWindow.ColumnName(grid.Columns.Single(c => Equals(c.Tag, "Subject"))));

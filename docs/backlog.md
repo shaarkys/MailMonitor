@@ -1,6 +1,6 @@
 # Implementation backlog
 
-Status date: 2026-12-09. Phases follow [Instructions.MD](../Instructions.MD) §21. This backlog lists **planned work**. What is actually implemented and tested is recorded in [implementation-status.md](implementation-status.md); when the two disagree, the status document wins and this backlog must be corrected.
+Status date: 2026-12-13. Phases follow [Instructions.MD](../Instructions.MD) §21. This backlog lists **planned work**. What is actually implemented and tested is recorded in [implementation-status.md](implementation-status.md); when the two disagree, the status document wins and this backlog must be corrected.
 
 Legend:
 
@@ -13,11 +13,11 @@ Legend:
 | Phase | Goal | State |
 | --- | --- | --- |
 | 0 | Research and architecture | **Done** (ADRs for the open decisions still to be written) |
-| 1 | Application foundation with mock provider | **In progress** |
-| 2 | Generic IMAP and POP3 providers | Planned |
-| 3 | Microsoft integration (MSAL, Graph) | Planned, blocked for release by B1 and B6 |
-| 4 | Google integration (Gmail API) | Planned, blocked for release by B2 and B7 |
-| 5 | PopMan migration | Planned, runtime verification blocked by B4 |
+| 1 | Application foundation with mock provider | **Done** (accepted 2026-12-10, commit cfa3309) |
+| 2 | Generic IMAP and POP3 providers | **Done, pending commit and real-server validation** (2.1 to 2.8 implemented and tested against in-process fake servers; not yet committed; validation against real servers open, B5) |
+| 3 | Microsoft integration (MSAL, Graph) | **In progress** (OAuth sign-in work started 2026-12-13; release blocked by B1 and B6) |
+| 4 | Google integration (Gmail API) | **In progress** (OAuth sign-in work started 2026-12-13; release blocked by B2 and B7) |
+| 5 | PopMan migration | **In progress** (settings import work started 2026-12-13; runtime verification blocked by B4) |
 | 6 | Background operation and rules | Planned |
 | 7 | Production hardening and Windows packaging | Planned, signing blocked by B3 |
 | 8 | Linux and macOS | Planned |
@@ -78,7 +78,9 @@ Also reconcile: `Directory.Packages.props` pins `Microsoft.Extensions.Http.Resil
 | 0.8 | ADRs for decisions D1 to D17 | Planned (P1) | One ADR per accepted decision in `docs/adr/` |
 | 0.9 | Prioritized backlog | Done | This document |
 
-## Phase 1: application foundation (In progress)
+## Phase 1: application foundation (Done: accepted 2026-12-10)
+
+Accepted on 2026-12-10 (fresh independent review verdict ship, see [implementation-status.md](implementation-status.md)). Items 1.6 and 1.10 remain partial; their open parts are tracked there.
 
 Goal: a functional desktop application that shows synthetic accounts and messages (spec §21).
 
@@ -86,23 +88,39 @@ Goal: a functional desktop application that shows synthetic accounts and message
 | --- | --- | --- | --- | --- | --- |
 | 1.1 | Solution, `global.json`, `Directory.Build.props`, central packages | P0 | Done | `MailMonitor.slnx` restores and builds with zero warnings on SDK 10.0.405 | none |
 | 1.2 | Core domain model and contracts | P0 | Done | Contracts in `src/MailMonitor.Core` and `src/MailMonitor.Application/Abstractions` compile; Core references only abstraction packages | 1.1 |
-| 1.3 | Versioned JSON configuration store | P0 | In progress | Atomic write with backup; defaults when missing; forward migration; refuses newer schema (`UnsupportedConfigurationVersionException`) without overwriting; no secrets serialized; tests for corrupt, missing and future-version files | 1.2 |
-| 1.4 | SQLite metadata cache (`IMailboxCache`) | P0 | In progress | Schema versioning and migrations in transactions; parameterized SQL; cursor and changes applied in one transaction; `Partial` never removes; persisted notification ledger; cleanup by retention; recovery from a corrupt database by rebuild; tests for each | 1.2 |
-| 1.5 | Logging (Microsoft.Extensions.Logging + Serilog file sink) | P0 | In progress | Rolling files (14 files, 10 MB each); configurable level; redaction of secrets at the source; tests prove canary secrets never reach the log | 1.2 |
-| 1.6 | Secret store abstraction and Windows implementation, fail-closed status | P0 | In progress | `ISecretStore` status probe; `Unavailable` and `Locked` reported, never plaintext fallback; tests with an unavailable backend | 1.2 |
-| 1.7 | Mock mail provider | P0 | In progress | Deterministic synthetic accounts, folders and messages; honours capabilities, read-only rejection, cancellation and simulated failures (network, auth, throttling, ambiguous) | 1.2 |
-| 1.8 | Application services (account service, sync coordinator, operation service, provider registry) | P0 | In progress | Per-account workers with bounded concurrency; no overlapping sync per account; backoff with jitter via `TimeProvider`; operations validated per account and capability; tests with `FakeTimeProvider` | 1.2, 1.4, 1.7 |
-| 1.9 | Avalonia shell, MVVM, DI composition root | P0 | In progress | App starts, builds the host, loads configuration and shows the main window; no I/O on the UI thread | 1.3 to 1.8 |
-| 1.10 | Main window: account/folder navigation, message table, preview pane, toolbar, status bar, search | P0 | In progress | Shows synthetic data from the mock provider; sorting and filtering; virtualized list; layout persisted | 1.9, D2 |
-| 1.11 | Localization (English, Czech) and themes (light, dark, system) | P0 | In progress | No hard-coded user-facing strings in logic; OS locale for formatting | 1.9 |
-| 1.12 | Safe plain-text extraction and safe link handling | P1 | In progress | HTML reduced to text without remote content; dangerous URI schemes blocked; size and time limits; tests with malicious samples | 1.2 |
-| 1.13 | Portable mode (`portable.flag`) and per-user data paths | P1 | In progress | Paths resolved once at startup; portable data in the app folder; directories created with user-only permissions where supported | 1.3 |
-| 1.14 | Initial unit tests for all of the above | P0 | In progress | All four test projects pass | all |
+| 1.3 | Versioned JSON configuration store | P0 | Done | Atomic write with backup; defaults when missing; forward migration; refuses newer schema (`UnsupportedConfigurationVersionException`) without overwriting; no secrets serialized; tests for corrupt, missing and future-version files | 1.2 |
+| 1.4 | SQLite metadata cache (`IMailboxCache`) | P0 | Done | Schema versioning and migrations in transactions; parameterized SQL; cursor and changes applied in one transaction; `Partial` never removes; persisted notification ledger; cleanup by retention; recovery from a corrupt database by rebuild; tests for each | 1.2 |
+| 1.5 | Logging (Microsoft.Extensions.Logging + Serilog file sink) | P0 | Done | Rolling files (14 files, 10 MB each); configurable level; redaction of secrets at the source; tests prove canary secrets never reach the log | 1.2 |
+| 1.6 | Secret store abstraction and Windows implementation, fail-closed status | P0 | Partial | `ISecretStore` status probe; `Unavailable` and `Locked` reported, never plaintext fallback; tests with an unavailable backend | 1.2 |
+| 1.7 | Mock mail provider | P0 | Done | Deterministic synthetic accounts, folders and messages; honours capabilities, read-only rejection, cancellation and simulated failures (network, auth, throttling, ambiguous) | 1.2 |
+| 1.8 | Application services (account service, sync coordinator, operation service, provider registry) | P0 | Done | Per-account workers with bounded concurrency; no overlapping sync per account; backoff with jitter via `TimeProvider`; operations validated per account and capability; tests with `FakeTimeProvider` | 1.2, 1.4, 1.7 |
+| 1.9 | Avalonia shell, MVVM, DI composition root | P0 | Done | App starts, builds the host, loads configuration and shows the main window; no I/O on the UI thread | 1.3 to 1.8 |
+| 1.10 | Main window: account/folder navigation, message table, preview pane, toolbar, status bar, search | P0 | Partial | Shows synthetic data from the mock provider; sorting and filtering; virtualized list; layout persisted | 1.9, D2 |
+| 1.11 | Localization (English, Czech) and themes (light, dark, system) | P0 | Done | No hard-coded user-facing strings in logic; OS locale for formatting | 1.9 |
+| 1.12 | Safe plain-text extraction and safe link handling | P1 | Done | HTML reduced to text without remote content; dangerous URI schemes blocked; size and time limits; tests with malicious samples | 1.2 |
+| 1.13 | Portable mode (`portable.flag`) and per-user data paths | P1 | Done | Paths resolved once at startup; portable data in the app folder; directories created with user-only permissions where supported | 1.3 |
+| 1.14 | Initial unit tests for all of the above | P0 | Done | All four test projects pass | all |
 | 1.15 | Repository documentation | P0 | Done | README, AGENTS.md, CLAUDE.md, SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, privacy, retention, development and deployment docs | none |
 | 1.16 | `docs/implementation-status.md` reflecting real Phase 1 results | P0 | Done | Every item above marked implemented, tested, partial or not started, based on actual build and test runs | 1.1 to 1.14 |
 | 1.17 | Initialize Git repository | P1 | Blocked (owner action) | Repository created by the owner; first commit contains no secrets or real data | B8 |
 
 ## Phase 2: generic IMAP and POP3
+
+State (2026-12-10): 2.1 to 2.8 are implemented and covered by unit, fake-server and headless UI tests; see
+[implementation-status.md](implementation-status.md#phase-2-items-backlog-numbering). Open before the phase can close:
+
+- Validate IMAP and POP3 against real servers and test accounts (B5): Gmail and Outlook.com with app passwords where
+  allowed, a Dovecot/Cyrus server, Seznam POP3 LOGIN-DELAY, real `[ALERT]` policy texts.
+- Validate account discovery against real autoconfig hosts and DNS (MX); decide D14 formally (ADR 0015 is still Proposed).
+- ~~Re-verify POP3 deletions that ended `Pending` (LOGIN-DELAY) in the Application layer.~~ Done 2026-12-13:
+  `MessageOperationService` resolves them from the next successful synchronizations (gone → Confirmed, still present
+  after 2 cycles → Failed; persisted through the cache), [providers/imap-pop3.md](providers/imap-pop3.md) §10.
+- 2.9 with GreenMail/Testcontainers on a machine with Docker (optional; the in-process fake servers cover the same cases).
+- Main-window account error actions (sign in again, check certificate) instead of only the localized category.
+- ~~Move to MailKit 5.1.0~~ Done 2026-12-13 (advisories, dependencies and release notes re-verified; provider suite
+  passed 5 of 5 runs; [providers/imap-pop3.md](providers/imap-pop3.md) §1). Still open: the dotnet/extensions pins
+  (`Http.Resilience`, `TimeProvider.Testing` 10.11.1 → 11.1.0, [dependencies.md](architecture/dependencies.md) §2.5)
+  under an authorized dependency task.
 
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |
@@ -118,6 +136,8 @@ Goal: a functional desktop application that shows synthetic accounts and message
 
 ## Phase 3: Microsoft integration
 
+State 2026-12-13: 3.1, 3.2 and 3.6 are implemented in `MailMonitor.Authentication` and wired into the desktop app (wizard sign-in, Accounts window sign in again / sign out, Settings > Advanced: OAuth registrations). Unit and headless tests only; no sign-in against a real Microsoft account has been run, and the build ships no client ID (B1), so developers add their own registration ([authentication/developer-setup.md](authentication/developer-setup.md)). 3.3 Graph and 3.4 profiles are not started; the wizard hides Graph.
+
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |
 | 3.1 | MSAL.NET public client per auth profile, persistent cache via MSAL.Extensions with `VerifyPersistence` (fail closed) | P0 | No unprotected cache file under any failure | B1 (dev registration suffices), 1.6 |
@@ -131,6 +151,8 @@ Goal: a functional desktop application that shows synthetic accounts and message
 
 ## Phase 4: Google integration
 
+State 2026-12-13: 4.1 is implemented in `MailMonitor.Authentication.Google` and wired into the desktop app. Because the Gmail API provider (4.2) does not exist yet, Gmail OAuth is offered only for IMAP/POP in Advanced mode with the user's own registration and the full-mailbox warning (D12, still awaiting owner approval); standard Gmail stays on app passwords. No real Google sign-in has been run.
+
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |
 | 4.1 | Desktop OAuth flow (PKCE S256, loopback 127.0.0.1, `state`, `nonce`, `sub` binding, granted-scope check) | P0 | Tokens stored only through `ISecretStore`; no `FileDataStore`; re-auth with a different account fails closed | D3, B2 |
@@ -141,6 +163,8 @@ Goal: a functional desktop application that shows synthetic accounts and message
 | 4.6 | Google verification and Limited Use compliance | P1 | Privacy policy published; verification passed | B7, B8 |
 
 ## Phase 5: PopMan migration
+
+State 2026-12-13: 5.1 to 5.3 and 5.5 are implemented in Infrastructure; 5.4 is implemented as the desktop import window (File > Import from PopMan / Thunderbird, also in the empty state) with preview, per-item warnings, apply and a result summary. Duplicates support skip and add-as-new only (no merge or replace). Tested with synthetic fixtures only (B4 open).
 
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |

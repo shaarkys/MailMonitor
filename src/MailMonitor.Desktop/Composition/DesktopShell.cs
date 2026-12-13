@@ -14,7 +14,6 @@ using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
 using MailMonitor.Desktop.ViewModels;
 using MailMonitor.Desktop.Views;
-using MailMonitor.Infrastructure.OAuth;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -50,10 +49,12 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
     private MainWindow? _mainWindow;
     private MainWindowViewModel? _mainViewModel;
     private TrayIcon? _trayIcon;
+    private bool _trayShowsUnread;
     private NativeMenuItem? _trayPauseItem;
     private SettingsWindow? _settingsWindow;
     private AccountsWindow? _accountsWindow;
     private DiagnosticsWindow? _diagnosticsWindow;
+    private readonly List<MessageWindow> _messageWindows = [];
     private GeneralSettings _general = new();
     private bool _shuttingDown;
 
@@ -118,7 +119,10 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         _general = configuration.General;
         UiCulture.Apply(UiCulture.Resolve(_general.Language, CultureInfo.CurrentUICulture));
         _theme.Apply(_general);
-        services.GetRequiredService<OAuthProviderRegistry>().Reload(configuration);
+        ApplyLocalizedAuthenticationTexts(services);
+
+        // Includes the user's advanced OAuth registrations (with their client secrets from the secret store).
+        await services.GetRequiredService<OAuthRegistrationStore>().ReloadRegistryAsync(configuration, CancellationToken.None).ConfigureAwait(true);
 
         // Microsoft.Data.Sqlite completes its async methods synchronously; the integrity check and any
         // migration (proportional to the database size) must not block the UI thread.
@@ -199,9 +203,28 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         return builder.Build();
     }
 
+    /// <summary>
+    /// The Google sign-in's static "you can close this tab" page is shown in the user's language. The options object is a
+    /// singleton read at sign-in time, so setting it after the language is known is enough.
+    /// </summary>
+    private static void ApplyLocalizedAuthenticationTexts(IServiceProvider services)
+    {
+        if (services.GetService<Authentication.Google.GoogleOAuthOptions>() is { } googleOptions)
+        {
+            googleOptions.CallbackPageTitle = Strings.OAuth_CallbackPage_Title;
+            googleOptions.CallbackPageMessage = Strings.OAuth_CallbackPage_Message;
+        }
+    }
+
     private Window? ActiveOwnerWindow()
     {
-        Window?[] candidates = [_settingsWindow, _accountsWindow, _diagnosticsWindow];
+        // Any active window first (the account wizard, the import and OAuth registration windows are modal dialogs).
+        if (_lifetime.Windows.FirstOrDefault(w => w is { IsActive: true, IsVisible: true }) is { } active)
+        {
+            return active;
+        }
+
+        Window?[] candidates = [_settingsWindow, _accountsWindow, _diagnosticsWindow, .. _messageWindows];
         return candidates.FirstOrDefault(w => w is { IsActive: true, IsVisible: true })
             ?? (_mainWindow is { IsVisible: true } ? _mainWindow : candidates.FirstOrDefault(w => w is { IsVisible: true }));
     }
@@ -278,7 +301,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
 
             _trayIcon = new TrayIcon
             {
-                Icon = AppIconFactory.CreateIcon(),
+                Icon = TrayIconImage(viewModel),
                 Menu = menu,
                 ToolTipText = TrayToolTip(viewModel),
                 IsVisible = true,
@@ -307,14 +330,26 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             _trayIcon.ToolTipText = TrayToolTip(viewModel);
         }
 
+        if (e.PropertyName is nameof(MainWindowViewModel.IsPaused)
+            || (e.PropertyName == nameof(MainWindowViewModel.TotalUnread) && (viewModel.TotalUnread > 0) != _trayShowsUnread))
+        {
+            _trayIcon.Icon = TrayIconImage(viewModel);
+        }
+
         if (e.PropertyName == nameof(MainWindowViewModel.IsPaused))
         {
-            _trayIcon.Icon = AppIconFactory.CreateIcon(viewModel.IsPaused);
             if (_trayPauseItem is not null)
             {
                 _trayPauseItem.Header = viewModel.PauseMenuText;
             }
         }
+    }
+
+    /// <summary>Tray icon variant: paused badge and an unread dot (the tooltip carries the exact count).</summary>
+    private WindowIcon TrayIconImage(MainWindowViewModel viewModel)
+    {
+        _trayShowsUnread = viewModel.TotalUnread > 0;
+        return AppIconFactory.CreateIcon(viewModel.IsPaused, _trayShowsUnread, AppIconFactory.TraySizes);
     }
 
     private string TrayToolTip(MainWindowViewModel viewModel)
@@ -336,11 +371,13 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         }
 
         var services = RequireServices();
+        var oauthRegistrations = services.GetRequiredService<IOAuthRegistrationsLauncher>();
         var viewModel = new SettingsViewModel(
             services.GetRequiredService<ConfigurationUpdater>(),
             services.GetRequiredService<ISyncCoordinator>(),
             _theme.Apply,
-            services.GetRequiredService<ILogger<SettingsViewModel>>());
+            services.GetRequiredService<ILogger<SettingsViewModel>>(),
+            () => oauthRegistrations.ShowAsync(CancellationToken.None));
         await RunWindowActionAsync(async () =>
         {
             await viewModel.LoadAsync(CancellationToken.None).ConfigureAwait(true);
@@ -390,6 +427,33 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             _diagnosticsWindow = window;
             ShowOwned(window);
         }).ConfigureAwait(true);
+    }
+
+    public async Task ShowAccountSettingsAsync(Core.Accounts.AccountId accountId)
+    {
+        await ShowAccountsAsync().ConfigureAwait(true);
+        if (_accountsWindow is { } window)
+        {
+            window.SelectAccount(accountId);
+        }
+    }
+
+    public void ShowMessageWindow(MessageWindowViewModel viewModel, bool activate)
+    {
+        ArgumentNullException.ThrowIfNull(viewModel);
+        var window = new MessageWindow { Icon = _mainWindow?.Icon, ShowActivated = activate };
+        window.Attach(viewModel, _mainViewModel?.MessageWindowPlacement, _messageWindows.Count);
+        window.Closed += (_, _) => _messageWindows.Remove(window);
+        _messageWindows.Add(window);
+
+        // Not owned by the main window: a message window stays usable (and is not minimized with the main window or
+        // hidden with it in the tray).
+        if (window.WindowStartupLocation == WindowStartupLocation.CenterOwner)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        window.Show();
     }
 
     public void RequestExit()
@@ -464,6 +528,12 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         LogShutdownStarted(_logger);
         try
         {
+            // Message windows first: closing them records their placement, which the layout save below includes.
+            foreach (var messageWindow in _messageWindows.ToList())
+            {
+                messageWindow.Close();
+            }
+
             if (_mainWindow is { ViewModel: { } viewModel } window)
             {
                 try

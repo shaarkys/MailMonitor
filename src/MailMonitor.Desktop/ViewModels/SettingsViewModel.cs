@@ -16,7 +16,7 @@ internal sealed record Option<T>(T Value, string Label)
 }
 
 /// <summary>
-/// Phase 1 subset of the settings. Saving re-reads the configuration and replaces only the general
+/// The general settings. Saving re-reads the configuration and replaces only the general
 /// settings, so accounts changed meanwhile are kept. Theme and density apply immediately; the
 /// language applies after a restart.
 /// </summary>
@@ -31,9 +31,15 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly ISyncCoordinator _sync;
     private readonly Action<GeneralSettings> _applyLive;
     private readonly ILogger _logger;
+    private readonly Func<Task>? _openOAuthRegistrations;
     private GeneralSettings _loaded = new();
 
-    public SettingsViewModel(ConfigurationUpdater configuration, ISyncCoordinator sync, Action<GeneralSettings> applyLive, ILogger<SettingsViewModel> logger)
+    public SettingsViewModel(
+        ConfigurationUpdater configuration,
+        ISyncCoordinator sync,
+        Action<GeneralSettings> applyLive,
+        ILogger<SettingsViewModel> logger,
+        Func<Task>? openOAuthRegistrations = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(sync);
@@ -43,6 +49,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         _sync = sync;
         _applyLive = applyLive;
         _logger = logger;
+        _openOAuthRegistrations = openOAuthRegistrations;
 
         LanguageOptions =
         [
@@ -56,8 +63,15 @@ internal sealed partial class SettingsViewModel : ObservableObject
             new Option<ThemePreference>(ThemePreference.Light, Strings.Settings_Theme_Light),
             new Option<ThemePreference>(ThemePreference.Dark, Strings.Settings_Theme_Dark),
         ];
+        OpenModeOptions =
+        [
+            new Option<MessageOpenMode>(MessageOpenMode.DoubleClickOpensWindow, Strings.Settings_OpenMode_DoubleClick),
+            new Option<MessageOpenMode>(MessageOpenMode.SingleClickOpensWindow, Strings.Settings_OpenMode_SingleClick),
+            new Option<MessageOpenMode>(MessageOpenMode.PreviewPaneOnly, Strings.Settings_OpenMode_PreviewOnly),
+        ];
         SelectedLanguage = LanguageOptions[0];
         SelectedTheme = ThemeOptions[0];
+        SelectedOpenMode = OpenModeOptions[0];
         ErrorText = string.Empty;
     }
 
@@ -67,6 +81,12 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<Option<string?>> LanguageOptions { get; }
 
     public IReadOnlyList<Option<ThemePreference>> ThemeOptions { get; }
+
+    public IReadOnlyList<Option<MessageOpenMode>> OpenModeOptions { get; }
+
+    /// <summary>Reading: how a message opens from the list (a window on double-click, on single click, or the preview pane only).</summary>
+    [ObservableProperty]
+    public partial Option<MessageOpenMode> SelectedOpenMode { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsRestartRequired))]
@@ -119,6 +139,29 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     public bool HasError => ErrorText.Length > 0;
 
+    /// <summary>True when the "Advanced: OAuth registrations" window can be opened from here.</summary>
+    public bool CanOpenOAuthRegistrations => _openOAuthRegistrations is not null;
+
+    /// <summary>Opens the advanced OAuth registrations window; its changes are saved there and apply immediately.</summary>
+    [RelayCommand]
+    private async Task OpenOAuthRegistrationsAsync()
+    {
+        if (_openOAuthRegistrations is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _openOAuthRegistrations().ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            SettingsLog.OpenOAuthFailed(_logger, ex.GetType().Name);
+            ErrorText = Strings.OAuthSettings_Error_Open;
+        }
+    }
+
     public async Task LoadAsync(CancellationToken cancellationToken)
     {
         var configuration = await _configuration.LoadAsync(cancellationToken).ConfigureAwait(true);
@@ -127,6 +170,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         SelectedLanguage = LanguageOptions.FirstOrDefault(o => string.Equals(o.Value, general.Language, StringComparison.OrdinalIgnoreCase))
             ?? LanguageOptions[0];
         SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == general.Theme) ?? ThemeOptions[0];
+        SelectedOpenMode = OpenModeOptions.FirstOrDefault(o => o.Value == general.MessageOpenMode) ?? OpenModeOptions[0];
         CompactMode = general.CompactMode;
         StartMinimized = general.StartMinimized;
         MinimizeToTray = general.MinimizeToTray;
@@ -189,6 +233,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             DoNotDisturbUntil = DoNotDisturbEnabled && DoNotDisturbUntil is { } until ? TimeOnly.FromTimeSpan(Normalize(until)) : null,
             MaxConcurrentSyncs = (int)(MaxConcurrentSyncsValue ?? current.MaxConcurrentSyncs),
             CacheRetentionDays = (int)(CacheRetentionDays ?? current.CacheRetentionDays),
+            MessageOpenMode = SelectedOpenMode?.Value ?? MessageOpenMode.DoubleClickOpensWindow,
         };
     }
 
@@ -244,4 +289,7 @@ internal static partial class SettingsLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Applying settings to the sync coordinator failed ({ErrorType})")]
     public static partial void ReloadFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Opening the advanced OAuth registrations failed ({ErrorType})")]
+    public static partial void OpenOAuthFailed(ILogger logger, string errorType);
 }

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    IMAP and POP3 providers built on MailKit (ADR 0002: one project for both protocols).
+    TLS is mandatory (ADR 0016); see docs/providers/imap-pop3.md for the protocol design.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MailMonitor.Providers.MailKit</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MailMonitor.Core\MailMonitor.Core.csproj" />
+    <ProjectReference Include="..\MailMonitor.Security\MailMonitor.Security.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MailKit" />
+    <PackageReference Include="MimeKit.Core" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MailMonitor.Provider.Tests" />
+  </ItemGroup>
+</Project>

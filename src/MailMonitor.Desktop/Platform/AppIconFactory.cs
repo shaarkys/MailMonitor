@@ -1,118 +1,154 @@
-using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
+using Avalonia.Media.Immutable;
 
 namespace MailMonitor.Desktop.Platform;
 
 /// <summary>
-/// Draws the application icon (a simple envelope) pixel by pixel, so the project ships no third-party
-/// or PopMan artwork. The paused variant adds a grey bar badge.
+/// The application icon: an original vector design (a white envelope on a blue tile with a green
+/// "pulse" badge for active monitoring), drawn with Avalonia's renderer, so the project ships no
+/// third-party or PopMan artwork. Variants: paused (grey badge with pause bars) and unread (orange dot).
+/// The same drawing produces the multi-size <c>Assets/MailMonitor.ico</c> used as the executable icon.
 /// </summary>
 internal static class AppIconFactory
 {
-    public const int Size = 32;
+    /// <summary>Sizes of the executable and window icon (Windows picks the best match per DPI).</summary>
+    public static IReadOnlyList<int> IcoSizes { get; } = [16, 20, 24, 32, 48, 256];
 
-    private const uint Transparent = 0x00000000;
-    private const uint Border = 0xFF1565C0;
-    private const uint Paper = 0xFFE3F2FD;
-    private const uint PausedBadge = 0xFF616161;
+    /// <summary>Sizes of the tray icon (the notification area never needs more than 48 px).</summary>
+    public static IReadOnlyList<int> TraySizes { get; } = [16, 20, 24, 32, 48];
 
-    public static WindowIcon CreateIcon(bool paused = false) => new(CreateBitmap(paused));
+    private const double Canvas = 64;
 
-    public static Bitmap CreateBitmap(bool paused = false)
+    private static readonly Color TileTop = Color.FromRgb(0x2B, 0x88, 0xD8);
+    private static readonly Color TileBottom = Color.FromRgb(0x0F, 0x5B, 0xA8);
+    private static readonly Color Flap = Color.FromRgb(0x0F, 0x5B, 0xA8);
+    private static readonly Color Active = Color.FromRgb(0x10, 0x89, 0x0E);
+    private static readonly Color Paused = Color.FromRgb(0x6E, 0x6E, 0x6E);
+    private static readonly Color Unread = Color.FromRgb(0xF7, 0x63, 0x0C);
+
+    /// <summary>Window or tray icon with every size in <paramref name="sizes"/> (default: <see cref="IcoSizes"/>).</summary>
+    public static WindowIcon CreateIcon(bool paused = false, bool unread = false, IReadOnlyList<int>? sizes = null)
     {
-        var pixels = RenderPixels(paused);
-        var bitmap = new WriteableBitmap(new PixelSize(Size, Size), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using (var buffer = bitmap.Lock())
-        {
-            for (var y = 0; y < Size; y++)
-            {
-                var row = new int[Size];
-                for (var x = 0; x < Size; x++)
-                {
-                    row[x] = unchecked((int)pixels[(y * Size) + x]);
-                }
+        using var stream = new MemoryStream(CreateIco(sizes ?? IcoSizes, paused, unread));
+        return new WindowIcon(stream);
+    }
 
-                Marshal.Copy(row, 0, buffer.Address + (y * buffer.RowBytes), Size);
+    /// <summary>Renders the icon at <paramref name="size"/> × <paramref name="size"/> pixels.</summary>
+    public static RenderTargetBitmap Render(int size, bool paused = false, bool unread = false)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(size, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(size, 256);
+        var bitmap = new RenderTargetBitmap(new PixelSize(size, size), new Vector(96, 96));
+        using (var context = bitmap.CreateDrawingContext())
+        {
+            var scale = size / Canvas;
+            using (context.PushTransform(Matrix.CreateScale(scale, scale)))
+            {
+                Draw(context, paused, unread);
             }
         }
 
         return bitmap;
     }
 
-    /// <summary>Returns BGRA (as 0xAARRGGBB little-endian words) premultiplied pixels, row-major.</summary>
-    internal static uint[] RenderPixels(bool paused)
+    /// <summary>Encodes the icon as PNG.</summary>
+    public static byte[] RenderPng(int size, bool paused = false, bool unread = false)
     {
-        var pixels = new uint[Size * Size];
-        Array.Fill(pixels, Transparent);
+        using var bitmap = Render(size, paused, unread);
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, new PngBitmapEncoderOptions());
+        return stream.ToArray();
+    }
 
-        const int left = 2, right = 29, top = 7, bottom = 25;
-        for (var y = top; y <= bottom; y++)
+    /// <summary>
+    /// Builds a Windows .ico file with one PNG-compressed 32-bit image per size (supported since
+    /// Windows Vista; also read by Avalonia on every platform).
+    /// </summary>
+    public static byte[] CreateIco(IReadOnlyList<int> sizes, bool paused = false, bool unread = false)
+    {
+        ArgumentNullException.ThrowIfNull(sizes);
+        if (sizes.Count is 0 or > 16)
         {
-            for (var x = left; x <= right; x++)
+            throw new ArgumentOutOfRangeException(nameof(sizes), "An icon needs 1 to 16 sizes.");
+        }
+
+        var images = sizes.Select(size => RenderPng(size, paused, unread)).ToList();
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            const int headerSize = 6;
+            const int entrySize = 16;
+            writer.Write((ushort)0); // reserved
+            writer.Write((ushort)1); // type: icon
+            writer.Write((ushort)images.Count);
+
+            var offset = headerSize + (entrySize * images.Count);
+            for (var i = 0; i < images.Count; i++)
             {
-                var edge = x <= left + 1 || x >= right - 1 || y <= top + 1 || y >= bottom - 1;
-                pixels[(y * Size) + x] = edge ? Border : Paper;
+                var size = sizes[i];
+                writer.Write((byte)(size >= 256 ? 0 : size)); // 0 means 256
+                writer.Write((byte)(size >= 256 ? 0 : size));
+                writer.Write((byte)0); // no palette
+                writer.Write((byte)0); // reserved
+                writer.Write((ushort)1); // colour planes
+                writer.Write((ushort)32); // bits per pixel
+                writer.Write(images[i].Length);
+                writer.Write(offset);
+                offset += images[i].Length;
+            }
+
+            foreach (var image in images)
+            {
+                writer.Write(image);
             }
         }
 
-        // Envelope flap: two lines from the top corners meeting below the centre.
-        DrawThickLine(pixels, left + 1, top + 1, 16, 18, Border);
-        DrawThickLine(pixels, right - 1, top + 1, 15, 18, Border);
+        return stream.ToArray();
+    }
 
+    /// <summary>Draws the icon on a 64 × 64 canvas.</summary>
+    internal static void Draw(DrawingContext context, bool paused, bool unread)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var white = new ImmutableSolidColorBrush(Colors.White);
+
+        // Tile
+        var tile = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(TileTop, 0), new GradientStop(TileBottom, 1) },
+        };
+        context.DrawRectangle(tile, null, new Rect(2, 2, 60, 60), 13, 13);
+
+        // Envelope with its flap
+        context.DrawRectangle(white, null, new Rect(10, 17, 42, 29), 3.5, 3.5);
+        var flapPen = new Pen(new SolidColorBrush(Flap), 3.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        context.DrawGeometry(null, flapPen, new PolylineGeometry([new Point(12.5, 20), new Point(31, 33.5), new Point(49.5, 20)], isFilled: false));
+
+        // Monitoring badge: pulse line (active) or pause bars (paused)
+        var badgeCentre = new Point(47, 46);
+        context.DrawEllipse(new SolidColorBrush(paused ? Paused : Active), new Pen(white, 3), badgeCentre, 13.5, 13.5);
         if (paused)
         {
-            for (var y = 18; y <= 29; y++)
-            {
-                for (var x = 20; x <= 30; x++)
-                {
-                    var inBar = (x is >= 22 and <= 24) || (x is >= 26 and <= 28);
-                    pixels[(y * Size) + x] = inBar ? PausedBadge : 0xFFFFFFFF;
-                }
-            }
+            context.DrawRectangle(white, null, new Rect(41.5, 40, 3.8, 12), 1, 1);
+            context.DrawRectangle(white, null, new Rect(48.7, 40, 3.8, 12), 1, 1);
+        }
+        else
+        {
+            var pulsePen = new Pen(white, 2.8, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+            context.DrawGeometry(null, pulsePen, new PolylineGeometry(
+                [new Point(38, 46.5), new Point(42, 46.5), new Point(44.5, 40.5), new Point(48.5, 52.5), new Point(51, 46.5), new Point(56, 46.5)],
+                isFilled: false));
         }
 
-        return pixels;
-    }
-
-    private static void DrawThickLine(uint[] pixels, int x0, int y0, int x1, int y1, uint color)
-    {
-        var dx = Math.Abs(x1 - x0);
-        var dy = -Math.Abs(y1 - y0);
-        var sx = x0 < x1 ? 1 : -1;
-        var sy = y0 < y1 ? 1 : -1;
-        var error = dx + dy;
-        while (true)
+        // Unread dot
+        if (unread)
         {
-            Plot(pixels, x0, y0, color);
-            Plot(pixels, x0, y0 + 1, color);
-            if (x0 == x1 && y0 == y1)
-            {
-                return;
-            }
-
-            var doubled = 2 * error;
-            if (doubled >= dy)
-            {
-                error += dy;
-                x0 += sx;
-            }
-
-            if (doubled <= dx)
-            {
-                error += dx;
-                y0 += sy;
-            }
-        }
-    }
-
-    private static void Plot(uint[] pixels, int x, int y, uint color)
-    {
-        if (x is >= 0 and < Size && y is >= 0 and < Size)
-        {
-            pixels[(y * Size) + x] = color;
+            context.DrawEllipse(new SolidColorBrush(Unread), new Pen(white, 3), new Point(51, 13), 9.5, 9.5);
         }
     }
 }

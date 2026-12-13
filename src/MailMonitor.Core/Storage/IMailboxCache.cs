@@ -48,6 +48,12 @@ public sealed record MessageQuery
 
     public bool UnreadOnly { get; init; }
 
+    /// <summary>Only messages known to be read (an unknown read state is excluded). Combined with <see cref="UnreadOnly"/> nothing matches.</summary>
+    public bool ReadMessagesOnly { get; init; }
+
+    /// <summary>Only messages known to be flagged.</summary>
+    public bool FlaggedOnly { get; init; }
+
     public MessageSortField SortBy { get; init; } = MessageSortField.ReceivedUtc;
 
     public bool Descending { get; init; } = true;
@@ -100,6 +106,14 @@ public interface IMailboxCache
     Task<AccountRuntimeStatus?> GetStatusAsync(AccountId accountId, CancellationToken cancellationToken);
 
     Task SetStatusAsync(AccountRuntimeStatus status, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Keeps only the listed synchronization scopes of an account: scope memberships and cursors of every other scope are
+    /// deleted, and messages left without any scope are soft-removed (they disappear from queries and counts). Called when
+    /// the monitored folder set is known (settings or a fresh folder listing), so folders that are no longer monitored do
+    /// not leave stale messages behind. Returns the number of messages soft-removed. An empty list keeps nothing.
+    /// </summary>
+    Task<int> RetainScopesAsync(AccountId accountId, IReadOnlyCollection<string> scopeIds, CancellationToken cancellationToken);
 
     /// <summary>Removes every cached row of an account (account removal or cache rebuild).</summary>
     Task DeleteAccountDataAsync(AccountId accountId, CancellationToken cancellationToken);

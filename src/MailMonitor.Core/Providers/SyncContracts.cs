@@ -62,7 +62,7 @@ public sealed record SyncResult
     /// <summary>Only for <see cref="SyncResultKind.CompleteSnapshot"/>: every provider message ID in scope.</summary>
     public IReadOnlyCollection<string>? CompleteIdSet { get; init; }
 
-    /// <summary>Cursor to persist with these changes; null keeps no cursor (e.g. POP3).</summary>
+    /// <summary>Cursor to persist with these changes; null keeps no cursor. POP3 returns an acknowledgement cursor (provider contract §4.5).</summary>
     public string? NextCursor { get; init; }
 
     /// <summary>True when more pages are pending; the caller repeats the request with <see cref="NextCursor"/>.</summary>

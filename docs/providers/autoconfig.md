@@ -135,3 +135,28 @@ Registrable-domain (eTLD+1) computation for MX base domains needs the Public Suf
 1. **ISPDB at runtime**: query `https://live.thunderbird.net/autoconfig/v1.1/<domain>` as a third-party DB (domain-only disclosure, depends on Mozilla service availability and terms; the ISPDB data license is **UNVERIFIED**), or not at all, or only via an advanced toggle. Recommendation: advanced toggle, default off. Our presets plus ISP autoconfig plus SRV cover the listed providers.
 2. **`emailaddress=` parameter** to ISP autoconfig: default off (recommended) vs. Thunderbird-compatible on.
 3. **Probing (Stage 5)**: on by default with TLS-only, valid-certificate probing (recommended), or off.
+
+---
+
+## 8. Implementation status (Phase 2, 2026-12-10)
+
+Implemented in `src/MailMonitor.Infrastructure/AccountDiscovery/` against the contracts in `src/MailMonitor.Core/AccountSetup/` (`IAccountDiscoveryService`, `AccountDiscoveryOptions`, `AccountDiscoveryResult`, `DiscoveredConfiguration`, `DiscoveryStep`). Registered with `services.AddAccountDiscovery()` (needs `AddMailMonitorInfrastructure` for the OAuth registry). Tested with a fake `HttpMessageHandler` and a fake `IMxResolver` (`tests/MailMonitor.Infrastructure.Tests/AccountDiscovery/`); no real network, DNS or provider was contacted by tests, so behaviour against real autoconfig servers is **not yet tested**.
+
+| Pipeline item | State |
+| --- | --- |
+| Address validation, IDN → punycode (`IdnMapping`, `UseStd3AsciiRules`), IP literals and quoted local parts rejected | Implemented (`EmailAddressNormalizer`) |
+| Stage 0 presets by exact domain; OAuth registry `EmailDomains` | Implemented. A **verified** domain preset ends discovery without any network request |
+| Stage 1 MX (DnsClient 1.8.0, OS resolver, 5 s) | Implemented. MX hosts may only select a shipped preset (`mxSuffixes`); Microsoft 365 and Google Workspace are presets with MX suffixes only |
+| Stage 2 HTTPS autoconfig (`autoconfig.<domain>`, then `.well-known`) | Implemented, in parallel with MX. 10 s per request, overall budget `AccountDiscoveryOptions.Timeout` (default 20 s, max 2 min); on timeout partial results are returned and unfinished steps are marked `TimedOut` |
+| Stage 3 SRV (RFC 6186) | **Not implemented** in Phase 2 (`DiscoverySource.SrvRecord` reserved) |
+| Stage 4 ISPDB | Implemented, opt-in (`AllowIspdbLookup`, default off); only queried when MX and domain autoconfig found nothing; sends the domain only (`https://autoconfig.thunderbird.net/v1.1/<domain>`) |
+| Stage 5 probing | **Not implemented.** Instead, when nothing else was found, `imap.<domain>:993` and `pop.<domain>:995` (implicit TLS only) are returned as `DiscoverySource.Guess`, never recommended, with note `GuessRequiresConnectionTest`; the wizard must connection-test them |
+
+Decisions taken in the implementation (owner approval of ADR 0015 still pending):
+
+- `emailaddress=` is sent only with `SendEmailAddressToAutoconfig` (default off) and never to the ISPDB. Step targets and logs never contain the query string or the address; log lines contain the domain, stage and outcome only. The named HTTP client has the factory's request logging removed.
+- Redirects: handled manually (`AllowAutoRedirect=false`), at most 3, https only, no user info, and only to the e-mail domain or its sub-domains (stricter than the eTLD+1 rule above, so no Public Suffix List is needed yet). ISPDB redirects must stay on `autoconfig.thunderbird.net`.
+- Responses: status 200, `Content-Type` `application/xml`, `text/xml` or `*+xml`, charset UTF-8/ASCII, at most 256 KiB, strict UTF-8 decoding. XML: `DtdProcessing.Prohibit`, `XmlResolver = null`, `MaxCharactersInDocument` 256 KiB, at most 32 `incomingServer` entries inspected, at most 16 candidates per result.
+- `socketType` `SSL` → implicit TLS, `STARTTLS` → STARTTLS required (always ordered after implicit TLS entries, with note `StartTlsOnly`), `plain` → dropped with a `plain-socket-dropped` step. `password-cleartext` → Password; `OAuth2` → offered only if a registry entry's resource allows that exact host; the `oAuth2` element is ignored (`discovered-oauth-ignored`). Other mechanisms are dropped.
+- Server host names from discovered documents must be DNS names (no IP literals, no user info, ports 1..65535). Hosts outside the e-mail domain that are not hosts of a verified preset are flagged `IsHostOutsideEmailDomain` and never recommended.
+- `Recommended` marks at most one candidate: the first one that is not a guess, not outside the domain, verified if it comes from a preset/registry, and, if OAuth-only, backed by a configured registration that does not need a broad scope.

@@ -3,15 +3,22 @@
         xmlns:loc="using:MailMonitor.Desktop.Localization"
         x:Class="MailMonitor.Desktop.Views.MessageDialog"
         x:ClassModifier="internal"
-        Width="480" MinHeight="140" SizeToContent="Height"
+        Width="500" MinHeight="140" SizeToContent="Height"
         CanResize="False" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
-  <DockPanel Margin="14,12">
-    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
-      <Button x:Name="ConfirmButton" MinWidth="90" />
-      <Button x:Name="CancelButton" MinWidth="90" IsCancel="True" Content="{loc:Str Common_Cancel}"
-              AutomationProperties.Name="{loc:Str Common_Cancel}" />
-    </StackPanel>
-    <SelectableTextBlock x:Name="MessageText" TextWrapping="Wrap" />
+  <DockPanel>
+    <!-- Primary action right-aligned (Windows order: confirm, then Cancel); Esc cancels. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button x:Name="ConfirmButton" Classes="accent" />
+        <Button x:Name="CancelButton" IsCancel="True" Content="{loc:Str Common_Cancel}"
+                AutomationProperties.Name="{loc:Str Common_Cancel}" />
+      </StackPanel>
+    </Border>
+    <DockPanel Margin="20,20,20,16">
+      <PathIcon x:Name="DialogIcon" DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,16,0" VerticalAlignment="Top"
+                Classes="accentIcon" Data="{StaticResource Icon.Info}" />
+      <SelectableTextBlock x:Name="MessageText" TextWrapping="Wrap" VerticalAlignment="Center" />
+    </DockPanel>
   </DockPanel>
 </Window>

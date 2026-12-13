@@ -47,6 +47,6 @@ internal sealed class ThemeManager
 
         _application.Resources[FontSizeResource] = compact ? 12d : 14d;
         _application.Resources[AppFontSizeResource] = compact ? 12d : 14d;
-        _application.Resources[RowHeightResource] = compact ? 22d : 28d;
+        _application.Resources[RowHeightResource] = compact ? 24d : 30d;
     }
 }

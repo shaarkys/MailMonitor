@@ -1,6 +1,8 @@
 # PopMan to MailMonitor migration design
 
-Status: Phase 0 design; implementation in Phase 5 (spec section 21). Research date: 2026-12-09.
+Status: Phase 0 design (normative). Settings import implemented 2026-12-13 and verified by unit tests with
+synthetic fixtures only; see section 11 for implementation notes and deviations. Not runtime-verified (backlog B4).
+Research date: 2026-12-09.
 Applies to: PopMan **1.3.18** (verified from source; see `compatibility-matrix.md`).
 Binding rules: spec sections 11 (credential storage) and 12 (PopMan migration).
 
@@ -638,3 +640,46 @@ All fixtures must be synthetic. They use reserved domains (`example.com`, `examp
 | Golden expected-output JSON | Expected DTO and expected MailMonitor entities and report for each fixture |
 
 Optional verification fixtures for the Deferred password-migration feature may be produced **only** by a maintainer on a disposable VM running genuine PopMan 1.3.18 with throwaway test credentials. They must be stored outside the public repository unless they are verified to contain no real secrets.
+
+---
+
+## 11. Implementation notes (2026-12-13)
+
+Code: contracts in `src/MailMonitor.Core/Import`, implementation in `src/MailMonitor.Infrastructure/Import`
+(`PopMan/`, shared `ImportService`, `ImportAccountBuilder`, `ConfigurationImportTarget`, `ImportLedger`), registered
+by `AddMailMonitorImport()`. Thunderbird import uses the same pipeline ([thunderbird.md](thunderbird.md)). Tests:
+`tests/MailMonitor.Infrastructure.Tests/Import` (synthetic fixtures built in code; no real configuration files).
+
+Implemented as designed:
+
+- Discovery: `HKCU\Software\PopMan` (read-only, through `IPopManRegistry`), `%APPDATA%\PopMan`, the portable folder
+  from the auto-start entry, and a user-chosen `PopMan.ini` or program folder. The single-instance mutex check is
+  advisory only (`SourceAppMayBeRunning`).
+- Section 3: INI and registry parsing, `§` escapes, `strtol` / `strtoul` numbers, encoding detection with manual
+  code-page override (`ImportReadOptions.CodePageOverride`), first-duplicate-section-wins, case-mismatch reporting
+  and size caps (INI 4 MiB, rules 2 MiB, lists 2 MiB).
+- Sections 4 and 5: account keys, the protocol/security table (plaintext POP3/IMAP becomes STARTTLS required, with
+  an implicit-TLS `Alternative`), retrieval policy, colours and sounds. Global settings with an equivalent:
+  notifications, hidden details, do-not-disturb window, tray behaviour and UI language.
+- Microsoft and Gmail binding: Microsoft hosts become OAuth accounts on the `microsoft` registration
+  (`ProviderAccountId = null`, sign-in required). Gmail becomes a Gmail API account on `google`, with an app-password
+  `Alternative` (ADR 0007).
+- Section 6: rules grammar, including the OR-over-AND precedence, quotes, comments and forward references.
+  Per-item errors carry line numbers, and the file as a whole never throws. Rules are imported in `Simulation` with
+  `DestructiveActionsAuthorized = false`. Delete becomes move to Trash. `Open` / `Print` disable the rule. The black
+  list becomes a simulation move-to-Trash rule, and the white list a protect rule. `RulesFileName` is confined to the
+  data folder, and `MailCache.dat`, log files, the INI and the sender lists can never be opened as the rules file.
+- Section 8: `Pass` is checked for presence only and is never decoded. It is excluded from the registry fingerprint.
+- Section 9: one atomic configuration save per apply, source fingerprints (SHA-256) re-checked before the commit,
+  and duplicate detection by protocol, host and login. Re-imports are idempotent through `import-ledger.json`, which
+  holds hashes and target IDs only. `AccountSettings` and the configuration schema are unchanged.
+
+Deviations and gaps:
+
+- Duplicates: the choices are **skip** (default) or **add as new** (`ImportDuplicateAction.AddAsNew`). *Merge* and
+  *replace* (section 1, item 6) are not implemented. Replacing an account would discard its stored credentials and
+  needs an explicit UI confirmation flow, so it is left to the desktop import wizard.
+- Fixtures are built in test code from the documented formats rather than kept as the files listed in section 10,
+  and there are no golden expected-output JSON files.
+- The import wizard UI is not built (desktop work). Nothing has been tested against files written by a genuine
+  PopMan 1.3.18 (backlog B4).

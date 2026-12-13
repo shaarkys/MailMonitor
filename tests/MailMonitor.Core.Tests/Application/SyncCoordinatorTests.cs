@@ -791,6 +791,182 @@ public sealed class SyncCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task BackgroundLoop_WithPush_RunsCycleAsSoonAsTheServerReportsChanges()
+    {
+        var account = AddAccount();
+        var provider = _providers.For(account.Id);
+        provider.Capabilities = ProviderCapabilities.PushNotifications;
+        provider.SyncHandler = (_, _) => Task.FromResult(Snapshot(account.Id, "c1"));
+        var firstPush = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var maxWaits = new List<TimeSpan>();
+        provider.PushHandler = async (folderId, maxWait, ct) =>
+        {
+            lock (maxWaits)
+            {
+                maxWaits.Add(maxWait);
+            }
+
+            if (maxWaits.Count == 1)
+            {
+                return await firstPush.Task.WaitAsync(ct);
+            }
+
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return false;
+        };
+
+        await Coordinator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await TestWait.UntilAsync(() => Completed.Count == 1, "first scheduled cycle");
+            await TestWait.UntilAsync(() => provider.PushWaits == 1, "worker waiting for push");
+            Assert.Equal(account.PollInterval, maxWaits[0]);
+
+            firstPush.SetResult(true);
+
+            // Push-triggered cycles are coalesced: at least PushCoalesceInterval after the previous attempt.
+            await TestWait.UntilAsync(() => _timers.HasTimerDueAt(Start + SyncCoordinator.PushCoalesceInterval), "coalescing delay");
+            await TestWait.SettleAsync();
+            Assert.Single(provider.SyncRequests);
+            _time.Advance(SyncCoordinator.PushCoalesceInterval);
+
+            await TestWait.UntilAsync(() => Completed.Count == 2, "cycle triggered by push");
+            Assert.True(_time.GetUtcNow() < Start + account.PollInterval);
+            await TestWait.UntilAsync(() => provider.PushWaits == 2, "worker waiting for push again");
+        }
+        finally
+        {
+            await Coordinator.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task BackgroundLoop_PushNotAvailable_FallsBackToThePollTimer()
+    {
+        var account = AddAccount();
+        var provider = _providers.For(account.Id);
+        provider.Capabilities = ProviderCapabilities.PushNotifications;
+        provider.SyncHandler = (_, _) => Task.FromResult(Snapshot(account.Id, "c1"));
+        provider.PushHandler = (_, _, _) => Task.FromResult(false);
+
+        await Coordinator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await TestWait.UntilAsync(() => Completed.Count == 1, "first scheduled cycle");
+            await TestWait.UntilAsync(() => _timers.HasTimerDueAt(Start + account.PollInterval), "worker waiting for the next poll");
+            await TestWait.SettleAsync();
+            Assert.Single(provider.SyncRequests);
+            Assert.Equal(1, provider.PushWaits);
+
+            _time.Advance(account.PollInterval);
+            await TestWait.UntilAsync(() => Completed.Count == 2, "cycle after poll interval");
+        }
+        finally
+        {
+            await Coordinator.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task BackgroundLoop_PushFailure_IsNotAnError_AndPollingContinues()
+    {
+        var account = AddAccount();
+        var provider = _providers.For(account.Id);
+        provider.Capabilities = ProviderCapabilities.PushNotifications;
+        provider.SyncHandler = (_, _) => Task.FromResult(Snapshot(account.Id, "c1"));
+        provider.PushHandler = (_, _, _) => Task.FromException<bool>(new MailProviderException(ProviderErrorCategory.Network, "Push connection lost."));
+
+        await Coordinator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await TestWait.UntilAsync(() => Completed.Count == 1, "first scheduled cycle");
+            await TestWait.UntilAsync(() => _timers.HasTimerDueAt(Start + account.PollInterval), "worker waiting for the next poll");
+            _time.Advance(account.PollInterval);
+            await TestWait.UntilAsync(() => Completed.Count == 2, "cycle after poll interval");
+
+            Assert.All(Completed, c => Assert.True(c.Success));
+            Assert.Equal(0, (await LastStatusAsync(account.Id)).ConsecutiveFailures);
+        }
+        finally
+        {
+            await Coordinator.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task BackgroundLoop_AfterAFailure_KeepsBackoff_AndDoesNotWaitForPush()
+    {
+        var account = AddAccount();
+        var provider = _providers.For(account.Id);
+        provider.Capabilities = ProviderCapabilities.PushNotifications;
+        var calls = 0;
+        provider.SyncHandler = (_, _) => Interlocked.Increment(ref calls) == 1
+            ? throw new MailProviderException(ProviderErrorCategory.Network, "Down.")
+            : Task.FromResult(Snapshot(account.Id, "c1"));
+        provider.PushHandler = async (_, _, ct) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return false;
+        };
+
+        await Coordinator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await TestWait.UntilAsync(() => Completed.Count == 1, "failed cycle");
+            await TestWait.UntilAsync(() => _timers.HasTimerDueAt(Start + TimeSpan.FromSeconds(15)), "worker waiting for the backoff");
+            await TestWait.SettleAsync();
+            Assert.Equal(0, provider.PushWaits);
+
+            _time.Advance(TimeSpan.FromSeconds(15));
+            await TestWait.UntilAsync(() => Completed.Count == 2, "retry after backoff");
+            await TestWait.UntilAsync(() => provider.PushWaits == 1, "push used again after success");
+        }
+        finally
+        {
+            await Coordinator.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task BackgroundLoop_PauseEndsThePushWait_AndReleasesTheProvider()
+    {
+        var account = AddAccount();
+        var provider = _providers.For(account.Id);
+        provider.Capabilities = ProviderCapabilities.PushNotifications;
+        provider.SyncHandler = (_, _) => Task.FromResult(Snapshot(account.Id, "c1"));
+        var pushCancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.PushHandler = async (_, _, ct) =>
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return false;
+            }
+            catch (OperationCanceledException)
+            {
+                pushCancelled.TrySetResult();
+                throw;
+            }
+        };
+
+        await Coordinator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await TestWait.UntilAsync(() => provider.PushWaits == 1, "worker waiting for push");
+            Assert.Equal(1, _providers.OpenLeases);
+
+            Coordinator.Pause();
+            await pushCancelled.Task.WaitAsync(TestWait.Timeout, TestContext.Current.CancellationToken);
+            await TestWait.UntilAsync(() => StatusEvents.Any(s => s.State == AccountConnectionState.Paused), "paused status");
+            await TestWait.UntilAsync(() => _providers.OpenLeases == 0, "lease released");
+        }
+        finally
+        {
+            await Coordinator.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task Shutdown_CancelsRunningCycle_WithoutReportingAnError()
     {
         var account = AddAccount();

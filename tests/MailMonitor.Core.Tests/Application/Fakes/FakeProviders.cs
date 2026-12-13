@@ -5,13 +5,18 @@ using MailMonitor.Core.Providers;
 
 namespace MailMonitor.Core.Tests.Application.Fakes;
 
-/// <summary>Scriptable provider that records calls and the number of concurrently running syncs.</summary>
-internal sealed class FakeMailProvider : IMailProvider
+/// <summary>
+/// Scriptable provider that records calls and the number of concurrently running syncs. It implements
+/// <see cref="IPushNotifyingMailProvider"/>; the coordinator uses push only when <see cref="Capabilities"/> declares
+/// <see cref="ProviderCapabilities.PushNotifications"/>.
+/// </summary>
+internal sealed class FakeMailProvider : IMailProvider, IPushNotifyingMailProvider
 {
     private readonly Lock _gate = new();
     private readonly List<SyncRequest> _syncRequests = [];
     private readonly List<MessageOperationRequest> _executeRequests = [];
     private int _activeSyncs;
+    private int _pushWaits;
 
     public FakeMailProvider(AccountId accountId, ProviderCapabilities capabilities = ProviderCapabilities.None)
     {
@@ -31,6 +36,12 @@ internal sealed class FakeMailProvider : IMailProvider
         (request, _) => Task.FromResult(new MessageOperationResult(
             request.OperationId,
             [.. request.Messages.Select(k => new MessageOperationOutcome(k, OperationState.Confirmed))]));
+
+    /// <summary>Handles push waits; defaults to "no push available" (returns false immediately).</summary>
+    public Func<string?, TimeSpan, CancellationToken, Task<bool>> PushHandler { get; set; } = (_, _, _) => Task.FromResult(false);
+
+    /// <summary>Number of <see cref="WaitForChangesAsync"/> calls.</summary>
+    public int PushWaits => Volatile.Read(ref _pushWaits);
 
     public int MaxConcurrentSyncs { get; private set; }
 
@@ -90,6 +101,12 @@ internal sealed class FakeMailProvider : IMailProvider
         }
 
         return ExecuteHandler(request, cancellationToken);
+    }
+
+    public Task<bool> WaitForChangesAsync(string? folderId, TimeSpan maxWait, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _pushWaits);
+        return PushHandler(folderId, maxWait, cancellationToken);
     }
 
     public ValueTask DisposeAsync()

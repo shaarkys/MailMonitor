@@ -41,6 +41,9 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
     private static readonly TimeSpan MaxSingleWait = TimeSpan.FromHours(12);
     private static readonly TimeSpan LoopFaultDelay = TimeSpan.FromSeconds(30);
 
+    /// <summary>Minimum time between the start of a cycle and a cycle triggered by a push notification.</summary>
+    internal static readonly TimeSpan PushCoalesceInterval = TimeSpan.FromSeconds(5);
+
     private readonly IAccountService _accountService;
     private readonly IConfigurationStore _configurationStore;
     private readonly IMailboxCache _cache;
@@ -597,7 +600,21 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
                 var due = (worker.Status.NextScheduledUtc ?? _time.GetUtcNow()) - _time.GetUtcNow();
                 if (due > TimeSpan.Zero)
                 {
-                    await worker.WaitAsync(due < MaxSingleWait ? due : MaxSingleWait, _time, cancellationToken).ConfigureAwait(false);
+                    var wait = due < MaxSingleWait ? due : MaxSingleWait;
+
+                    // Push (IMAP IDLE) replaces the plain timer only while the account is healthy; after a failure the
+                    // backoff schedule applies unchanged.
+                    if (worker.Status.ConsecutiveFailures != 0)
+                    {
+                        await worker.WaitAsync(wait, _time, cancellationToken).ConfigureAwait(false);
+                    }
+                    else if (await WaitForPushAsync(worker, wait, cancellationToken).ConfigureAwait(false)
+                        && await WaitForPushCoalescingAsync(worker, cancellationToken).ConfigureAwait(false)
+                        && !_paused)
+                    {
+                        await RunCycleAsync(worker, isManual: false, cancellationToken).ConfigureAwait(false);
+                    }
+
                     continue;
                 }
 
@@ -620,6 +637,133 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
                     break;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Waits up to <paramref name="maxWait"/> for the next scheduled cycle. When the account's provider can push change
+    /// notifications (<see cref="IPushNotifyingMailProvider"/> and <see cref="ProviderCapabilities.PushNotifications"/>),
+    /// the wait also ends as soon as the server reports a change. The worker's wake signal (pause, settings change,
+    /// manual refresh) ends the wait in either case. Push failures are logged and the remaining time is waited with the
+    /// timer, so the poll interval stays the safety net and a broken push connection is retried at most once per cycle.
+    /// </summary>
+    /// <returns>True when the server reported changes; false when the timer elapsed or the worker was woken.</returns>
+    private async Task<bool> WaitForPushAsync(AccountSyncWorker worker, TimeSpan maxWait, CancellationToken cancellationToken)
+    {
+        var settings = worker.Settings;
+        MailProviderLease? lease = null;
+        try
+        {
+            lease = _providers.AcquireProvider(settings);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            // The next cycle reports provider problems; here the timer is enough.
+            LogPushUnavailable(_logger, settings.Id, ex);
+        }
+
+        using (lease)
+        {
+            if (lease?.Provider is not IPushNotifyingMailProvider push
+                || !lease.Provider.Capabilities.HasFlag(ProviderCapabilities.PushNotifications))
+            {
+                lease?.Dispose();
+                await worker.WaitAsync(maxWait, _time, cancellationToken).ConfigureAwait(false);
+                return false;
+            }
+
+            using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            var timerTask = worker.WaitAsync(maxWait, _time, waitCancellation.Token);
+            var folderId = !MonitoredFolderSelection.UsesAllFolders(settings) && settings.MonitoredFolders.Count > 0
+                ? settings.MonitoredFolders[0]
+                : null;
+            var pushTask = push.WaitForChangesAsync(folderId, maxWait, waitCancellation.Token);
+            LogPushWaiting(_logger, settings.Id, maxWait);
+
+            var first = await Task.WhenAny(timerTask, pushTask).ConfigureAwait(false);
+            if (first == pushTask)
+            {
+                bool changed;
+                try
+                {
+                    changed = await pushTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // The provider was disposed (account changed); the timer or wake signal decides.
+                    changed = false;
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+                {
+                    LogPushFailed(_logger, settings.Id, ex);
+                    changed = false;
+                }
+
+                if (changed)
+                {
+                    await waitCancellation.CancelAsync().ConfigureAwait(false);
+                    await ObserveCancelledWaitAsync(timerTask, cancellationToken).ConfigureAwait(false);
+                    LogPushReceived(_logger, settings.Id);
+                    return true;
+                }
+
+                // Push not usable right now or its own deadline passed: wait for the schedule as usual.
+                await timerTask.ConfigureAwait(false);
+                return false;
+            }
+
+            // The schedule is due or the worker was woken: end the push wait before the lease is released.
+            await waitCancellation.CancelAsync().ConfigureAwait(false);
+            try
+            {
+                await pushTask.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected: the wait was cancelled above.
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogPushFailed(_logger, settings.Id, ex);
+            }
+
+            await timerTask.ConfigureAwait(false);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// After a push notification, waits until at least <see cref="PushCoalesceInterval"/> has passed since the last
+    /// attempt, so a server that reports changes continuously cannot cause back-to-back cycles.
+    /// </summary>
+    /// <returns>False when the worker was woken meanwhile (the loop then re-evaluates pause and schedule).</returns>
+    private async Task<bool> WaitForPushCoalescingAsync(AccountSyncWorker worker, CancellationToken cancellationToken)
+    {
+        if (worker.Status.LastAttemptUtc is not { } lastAttempt)
+        {
+            return true;
+        }
+
+        var remaining = lastAttempt + PushCoalesceInterval - _time.GetUtcNow();
+        if (remaining <= TimeSpan.Zero)
+        {
+            return true;
+        }
+
+        var target = _time.GetUtcNow() + remaining;
+        await worker.WaitAsync(remaining, _time, cancellationToken).ConfigureAwait(false);
+        return _time.GetUtcNow() >= target;
+    }
+
+    private static async Task ObserveCancelledWaitAsync(Task wait, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await wait.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // The timer wait was cancelled because push reported changes.
         }
     }
 
@@ -714,13 +858,37 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         {
             using (var lease = _providers.AcquireProvider(settings))
             {
-                IReadOnlyList<string?> scopes = settings.MonitoredFolders.Count > 0
-                    ? [.. settings.MonitoredFolders.Distinct(StringComparer.Ordinal)]
-                    : [null];
+                var discovered = MonitoredFolderSelection.UsesAllFolders(settings);
+                IReadOnlyList<string?> scopes = discovered
+                    ? await DiscoverScopesAsync(lease.Provider, settings, cancellationToken).ConfigureAwait(false)
+                    : settings.MonitoredFolders.Count > 0
+                        ? [.. settings.MonitoredFolders.Distinct(StringComparer.Ordinal)]
+                        : [null];
+
+                // The scope list is now authoritative for this account: folders that left the monitored set (settings
+                // changed, or a discovered folder vanished) must not keep their cached messages in the account views.
+                await _cache.RetainScopesAsync(settings.Id, [.. scopes.Select(f => f ?? InboxScopeId).Distinct(StringComparer.Ordinal)], cancellationToken)
+                    .ConfigureAwait(false);
 
                 foreach (var folderId in scopes)
                 {
-                    await SynchronizeScopeAsync(lease.Provider, settings.Id, folderId, progress, cancellationToken).ConfigureAwait(false);
+                    if (!discovered || folderId is null)
+                    {
+                        await SynchronizeScopeAsync(lease.Provider, settings.Id, folderId, progress, cancellationToken).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    try
+                    {
+                        await SynchronizeScopeAsync(lease.Provider, settings.Id, folderId, progress, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (MailProviderException ex) when (ex.Category is ProviderErrorCategory.NotFound or ProviderErrorCategory.Protocol
+                        or ProviderErrorCategory.NotSupported)
+                    {
+                        // A discovered folder can be a non-selectable parent or vanish between LIST and SELECT. It must not
+                        // stop the other folders; connection, authentication and throttling failures still end the cycle.
+                        LogDiscoveredFolderSkipped(_logger, settings.Id, ex.Category);
+                    }
                 }
             }
 
@@ -783,6 +951,30 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             // Messages applied before the failure are already cached and must still be reported.
             return new CycleOutcome(status, progress.ToEventArgs(settings.Id, success: false, error: failure.LastError));
         }
+    }
+
+    /// <summary>
+    /// "Monitor all folders": lists the provider's folders in this cycle and returns the request folder identifiers of the
+    /// monitored ones (null = inbox), bounded by <see cref="MonitoredFolderSelection.MaxFolders"/>. Falls back to the inbox
+    /// when nothing qualifies.
+    /// </summary>
+    private async Task<IReadOnlyList<string?>> DiscoverScopesAsync(IMailProvider provider, AccountSettings settings, CancellationToken cancellationToken)
+    {
+        var folders = await provider.GetFoldersAsync(cancellationToken).ConfigureAwait(false);
+        var selection = MonitoredFolderSelection.Select(settings, folders);
+        if (selection.Truncated)
+        {
+            LogFolderLimitReached(_logger, settings.Id, selection.Candidates, MonitoredFolderSelection.MaxFolders);
+        }
+
+        List<string?> scopes = [.. selection.Folders.Select(f => MonitoredFolderSelection.RequestFolderId(settings, f)).Distinct()];
+        if (scopes.Count == 0)
+        {
+            scopes.Add(null);
+        }
+
+        LogFoldersDiscovered(_logger, settings.Id, scopes.Count);
+        return scopes;
     }
 
     /// <summary>
@@ -1113,6 +1305,27 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Synchronization cursor of account {AccountId}, scope {ScopeId} is invalid; performing a full resynchronization.")]
     private static partial void LogCursorInvalid(ILogger logger, AccountId accountId, string scopeId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Account {AccountId}: waiting up to {MaxWait} for push notifications.")]
+    private static partial void LogPushWaiting(ILogger logger, AccountId accountId, TimeSpan maxWait);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Account {AccountId}: the server reported changes; synchronizing now.")]
+    private static partial void LogPushReceived(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId}: waiting for push notifications failed; polling continues on schedule.")]
+    private static partial void LogPushFailed(ILogger logger, AccountId accountId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Account {AccountId}: no provider for push notifications; polling on schedule.")]
+    private static partial void LogPushUnavailable(ILogger logger, AccountId accountId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId}: {Candidates} folders qualify for monitoring; only the first {Limit} are monitored.")]
+    private static partial void LogFolderLimitReached(ILogger logger, AccountId accountId, int candidates, int limit);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Account {AccountId}: monitoring {Count} discovered folder(s).")]
+    private static partial void LogFoldersDiscovered(ILogger logger, AccountId accountId, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId}: a discovered folder was skipped in this cycle ({Category}).")]
+    private static partial void LogDiscoveredFolderSkipped(ILogger logger, AccountId accountId, ProviderErrorCategory category);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId}, scope {ScopeId}: page limit {PageLimit} reached; continuing in the next cycle.")]
     private static partial void LogPageLimitReached(ILogger logger, AccountId accountId, string scopeId, int pageLimit);

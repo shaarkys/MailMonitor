@@ -1,0 +1,204 @@
+{
+  "schemaVersion": 1,
+  "bundleVersion": 20261210,
+  "providers": [
+    {
+      "id": "outlook-com",
+      "displayName": "Outlook.com (Hotmail, Live, MSN)",
+      "domains": [ "outlook.com", "hotmail.com", "live.com", "msn.com" ],
+      "mxSuffixes": [ ".olc.protection.outlook.com" ],
+      "incoming": [
+        { "protocol": "imap", "host": "outlook.office365.com", "port": 993, "security": "tls", "auth": [ "oauth2" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "outlook.office365.com", "port": 995, "security": "tls", "auth": [ "oauth2" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "oauthRegistrationId": "microsoft",
+      "requiresAppPassword": false,
+      "helpUrl": "https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040",
+      "notes": [ "Discovery_Note_OutlookEnableImapPop" ],
+      "sources": [
+        "https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040",
+        "https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "microsoft-365",
+      "displayName": "Microsoft 365 (Exchange Online)",
+      "domains": [],
+      "mxSuffixes": [ ".mail.protection.outlook.com", ".mx.microsoft" ],
+      "incoming": [
+        { "protocol": "imap", "host": "outlook.office365.com", "port": 993, "security": "tls", "auth": [ "oauth2" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "outlook.office365.com", "port": 995, "security": "tls", "auth": [ "oauth2" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "oauthRegistrationId": "microsoft",
+      "requiresAppPassword": false,
+      "helpUrl": "https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/pop3-and-imap4/pop3-and-imap4",
+      "notes": [ "Discovery_Note_Microsoft365TenantPolicy" ],
+      "sources": [
+        "https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/pop3-and-imap4/pop3-and-imap4",
+        "https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online",
+        "https://learn.microsoft.com/en-us/microsoft-365/enterprise/external-domain-name-system-records"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "gmail",
+      "displayName": "Gmail",
+      "domains": [ "gmail.com", "googlemail.com" ],
+      "mxSuffixes": [ "gmail-smtp-in.l.google.com" ],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.gmail.com", "port": 993, "security": "tls", "auth": [ "oauth2", "app-password" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "pop.gmail.com", "port": 995, "security": "tls", "auth": [ "oauth2", "app-password" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "oauthRegistrationId": "google",
+      "requiresAppPassword": true,
+      "helpUrl": "https://support.google.com/accounts/answer/185833",
+      "notes": [ "Discovery_Note_GmailAppPasswordRequires2Sv", "Discovery_Note_GmailEnablePop" ],
+      "sources": [
+        "https://developers.google.com/workspace/gmail/imap/imap-smtp",
+        "https://support.google.com/mail/answer/7126229",
+        "https://support.google.com/mail/answer/7104828",
+        "https://support.google.com/accounts/answer/185833"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "google-workspace",
+      "displayName": "Google Workspace",
+      "domains": [],
+      "mxSuffixes": [ "smtp.google.com", "aspmx.l.google.com" ],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.gmail.com", "port": 993, "security": "tls", "auth": [ "oauth2", "app-password" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "pop.gmail.com", "port": 995, "security": "tls", "auth": [ "oauth2", "app-password" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "oauthRegistrationId": "google",
+      "requiresAppPassword": true,
+      "helpUrl": "https://support.google.com/accounts/answer/185833",
+      "notes": [ "Discovery_Note_GoogleWorkspaceAdminPolicy", "Discovery_Note_GmailEnablePop" ],
+      "sources": [
+        "https://knowledge.workspace.google.com/admin/domains/set-up-mx-records-for-google-workspace",
+        "https://developers.google.com/workspace/gmail/imap/imap-smtp"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "yahoo",
+      "displayName": "Yahoo Mail",
+      "domains": [ "yahoo.com" ],
+      "mxSuffixes": [],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.mail.yahoo.com", "port": 993, "security": "tls", "auth": [ "app-password" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "pop.mail.yahoo.com", "port": 995, "security": "tls", "auth": [ "app-password" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "requiresAppPassword": true,
+      "helpUrl": "https://help.yahoo.com/kb/SLN4075.html",
+      "notes": [ "Discovery_Note_YahooAppPassword" ],
+      "sources": [
+        "https://help.yahoo.com/kb/SLN4075.html",
+        "https://help.yahoo.com/kb/SLN4724.html"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "icloud",
+      "displayName": "iCloud Mail",
+      "domains": [ "icloud.com", "me.com", "mac.com" ],
+      "mxSuffixes": [ ".mail.icloud.com" ],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.mail.me.com", "port": 993, "security": "tls", "auth": [ "app-password" ], "username": "%EMAILLOCALPART%", "default": true }
+      ],
+      "requiresAppPassword": true,
+      "helpUrl": "https://support.apple.com/en-us/102654",
+      "notes": [ "Discovery_Note_ICloudAppPassword", "Discovery_Note_ICloudUserNameLocalPart", "Discovery_Note_ICloudNoPop" ],
+      "sources": [
+        "https://support.apple.com/en-us/102525",
+        "https://support.apple.com/en-us/102654"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "gmx",
+      "displayName": "GMX",
+      "domains": [ "gmx.net", "gmx.de", "gmx.at", "gmx.ch" ],
+      "mxSuffixes": [ ".emig.gmx.net" ],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.gmx.net", "port": 993, "security": "tls", "auth": [ "password", "app-password" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "pop.gmx.net", "port": 995, "security": "tls", "auth": [ "password", "app-password" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "requiresAppPassword": false,
+      "helpUrl": "https://hilfe.gmx.net/pop-imap/imap/imap-serverdaten.html",
+      "notes": [ "Discovery_Note_GmxEnableImapPop", "Discovery_Note_GmxAppPasswordIf2Fa" ],
+      "sources": [
+        "https://hilfe.gmx.net/pop-imap/imap/imap-serverdaten.html",
+        "https://hilfe.gmx.net/pop-imap/pop3/serverdaten.html"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "gmx-com",
+      "displayName": "GMX.com",
+      "domains": [ "gmx.com" ],
+      "mxSuffixes": [ "mx00.gmx.net", "mx01.gmx.net" ],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.gmx.com", "port": 993, "security": "tls", "auth": [ "password", "app-password" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "pop.gmx.com", "port": 995, "security": "tls", "auth": [ "password", "app-password" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "requiresAppPassword": false,
+      "helpUrl": "https://support.gmx.com/security/2fa/application-specific-passwords.html",
+      "notes": [ "Discovery_Note_GmxEnableImapPop", "Discovery_Note_GmxAppPasswordIf2Fa" ],
+      "sources": [
+        "https://support.gmx.com/pop-imap/imap/server.html",
+        "https://support.gmx.com/pop-imap/pop3/serverdata.html",
+        "https://support.gmx.com/security/2fa/application-specific-passwords.html"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "fastmail",
+      "displayName": "Fastmail",
+      "domains": [ "fastmail.com" ],
+      "mxSuffixes": [ "in1-smtp.messagingengine.com", "in2-smtp.messagingengine.com" ],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.fastmail.com", "port": 993, "security": "tls", "auth": [ "app-password" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "pop.fastmail.com", "port": 995, "security": "tls", "auth": [ "app-password" ], "username": "%EMAILADDRESS%", "default": false }
+      ],
+      "requiresAppPassword": true,
+      "helpUrl": "https://www.fastmail.help/hc/en-us/articles/1500000278342-Server-names-and-ports",
+      "notes": [ "Discovery_Note_FastmailAppPassword" ],
+      "sources": [
+        "https://www.fastmail.help/hc/en-us/articles/1500000278342-Server-names-and-ports"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    },
+    {
+      "id": "seznam",
+      "displayName": "Seznam.cz / Email.cz / Post.cz",
+      "domains": [ "seznam.cz", "email.cz", "post.cz", "spoluzaci.cz" ],
+      "mxSuffixes": [ "mx1.seznam.cz", "mx2.seznam.cz" ],
+      "incoming": [
+        { "protocol": "imap", "host": "imap.seznam.cz", "port": 993, "security": "tls", "auth": [ "oauth2", "app-password", "password" ], "username": "%EMAILADDRESS%", "default": true },
+        { "protocol": "pop3", "host": "pop3.seznam.cz", "port": 995, "security": "tls", "auth": [ "app-password", "password" ], "username": "%EMAILADDRESS%", "default": false, "minPollSeconds": 300 }
+      ],
+      "oauthRegistrationId": "seznam",
+      "requiresAppPassword": false,
+      "helpUrl": "https://o-seznam.cz/napoveda/ucet/dvoufazove-overeni/postovni-programy/",
+      "notes": [ "Discovery_Note_SeznamAppPasswordIf2Fa", "Discovery_Note_SeznamPop3LoginDelay" ],
+      "sources": [
+        "https://o-seznam.cz/napoveda/email/mohlo-by-se-hodit/postovni-programy-a-aplikace/",
+        "https://o-seznam.cz/napoveda/ucet/dvoufazove-overeni/postovni-programy/",
+        "https://vyvojari.seznam.cz/oauth/doc"
+      ],
+      "verifiedOn": "2026-12-09",
+      "verified": true
+    }
+  ]
+}

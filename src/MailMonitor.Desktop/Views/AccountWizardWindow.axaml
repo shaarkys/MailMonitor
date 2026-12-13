@@ -1,0 +1,653 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:svc="using:MailMonitor.Desktop.Services"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        xmlns:th="using:MailMonitor.Desktop.Themes"
+        x:Class="MailMonitor.Desktop.Views.AccountWizardWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:AccountWizardViewModel"
+        Title="{loc:Str Wizard_WindowTitle}"
+        Width="800" Height="660" MinWidth="640" MinHeight="520"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel>
+    <!-- Header: page title, explanation and step indicator -->
+    <Border DockPanel.Dock="Top" Padding="24,16,24,14" Background="{DynamicResource ChromeBackgroundBrush}"
+            BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1">
+      <DockPanel>
+        <TextBlock x:Name="StepTextBlock" DockPanel.Dock="Right" Classes="caption" VerticalAlignment="Top" Margin="16,4,0,0"
+                   Text="{Binding StepText}" />
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="PageTitleText" Classes="title" Text="{Binding PageTitle}" />
+          <TextBlock Classes="muted" Text="{Binding PageSubtitle}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Button row: progress or error on the left; Back, Next (primary) and Cancel on the right. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="BackButton" Command="{Binding BackCommand}" IsVisible="{Binding !IsAddressPage}"
+                  AutomationProperties.Name="{loc:Str Wizard_Back}">
+            <TextBlock Text="{loc:Str Wizard_Back}" />
+          </Button>
+          <Button x:Name="NextButton" Classes="accent" IsDefault="True" Command="{Binding NextCommand}"
+                  AutomationProperties.Name="{Binding NextText}">
+            <TextBlock Text="{Binding NextText}" />
+          </Button>
+          <Button x:Name="CancelButton" IsCancel="True" Command="{Binding CancelCommand}" Content="{loc:Str Common_Cancel}"
+                  AutomationProperties.Name="{loc:Str Common_Cancel}" />
+        </StackPanel>
+        <Panel Margin="0,0,16,0" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsBusy}">
+            <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" Text="{Binding BusyText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <Button x:Name="StopButton" Classes="command" Command="{Binding CancelWorkCommand}" AutomationProperties.Name="{loc:Str Wizard_Stop}">
+              <StackPanel Classes="iconText">
+                <PathIcon Classes="small" Data="{StaticResource Icon.Dismiss}" />
+                <TextBlock Text="{loc:Str Wizard_Stop}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <DockPanel IsVisible="{Binding HasError}">
+            <PathIcon DockPanel.Dock="Left" Classes="small error" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Error}" />
+            <TextBlock x:Name="ErrorTextBlock" Classes="error" Text="{Binding ErrorText}" TextWrapping="Wrap" />
+          </DockPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource ContentBackgroundBrush}">
+      <StackPanel Margin="24,16,24,20" Spacing="12" Grid.IsSharedSizeScope="True">
+
+        <!-- POP3 warning (settings, test and finish pages) -->
+        <Border x:Name="Pop3Warning" Classes="banner" CornerRadius="6" Padding="12,10" IsVisible="{Binding ShowPop3Warning}">
+          <DockPanel>
+            <PathIcon DockPanel.Dock="Left" Margin="0,1,10,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+            <StackPanel Spacing="2">
+              <TextBlock FontWeight="SemiBold" Text="{loc:Str Wizard_Pop3Warning_Title}" TextWrapping="Wrap" />
+              <TextBlock Text="{loc:Str Wizard_Pop3Warning_Text}" TextWrapping="Wrap" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- ===== Page 1: e-mail address ===== -->
+        <StackPanel x:Name="AddressPage" Spacing="12" IsVisible="{Binding IsAddressPage}">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Mail}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Address}" />
+              </StackPanel>
+              <Grid RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str Wizard_EmailAddress}" Target="EmailBox" />
+                <TextBox x:Name="EmailBox" Grid.Row="0" Grid.Column="1" MaxLength="254" Text="{Binding EmailAddress}"
+                         PlaceholderText="name@example.com" IsEnabled="{Binding CanEditAddress}"
+                         AutomationProperties.Name="{loc:Str Wizard_EmailAddress}" />
+                <Label Grid.Row="1" Classes="field" Content="{loc:Str Wizard_YourName}" Target="NameBox" />
+                <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" MaxLength="100" Text="{Binding DisplayName}"
+                         PlaceholderText="{loc:Str Wizard_Optional}" IsEnabled="{Binding CanEditAddress}"
+                         AutomationProperties.Name="{loc:Str Wizard_YourName}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Shield}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Privacy}" />
+              </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{loc:Str Wizard_Privacy_Text}" />
+              <StackPanel Spacing="4" Margin="0,2,0,0">
+                <DockPanel>
+                  <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small muted" Data="{StaticResource Icon.Database}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_Privacy_Presets}" />
+                </DockPanel>
+                <DockPanel>
+                  <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small muted" Data="{StaticResource Icon.Globe}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_Privacy_Domain}" />
+                </DockPanel>
+                <DockPanel>
+                  <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small muted" Data="{StaticResource Icon.Server}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_Privacy_Mx}" />
+                </DockPanel>
+              </StackPanel>
+              <CheckBox x:Name="IspdbCheckBox" IsChecked="{Binding AllowIspdb}" IsEnabled="{Binding CanEditAddress}">
+                <TextBlock TextWrapping="Wrap" Text="{loc:Str Wizard_AllowIspdb}" />
+              </CheckBox>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="ManualFromAddressButton" Classes="command" Command="{Binding ConfigureManuallyCommand}"
+                    AutomationProperties.Name="{loc:Str Wizard_ConfigureManually}">
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Icon.Edit}" />
+                <TextBlock Text="{loc:Str Wizard_ConfigureManually}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- ===== Page 2: results ===== -->
+        <StackPanel x:Name="ResultsPage" Spacing="12" IsVisible="{Binding IsResultsPage}">
+          <Border Classes="card" IsVisible="{Binding HasRecognizedProvider}">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Width="28" Height="28" Margin="0,2,14,0" VerticalAlignment="Top"
+                        Classes="accentIcon" Data="{StaticResource Icon.CheckmarkCircle}" />
+              <StackPanel Spacing="4">
+                <TextBlock x:Name="ProviderNameText" Classes="heading" Margin="0" Text="{Binding RecognizedProviderName}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding RecognizedMethodText}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
+          <!-- Modern sign-in (OAuth): enabled when the registry has a usable registration; otherwise explained -->
+          <Border x:Name="OAuthCard" Classes="card" IsVisible="{Binding HasOAuthOption}">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Key}" />
+                <TextBlock Text="{loc:Str Wizard_Section_OAuth}" />
+              </StackPanel>
+              <WrapPanel Orientation="Horizontal">
+                <Button x:Name="OAuthButton" Classes="accent" Margin="0,0,8,6" Command="{Binding StartOAuthCommand}"
+                        AutomationProperties.Name="{Binding OAuthButtonText}" AutomationProperties.HelpText="{Binding OAuthExplanation}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Person}" />
+                    <TextBlock Text="{Binding OAuthButtonText}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="AdvancedOAuthButton" Margin="0,0,8,6" Command="{Binding StartAdvancedOAuthCommand}" IsVisible="{Binding HasAdvancedOAuth}"
+                        AutomationProperties.Name="{Binding AdvancedOAuthButtonText}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Warning}" />
+                    <TextBlock Text="{Binding AdvancedOAuthButtonText}" />
+                  </StackPanel>
+                </Button>
+              </WrapPanel>
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+                <TextBlock x:Name="OAuthExplanationText" Classes="caption" TextWrapping="Wrap" Text="{Binding OAuthExplanation}" />
+              </DockPanel>
+              <DockPanel IsVisible="{Binding HasOAuthHostText}">
+                <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Globe}" />
+                <TextBlock x:Name="OAuthHostTextBlock" Classes="caption" TextWrapping="Wrap" Text="{Binding OAuthHostText}" />
+              </DockPanel>
+              <Button x:Name="OAuthSettingsLink" Classes="command" HorizontalAlignment="Left" IsVisible="{Binding ShowOAuthSettingsLink}"
+                      Command="{Binding OpenOAuthSettingsCommand}" AutomationProperties.Name="{loc:Str Wizard_OAuth_AdvancedLink}">
+                <StackPanel Classes="iconText">
+                  <PathIcon Data="{StaticResource Icon.Settings}" />
+                  <TextBlock Text="{loc:Str Wizard_OAuth_AdvancedLink}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Server}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Methods}" />
+              </StackPanel>
+              <Border Classes="banner" CornerRadius="4" Padding="10,6" IsVisible="{Binding HasNoUsableCandidate}">
+                <DockPanel>
+                  <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,2,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+                  <TextBlock TextWrapping="Wrap" Text="{loc:Str Wizard_NoUsableCandidate}" />
+                </DockPanel>
+              </Border>
+              <ListBox x:Name="CandidateList" Classes="master" ItemsSource="{Binding Candidates}" SelectedItem="{Binding SelectedCandidate}"
+                       MaxHeight="260" AutomationProperties.Name="{loc:Str Wizard_Section_Methods}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CandidateViewModel">
+                    <DockPanel AutomationProperties.Name="{Binding AutomationName}" Opacity="{Binding IsUsable, Converter={x:Static vm:WizardConverters.UsableOpacity}}">
+                      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <Border Classes="badge" IsVisible="{Binding IsRecommended}">
+                          <TextBlock Text="{loc:Str Wizard_Recommended}" />
+                        </Border>
+                        <Border CornerRadius="8" Padding="6,1" Background="{DynamicResource WarningBackgroundBrush}" IsVisible="{Binding IsGuess}">
+                          <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WarningForegroundBrush}" Text="{loc:Str Wizard_Unverified}" />
+                        </Border>
+                      </StackPanel>
+                      <PathIcon DockPanel.Dock="Left" Classes="muted" Margin="0,0,10,0" VerticalAlignment="Center" Data="{StaticResource Icon.Server}" />
+                      <StackPanel Spacing="1" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock FontWeight="SemiBold" Text="{Binding ProtocolText}" />
+                          <TextBlock Text="{Binding EndpointText}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding Caption}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="caption" Text="{Binding UnusableReason}" IsVisible="{Binding HasUnusableReason}" TextWrapping="Wrap" />
+                        <TextBlock Classes="caption" Foreground="{DynamicResource WarningIconBrush}" Text="{loc:Str Wizard_HostOutsideDomain}"
+                                   IsVisible="{Binding IsHostOutsideEmailDomain}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="ManualButton" Classes="command" Command="{Binding ConfigureManuallyCommand}"
+                        AutomationProperties.Name="{loc:Str Wizard_ConfigureManually}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Edit}" />
+                    <TextBlock Text="{loc:Str Wizard_ConfigureManually}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="HelpButton" Classes="command" Command="{Binding OpenHelpCommand}" IsVisible="{Binding HasHelpLink}"
+                        AutomationProperties.Name="{loc:Str Wizard_OpenHelp}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Open}" />
+                    <TextBlock Text="{loc:Str Wizard_OpenHelp}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" IsVisible="{Binding HasNotes}">
+            <StackPanel Spacing="6">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Info}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Notes}" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Notes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <DockPanel Margin="0,2">
+                      <TextBlock DockPanel.Dock="Left" Classes="muted" Margin="2,0,8,0" Text="•" />
+                      <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Expander x:Name="DiscoveryLogExpander" HorizontalAlignment="Stretch">
+            <Expander.Header>
+              <StackPanel Classes="iconText">
+                <PathIcon Classes="small" Data="{StaticResource Icon.Globe}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Log}" />
+              </StackPanel>
+            </Expander.Header>
+            <ItemsControl ItemsSource="{Binding DiscoveryLog}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="x:String">
+                  <SelectableTextBlock Classes="muted" Margin="0,1" TextWrapping="Wrap" Text="{Binding}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Expander>
+        </StackPanel>
+
+        <!-- ===== Page 3: connection settings ===== -->
+        <StackPanel x:Name="SettingsPage" Spacing="12" IsVisible="{Binding IsSettingsPage}">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Server}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Server}" />
+              </StackPanel>
+              <!-- Help texts sit in their own rows so every label stays centred on its control. -->
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str Wizard_Protocol}" Target="ProtocolBox" />
+                <ComboBox x:Name="ProtocolBox" Grid.Row="0" Grid.Column="1" MinWidth="160" ItemsSource="{Binding ProtocolOptions}"
+                          SelectedItem="{Binding SelectedProtocol}" AutomationProperties.Name="{loc:Str Wizard_Protocol}" />
+                <!-- The optional hint shares the host row (an empty grid row would still add spacing); the label
+                     takes the text box's height so it stays centred on the box, not on box + hint. -->
+                <Label Grid.Row="1" Classes="field" VerticalAlignment="Top" VerticalContentAlignment="Center"
+                       Height="{Binding #HostBox.Bounds.Height}" Content="{loc:Str Wizard_Host}" Target="HostBox" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                  <TextBox x:Name="HostBox" MaxLength="253" Text="{Binding Host}" PlaceholderText="imap.example.com"
+                           AutomationProperties.Name="{loc:Str Wizard_Host}" />
+                  <DockPanel x:Name="HostProtocolHint" IsVisible="{Binding HasHostProtocolHint}">
+                    <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small warning" Data="{StaticResource Icon.Warning}" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding HostProtocolHint}" />
+                  </DockPanel>
+                </StackPanel>
+                <Label Grid.Row="2" Classes="field" Content="{loc:Str Wizard_Port}" Target="PortBox" />
+                <NumericUpDown x:Name="PortBox" Grid.Row="2" Grid.Column="1" Width="140" HorizontalAlignment="Left"
+                               Minimum="1" Maximum="65535" Increment="1" FormatString="0" Value="{Binding Port}"
+                               AutomationProperties.Name="{loc:Str Wizard_Port}" />
+                <Label Grid.Row="3" Classes="field" Content="{loc:Str Wizard_Security}" Target="SecurityBox" />
+                <ComboBox x:Name="SecurityBox" Grid.Row="3" Grid.Column="1" MinWidth="220" ItemsSource="{Binding SecurityOptions}"
+                          SelectedItem="{Binding SelectedSecurity}" AutomationProperties.Name="{loc:Str Wizard_Security}" />
+                <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,-4,0,0">
+                  <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small muted" Data="{StaticResource Icon.LockClosed}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_SecurityHelp}" />
+                </DockPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Key}" />
+                <TextBlock Text="{loc:Str Wizard_Section_SignIn}" />
+              </StackPanel>
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str Wizard_UserName}" Target="UserBox" />
+                <TextBox x:Name="UserBox" Grid.Row="0" Grid.Column="1" MaxLength="320" Text="{Binding UserName}"
+                         AutomationProperties.Name="{loc:Str Wizard_UserName}" />
+                <Label Grid.Row="1" Classes="field" Content="{loc:Str Wizard_Authentication}" Target="AuthBox" />
+                <ComboBox x:Name="AuthBox" Grid.Row="1" Grid.Column="1" MinWidth="220" ItemsSource="{Binding AuthenticationOptions}"
+                          SelectedItem="{Binding SelectedAuthentication}" AutomationProperties.Name="{loc:Str Wizard_Authentication}" />
+                <Label Grid.Row="2" Classes="field" Content="{Binding PasswordLabel}" Target="PasswordBox" />
+                <DockPanel Grid.Row="2" Grid.Column="1">
+                  <ToggleButton x:Name="RevealButton" DockPanel.Dock="Right" Classes="command" Margin="6,0,0,0"
+                                IsChecked="{Binding IsPasswordRevealed}"
+                                ToolTip.Tip="{loc:Str Wizard_ShowPassword}" AutomationProperties.Name="{loc:Str Wizard_ShowPassword}">
+                    <PathIcon Data="{StaticResource Icon.Eye}" />
+                  </ToggleButton>
+                  <TextBox x:Name="PasswordBox" PasswordChar="•" RevealPassword="{Binding IsPasswordRevealed}" MaxLength="1024"
+                           Text="{Binding Password}" AutomationProperties.Name="{Binding PasswordLabel}" />
+                </DockPanel>
+                <DockPanel Grid.Row="3" Grid.Column="1">
+                  <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small muted" Data="{StaticResource Icon.Shield}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_PasswordHelp}" />
+                </DockPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Timer}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Monitoring}" />
+              </StackPanel>
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str Accounts_AccessMode}" Target="AccessBox" />
+                <ComboBox x:Name="AccessBox" Grid.Row="0" Grid.Column="1" MinWidth="220" ItemsSource="{Binding AccessModeOptions}"
+                          SelectedItem="{Binding SelectedAccessMode}" AutomationProperties.Name="{loc:Str Accounts_AccessMode}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,-4,0,0" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Accounts_AccessModeHelp}" />
+                <Label Grid.Row="2" Classes="field" Content="{loc:Str Accounts_PollInterval}" Target="PollBox" />
+                <NumericUpDown x:Name="PollBox" Grid.Row="2" Grid.Column="1" Width="140" HorizontalAlignment="Left" Minimum="1" Maximum="1440" Increment="1"
+                               FormatString="0" Value="{Binding PollIntervalMinutes}" AutomationProperties.Name="{loc:Str Accounts_PollInterval}" />
+                <TextBlock Grid.Row="3" Grid.Column="1" Margin="0,-4,0,0" Classes="caption" TextWrapping="Wrap" Text="{Binding MinimumPollNote}" IsVisible="{Binding HasMinimumPollNote}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ===== Page 3 (OAuth): sign-in ===== -->
+        <StackPanel x:Name="SignInPage" Spacing="12" IsVisible="{Binding IsSignInPage}">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Key}" />
+                <TextBlock Text="{Binding SignInProviderName}" />
+              </StackPanel>
+              <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str Wizard_Protocol}" Target="OAuthProtocolBox" />
+                <ComboBox x:Name="OAuthProtocolBox" Grid.Row="0" Grid.Column="1" MinWidth="220" ItemsSource="{Binding OAuthProtocolOptions}"
+                          SelectedItem="{Binding SelectedOAuthProtocol}" AutomationProperties.Name="{loc:Str Wizard_Protocol}" />
+                <Label Grid.Row="1" Classes="field" Content="{loc:Str Wizard_SignIn_Registration}" Target="RegistrationBox" />
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+                  <ComboBox x:Name="RegistrationBox" MinWidth="220" ItemsSource="{Binding RegistrationChoices}" SelectedItem="{Binding SelectedRegistrationChoice}"
+                            IsVisible="{Binding HasSeveralRegistrations}" AutomationProperties.Name="{loc:Str Wizard_SignIn_Registration}" />
+                  <TextBlock x:Name="RegistrationTextBlock" Text="{Binding RegistrationText}" TextWrapping="Wrap" IsVisible="{Binding !HasSeveralRegistrations}" />
+                  <TextBlock Classes="caption" Text="{Binding SignInModeText}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Label Grid.Row="2" Classes="field" Content="{loc:Str Wizard_SignIn_RequestHost}" />
+                <SelectableTextBlock x:Name="SignInHostTextBlock" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" FontWeight="SemiBold"
+                                     Text="{Binding SignInHostText}" TextWrapping="Wrap" />
+                <Label Grid.Row="3" Classes="field" Content="{loc:Str Wizard_SignIn_TokenHosts}" />
+                <SelectableTextBlock Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" Text="{Binding TokenHostsText}" TextWrapping="Wrap" />
+                <DockPanel Grid.Row="4" Grid.Column="1" Margin="0,-2,0,0">
+                  <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small muted" Data="{StaticResource Icon.Shield}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_SignIn_PrivacyHelp}" />
+                </DockPanel>
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <!-- Gmail IMAP/POP: full mailbox access (ADR 0007) must be confirmed explicitly -->
+          <Border x:Name="BroadScopeWarning" Classes="banner" CornerRadius="6" Padding="12,10" IsVisible="{Binding ShowBroadScopeWarning}">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Margin="0,1,10,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+              <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" Text="{loc:Str Wizard_SignIn_BroadScopeTitle}" TextWrapping="Wrap" />
+                <TextBlock Text="{loc:Str Wizard_SignIn_BroadScopeText}" TextWrapping="Wrap" />
+                <CheckBox x:Name="BroadScopeCheckBox" IsChecked="{Binding BroadScopeAcknowledged}">
+                  <TextBlock Text="{loc:Str Wizard_SignIn_BroadScopeConfirm}" TextWrapping="Wrap" />
+                </CheckBox>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Timer}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Monitoring}" />
+              </StackPanel>
+              <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str Accounts_AccessMode}" Target="OAuthAccessBox" />
+                <ComboBox x:Name="OAuthAccessBox" Grid.Row="0" Grid.Column="1" MinWidth="220" ItemsSource="{Binding AccessModeOptions}"
+                          SelectedItem="{Binding SelectedAccessMode}" AutomationProperties.Name="{loc:Str Accounts_AccessMode}" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Margin="0,-4,0,0" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Accounts_AccessModeHelp}" />
+                <Label Grid.Row="2" Classes="field" Content="{loc:Str Accounts_PollInterval}" Target="OAuthPollBox" />
+                <NumericUpDown x:Name="OAuthPollBox" Grid.Row="2" Grid.Column="1" Width="140" HorizontalAlignment="Left" Minimum="1" Maximum="1440" Increment="1"
+                               FormatString="0" Value="{Binding PollIntervalMinutes}" AutomationProperties.Name="{loc:Str Accounts_PollInterval}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border x:Name="SignedInCard" Classes="card" IsVisible="{Binding IsSignedIn}">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Width="24" Height="24" Margin="0,0,12,0" VerticalAlignment="Center" Classes="success"
+                        Data="{StaticResource Icon.CheckmarkCircle}" />
+              <TextBlock x:Name="SignedInTextBlock" VerticalAlignment="Center" Text="{Binding SignedInText}" TextWrapping="Wrap" />
+            </DockPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ===== Page 4: connection test ===== -->
+        <StackPanel x:Name="TestPage" Spacing="12" IsVisible="{Binding IsTestPage}">
+          <Border Classes="card" IsVisible="{Binding IsBusy}">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="sync" Data="{StaticResource Icon.Plug}" />
+              <TextBlock Text="{loc:Str Wizard_TestRunning}" TextWrapping="Wrap" />
+            </DockPanel>
+          </Border>
+
+          <Border x:Name="TestSuccessCard" Classes="card" IsVisible="{Binding TestSucceeded}">
+            <StackPanel Spacing="10">
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Left" Width="28" Height="28" Margin="0,2,14,0" VerticalAlignment="Top" Classes="success"
+                          Data="{StaticResource Icon.CheckmarkCircle}" />
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="heading" Margin="0" Text="{Binding TestTitle}" />
+                  <TextBlock Classes="muted" Text="{Binding TestMessage}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+              <TextBlock Classes="label" Text="{loc:Str Wizard_Capabilities}" />
+              <ItemsControl ItemsSource="{Binding CapabilityItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:CapabilityItem">
+                    <DockPanel Margin="0,2">
+                      <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,1,8,0" VerticalAlignment="Top"
+                                Classes.success="{Binding IsSupported}" Classes.warning="{Binding IsLimitation}"
+                                Data="{Binding IconKey, Converter={x:Static th:IconKeyConverter.Instance}}" />
+                      <TextBlock TextWrapping="Wrap" Text="{Binding Text}" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border x:Name="TestFailureCard" Classes="card" IsVisible="{Binding TestFailed}">
+            <StackPanel Spacing="10">
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Left" Width="28" Height="28" Margin="0,2,14,0" VerticalAlignment="Top" Classes="error"
+                          Data="{StaticResource Icon.DismissCircle}" />
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="heading" Margin="0" Text="{Binding TestTitle}" />
+                  <TextBlock x:Name="TestMessageText" Text="{Binding TestMessage}" TextWrapping="Wrap" />
+                  <TextBlock Classes="muted" Text="{Binding TestHint}" IsVisible="{Binding HasTestHint}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DockPanel>
+
+              <!-- Rejected certificate: shown for comparison; there is no "accept anyway" -->
+              <Border x:Name="CertificateCard" Padding="12" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource CardBorderBrush}"
+                      Background="{DynamicResource ContentBackgroundBrush}" IsVisible="{Binding HasCertificate}">
+                <StackPanel Spacing="8">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Classes="small warning" Data="{StaticResource Icon.Shield}" />
+                    <TextBlock FontWeight="SemiBold" Text="{loc:Str Wizard_Certificate_Title}" />
+                  </StackPanel>
+                  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="4"
+                        DataContext="{Binding Certificate}" x:DataType="svc:TlsFailureDetails">
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto" />
+                      <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Classes="label muted" Text="{loc:Str Wizard_Certificate_Subject}" />
+                    <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Subject}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="1" Classes="label muted" Text="{loc:Str Wizard_Certificate_Issuer}" />
+                    <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Issuer}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="2" Classes="label muted" Text="{loc:Str Wizard_Certificate_Validity}" />
+                    <SelectableTextBlock Grid.Row="2" Grid.Column="1" TextWrapping="Wrap">
+                      <SelectableTextBlock.Text>
+                        <MultiBinding StringFormat="{}{0} – {1}">
+                          <Binding Path="ValidFrom" />
+                          <Binding Path="ValidTo" />
+                        </MultiBinding>
+                      </SelectableTextBlock.Text>
+                    </SelectableTextBlock>
+                    <TextBlock Grid.Row="3" Classes="label muted" Text="{loc:Str Wizard_Certificate_Fingerprint}" />
+                    <SelectableTextBlock Grid.Row="3" Grid.Column="1" FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="12"
+                                         Text="{Binding Fingerprint}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="4" Classes="label muted" Text="{loc:Str Wizard_Certificate_Reason}" />
+                    <SelectableTextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Reason}" TextWrapping="Wrap" />
+                  </Grid>
+                  <TextBlock x:Name="NoAcceptAnywayText" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_Certificate_NoOverride}" />
+                </StackPanel>
+              </Border>
+
+              <SelectableTextBlock Classes="muted" FontSize="12" Text="{Binding TestDetail}" IsVisible="{Binding HasTestDetail}" TextWrapping="Wrap" />
+
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="RetryButton" Classes="command" Command="{Binding RetryTestCommand}" AutomationProperties.Name="{loc:Str Wizard_Retry}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Refresh}" />
+                    <TextBlock Text="{loc:Str Wizard_Retry}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="command" Command="{Binding OpenHelpCommand}" IsVisible="{Binding ShowAppPasswordHelp}"
+                        AutomationProperties.Name="{loc:Str Wizard_OpenHelp}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Open}" />
+                    <TextBlock Text="{loc:Str Wizard_OpenHelp}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ===== Page 5: folders (IMAP) ===== -->
+        <StackPanel x:Name="FoldersPage" Spacing="12" IsVisible="{Binding IsFoldersPage}">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Folder}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Folders}" />
+              </StackPanel>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_Folders_Help}" />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding FolderNotice}"
+                         IsVisible="{Binding FolderNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <ItemsControl x:Name="FolderList" ItemsSource="{Binding Folders}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:FolderChoiceViewModel">
+                    <CheckBox IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}">
+                      <StackPanel Classes="iconText">
+                        <PathIcon Classes="small muted" Data="{Binding IconKey, Converter={x:Static th:IconKeyConverter.Instance}}" />
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </CheckBox>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ===== Page 6: finish ===== -->
+        <StackPanel x:Name="FinishPage" Spacing="12" IsVisible="{Binding IsFinishPage}">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Settings}" />
+                <TextBlock Text="{loc:Str Accounts_Section_General}" />
+              </StackPanel>
+              <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Label Grid.Row="0" Classes="field" Content="{loc:Str Accounts_Name}" Target="AccountNameBox" />
+                <TextBox x:Name="AccountNameBox" Grid.Row="0" Grid.Column="1" MaxLength="100" Text="{Binding AccountName}"
+                         AutomationProperties.Name="{loc:Str Accounts_Name}" />
+                <Label Grid.Row="1" Classes="field" Content="{loc:Str Accounts_Color}" Target="ColorBox" />
+                <ComboBox x:Name="ColorBox" Grid.Row="1" Grid.Column="1" MinWidth="160" ItemsSource="{Binding Colors}"
+                          SelectedItem="{Binding SelectedColor}" AutomationProperties.Name="{loc:Str Accounts_Color}">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ColorOption">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Brush}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Hex}" VerticalAlignment="Center" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <CheckBox Grid.Row="2" Grid.Column="1" Content="{loc:Str Wizard_Notifications}" IsChecked="{Binding NotificationsEnabled}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Checkmark}" />
+                <TextBlock Text="{loc:Str Wizard_Section_Summary}" />
+              </StackPanel>
+              <SelectableTextBlock x:Name="SummaryTextBlock" Text="{Binding SummaryText}" TextWrapping="Wrap" LineHeight="22" />
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Left" Margin="0,1,8,0" VerticalAlignment="Top" Classes="small muted" Data="{StaticResource Icon.Shield}" />
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Wizard_FinishHelp}" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Persistence (versioned JSON configuration, SQLite cache), logging, OAuth registry loading, app paths. -->
+  <!-- Persistence (versioned JSON configuration, SQLite cache), logging, OAuth registry loading, app paths, account discovery. -->
   <PropertyGroup>
     <RootNamespace>MailMonitor.Infrastructure</RootNamespace>
   </PropertyGroup>
@@ -12,6 +12,8 @@
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="DnsClient" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Extensions.Logging" />
     <PackageReference Include="Serilog.Sinks.File" />

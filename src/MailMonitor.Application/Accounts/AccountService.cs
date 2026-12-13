@@ -57,6 +57,13 @@ public sealed partial class AccountService : IAccountService, IDisposable
 
     public event EventHandler? AccountsChanged;
 
+    /// <summary>
+    /// Raises <see cref="AccountsChanged"/> after the accounts were changed by a configuration write that did not go
+    /// through this service (for example an import committed by the import target under the shared write gate), so
+    /// the sync coordinator and the UI reload them.
+    /// </summary>
+    public void NotifyAccountsChangedExternally() => RaiseAccountsChanged();
+
     public async Task<IReadOnlyList<AccountSettings>> GetAccountsAsync(CancellationToken cancellationToken)
     {
         var configuration = await _configurationStore.LoadAsync(cancellationToken).ConfigureAwait(false);

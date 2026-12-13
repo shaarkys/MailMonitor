@@ -1,14 +1,16 @@
 using Xunit;
+using MailMonitor.Application.Abstractions;
 using MailMonitor.Application.Operations;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Messages;
 using MailMonitor.Core.Providers;
 using MailMonitor.Core.Tests.Application.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 
 namespace MailMonitor.Core.Tests.Application;
 
-public sealed class MessageOperationServiceTests
+public sealed class MessageOperationServiceTests : IDisposable
 {
     private const ProviderCapabilities AllButDelete =
         ProviderCapabilities.MarkReadUnread | ProviderCapabilities.FlagUnflag | ProviderCapabilities.MoveToTrash
@@ -26,10 +28,12 @@ public sealed class MessageOperationServiceTests
     {
         _accounts = new FakeAccountService(_store);
         _accounts.SetAccounts(_account);
-        _service = new MessageOperationService(_accounts, _providers, _cache, NullLogger<MessageOperationService>.Instance);
+        _service = new MessageOperationService(_accounts, _providers, _cache, Substitute.For<ISyncCoordinator>(), NullLogger<MessageOperationService>.Instance);
         _cache.AddMessage(new MessageSummary { Key = Key("m1") });
         _cache.AddMessage(new MessageSummary { Key = Key("m2") });
     }
+
+    public void Dispose() => _service.Dispose();
 
     [Fact]
     public async Task ConfirmedOperation_RecordsPendingThenConfirmed_WithoutRemovingMessages()
@@ -227,6 +231,22 @@ public sealed class MessageOperationServiceTests
         Assert.Equal([Key("m1")], confirmed.Keys);
         var ambiguous = Assert.Single(_cache.OperationRecords, r => r.State == OperationState.Ambiguous);
         Assert.Equal([Key("m2")], ambiguous.Keys);
+    }
+
+    [Fact]
+    public async Task PendingOutcome_OfANonDeletion_IsNotTrusted()
+    {
+        _providers.For(_account.Id).ExecuteHandler = (request, _) => Task.FromResult(new MessageOperationResult(
+            request.OperationId,
+            [.. request.Messages.Select(k => new MessageOperationOutcome(k, OperationState.Pending, "Deferred", "Later."))]));
+
+        var destructive = await _service.ExecuteAsync(Request(MessageOperationKind.MoveToTrash, Key("m1")), TestContext.Current.CancellationToken);
+        var harmless = await _service.ExecuteAsync(Request(MessageOperationKind.MarkRead, Key("m2")), TestContext.Current.CancellationToken);
+
+        Assert.Equal(OperationState.Ambiguous, Assert.Single(destructive.Outcomes).State);
+        Assert.Equal(MessageOperationService.FailureCodes.NoOutcomeReported, destructive.Outcomes[0].ErrorCode);
+        Assert.Equal(OperationState.Failed, Assert.Single(harmless.Outcomes).State);
+        Assert.Equal(0, _service.PendingVerificationCount);
     }
 
     [Fact]

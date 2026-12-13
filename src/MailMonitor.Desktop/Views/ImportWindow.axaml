@@ -1,0 +1,310 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        x:Class="MailMonitor.Desktop.Views.ImportWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:ImportViewModel"
+        Title="{Binding Title}"
+        Width="860" Height="680" MinWidth="680" MinHeight="520"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <Window.DataTemplates>
+    <!-- One localized notice line with a severity icon. -->
+    <DataTemplate DataType="vm:ImportNoticeLine">
+      <DockPanel>
+        <Panel DockPanel.Dock="Left" Margin="0,1,6,0" VerticalAlignment="Top">
+          <PathIcon Classes="small error" Data="{StaticResource Icon.Error}" IsVisible="{Binding IsError}" />
+          <PathIcon Classes="small warning" Data="{StaticResource Icon.Warning}" IsVisible="{Binding IsWarning}" />
+          <PathIcon Classes="small muted" Data="{StaticResource Icon.Info}" IsVisible="{Binding IsInfo}" />
+        </Panel>
+        <TextBlock Classes="caption" Text="{Binding Text}" TextWrapping="Wrap" />
+      </DockPanel>
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <DockPanel>
+    <!-- Header: page title, explanation and step indicator -->
+    <Border DockPanel.Dock="Top" Padding="24,16,24,14" Background="{DynamicResource ChromeBackgroundBrush}"
+            BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Classes="caption" VerticalAlignment="Top" Margin="16,4,0,0" Text="{Binding StepText}" />
+        <StackPanel Spacing="4">
+          <TextBlock x:Name="PageTitleText" Classes="title" Text="{Binding Title}" />
+          <TextBlock Classes="muted" Text="{loc:Str Import_Subtitle}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Button row: progress or error on the left; Back, Next/Import/Close (primary) and Cancel on the right. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="BackButton" Command="{Binding BackCommand}" IsVisible="{Binding IsPreviewPage}" Content="{loc:Str Wizard_Back}"
+                  AutomationProperties.Name="{loc:Str Wizard_Back}" />
+          <Button x:Name="OpenAccountsButton" IsVisible="{Binding HasAttentionAccounts}" Command="{Binding OpenAccountsCommand}"
+                  AutomationProperties.Name="{loc:Str Import_OpenAccounts}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.People}" />
+              <TextBlock Text="{loc:Str Import_OpenAccounts}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="NextButton" Classes="accent" IsDefault="True" Command="{Binding NextCommand}"
+                  AutomationProperties.Name="{Binding NextText}">
+            <TextBlock Text="{Binding NextText}" />
+          </Button>
+          <Button x:Name="CancelButton" IsCancel="True" IsVisible="{Binding !IsResultPage}" Content="{loc:Str Common_Cancel}"
+                  AutomationProperties.Name="{loc:Str Common_Cancel}" />
+        </StackPanel>
+        <Panel Margin="0,0,16,0" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsBusy}">
+            <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Center" />
+            <TextBlock Classes="muted" Text="{Binding StatusText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+          <DockPanel IsVisible="{Binding HasError}">
+            <PathIcon DockPanel.Dock="Left" Classes="small error" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Error}" />
+            <TextBlock x:Name="ErrorTextBlock" Classes="error" Text="{Binding ErrorText}" TextWrapping="Wrap" />
+          </DockPanel>
+        </Panel>
+      </DockPanel>
+    </Border>
+
+    <ScrollViewer x:Name="PageScroller" HorizontalScrollBarVisibility="Disabled" Background="{DynamicResource ContentBackgroundBrush}">
+      <StackPanel Margin="24,16,24,20" Spacing="12">
+
+        <!-- Page 1: source -->
+        <StackPanel x:Name="SourcePage" Spacing="12" IsVisible="{Binding IsSourcePage}">
+          <Border Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Folder}" />
+                <TextBlock Text="{Binding SourceTitle}" />
+              </StackPanel>
+              <TextBlock Classes="caption" Text="{Binding SourceHelp}" TextWrapping="Wrap" />
+              <ListBox x:Name="LocationList" Classes="master" ItemsSource="{Binding Locations}" SelectedItem="{Binding SelectedLocation}"
+                       IsVisible="{Binding !NoLocationsFound}" MaxHeight="220" AutomationProperties.Name="{Binding SourceTitle}">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ImportLocationItem">
+                    <StackPanel Spacing="1" AutomationProperties.Name="{Binding Title}">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                      <TextBlock Classes="caption" Text="{Binding PathText}" IsVisible="{Binding HasPath}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock x:Name="NoLocationsText" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NoLocationsFound}"
+                         Text="{loc:Str Import_NoLocations}" />
+              <Button x:Name="BrowseButton" HorizontalAlignment="Left" Command="{Binding BrowseCommand}" AutomationProperties.Name="{loc:Str Import_Browse}">
+                <StackPanel Classes="iconText">
+                  <PathIcon Data="{StaticResource Icon.Open}" />
+                  <TextBlock Text="{loc:Str Import_Browse}" />
+                </StackPanel>
+              </Button>
+              <ItemsControl ItemsSource="{Binding DiscoveryNotices}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="card">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Classes="accent" Margin="0,1,10,0" VerticalAlignment="Top" Data="{StaticResource Icon.Shield}" />
+              <StackPanel Spacing="4">
+                <TextBlock FontWeight="SemiBold" Text="{loc:Str Import_Safety_Title}" TextWrapping="Wrap" />
+                <TextBlock Classes="caption" Text="{loc:Str Import_Safety_Text}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Page 2: preview -->
+        <StackPanel x:Name="PreviewPage" Spacing="12" IsVisible="{Binding IsPreviewPage}">
+          <Border Classes="banner" CornerRadius="6" Padding="12,10">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Margin="0,1,10,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+              <TextBlock Text="{loc:Str Import_Preview_Banner}" TextWrapping="Wrap" />
+            </DockPanel>
+          </Border>
+
+          <Border Classes="card" IsVisible="{Binding HasPlanNotices}">
+            <ItemsControl ItemsSource="{Binding PlanNotices}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="4" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </Border>
+
+          <!-- Accounts -->
+          <Border x:Name="AccountsCard" Classes="card">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Person}" />
+                <TextBlock Text="{loc:Str Import_Preview_Accounts}" />
+              </StackPanel>
+              <TextBlock Classes="muted" Text="{loc:Str Import_Preview_NoAccounts}" IsVisible="{Binding !HasAccounts}" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Accounts}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="10" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ImportAccountItem">
+                    <Border BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                      <StackPanel Spacing="4">
+                        <DockPanel>
+                          <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,2,0,0" MaxWidth="320" HorizontalAlignment="Right">
+                            <Border Classes="pill warning" IsVisible="{Binding RequiresPassword}">
+                              <TextBlock Text="{loc:Str Import_Badge_Password}" />
+                            </Border>
+                            <Border Classes="pill warning" IsVisible="{Binding RequiresSignIn}">
+                              <TextBlock Text="{loc:Str Import_Badge_SignIn}" />
+                            </Border>
+                            <Border Classes="pill" IsVisible="{Binding SecurityUpgraded}">
+                              <TextBlock Text="{loc:Str Import_Badge_TlsUpgraded}" />
+                            </Border>
+                            <Border Classes="pill" IsVisible="{Binding IsDuplicate}">
+                              <TextBlock Text="{loc:Str Import_Badge_Duplicate}" />
+                            </Border>
+                            <Border Classes="pill warning" IsVisible="{Binding NeedsReview}">
+                              <TextBlock Text="{loc:Str Import_Badge_Review}" />
+                            </Border>
+                          </WrapPanel>
+                          <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Top" AutomationProperties.Name="{Binding Name}">
+                            <StackPanel Spacing="1">
+                              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                              <TextBlock Classes="caption" Text="{Binding Caption}" TextWrapping="Wrap" />
+                              <TextBlock Classes="caption" Text="{Binding SelectText}" TextWrapping="Wrap" IsVisible="{Binding IsDuplicate}" />
+                            </StackPanel>
+                          </CheckBox>
+                        </DockPanel>
+                        <CheckBox Margin="28,0,0,0" IsVisible="{Binding HasAlternative}" IsChecked="{Binding UseAlternative}" IsEnabled="{Binding IsSelected}">
+                          <TextBlock Text="{Binding AlternativeText}" TextWrapping="Wrap" />
+                        </CheckBox>
+                        <ItemsControl Margin="28,0,0,0" ItemsSource="{Binding Notices}" IsVisible="{Binding HasNotices}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="2" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- Rules -->
+          <Border x:Name="RulesCard" Classes="card" IsVisible="{Binding HasRules}">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Filter}" />
+                <TextBlock Text="{loc:Str Import_Preview_Rules}" />
+              </StackPanel>
+              <TextBlock Classes="caption" Text="{loc:Str Import_Preview_RulesHelp}" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding Rules}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ImportRuleItem">
+                    <StackPanel Spacing="2">
+                      <CheckBox IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Name}">
+                        <StackPanel Spacing="1">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Classes="caption" Text="{Binding SelectText}" TextWrapping="Wrap" IsVisible="{Binding IsDuplicate}" />
+                        </StackPanel>
+                      </CheckBox>
+                      <ItemsControl Margin="28,0,0,0" ItemsSource="{Binding Notices}" IsVisible="{Binding HasNotices}">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="2" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                      </ItemsControl>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <!-- General settings -->
+          <Border Classes="card" IsVisible="{Binding HasGeneralSettings}">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Settings}" />
+                <TextBlock Text="{loc:Str Import_Preview_Settings}" />
+              </StackPanel>
+              <CheckBox IsChecked="{Binding ApplyGeneralSettings}">
+                <TextBlock Text="{loc:Str Import_Preview_SettingsApply}" TextWrapping="Wrap" />
+              </CheckBox>
+              <ItemsControl Margin="28,0,0,0" ItemsSource="{Binding GeneralSettingsNotices}" />
+            </StackPanel>
+          </Border>
+
+          <!-- Not imported -->
+          <Border Classes="card" IsVisible="{Binding HasUnsupported}">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.DismissCircle}" />
+                <TextBlock Text="{loc:Str Import_Preview_Unsupported}" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding UnsupportedItems}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <StackPanel Spacing="2" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- Page 3: result -->
+        <StackPanel x:Name="ResultPage" Spacing="12" IsVisible="{Binding IsResultPage}">
+          <Border Classes="card">
+            <DockPanel>
+              <PathIcon DockPanel.Dock="Left" Classes="success" Margin="0,1,10,0" VerticalAlignment="Top" Data="{StaticResource Icon.CheckmarkCircle}" />
+              <StackPanel Spacing="4">
+                <TextBlock FontWeight="SemiBold" Text="{loc:Str Import_Result_Title}" TextWrapping="Wrap" />
+                <TextBlock x:Name="ResultSummaryText" Text="{Binding ResultSummary}" TextWrapping="Wrap" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <Border x:Name="AttentionCard" Classes="card" IsVisible="{Binding HasAttentionAccounts}">
+            <StackPanel Spacing="8">
+              <StackPanel Classes="sectionHeader">
+                <PathIcon Data="{StaticResource Icon.Key}" />
+                <TextBlock Text="{loc:Str Import_Result_AttentionTitle}" />
+              </StackPanel>
+              <TextBlock Classes="caption" Text="{loc:Str Import_Result_AttentionHelp}" TextWrapping="Wrap" />
+              <ItemsControl ItemsSource="{Binding AttentionAccounts}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <DockPanel Margin="0,2">
+                      <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" IsVisible="{Binding HasResultNotices}">
+            <ItemsControl ItemsSource="{Binding ResultNotices}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel Spacing="4" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+            </ItemsControl>
+          </Border>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

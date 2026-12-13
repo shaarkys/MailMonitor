@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Security;
 
 namespace MailMonitor.Core.Accounts;
@@ -37,6 +39,56 @@ public sealed record AuthenticationSettings
     public SecretReference? PasswordReference { get; init; }
 
     public OAuthAccountSettings? OAuth { get; init; }
+}
+
+/// <summary>How an account appears in the navigation of the main window.</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<FolderDisplayMode>))]
+public enum FolderDisplayMode
+{
+    /// <summary>The account's monitored folders are shown as a tree under the account.</summary>
+    FolderTree = 0,
+
+    /// <summary>Only the account node; selecting it lists the messages of all monitored folders together.</summary>
+    Flat = 1,
+}
+
+/// <summary>Read-state filter of an account's message list.</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<ReadStateFilter>))]
+public enum ReadStateFilter
+{
+    All = 0,
+
+    /// <summary>Unread messages and messages whose read state is unknown (POP3).</summary>
+    UnreadOnly = 1,
+
+    /// <summary>Only messages known to be read.</summary>
+    ReadOnly = 2,
+}
+
+/// <summary>Per-account view preferences of the main window. Local only; never sent to a server.</summary>
+public sealed record AccountViewSettings
+{
+    public FolderDisplayMode FolderDisplay { get; init; } = FolderDisplayMode.FolderTree;
+
+    public ReadStateFilter ReadFilter { get; init; } = ReadStateFilter.All;
+
+    /// <summary>Show only flagged messages of this account.</summary>
+    public bool FlaggedOnly { get; init; }
+}
+
+/// <summary>
+/// Special folders that are excluded from "monitor all folders" unless included here. Folders with the
+/// "All mail" role are never included (they duplicate every other folder).
+/// </summary>
+public sealed record AllFoldersMonitoringOptions
+{
+    public bool IncludeTrash { get; init; }
+
+    public bool IncludeJunk { get; init; }
+
+    public bool IncludeDrafts { get; init; }
+
+    public bool IncludeSent { get; init; }
 }
 
 /// <summary>Per-account notification preferences.</summary>
@@ -79,6 +131,19 @@ public sealed record AccountSettings
 
     /// <summary>Provider folder / label identifiers to monitor. Empty means the provider's inbox.</summary>
     public IReadOnlyList<string> MonitoredFolders { get; init; } = [];
+
+    /// <summary>
+    /// Monitors every folder the provider lists (discovered on each synchronization) instead of
+    /// <see cref="MonitoredFolders"/>, except the special folders excluded by <see cref="AllFolders"/>.
+    /// Ignored by providers without folders (POP3). Default false (older files load with the inbox / explicit list).
+    /// </summary>
+    public bool MonitorAllFolders { get; init; }
+
+    /// <summary>Which special folders are included when <see cref="MonitorAllFolders"/> is set.</summary>
+    public AllFoldersMonitoringOptions AllFolders { get; init; } = new();
+
+    /// <summary>How the account is shown in the main window (folder tree or flat list, read-state filter). Purely local.</summary>
+    public AccountViewSettings View { get; init; } = new();
 
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromMinutes(5);
 

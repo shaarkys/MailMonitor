@@ -13,16 +13,23 @@ namespace MailMonitor.Infrastructure.OAuth;
 public sealed class OAuthProviderRegistry : IOAuthProviderRegistry
 {
     private readonly OAuthRegistryLoader _loader;
-    private volatile IReadOnlyList<OAuthProviderRegistration> _registrations;
+    private volatile OAuthRegistrySnapshot _snapshot;
 
     public OAuthProviderRegistry(OAuthRegistryLoader loader, AppConfiguration? initialConfiguration = null)
     {
         ArgumentNullException.ThrowIfNull(loader);
         _loader = loader;
-        _registrations = loader.Load(initialConfiguration);
+        _snapshot = loader.LoadWithOrigins(initialConfiguration);
     }
 
-    public IReadOnlyList<OAuthProviderRegistration> Registrations => _registrations;
+    public IReadOnlyList<OAuthProviderRegistration> Registrations => _snapshot.Registrations;
+
+    /// <summary>The current registrations with the layer each one came from (one consistent snapshot).</summary>
+    public OAuthRegistrySnapshot Snapshot => _snapshot;
+
+    /// <summary>The layer that supplied <paramref name="registrationId"/>; null when the registry does not contain it.</summary>
+    public OAuthRegistrationOrigin? GetOrigin(string registrationId) =>
+        !string.IsNullOrWhiteSpace(registrationId) && _snapshot.Origins.TryGetValue(registrationId, out var origin) ? origin : null;
 
     /// <summary>Raised after <see cref="Reload"/> replaced the snapshot.</summary>
     public event EventHandler? Reloaded;
@@ -31,7 +38,7 @@ public sealed class OAuthProviderRegistry : IOAuthProviderRegistry
     public void Reload(AppConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        _registrations = _loader.Load(configuration);
+        _snapshot = _loader.LoadWithOrigins(configuration);
         Reloaded?.Invoke(this, EventArgs.Empty);
     }
 
@@ -42,7 +49,7 @@ public sealed class OAuthProviderRegistry : IOAuthProviderRegistry
             return null;
         }
 
-        return _registrations.FirstOrDefault(r => string.Equals(r.Id, registrationId, StringComparison.OrdinalIgnoreCase));
+        return _snapshot.Registrations.FirstOrDefault(r => string.Equals(r.Id, registrationId, StringComparison.OrdinalIgnoreCase));
     }
 
     public OAuthProviderRegistration? FindByEmailDomain(string emailAddress)
@@ -53,7 +60,7 @@ public sealed class OAuthProviderRegistry : IOAuthProviderRegistry
             return null;
         }
 
-        return _registrations.FirstOrDefault(r => r.EmailDomains.Contains(domain, StringComparer.OrdinalIgnoreCase));
+        return _snapshot.Registrations.FirstOrDefault(r => r.EmailDomains.Contains(domain, StringComparer.OrdinalIgnoreCase));
     }
 
     internal static string? ExtractDomain(string? emailAddress)

@@ -17,6 +17,13 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <!--
+      The in-process fake IMAP/POP3 servers (with test-time certificates) are shared with the provider tests by linking
+      their sources, so the wizard and connection test can be exercised end to end without a network or real accounts.
+    -->
+    <Compile Include="..\MailMonitor.Provider.Tests\FakeServers\*.cs" Link="FakeServers\%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Lets the localization tests check the AXAML sources for resource keys. -->
     <AssemblyMetadata Include="DesktopSourceDirectory" Value="$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../src/MailMonitor.Desktop'))" />
   </ItemGroup>
