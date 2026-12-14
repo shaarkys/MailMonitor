@@ -34,7 +34,7 @@
               <PathIcon Data="{StaticResource Icon.Color}" />
               <TextBlock Text="{loc:Str Settings_Section_Appearance}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -54,6 +54,38 @@
                         SelectedItem="{Binding SelectedTheme}" AutomationProperties.Name="{loc:Str Settings_Theme}" />
 
               <CheckBox Grid.Row="2" Grid.Column="1" Content="{loc:Str Settings_CompactMode}" IsChecked="{Binding CompactMode}" />
+
+              <!-- Account colour in lists that mix accounts, with a live preview of the selected style. -->
+              <Label Grid.Row="3" Classes="field" Content="{loc:Str Settings_AccountColorStyle}" Target="AccountColorStyleBox" />
+              <ComboBox x:Name="AccountColorStyleBox" Grid.Row="3" Grid.Column="1" MinWidth="220" ItemsSource="{Binding AccountColorStyleOptions}"
+                        SelectedItem="{Binding SelectedAccountColorStyle}" AutomationProperties.Name="{loc:Str Settings_AccountColorStyle}" />
+              <StackPanel Grid.Row="4" Grid.Column="1" Spacing="6">
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_AccountColorStyle_Help}" />
+                <Border x:Name="AccountColorPreview" Classes="colorPreview" AutomationProperties.Name="{loc:Str Settings_Preview}">
+                  <StackPanel>
+                    <Grid ColumnDefinitions="130,*" Margin="0,0,0,2">
+                      <TextBlock Grid.Column="0" Classes="caption" Margin="9,4,6,4" Text="{loc:Str Column_Account}" />
+                      <TextBlock Grid.Column="1" Classes="caption" Margin="6,4" Text="{loc:Str Column_Subject}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding PreviewRows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AccountColorPreviewRow">
+                          <Border Height="24" Background="{Binding RowBackground}" BorderBrush="{Binding EdgeBrush}" BorderThickness="{Binding EdgeThickness}">
+                            <Grid ColumnDefinitions="130,*">
+                              <DockPanel Grid.Column="0" Margin="6,0">
+                                <Border DockPanel.Dock="Left" Classes="marker" Height="12" Margin="0,0,6,0" Background="{Binding AccountBrush}"
+                                        IsVisible="{Binding ShowStripe}" />
+                                <TextBlock VerticalAlignment="Center" Text="{Binding AccountName}" TextTrimming="CharacterEllipsis" />
+                              </DockPanel>
+                              <TextBlock Grid.Column="1" Margin="6,0" VerticalAlignment="Center" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
             </Grid>
           </StackPanel>
         </Border>
@@ -65,7 +97,7 @@
               <PathIcon Data="{StaticResource Icon.WindowNew}" />
               <TextBlock Text="{loc:Str Settings_Section_Reading}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -74,6 +106,14 @@
               <ComboBox x:Name="OpenModeBox" Grid.Row="0" Grid.Column="1" MinWidth="220" ItemsSource="{Binding OpenModeOptions}"
                         SelectedItem="{Binding SelectedOpenMode}" AutomationProperties.Name="{loc:Str Settings_OpenMode}" />
               <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_OpenMode_Help}" />
+
+              <!-- Local read state: when viewing marks a message read, and whether the server is changed too. -->
+              <Label Grid.Row="2" Classes="field" Content="{loc:Str Settings_MarkReadOnView}" Target="MarkReadOnViewBox" />
+              <ComboBox x:Name="MarkReadOnViewBox" Grid.Row="2" Grid.Column="1" MinWidth="220" ItemsSource="{Binding MarkReadOnViewOptions}"
+                        SelectedItem="{Binding SelectedMarkReadOnView}" AutomationProperties.Name="{loc:Str Settings_MarkReadOnView}" />
+              <CheckBox Grid.Row="3" Grid.Column="1" Content="{loc:Str Settings_MarkReadOnServerOnView}"
+                        IsChecked="{Binding MarkReadOnServerOnView}" IsEnabled="{Binding CanMarkReadOnServer}" />
+              <TextBlock Grid.Row="4" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_MarkReadOnView_Help}" />
             </Grid>
           </StackPanel>
         </Border>
@@ -100,13 +140,13 @@
         </Border>
 
         <!-- Notifications -->
-        <Border Classes="card">
+        <Border x:Name="NotificationsCard" Classes="card">
           <StackPanel Spacing="8">
             <StackPanel Classes="sectionHeader">
               <PathIcon Data="{StaticResource Icon.Alert}" />
               <TextBlock Text="{loc:Str Settings_Section_Notifications}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -127,6 +167,12 @@
                           SelectedTime="{Binding DoNotDisturbUntil}" IsEnabled="{Binding DoNotDisturbEnabled}"
                           AutomationProperties.Name="{loc:Str Settings_DndUntilLabel}" />
               <TextBlock Grid.Row="3" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_DndHelp}" />
+
+              <!-- The number on the tray icon (PopMan-like); independent of the OS notifications above. -->
+              <Label Grid.Row="4" Classes="field" Content="{loc:Str Settings_TrayCount}" Target="TrayCountBox" />
+              <ComboBox x:Name="TrayCountBox" Grid.Row="4" Grid.Column="1" MinWidth="220" ItemsSource="{Binding TrayCountModeOptions}"
+                        SelectedItem="{Binding SelectedTrayCountMode}" AutomationProperties.Name="{loc:Str Settings_TrayCount}" />
+              <TextBlock Grid.Row="5" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_TrayCount_Help}" />
             </Grid>
           </StackPanel>
         </Border>
@@ -152,6 +198,23 @@
                              Minimum="1" Maximum="3650" Increment="1" FormatString="0" Value="{Binding CacheRetentionDays}"
                              AutomationProperties.Name="{loc:Str Settings_Retention}" />
             </Grid>
+          </StackPanel>
+        </Border>
+        <!-- Rules (separate window; saved there) -->
+        <Border x:Name="RulesCard" Classes="card" IsVisible="{Binding CanOpenRules}">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Filter}" />
+              <TextBlock Text="{loc:Str Settings_Section_Rules}" />
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_RulesHelp}" />
+            <Button x:Name="RulesButton" HorizontalAlignment="Left" Command="{Binding OpenRulesCommand}"
+                    AutomationProperties.Name="{loc:Str Settings_OpenRules}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Classes="small" Data="{StaticResource Icon.Filter}" />
+                <TextBlock Text="{loc:Str Settings_OpenRules}" />
+              </StackPanel>
+            </Button>
           </StackPanel>
         </Border>
         <!-- Advanced: OAuth registrations (separate window; saved there) -->

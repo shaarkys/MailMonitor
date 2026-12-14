@@ -119,7 +119,7 @@ public sealed class ViewScreenshotTests
         var window = new AccountsWindow { Height = 760 };
         window.Attach(viewModel);
         window.Show();
-        window.SelectAccount(imap.Id);
+        await window.SelectAccountAsync(imap.Id);
         Dispatcher.UIThread.RunJobs();
         window.FindControl<Border>("ViewCard")!.BringIntoView();
         ScreenshotTests.Save(window, $"accounts-view-card-{language}-{theme.ToLowerInvariant()}");

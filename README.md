@@ -33,7 +33,8 @@ It is **not**:
 | Microsoft Graph and Gmail API providers | Not started (Phases 3 and 4). |
 | OAuth sign-in (Microsoft, Google) for IMAP/POP3 | Implemented and wired into the wizard, the Accounts window and Settings; tested with fakes only, **never against a real Microsoft or Google account**. Needs an app registration (client ID), see below. |
 | PopMan and Thunderbird settings import | Implemented (File > Import); tested with synthetic files only ([docs/migration/popman.md](docs/migration/popman.md), [docs/migration/thunderbird.md](docs/migration/thunderbird.md)) |
-| System tray, notifications, rules engine | Partial: tray icon with menu, close/minimize to tray and start minimized; in-app notifications (no OS toasts); rule evaluator and validator exist but are not wired into sync or the UI |
+| System tray and notifications | Partial: tray icon with menu, close/minimize to tray and start minimized; in-app notifications (no OS toasts, no sound playback) |
+| Rules | Implemented (not yet committed): rules run after every synchronization and before notifications; Rules window (Tools > Rules, Ctrl+R) with editor, dry-run test, history, JSON import/export and PopMan rule paste; rule colours and categories in the message list and preview. Tested with the mock provider and fakes only; server actions **never run against a real server** |
 | Auto-start | Not started (contract exists) |
 | Installer, portable ZIP, code signing, auto-update | Not started |
 | Linux and macOS | **Not supported.** They compile because the code is cross-platform, but they have not been run or tested. |
@@ -48,6 +49,11 @@ It is **not**:
   system credential store. This path has **not** been tried against a real server yet.
 - See synthetic accounts and messages from the mock provider in the main window, with sorting, search, preview, message operations against the mock, account management, settings and diagnostics.
 - Import accounts and rules from PopMan or Thunderbird (File > Import). Passwords are never imported.
+- Create rules (Tools > Rules, Ctrl+R, or "Create rule from message…" in the message context menu): highlight messages
+  in a colour, assign categories, silence notifications (PopMan "NotNew"), flag, mark as read, protect, or move to
+  Trash or a folder. New rules start in simulation; moving messages needs an explicit per-rule authorization and is
+  capped per run. Test a rule against cached messages before saving it, see what rules did in the history, export and
+  import rules as JSON, or paste the text of a PopMan `Rules.txt`. `--demo` on an empty configuration also adds three example rules.
 - Sign in with Microsoft (Outlook.com, Microsoft 365) for IMAP/POP3 once a client ID is configured (see below).
 - Use the tray icon and in-app notifications.
 - Run the unit tests.
@@ -70,7 +76,8 @@ Google works the same way with a Desktop OAuth client from your own Google Cloud
 - Verified sign-in with Microsoft or Google: the code exists but this build ships no app-owned client ID, and no real sign-in has been tried.
 - Gmail through the Gmail API. Gmail OAuth over IMAP/POP is offered only in Advanced mode with your own registration, because it needs full mailbox access.
 - OS (toast) notifications and auto-start. The tray icon and in-app notifications work.
-- Rules: they can be evaluated in code but are not applied during synchronization and cannot be edited in the UI.
+- Rule sounds: the "Play sound" action is stored and selects the notification sound, but no sound is played until native notifications exist.
+- Rule server actions (flag, mark as read, move) have only been exercised against the mock provider.
 - Installers and packages.
 
 ## Planned features

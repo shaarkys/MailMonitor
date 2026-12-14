@@ -110,6 +110,8 @@ internal static class DesktopServiceCollectionExtensions
 
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<AccountsViewModel>();
+        services.AddTransient<RulesViewModel>();
+        services.AddSingleton<IPopManRulePasteLauncher, PopManRulePasteLauncher>();
         services.AddTransient<DiagnosticsViewModel>();
         return services;
     }

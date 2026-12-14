@@ -44,7 +44,7 @@
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Accounts_Phase2Note}" />
         </DockPanel>
         <Panel>
-          <ListBox x:Name="AccountList" Classes="master" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+          <ListBox x:Name="AccountList" Classes="master" ItemsSource="{Binding Items}" SelectedItem="{Binding ListSelectedItem}"
                    IsVisible="{Binding HasItems}"
                    AutomationProperties.Name="{loc:Str Accounts_List}">
             <ListBox.ItemTemplate>
@@ -54,6 +54,10 @@
                   <PathIcon DockPanel.Dock="Right" Classes="small muted" Margin="8,0,0,0" VerticalAlignment="Center"
                             Data="{Binding StatusIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
                             IsVisible="{Binding HasStatusIcon}" />
+                  <!-- Unsaved edits in the detail pane. -->
+                  <PathIcon x:Name="UnsavedMarker" DockPanel.Dock="Right" Classes="small accentIcon" Margin="6,0,0,0" VerticalAlignment="Center"
+                            Data="{StaticResource Icon.Edit}" IsVisible="{Binding IsDirty}"
+                            ToolTip.Tip="{loc:Str Accounts_UnsavedChanges}" AutomationProperties.Name="{loc:Str Accounts_UnsavedChanges}" />
                   <!-- Imported or signed-out accounts: a password or sign-in is needed before monitoring can run. -->
                   <Border DockPanel.Dock="Right" Classes="pill warning" Margin="6,0,0,0" IsVisible="{Binding NeedsAttention}"
                           ToolTip.Tip="{Binding AttentionToolTip}">
@@ -139,17 +143,25 @@
 
           <!-- Footer: saves the edited settings of the selected account -->
           <Border DockPanel.Dock="Bottom" Padding="20,10" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,1,0,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-              <!-- Not the default button while a new password is typed: Enter there saves the password (see NewPasswordBox). -->
-              <Button x:Name="SaveButton" Classes="accent" Command="{Binding SaveCommand}"
-                      IsDefault="{Binding !SelectedItem.IsChangingPassword, FallbackValue=True}"
-                      ToolTip.Tip="{loc:Str Accounts_SaveChanges}" AutomationProperties.Name="{loc:Str Accounts_SaveChanges}">
-                <StackPanel Classes="iconText">
-                  <PathIcon Data="{StaticResource Icon.Save}" />
-                  <TextBlock Text="{loc:Str Accounts_SaveChanges}" />
-                </StackPanel>
-              </Button>
-            </StackPanel>
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                <!-- Not the default button while a new password is typed: Enter there saves the password (see NewPasswordBox). -->
+                <Button x:Name="SaveButton" Classes="accent" Command="{Binding SaveCommand}"
+                        IsDefault="{Binding !SelectedItem.IsChangingPassword, FallbackValue=True}"
+                        ToolTip.Tip="{loc:Str Accounts_SaveChanges}" AutomationProperties.Name="{loc:Str Accounts_SaveChanges}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Save}" />
+                    <TextBlock Text="{loc:Str Accounts_SaveChanges}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <!-- Enabled Save goes with a visible reason: the shown account has unsaved edits. -->
+              <StackPanel x:Name="UnsavedIndicator" Classes="iconText" VerticalAlignment="Center" Margin="0,0,12,0"
+                          IsVisible="{Binding HasUnsavedChanges}">
+                <PathIcon Classes="small accentIcon" Data="{StaticResource Icon.Edit}" />
+                <TextBlock Classes="muted" Text="{loc:Str Accounts_UnsavedChanges}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DockPanel>
           </Border>
 
           <ScrollViewer HorizontalScrollBarVisibility="Disabled">

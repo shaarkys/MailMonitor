@@ -1,11 +1,12 @@
 using MailMonitor.Application.Configuration;
 using MailMonitor.Core.Configuration;
+using MailMonitor.Core.Rules;
 
 namespace MailMonitor.Desktop.Services;
 
 /// <summary>
-/// Load-modify-save of the desktop-owned parts of the configuration (general settings and UI
-/// preferences). Every update re-reads the file first and only replaces the sections it owns. The
+/// Load-modify-save of the desktop-owned parts of the configuration (general settings, UI
+/// preferences and the rule list edited in the rules window). Every update re-reads the file first and only replaces the sections it owns. The
 /// whole sequence holds the process-wide <see cref="ConfigurationWriteGate"/> that the account
 /// service also uses, so an account change and a settings save can never overwrite each other.
 /// </summary>
@@ -36,6 +37,17 @@ internal sealed class ConfigurationUpdater : IDisposable
         var saved = await UpdateAsync(c => c with { General = change(c.General) }, cancellationToken).ConfigureAwait(false);
         GeneralSettingsSaved?.Invoke(this, saved.General);
         return saved.General;
+    }
+
+    /// <summary>
+    /// Replaces the rule list. <paramref name="change"/> receives the freshly loaded configuration (so concurrent account or
+    /// import changes are seen) and returns the complete new rule list; nothing else is modified.
+    /// </summary>
+    public async Task<IReadOnlyList<MailRule>> UpdateRulesAsync(Func<AppConfiguration, IReadOnlyList<MailRule>> change, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var saved = await UpdateAsync(c => c with { Rules = change(c) ?? [] }, cancellationToken).ConfigureAwait(false);
+        return saved.Rules;
     }
 
     public async Task<UiPreferences> UpdateUiAsync(Func<UiPreferences, UiPreferences> change, CancellationToken cancellationToken)

@@ -12,6 +12,14 @@
     <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
   </Style>
 
+  <!-- Fluent's default TabItem header (24 px, light weight) is far larger than the rest of the UI. -->
+  <Style Selector="TabItem">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="10,0" />
+  </Style>
+
   <Style Selector="TextBlock.error, SelectableTextBlock.error">
     <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
   </Style>
@@ -23,6 +31,14 @@
   </Style>
   <Style Selector="TextBlock.unread">
     <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <!--
+    New (not yet seen) messages: bold subject in the colour of the new-mail icon of the read column, so a new row differs
+    from a merely unread (semi-bold) one at a glance, not only by the icon.
+  -->
+  <Style Selector="TextBlock.new">
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{DynamicResource UnreadDotBrush}" />
   </Style>
   <!-- Section header inside a pane or dialog. -->
   <Style Selector="TextBlock.heading">
@@ -273,6 +289,36 @@
   <Style Selector="Border.pill.warning > TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource WarningForegroundBrush}" />
   </Style>
+  <!-- Active (accent) pill: a rule in active mode. -->
+  <Style Selector="Border.pill.accent">
+    <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BadgeBackgroundBrush}" />
+  </Style>
+  <Style Selector="Border.pill.accent > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource BadgeForegroundBrush}" />
+  </Style>
+  <!-- Rule category chip (message preview). -->
+  <Style Selector="Border.chip">
+    <Setter Property="Background" Value="{DynamicResource ChromeBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="Margin" Value="0,0,4,2" />
+  </Style>
+  <Style Selector="Border.chip > TextBlock">
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+
+  <!-- Sample message rows (Settings > Appearance: account colour preview) -->
+  <Style Selector="Border.colorPreview">
+    <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="4" />
+    <Setter Property="Padding" Value="0,0,0,4" />
+    <Setter Property="ClipToBounds" Value="True" />
+  </Style>
 
   <!-- Account colour marker -->
   <Style Selector="Border.marker">
@@ -339,7 +385,7 @@
   </Style>
 
   <Style Selector="Border.rowStrip">
-    <Setter Property="Width" Value="3" />
+    <Setter Property="Width" Value="5" />
     <Setter Property="Margin" Value="0,2" />
     <Setter Property="CornerRadius" Value="1.5" />
   </Style>
@@ -377,6 +423,10 @@
     <Setter Property="Padding" Value="8,6" />
     <Setter Property="CornerRadius" Value="4" />
     <Setter Property="Margin" Value="0,1" />
+  </Style>
+  <!-- Secondary text on the selected item uses the primary text colour: the muted grey is too weak on the selection. -->
+  <Style Selector="ListBox.master ListBoxItem:selected TextBlock.caption">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
   </Style>
   <Style Selector="Border.pane">
     <Setter Property="Background" Value="{DynamicResource PaneBackgroundBrush}" />

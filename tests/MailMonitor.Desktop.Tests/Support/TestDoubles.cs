@@ -70,7 +70,26 @@ internal sealed class MainViewModelFixture
                 Queries.Add(query);
                 return Task.FromResult<IReadOnlyList<CachedMessage>>([.. Messages.Where(m => Matches(query, m))]);
             });
-        Cache.CountAsync(Arg.Any<MessageQuery>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(Messages.Count));
+        Cache.CountAsync(Arg.Any<MessageQuery>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            var query = call.Arg<MessageQuery>();
+            return Task.FromResult(Messages.Count(m => Matches(query, m)));
+        });
+        // Local read state and "new" flags change the fixture's messages like the real cache does.
+        Cache.SetLocalReadAsync(Arg.Any<IReadOnlyList<MessageKey>>(), Arg.Any<bool?>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var keys = call.Arg<IReadOnlyList<MessageKey>>().ToHashSet();
+                var read = call.Arg<bool?>();
+                return Task.FromResult(UpdateMessages(m => keys.Contains(m.Summary.Key), m =>
+                {
+                    var local = m.Local with { LocalRead = read };
+                    var updated = m with { Local = local };
+                    return updated.IsEffectivelyRead ? updated with { Local = local with { IsNew = false } } : updated;
+                }));
+            });
+        Cache.ClearAllNewAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(UpdateMessages(m => m.Local.IsNew, m => m with { Local = m.Local with { IsNew = false } })));
         Cache.GetStatisticsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new CacheStatistics(Messages.Count, 4096, 1, "3.0")));
         Cache.GetStatusAsync(Arg.Any<AccountId>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<AccountRuntimeStatus?>(null));
         SecretStore.GetStatusAsync(Arg.Any<CancellationToken>())
@@ -106,12 +125,28 @@ internal sealed class MainViewModelFixture
         var summary = message.Summary;
         return (query.Accounts.Count == 0 || query.Accounts.Contains(summary.Key.AccountId))
             && (string.IsNullOrEmpty(query.FolderId) || summary.FolderIds.Contains(query.FolderId))
-            && (!query.UnreadOnly || summary.IsRead != true)
-            && (!query.ReadMessagesOnly || summary.IsRead == true)
+            && (!query.UnreadOnly || !message.IsEffectivelyRead)
+            && (!query.ReadMessagesOnly || message.IsEffectivelyRead)
+            && (!query.NewOnly || message.Local.IsNew)
             && (!query.FlaggedOnly || summary.IsFlagged == true);
     }
 
     public List<CachedMessage> Messages { get; } = [];
+
+    private int UpdateMessages(Func<CachedMessage, bool> predicate, Func<CachedMessage, CachedMessage> update)
+    {
+        var count = 0;
+        for (var i = 0; i < Messages.Count; i++)
+        {
+            if (predicate(Messages[i]))
+            {
+                Messages[i] = update(Messages[i]);
+                count++;
+            }
+        }
+
+        return count;
+    }
 
     public ProviderCapabilities Capabilities { get; set; } = (ProviderCapabilities)long.MaxValue & ~ProviderCapabilities.None;
 
@@ -179,7 +214,8 @@ internal sealed class MainViewModelFixture
         Color = "#1565C0",
     };
 
-    public CachedMessage AddMessage(AccountSettings account, string subject, bool? isRead = false, bool? isFlagged = false, string? folderId = null)
+    public CachedMessage AddMessage(
+        AccountSettings account, string subject, bool? isRead = false, bool? isFlagged = false, string? folderId = null, bool isNew = false)
     {
         var message = new CachedMessage(
             new MessageSummary
@@ -193,7 +229,7 @@ internal sealed class MainViewModelFixture
                 SizeBytes = 2048,
                 FolderIds = folderId is null ? [] : [folderId],
             },
-            new LocalMessageState());
+            new LocalMessageState { IsNew = isNew });
         Messages.Add(message);
         return message;
     }

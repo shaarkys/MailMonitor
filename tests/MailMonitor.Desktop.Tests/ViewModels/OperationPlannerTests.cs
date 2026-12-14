@@ -44,13 +44,64 @@ public sealed class OperationPlannerTests
     {
         var account = MainViewModelFixture.Account("Acc", mode, enabled);
 
-        var result = OperationPlanner.Evaluate([new MessageKey(account.Id, "1")], MessageOperationKind.MarkRead, _ => account, _ => All);
+        var result = OperationPlanner.Evaluate([new MessageKey(account.Id, "1")], MessageOperationKind.Flag, _ => account, _ => All);
 
         Assert.Equal(expected, result.IsAllowed);
         if (!expected)
         {
             Assert.Contains("Acc", result.Reason, StringComparison.Ordinal);
         }
+    }
+
+    [Theory]
+    [InlineData(AccessMode.ReadOnly, true, false)]
+    [InlineData(AccessMode.Manage, false, false)]
+    [InlineData(AccessMode.Manage, true, true)]
+    public void Read_state_is_always_allowed_and_notes_when_it_stays_local(AccessMode mode, bool enabled, bool onServer)
+    {
+        var account = MainViewModelFixture.Account("Acc", mode, enabled);
+
+        foreach (var kind in new[] { MessageOperationKind.MarkRead, MessageOperationKind.MarkUnread })
+        {
+            var result = OperationPlanner.Evaluate([new MessageKey(account.Id, "1")], kind, _ => account, _ => All);
+
+            Assert.True(result.IsAllowed);
+            Assert.Null(result.Reason);
+            Assert.Equal(onServer, result.Note is null);
+            Assert.Equal(onServer, OperationPlanner.UsesServerReadState(account, All));
+        }
+    }
+
+    [Fact]
+    public void Read_state_without_server_support_is_kept_locally()
+    {
+        var account = MainViewModelFixture.Account("Acc") with { Protocol = MailProtocol.Pop3 };
+        var caps = All & ~ProviderCapabilities.MarkReadUnread;
+
+        var result = OperationPlanner.Evaluate([new MessageKey(account.Id, "1")], MessageOperationKind.MarkRead, _ => account, _ => caps);
+
+        Assert.True(result.IsAllowed);
+        Assert.NotNull(result.Note);
+        Assert.False(OperationPlanner.UsesServerReadState(account, caps));
+        Assert.Contains(result.Note!, result.Describe("Tip"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(MessageOperationKind.MarkRead)]
+    [InlineData(MessageOperationKind.MarkUnread)]
+    public void Managed_imap_account_with_an_unavailable_provider_is_refused_not_marked_locally(MessageOperationKind kind)
+    {
+        // CapabilitiesOf reports None when the provider cannot be acquired; an explicit mark must not silently stay local.
+        var account = MainViewModelFixture.Account("Acc") with { Protocol = MailProtocol.Imap };
+
+        var result = OperationPlanner.Evaluate([new MessageKey(account.Id, "1")], kind, _ => account, _ => ProviderCapabilities.None);
+
+        Assert.False(result.IsAllowed);
+        Assert.Contains("Acc", result.Reason, StringComparison.Ordinal);
+
+        // Read-only or disabled IMAP accounts still mark locally.
+        var readOnly = account with { AccessMode = AccessMode.ReadOnly };
+        Assert.True(OperationPlanner.Evaluate([new MessageKey(readOnly.Id, "1")], kind, _ => readOnly, _ => ProviderCapabilities.None).IsAllowed);
     }
 
     [Fact]

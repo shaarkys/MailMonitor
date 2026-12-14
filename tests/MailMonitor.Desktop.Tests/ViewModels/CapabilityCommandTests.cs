@@ -22,7 +22,7 @@ public sealed class CapabilityCommandTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Pop3_has_no_read_state_flags_or_trash_and_says_why()
+    public async Task Pop3_marks_read_locally_has_no_flags_or_trash_and_says_why()
     {
         var account = MainViewModelFixture.Account("Pop") with { Protocol = MailProtocol.Pop3 };
         var fixture = new MainViewModelFixture(account) { Capabilities = Pop3Capabilities };
@@ -32,7 +32,9 @@ public sealed class CapabilityCommandTests
 
         vm.SetSelection([.. vm.Messages]);
 
-        Assert.False(vm.MarkReadCommand.CanExecute(null));
+        Assert.True(vm.MarkReadCommand.CanExecute(null));
+        Assert.True(vm.MarkUnreadCommand.CanExecute(null));
+        Assert.Contains(UiCulture.Format(Strings.Reason_Pop3NoReadState, "Pop"), vm.MarkReadToolTip, StringComparison.Ordinal);
         Assert.False(vm.ToggleFlagCommand.CanExecute(null));
         Assert.False(vm.MoveToTrashCommand.CanExecute(null));
         Assert.Equal(UiCulture.Format(Strings.Reason_Pop3NoTrash, "Pop"), vm.MoveToTrashToolTip);
@@ -40,6 +42,55 @@ public sealed class CapabilityCommandTests
         Assert.True(vm.IsDeletePermanentlyAvailable);
         Assert.True(vm.DeletePermanentlyCommand.CanExecute(null));
         Assert.True(vm.SaveAsEmlCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Pop3_mark_read_and_unread_are_stored_locally_without_a_server_call_or_error()
+    {
+        var account = MainViewModelFixture.Account("Pop") with { Protocol = MailProtocol.Pop3 };
+        var fixture = new MainViewModelFixture(account) { Capabilities = Pop3Capabilities };
+        fixture.AddMessage(account, "A", isRead: null);
+        using var vm = fixture.Create();
+        await vm.InitializeAsync(Ct);
+        var row = vm.Messages.Single();
+        vm.SetSelection([row]);
+        Assert.True(row.IsUnread);
+
+        await vm.MarkReadCommand.ExecuteAsync(null);
+
+        Assert.True(row.IsRead);
+        Assert.Equal(string.Empty, row.ReadText);
+        Assert.Equal(Strings.Read_ReadLocally, row.ReadToolTip);
+        await fixture.Cache.Received(1).SetLocalReadAsync(
+            Arg.Is<IReadOnlyList<MessageKey>>(k => k.Single() == row.Key), true, Arg.Any<CancellationToken>());
+
+        await vm.MarkUnreadCommand.ExecuteAsync(null);
+
+        Assert.True(row.IsUnread);
+        await fixture.Cache.Received(1).SetLocalReadAsync(
+            Arg.Is<IReadOnlyList<MessageKey>>(k => k.Single() == row.Key), false, Arg.Any<CancellationToken>());
+        await fixture.Operations.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, Ct);
+        fixture.Notifier.DidNotReceiveWithAnyArgs().ShowError(default!, default!);
+        Assert.Null(row.OperationState);
+    }
+
+    [Fact]
+    public async Task A_failed_local_read_state_write_is_reported_as_a_failure()
+    {
+        var account = MainViewModelFixture.Account("Pop") with { Protocol = MailProtocol.Pop3 };
+        var fixture = new MainViewModelFixture(account) { Capabilities = Pop3Capabilities };
+        fixture.AddMessage(account, "A", isRead: null);
+        fixture.Cache.SetLocalReadAsync(Arg.Any<IReadOnlyList<MessageKey>>(), Arg.Any<bool?>(), Arg.Any<CancellationToken>())
+            .Returns<Task<int>>(_ => throw new IOException("disk full (simulated)"));
+        using var vm = fixture.Create();
+        await vm.InitializeAsync(Ct);
+        var row = vm.Messages.Single();
+        vm.SetSelection([row]);
+
+        await vm.MarkReadCommand.ExecuteAsync(null);
+
+        Assert.True(row.IsUnread);
+        fixture.Notifier.ReceivedWithAnyArgs(1).ShowError(default!, default!);
     }
 
     [Fact]
@@ -157,7 +208,6 @@ public sealed class CapabilityCommandTests
     }
 
     [Theory]
-    [InlineData(MailProtocol.Pop3, MessageOperationKind.MarkRead, nameof(Strings.Reason_Pop3NoReadState))]
     [InlineData(MailProtocol.Pop3, MessageOperationKind.Unflag, nameof(Strings.Reason_Pop3NoFlags))]
     [InlineData(MailProtocol.Pop3, MessageOperationKind.MoveToTrash, nameof(Strings.Reason_Pop3NoTrash))]
     [InlineData(MailProtocol.Imap, MessageOperationKind.MoveToTrash, nameof(Strings.Reason_ImapNoMove))]

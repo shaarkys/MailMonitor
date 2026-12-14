@@ -7,12 +7,20 @@ using MailMonitor.Security.Text;
 
 namespace MailMonitor.Desktop.ViewModels;
 
-/// <summary>Whether a message operation may run on the current selection, and why not.</summary>
-internal sealed record OperationAvailability(bool IsAllowed, string? Reason)
+/// <summary>
+/// Whether a message operation may run on the current selection, and why not. An allowed operation may carry a
+/// <see cref="Note"/> that the tooltip adds (for example "marked in this app only" for POP3).
+/// </summary>
+internal sealed record OperationAvailability(bool IsAllowed, string? Reason, string? Note = null)
 {
     public static OperationAvailability Allowed { get; } = new(true, null);
 
     public static OperationAvailability Denied(string reason) => new(false, reason);
+
+    /// <summary>The tooltip of a command: the reason when denied, else the default tip with the note, if any.</summary>
+    public string Describe(string defaultTip) => !IsAllowed
+        ? Reason ?? defaultTip
+        : Note is { Length: > 0 } note ? defaultTip + Environment.NewLine + note : defaultTip;
 }
 
 /// <summary>
@@ -34,6 +42,11 @@ internal static class OperationPlanner
         if (selection.Count == 0)
         {
             return OperationAvailability.Denied(Strings.Reason_NoSelection);
+        }
+
+        if (kind is MessageOperationKind.MarkRead or MessageOperationKind.MarkUnread)
+        {
+            return EvaluateReadState(selection, findAccount, capabilitiesOf);
         }
 
         var required = kind.RequiredCapability();
@@ -62,6 +75,59 @@ internal static class OperationPlanner
         }
 
         return OperationAvailability.Allowed;
+    }
+
+    /// <summary>
+    /// True when Mark read/unread of the account's messages goes to the server: the account is enabled, in manage mode and
+    /// its provider keeps a read state. Otherwise the read state is set in this application only.
+    /// </summary>
+    public static bool UsesServerReadState(AccountSettings account, ProviderCapabilities capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        return account.IsEnabled
+            && account.AccessMode == AccessMode.Manage
+            && (capabilities & ProviderCapabilities.MarkReadUnread) == ProviderCapabilities.MarkReadUnread;
+    }
+
+    /// <summary>
+    /// Mark read/unread is available for every account: on the server where <see cref="UsesServerReadState"/> holds, else
+    /// locally. The note explains the local-only case of the first such account. An enabled, managed account whose protocol
+    /// keeps a server read state but whose provider reports no read support right now (provider unavailable) is refused,
+    /// so an explicit mark is never silently downgraded to a local-only mark that the next sync would not correct.
+    /// </summary>
+    private static OperationAvailability EvaluateReadState(
+        IReadOnlyCollection<MessageKey> selection,
+        Func<AccountId, AccountSettings?> findAccount,
+        Func<AccountSettings, ProviderCapabilities> capabilitiesOf)
+    {
+        string? note = null;
+        foreach (var accountId in selection.Select(k => k.AccountId).Distinct())
+        {
+            if (findAccount(accountId) is not { } account)
+            {
+                return OperationAvailability.Denied(Strings.Reason_AccountMissing);
+            }
+
+            var capabilities = capabilitiesOf(account);
+            if (account.IsEnabled
+                && account.AccessMode == AccessMode.Manage
+                && account.Protocol != MailProtocol.Pop3
+                && (capabilities & ProviderCapabilities.MarkReadUnread) == 0)
+            {
+                var unavailable = DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100);
+                return OperationAvailability.Denied(UiCulture.Format(Strings.Reason_ReadStateServerUnavailable, unavailable));
+            }
+
+            if (note is null && !UsesServerReadState(account, capabilities))
+            {
+                var name = DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100);
+                note = account.Protocol == MailProtocol.Pop3
+                    ? UiCulture.Format(Strings.Reason_Pop3NoReadState, name)
+                    : UiCulture.Format(Strings.Note_ReadStateLocalOnly, name);
+            }
+        }
+
+        return note is null ? OperationAvailability.Allowed : new OperationAvailability(true, null, note);
     }
 
     /// <summary>Why an account cannot run an operation, in protocol terms where the reason is a protocol limit.</summary>

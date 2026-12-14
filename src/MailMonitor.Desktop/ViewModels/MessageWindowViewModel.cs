@@ -41,8 +41,9 @@ internal interface IMessageWindowHost
 
 /// <summary>
 /// A separate, non-modal window showing one message through the same safe preview as the preview pane (plain text,
-/// remote content blocked, links inspected, attachments listed but never opened). Opening it never changes the read
-/// state on the server: the content is downloaded with the same non-marking path as the preview pane.
+/// remote content blocked, links inspected, attachments listed but never opened). The content is downloaded with the same
+/// non-marking path as the preview pane; opening the window marks the message read in this application only (the host
+/// applies Settings > Reading, and changes the server only when the user enabled that).
 /// </summary>
 internal sealed partial class MessageWindowViewModel : ObservableObject, IDisposable
 {
@@ -121,6 +122,9 @@ internal sealed partial class MessageWindowViewModel : ObservableObject, IDispos
         if (row.Key == Key && !ReferenceEquals(row, Row))
         {
             Row = row;
+
+            // Rule annotations may have changed with the reload; the body stays as loaded.
+            Preview.ApplyRuleInfo(row);
         }
 
         Refresh();
@@ -177,8 +181,7 @@ internal sealed partial class MessageWindowViewModel : ObservableObject, IDispos
 
     public void Dispose() => Preview.Dispose();
 
-    private string Describe(MessageOperationKind kind, string defaultTip) =>
-        _host.GetAvailability(kind, [Key]) is { IsAllowed: false, Reason: { } reason } ? reason : defaultTip;
+    private string Describe(MessageOperationKind kind, string defaultTip) => _host.GetAvailability(kind, [Key]).Describe(defaultTip);
 
     private bool Can(MessageOperationKind kind) => _host.GetAvailability(kind, [Key]).IsAllowed;
 

@@ -1,6 +1,6 @@
 # Implementation status
 
-Status date: 2026-12-13. This document records what is actually implemented and tested. It is authoritative over
+Status date: 2026-12-14. This document records what is actually implemented and tested. It is authoritative over
 [backlog.md](backlog.md), which lists planned work. Update it after every change that alters what works.
 
 Legend: **Implemented** = code complete for the listed scope and covered by automated tests. **Partial** = works for the
@@ -8,7 +8,82 @@ listed scope, with the listed gaps. **Not started** = only contracts or design d
 "Tested" always means automated unit or headless UI tests on Windows; nothing here has been tested against a real mail
 server, on Linux or on macOS.
 
-## Phase 3 to 5 integration (2026-12-13, uncommitted)
+## Read state, new mail and tray count (2026-12-14, uncommitted)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Local read state | Implemented (SQLite, fakes and view-model tests) | Cache schema v3 adds `messages.local_read` (NULL = no override) and `messages.is_new`. Effective read = local ?? server ?? unread, used by the rows, the read filters, the navigation counts and the tray. A sync that changes the server read value clears the local override. Mark read/unread work for every account: server operation for enabled Manage accounts whose provider supports it (the confirmed state is also stored locally), otherwise local only (POP3, read-only, disabled) with a tooltip note. An enabled Manage IMAP account whose provider is unavailable is refused with a reason instead of being marked locally. Viewing marks read locally (`markReadOnView`: preview after 1.5 s or message window, default; window only; never); `markReadOnServerOnView` (off by default) also queues the server operation. |
+| New mail | Implemented (same) | `is_new` is set for messages discovered after a scope's initial listing (`SyncCoordinator`, separate call after the apply). Cleared when the message becomes read (locally or on the server), a rule silences it or moves it, an operation moves it, the main window stays active 2 s (also when the window was activated at startup before the counts were loaded), or "Mark all as seen" (tray menu). Mail arriving while the window stays active remains new until the next activation. A message found under a new key whose Message-ID the account already had (an IMAP message moved to another monitored folder) is not new and keeps its local read state. New rows show an accent envelope icon, a bold accent-coloured subject and sort before unread rows. No "New only" list filter (counts only). |
+| Tray | Implemented (render and unit tests; not checked in a real Windows tray) | `trayCountMode`: New (red badge, default), Unread (orange), new otherwise unread, None; 1–99 and "99+" from 24 px, 1–9 and "9+" in the 16 and 20 px images; icon regenerated only when the shown number, colour or paused state changes. Tooltip: totals plus up to five accounts (accounts with new mail first, a zero part left out), at most 127 characters; lines that do not fit are left out. |
+| Rules | Implemented (fakes) | Rule "mark as read" on an account without server read state (POP3) marks the message read locally (history reason `LocalOnly`), also in read-only mode (it never touches the server); "don't notify" clears the new flag. Read-only accounts still skip every rule action that changes the server. |
+
+Known gaps: tray badge legibility at 100/125/150 % DPI was not checked in a real Windows tray; the navigation tree shows unread counts only (the new
+count feeds the tray); a failed `MarkNewAsync` after a sync only loses the "new" flag (logged as a warning); no test
+against a real IMAP or POP3 server. A UIDVALIDITY reset re-lists the folder as an initial listing, so its messages are not new, but their local read overrides are lost.
+
+## Phase 6: rules (2026-12-14, uncommitted)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Rules window | Implemented (headless-tested) | Tools > Rules (Ctrl+R), Settings > Rules and "Create rule from message…" (main menu and message context menu; prefilled with the sender address and subject, scoped to the message's account). Master-detail: ordered list with Move up/down (no drag and drop), enable switch stored at once, Simulation/Active and "Moves mail" badges, highlight swatch. Editor: name, all or selected accounts, all/any/none root group with condition rows and one level of nested groups, operators filtered by field type (text, number, yes/no, regex with validation and time-limit note, wildcard, "does not" via negation), case-sensitivity; actions: highlight (palette or #RRGGBB), categories, don't notify, play sound (labelled as not yet audible), protect, flag, mark as read, move to Trash / folder (IMAP folder picker for a single scoped account) / report spam (only when a provider supports it); stop processing; mode; explicit per-rule authorization with the per-run cap shown. Validation through `RuleValidator` with localized messages. Save/Revert and the same unsaved-changes prompt as the Accounts window (selection change, New, Duplicate, import, paste, window close). Imported rules that nest deeper than the editor shows are kept unchanged and shown as text. Saving calls `IRuleProcessingService.RequestRecompute()`. |
+| Test and history | Implemented (headless-tested) | Test tab: `SimulateAsync` of the rule as edited (also unsaved) on up to 2,000 newest cached messages of one or all accounts; each match lists what would run, be recorded only, or be blocked (not authorized, protected, read-only account). History tab: `IRuleHistoryStore` entries for the selected rule or all rules, Clear history with confirmation. |
+| Import/export and PopMan paste | Implemented (synthetic text only) | Export to JSON, import from JSON (notices shown, confirmation, rules added in simulation without authorization, conflicting IDs replaced). "Paste PopMan rules…": monospace text box, preview per rule with its line, conditions, actions and notices, unsupported parts (Open, Print, raw areas, syntax errors) listed; selected rules added in simulation. Unnamed PopMan rules get a localized name. Not offered from the File > Import flow (the rules file is imported there already). |
+| Rule-driven display | Implemented (headless-tested) | Rule highlight colour has priority over the account colour in every account-colour style (row tint plus a coloured edge at the subject); optional Categories and Rules columns (hidden by default, in the column chooser); row tooltip with matched rules and categories; preview and message window show a "Rules: …" line with category chips. The list refreshes on `AnnotationsChanged`. |
+| Notifications | Implemented (headless end-to-end test) | With the real composition and the mock provider, a "don't notify" rule silences its account while the other accounts still notify. Messages a rule (or the user) marked read, moved to Trash/another folder or reported as spam in the cycle are not announced. Silencing and rule sounds apply only for active rules (a simulation rule never changes notifications). Rule sounds only select the sound name; no sound is played yet. |
+| Demo rules | Implemented | `--demo` on an empty configuration adds three example rules: phishing demo (red, category, move to Trash in simulation only), newsletters (green, silenced), invoices (amber). Never added to a configuration that already has accounts or rules. |
+
+Review fixes (2026-12-14, second round): rule-actioned messages are no longer announced; recompute never downloads
+bodies; disabled accounts are evaluated locally only; a failed or cancelled cycle defers server actions without
+downloading bodies; a provider failure stops further body downloads of the run; the once-only ledger also keys on a
+content identity (Message-ID, sender, subject), so a message restored from the Trash or renumbered by a UIDVALIDITY reset
+is not processed again; an `AlreadyApplied` skip consumes the action; a regex-timeout breaker suspends a rule after 3
+timeouts per run (destructive actions deferred when it carried Protect); the rule test is cancellable; recompute pages per
+configured account; account renames, rule assignments, imports and rule changes seen by a cycle schedule a recompute;
+simulation rules no longer suppress notifications or select the sound. UI: stronger rule-highlight tint (as strong as the
+4.5:1 text contrast allows) and a 5 px rule stripe, 4 px account edge, tab divider in the rule editor, server actions
+first and no colour code in the rule list caption, "Moves mail (not authorized)" badge, Trash note in the warning and
+auto-scroll to it, reasons on their own capitalized line in the history, localized colour swatch names.
+
+Spec 8.5 coverage and deferrals:
+
+- Covered (mock provider and fakes only): all 13 condition fields, all operators with negation and nested all/any/none
+  groups, regex and wildcard with timeouts, every action (highlight, category, don't notify, sound selection, protect,
+  flag, mark read, move to Trash/folder, report spam), ordering, enable/disable, stop processing, simulation, history,
+  JSON import/export, PopMan rule text conversion, explicit destructive authorization, per-run destructive cap, loop
+  protection ledger.
+- Deferred or limited: "Play sound" selects a sound name but nothing is audible yet (native notification sound, 6.2);
+  Report spam is offered only where a provider has the capability; PopMan raw areas (`Mail`, `Header`, `HTML`) and
+  `Open`/`Print` are not supported; "Add sender/subject to list" (PopMan F9) and the black/white lists are not
+  implemented; body conditions on old messages stay unknown after a rule change (no downloads during recompute); no
+  rule server action has run against a real mail server.
+
+Screenshots (`tests/MailMonitor.Desktop.Tests/Headless/RulesWindowTests.cs`, `MAILMONITOR_SCREENSHOTS=1`): rules list and
+editor, actions, destructive authorization, test results, history, PopMan paste preview (English dark and Czech light) and
+the main window with rule highlights in the Stripe and RowTint styles. All were inspected.
+
+Verification (2026-12-14, Windows 11, .NET SDK 10.0.405, own `--artifacts-path`):
+
+- `dotnet build MailMonitor.slnx --no-incremental`: succeeded, 0 warnings, 0 errors.
+- `dotnet test --solution MailMonitor.slnx` with `MAILMONITOR_SCREENSHOTS=1`: 2058 tests, 2056 passed, 1 failed, 1 skipped
+  (icon generator). The failure was `MailMonitor.Provider.Tests.ConnectionSecurityTests.ConnectTimeout_IsReportedAsNetworkError`
+  (expected Network, got TlsFailure), a timing-sensitive test outside the rules work; the Provider project then passed
+  106 of 106 twice when run alone.
+- Portable `--demo` launch (about 22 s, closed through the main window with close-to-tray turned off in the throwaway
+  configuration, exit code 0): demo accounts and the three example rules were seeded, rules ran after each account's
+  first sync (moves only simulated, nothing executed), and the log has no warnings or errors.
+- Not run: real mail servers (no rule server action has run against one), clicking through the running app, Linux, macOS.
+- After the second-round review fixes: `dotnet build MailMonitor.slnx --no-incremental` 0 warnings, 0 errors;
+  `dotnet test --solution MailMonitor.slnx` with `MAILMONITOR_SCREENSHOTS=1`: 2082 tests, 2081 passed, 0 failed, 1 skipped
+  (icon generator). The rules, account-colour and main-window renders were inspected. The portable `--demo` launch was not
+  repeated.
+
+Orchestrator verification (2026-12-14, after the final review fixes and the tab-header style fix): `dotnet build
+MailMonitor.slnx` 0 warnings, 0 errors; `dotnet test --solution MailMonitor.slnx` with `MAILMONITOR_SCREENSHOTS=1`:
+2083 tests, 2082 passed, 0 failed, 1 skipped (icon generator); rules, column chooser, unsaved-changes and account-colour
+renders inspected. Portable `--demo` launch: 25 s, 30 log lines, no WRN/ERR/FTL, demo rules written to `settings.json`.
+Not run: real mail servers, clicking through the running app.
+
+## Phase 3 to 5 integration (2026-12-13, committed in c2e634e)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -138,7 +213,7 @@ accounts window with a tested IMAP account and the new confirmations are rendere
 | --- | --- | --- |
 | System tray | Partial | Tray icon with Open, Refresh all, Pause/Resume and Exit; close-to-tray, minimize-to-tray and start minimized. Windows only verified through code review and headless tests, not by manual testing. |
 | Notifications | Partial | In-app notifications through `NotificationCoordinator` (de-duplication ledger, do-not-disturb, initial-sync suppression, detail hiding). **No OS toast notifications** yet. |
-| Rules engine | Partial | `RuleEvaluator` and `RuleValidator` in Core with tests. Not yet wired into the sync pipeline or the UI. |
+| Rules engine | Implemented (mock provider and fakes only) | `RuleProcessingService` runs rules after every sync cycle before notifications: persisted highlight/category/suppression/sound annotations, background recompute on rule changes, server actions with simulation, Manage/authorization checks, per-run destructive cap, Protect, executed-once ledger and history (SQLite cache schema v2), bounded read-only body fetch for body conditions, JSON rule export/import and PopMan rule text conversion. The desktop UI is described in "Phase 6: rules" above. See [architecture/rules.md](architecture/rules.md). |
 | Diagnostics window | Implemented | Account status with localized error category and sanitized detail; copied report is redacted and replaces user-profile paths with `%APPDATA%`-style placeholders. |
 
 ## Not started

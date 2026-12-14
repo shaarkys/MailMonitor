@@ -62,6 +62,19 @@ public sealed class NotificationCoordinatorTests
     }
 
     [Fact]
+    public async Task MessagesReadLocally_AreNotAnnounced()
+    {
+        var keys = AddMessages(("m1", null, "Alice", "Read by a rule"), ("m2", null, "Bob", "Unread"));
+        await _cache.SetLocalReadAsync([keys[0]], read: true, TestContext.Current.CancellationToken);
+
+        await Create().HandleSyncCompletedAsync(Completed(keys), TestContext.Current.CancellationToken);
+
+        var content = Assert.Single(_shown);
+        Assert.Contains("Bob: Unread", content.Body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Alice", content.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Ledger_PreventsDuplicates_AcrossCyclesAndRestarts()
     {
         var keys = AddMessages(("m1", false, "Alice", "One"), ("m2", false, "Bob", "Two"));

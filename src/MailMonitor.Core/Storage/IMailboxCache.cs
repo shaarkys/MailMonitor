@@ -21,10 +21,30 @@ public sealed record LocalMessageState
     public MessageOperationKind? LastOperationKind { get; init; }
 
     public DateTimeOffset FirstSeenUtc { get; init; }
+
+    /// <summary>
+    /// Read state set in this application (null = no local override, the server state applies). Kept until the server
+    /// reports a different read state for the message (another client read or unread it), then the server wins. Filled by
+    /// the cache; <see cref="IMailboxCache.SetLocalStateAsync"/> ignores it (use <see cref="IMailboxCache.SetLocalReadAsync"/>).
+    /// </summary>
+    public bool? LocalRead { get; init; }
+
+    /// <summary>
+    /// The message is "new" (PopMan semantics): discovered after the scope's initial synchronization and not yet seen by
+    /// the user. Filled by the cache; <see cref="IMailboxCache.SetLocalStateAsync"/> ignores it.
+    /// </summary>
+    public bool IsNew { get; init; }
 }
 
 /// <summary>A cached message with its local annotations.</summary>
-public sealed record CachedMessage(MessageSummary Summary, LocalMessageState Local);
+public sealed record CachedMessage(MessageSummary Summary, LocalMessageState Local)
+{
+    /// <summary>
+    /// The read state shown to the user: the local override, else the server state; an unknown server state (POP3) without
+    /// a local override counts as unread.
+    /// </summary>
+    public bool IsEffectivelyRead => Local.LocalRead ?? Summary.IsRead ?? false;
+}
 
 public enum MessageSortField
 {
@@ -46,10 +66,14 @@ public sealed record MessageQuery
     /// <summary>Case-insensitive substring over subject, sender name and sender address.</summary>
     public string? SearchText { get; init; }
 
+    /// <summary>Only messages that are not effectively read (<see cref="CachedMessage.IsEffectivelyRead"/>).</summary>
     public bool UnreadOnly { get; init; }
 
-    /// <summary>Only messages known to be read (an unknown read state is excluded). Combined with <see cref="UnreadOnly"/> nothing matches.</summary>
+    /// <summary>Only effectively read messages (<see cref="CachedMessage.IsEffectivelyRead"/>). Combined with <see cref="UnreadOnly"/> nothing matches.</summary>
     public bool ReadMessagesOnly { get; init; }
+
+    /// <summary>Only messages flagged as new (<see cref="LocalMessageState.IsNew"/>).</summary>
+    public bool NewOnly { get; init; }
 
     /// <summary>Only messages known to be flagged.</summary>
     public bool FlaggedOnly { get; init; }
@@ -93,6 +117,28 @@ public interface IMailboxCache
     Task<CachedMessage?> GetAsync(MessageKey key, CancellationToken cancellationToken);
 
     Task SetLocalStateAsync(MessageKey key, LocalMessageState state, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets (true/false) or clears (null) the local read override of the messages (<see cref="LocalMessageState.LocalRead"/>).
+    /// A message that is effectively read afterwards is no longer new. Unknown keys are ignored. Returns the number of
+    /// messages updated.
+    /// </summary>
+    Task<int> SetLocalReadAsync(IReadOnlyList<MessageKey> keys, bool? read, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Flags messages as new (<see cref="LocalMessageState.IsNew"/>); called for messages discovered after a scope's
+    /// initial synchronization. Removed and effectively read messages are not flagged. A message the account already had
+    /// under another provider key (same Internet Message-ID, first seen earlier, e.g. an IMAP message moved to another
+    /// monitored folder) is not flagged either, and takes over that row's local read override unless its server read state
+    /// differs. Returns the number flagged.
+    /// </summary>
+    Task<int> MarkNewAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken);
+
+    /// <summary>Clears the new flag of the messages (seen, handled by a rule or an operation). Returns the number cleared.</summary>
+    Task<int> ClearNewAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken);
+
+    /// <summary>Clears the new flag of every message (the user acknowledged all new mail). Returns the number cleared.</summary>
+    Task<int> ClearAllNewAsync(CancellationToken cancellationToken);
 
     /// <summary>Records operation state for messages (pending/confirmed/failed/ambiguous) without removing them.</summary>
     Task RecordOperationStateAsync(IReadOnlyList<MessageKey> keys, MessageOperationKind kind, OperationState state, CancellationToken cancellationToken);

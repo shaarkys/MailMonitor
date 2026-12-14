@@ -6,6 +6,7 @@ using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Rules;
 using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Configuration;
@@ -47,6 +48,9 @@ internal enum MessageActivation
 /// <summary>Effective read-state and flag filter of one account's messages in the current list.</summary>
 internal readonly record struct ListFilter(ReadStateFilter Read, bool FlaggedOnly);
 
+/// <summary>New and unread messages of one account (tray tooltip), in navigation order.</summary>
+internal sealed record AccountMailCount(string Name, int New, int Unread);
+
 /// <summary>
 /// Main window state: navigation, message list (from the local cache), preview, commands and status
 /// bar. Background events (sync, status, account changes) are marshalled to the UI thread.
@@ -66,7 +70,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     internal static readonly TimeSpan ReloadDebounce = TimeSpan.FromMilliseconds(400);
     internal static readonly TimeSpan PreviewDebounce = TimeSpan.FromMilliseconds(200);
 
-    private static readonly IBrush NeutralBrush = new ImmutableSolidColorBrush(Color.FromRgb(0x75, 0x75, 0x75));
+    /// <summary>How long a message must stay selected in the preview pane before it is marked read (Settings > Reading).</summary>
+    internal static readonly TimeSpan MarkReadOnViewDelay = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>How long the main window must stay active before its new messages count as seen.</summary>
+    internal static readonly TimeSpan AcknowledgeNewDelay = TimeSpan.FromSeconds(2);
+
+    internal static readonly TimeSpan CountsDebounce = TimeSpan.FromMilliseconds(150);
+
+    private readonly AccountColorBrushes _accountBrushes = new();
 
     private readonly IAccountService _accounts;
     private readonly ISyncCoordinator _sync;
@@ -80,6 +92,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly IWindowNavigator _navigator;
     private readonly IAccountWizardLauncher _wizard;
     private readonly IImportLauncher? _importLauncher;
+    private readonly IRuleProcessingService? _rules;
     private readonly IUiDispatcher _dispatcher;
     private readonly IUserNotifier _notifier;
     private readonly TimeProvider _time;
@@ -87,6 +100,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly Debouncer _searchDebouncer;
     private readonly Debouncer _reloadDebouncer;
     private readonly Debouncer _previewDebouncer;
+    private readonly Debouncer _markReadDebouncer;
+    private readonly Debouncer _acknowledgeDebouncer;
+    private readonly Debouncer _countsDebouncer;
     private readonly AllAccountsNodeViewModel _allAccountsNode = new();
     private readonly SemaphoreSlim _accountsReloadGate = new(1, 1);
     private readonly SafeMessageReader _messageReader;
@@ -107,6 +123,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private bool _initialized;
     private bool _disposed;
     private bool _accountsReloadQueued;
+    private bool _isWindowActive;
+    private bool _countsLoaded;
+    private bool _acknowledgeOnFirstCounts;
+    private MessageKey? _markReadCandidate;
 
     public MainWindowViewModel(
         IAccountService accounts,
@@ -126,7 +146,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         IUserNotifier notifier,
         TimeProvider timeProvider,
         ILogger<MainWindowViewModel> logger,
-        IImportLauncher? importLauncher = null)
+        IImportLauncher? importLauncher = null,
+        IRuleProcessingService? rules = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(sync);
@@ -163,6 +184,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _messageReader = messageReader;
         _launcher = launcher;
         _importLauncher = importLauncher;
+        _rules = rules;
 
         Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger);
         _searchDebouncer = new Debouncer(timeProvider, SearchDebounce, ReloadMessagesAsync, OnBackgroundFailure);
@@ -172,6 +194,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             _dispatcher.Post(ShowPreviewForSelection);
             return Task.CompletedTask;
         }, OnBackgroundFailure);
+        _markReadDebouncer = new Debouncer(timeProvider, MarkReadOnViewDelay, _ =>
+        {
+            _dispatcher.Post(MarkSelectionReadAfterDelay);
+            return Task.CompletedTask;
+        }, OnBackgroundFailure);
+        _acknowledgeDebouncer = new Debouncer(timeProvider, AcknowledgeNewDelay, AcknowledgeNewAsync, OnBackgroundFailure);
+        _countsDebouncer = new Debouncer(timeProvider, CountsDebounce, RefreshCountsAsync, OnBackgroundFailure);
 
         Navigation.Add(_allAccountsNode);
         SelectedNode = _allAccountsNode;
@@ -213,6 +242,37 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     /// <summary>How messages open from the list (Settings > Reading).</summary>
     [ObservableProperty]
     public partial MessageOpenMode OpenMode { get; set; }
+
+    /// <summary>How the account colour marks message rows (Settings > Appearance); applied to every row.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowAccountStripe), nameof(ShowAccountEdge))]
+    public partial MessageListAccountColorStyle AccountColorStyle { get; set; }
+
+    /// <summary>The effective theme is dark (set by the view; row tints differ per theme).</summary>
+    [ObservableProperty]
+    public partial bool IsDarkTheme { get; set; }
+
+    /// <summary>The Account column shows its colour bar (bar and tinted-row styles).</summary>
+    public bool ShowAccountStripe => AccountColorStyle is MessageListAccountColorStyle.Stripe or MessageListAccountColorStyle.RowTint;
+
+    /// <summary>Rows show a coloured left edge.</summary>
+    public bool ShowAccountEdge => AccountColorStyle == MessageListAccountColorStyle.LeftBorder;
+
+    /// <summary>The style and theme the rows are drawn with.</summary>
+    internal MessageListAppearance Appearance => new(AccountColorStyle, IsDarkTheme);
+
+    partial void OnAccountColorStyleChanged(MessageListAccountColorStyle value) => ApplyAppearanceToRows();
+
+    partial void OnIsDarkThemeChanged(bool value) => ApplyAppearanceToRows();
+
+    private void ApplyAppearanceToRows()
+    {
+        var appearance = Appearance;
+        foreach (var row in Messages)
+        {
+            row.ApplyAppearance(appearance, _accountBrushes);
+        }
+    }
 
     /// <summary>The selected node is an account shown flat: the list mixes folders and shows the Folder column.</summary>
     [ObservableProperty]
@@ -282,6 +342,36 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial int TotalUnread { get; set; }
 
+    /// <summary>New (discovered after the initial synchronization, not yet seen) messages of every account.</summary>
+    [ObservableProperty]
+    public partial int TotalNew { get; set; }
+
+    /// <summary>New and unread messages per account (tray tooltip); replaced after <see cref="TotalNew"/> and <see cref="TotalUnread"/>.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<AccountMailCount> AccountCounts { get; private set; } = [];
+
+    /// <summary>Which count the tray icon shows (Settings > Notifications).</summary>
+    [ObservableProperty]
+    public partial TrayCountMode TrayCountMode { get; set; } = TrayCountMode.New;
+
+    /// <summary>When viewing marks a message read (Settings > Reading).</summary>
+    public MarkReadOnViewMode MarkReadOnView { get; set; } = MarkReadOnViewMode.PreviewAndWindow;
+
+    /// <summary>Viewing also marks the message read on the server where possible (Settings > Reading).</summary>
+    public bool MarkReadOnServerOnView { get; set; }
+
+    /// <summary>The last mark-read-on-view action (for tests).</summary>
+    internal Task LastViewedMark { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The last scheduled preview mark-read run (for tests).</summary>
+    internal Task PendingMarkReadRun => _markReadDebouncer.LastRun;
+
+    /// <summary>The last scheduled acknowledgement of new messages (for tests).</summary>
+    internal Task PendingAcknowledgeRun => _acknowledgeDebouncer.LastRun;
+
+    /// <summary>The last scheduled count refresh (for tests).</summary>
+    internal Task PendingCountsRun => _countsDebouncer.LastRun;
+
     public string PauseMenuText => IsPaused ? Strings.Command_Resume : Strings.Command_Pause;
 
     /// <summary>Short pause/resume label of the command bar (no access key).</summary>
@@ -313,6 +403,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         IsPreviewVisible = configuration.Ui.PreviewPaneVisible;
         IsPaused = _sync.IsPaused;
         OpenMode = NormalizeOpenMode(configuration.General.MessageOpenMode);
+        AccountColorStyle = MessageListAppearance.Normalize(configuration.General.AccountColorStyle);
+        ApplyReadingSettings(configuration.General);
         _messageWindowPlacement = configuration.Ui.MessageWindow;
 
         if (!_subscribed)
@@ -321,6 +413,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             _sync.StatusChanged += OnStatusChanged;
             _sync.SyncCompleted += OnSyncCompleted;
             _configuration.GeneralSettingsSaved += OnGeneralSettingsSaved;
+            if (_rules is not null)
+            {
+                _rules.AnnotationsChanged += OnAnnotationsChanged;
+            }
+
             _subscribed = true;
         }
 
@@ -341,6 +438,29 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         if (IsPreviewVisible)
         {
             _previewDebouncer.Trigger();
+        }
+
+        ScheduleMarkReadOnView();
+    }
+
+    /// <summary>
+    /// Called by the view when the main window is activated or deactivated. After it stayed active for
+    /// <see cref="AcknowledgeNewDelay"/>, every new message counts as seen (PopMan: opening the window acknowledges new mail).
+    /// If the window is activated before the counts were first loaded (at startup), the first count load
+    /// schedules the acknowledgement instead, so new flags kept from the previous session are cleared too.
+    /// Mail that arrives later while the window stays active stays new until the next activation.
+    /// </summary>
+    public void SetWindowActive(bool active)
+    {
+        _isWindowActive = active;
+        _acknowledgeOnFirstCounts = active && !_countsLoaded;
+        if (active && TotalNew > 0)
+        {
+            _acknowledgeDebouncer.Trigger();
+        }
+        else if (!active)
+        {
+            _acknowledgeDebouncer.Cancel();
         }
     }
 
@@ -400,6 +520,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             _sync.StatusChanged -= OnStatusChanged;
             _sync.SyncCompleted -= OnSyncCompleted;
             _configuration.GeneralSettingsSaved -= OnGeneralSettingsSaved;
+            if (_rules is not null)
+            {
+                _rules.AnnotationsChanged -= OnAnnotationsChanged;
+            }
         }
 
         foreach (var window in _messageWindows.Values.Distinct().ToList())
@@ -411,6 +535,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _searchDebouncer.Dispose();
         _reloadDebouncer.Dispose();
         _previewDebouncer.Dispose();
+        _markReadDebouncer.Dispose();
+        _acknowledgeDebouncer.Dispose();
+        _countsDebouncer.Dispose();
         Preview.Dispose();
     }
 
@@ -493,18 +620,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     /// <summary>
     /// The read-state and flag filter of one account: the global "Unread only" toggle overrides the account's read filter
-    /// for the current view; the account's "flagged only" still applies. POP3 has no read state, so "read only" does not
-    /// apply there (it would always be empty).
+    /// for the current view; the account's "flagged only" still applies. The read filters use the effective read state, which
+    /// POP3 accounts keep locally, so they apply to every protocol.
     /// </summary>
     internal static ListFilter EffectiveFilter(AccountSettings? account, bool unreadOnly)
     {
         var view = AccountNodeViewModel.Normalize(account?.View);
         var read = unreadOnly ? ReadStateFilter.UnreadOnly : view.ReadFilter;
-        if (read == ReadStateFilter.ReadOnly && account?.Protocol == MailProtocol.Pop3)
-        {
-            read = ReadStateFilter.All;
-        }
-
         return new ListFilter(read, view.FlaggedOnly);
     }
 
@@ -584,7 +706,19 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         Enum.IsDefined(mode) ? mode : MessageOpenMode.DoubleClickOpensWindow;
 
     private void OnGeneralSettingsSaved(object? sender, GeneralSettings saved) =>
-        _dispatcher.Post(() => OpenMode = NormalizeOpenMode(saved.MessageOpenMode));
+        _dispatcher.Post(() =>
+        {
+            OpenMode = NormalizeOpenMode(saved.MessageOpenMode);
+            AccountColorStyle = MessageListAppearance.Normalize(saved.AccountColorStyle);
+            ApplyReadingSettings(saved);
+        });
+
+    private void ApplyReadingSettings(GeneralSettings general)
+    {
+        MarkReadOnView = Enum.IsDefined(general.MarkReadOnView) ? general.MarkReadOnView : MarkReadOnViewMode.PreviewAndWindow;
+        MarkReadOnServerOnView = general.MarkReadOnServerOnView;
+        TrayCountMode = Enum.IsDefined(general.TrayCountMode) ? general.TrayCountMode : TrayCountMode.New;
+    }
 
     /// <summary>
     /// Maps a grid column identifier to the cache sort field whose order it displays, or null when the
@@ -624,8 +758,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private string Describe(MessageOperationKind kind, string defaultTip) =>
-        GetAvailability(kind) is { IsAllowed: false, Reason: { } reason } ? reason : defaultTip;
+    private string Describe(MessageOperationKind kind, string defaultTip) => GetAvailability(kind).Describe(defaultTip);
 
     private string? SingleSelectionReason(bool requireRawMime) =>
         _selection.Count != 1 ? Strings.Reason_SingleSelection : SingleMessageReason(_selection[0].Key, requireRawMime);
@@ -671,6 +804,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         CopySenderCommand.NotifyCanExecuteChanged();
         CopySubjectCommand.NotifyCanExecuteChanged();
         OpenSelectedInWindowCommand.NotifyCanExecuteChanged();
+        CreateRuleFromMessageCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(MarkReadToolTip));
         OnPropertyChanged(nameof(MarkUnreadToolTip));
         OnPropertyChanged(nameof(FlagToolTip));
@@ -722,6 +856,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             }
         }
 
+        var colors = AccountColorPalette.ResolveAccounts(accounts);
         var position = 1;
         foreach (var account in accounts)
         {
@@ -749,6 +884,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                 }
             }
 
+            node.SetFallbackColor(colors.GetValueOrDefault(account.Id));
             position++;
         }
 
@@ -963,12 +1099,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             messages = merged.Count > MaxListedMessages ? merged.GetRange(0, MaxListedMessages) : merged;
         }
 
-        var unread = new Dictionary<AccountId, int>();
-        foreach (var accountId in accounts.Keys)
-        {
-            unread[accountId] = await _cache.CountAsync(
-                new MessageQuery { Accounts = [accountId], UnreadOnly = true }, cancellationToken).ConfigureAwait(false);
-        }
+        var counts = await LoadCountsAsync(accounts.Keys, cancellationToken).ConfigureAwait(false);
 
         CacheStatistics? statistics = null;
         try
@@ -980,19 +1111,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             MainLog.StatisticsFailed(_logger, ex.GetType().Name);
         }
 
-        var brushes = new Dictionary<AccountId, IBrush>();
+        // Accounts without a stored colour are shown with a stable fallback colour (not saved).
+        var colors = AccountColorPalette.ResolveAccounts([.. accounts.Values]);
         var rows = new List<MessageRowViewModel>(messages.Count);
         foreach (var message in messages)
         {
             var accountId = message.Summary.Key.AccountId;
             accounts.TryGetValue(accountId, out var account);
-            if (!brushes.TryGetValue(accountId, out var brush))
-            {
-                brush = account?.Color is { } color && Color.TryParse(color, out var parsed)
-                    ? new ImmutableSolidColorBrush(parsed)
-                    : NeutralBrush;
-                brushes[accountId] = brush;
-            }
+            var color = account is null ? null : AccountColorBrushes.Parse(colors.GetValueOrDefault(accountId));
+            var brush = color is { } solid ? _accountBrushes.Solid(solid) : AccountColorBrushes.Neutral;
 
             var name = account is null ? Strings.Common_UnknownAccount : DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100);
             string? folderName = null;
@@ -1001,15 +1128,82 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                 labels.TryGetValue(message.Summary.FolderIds[0], out folderName);
             }
 
-            rows.Add(new MessageRowViewModel(message, name, brush, timeZone, folderName));
+            rows.Add(new MessageRowViewModel(message, name, brush, timeZone, folderName, color));
         }
 
-        return new LoadResult(rows, total, unread, statistics);
+        return new LoadResult(rows, total, counts, statistics);
+    }
+
+    /// <summary>Unread (effective read state) and new messages per account.</summary>
+    private async Task<MailCounts> LoadCountsAsync(IEnumerable<AccountId> accountIds, CancellationToken cancellationToken)
+    {
+        var unread = new Dictionary<AccountId, int>();
+        var fresh = new Dictionary<AccountId, int>();
+        foreach (var accountId in accountIds)
+        {
+            unread[accountId] = await _cache.CountAsync(
+                new MessageQuery { Accounts = [accountId], UnreadOnly = true }, cancellationToken).ConfigureAwait(false);
+            fresh[accountId] = await _cache.CountAsync(
+                new MessageQuery { Accounts = [accountId], NewOnly = true }, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new MailCounts(unread, fresh);
+    }
+
+    /// <summary>Recomputes the unread and new counts without reloading the list (after marking messages read or seen).</summary>
+    private async Task RefreshCountsAsync(CancellationToken cancellationToken)
+    {
+        var accounts = _accountSnapshot;
+        var counts = await Task.Run(() => LoadCountsAsync(accounts.Keys, cancellationToken), cancellationToken).ConfigureAwait(false);
+        _dispatcher.Post(() =>
+        {
+            if (!_disposed)
+            {
+                ApplyCounts(counts);
+            }
+        });
+    }
+
+    private void ApplyCounts(MailCounts counts)
+    {
+        var totalUnread = 0;
+        var totalNew = 0;
+        var perAccount = new List<AccountMailCount>();
+        foreach (var node in Navigation.OfType<AccountNodeViewModel>())
+        {
+            node.UnreadCount = counts.Unread.TryGetValue(node.Settings.Id, out var unread) ? unread : 0;
+            node.NewCount = counts.New.TryGetValue(node.Settings.Id, out var fresh) ? fresh : 0;
+            totalUnread += node.UnreadCount;
+            totalNew += node.NewCount;
+            perAccount.Add(new AccountMailCount(node.Name, node.NewCount, node.UnreadCount));
+        }
+
+        _allAccountsNode.UnreadCount = totalUnread;
+        _allAccountsNode.NewCount = totalNew;
+        TotalUnread = totalUnread;
+        TotalNew = totalNew;
+        AccountCounts = perAccount;
+
+        _countsLoaded = true;
+        if (_acknowledgeOnFirstCounts)
+        {
+            _acknowledgeOnFirstCounts = false;
+            if (_isWindowActive && totalNew > 0)
+            {
+                _acknowledgeDebouncer.Trigger();
+            }
+        }
     }
 
     private void Apply(LoadResult result)
     {
         var previouslySelected = _selection.Select(r => r.Key).ToHashSet();
+        var appearance = Appearance;
+        foreach (var row in result.Rows)
+        {
+            row.ApplyAppearance(appearance, _accountBrushes);
+        }
+
         Messages.ReplaceAll(result.Rows);
         IsMessageListEmpty = result.Rows.Count == 0;
         MessagesReplaced?.Invoke(this, new MessagesReplacedEventArgs(previouslySelected));
@@ -1038,15 +1232,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             ? UiCulture.Format(Strings.Status_MessagesShown, result.Rows.Count, result.Total)
             : UiCulture.FormatCount(nameof(Strings.Status_Messages_One)[..^4], result.Total);
 
-        var total = 0;
-        foreach (var node in Navigation.OfType<AccountNodeViewModel>())
-        {
-            node.UnreadCount = result.Unread.TryGetValue(node.Settings.Id, out var count) ? count : 0;
-            total += node.UnreadCount;
-        }
-
-        _allAccountsNode.UnreadCount = total;
-        TotalUnread = total;
+        ApplyCounts(result.Counts);
 
         if (result.Statistics is { } statistics)
         {
@@ -1057,8 +1243,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private sealed record LoadResult(
         IReadOnlyList<MessageRowViewModel> Rows,
         int Total,
-        IReadOnlyDictionary<AccountId, int> Unread,
+        MailCounts Counts,
         CacheStatistics? Statistics);
+
+    private sealed record MailCounts(IReadOnlyDictionary<AccountId, int> Unread, IReadOnlyDictionary<AccountId, int> New);
 
     // ----- Background events -----------------------------------------------------------------
 
@@ -1117,6 +1305,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     }
 
     private void OnSyncCompleted(object? sender, SyncCompletedEventArgs e) => _reloadDebouncer.Trigger();
+
+    /// <summary>Rule colours, categories and matched rules changed (rules saved, recomputed): reload the list (debounced).</summary>
+    private void OnAnnotationsChanged(object? sender, Core.Rules.RuleAnnotationsChangedEventArgs e)
+    {
+        if (!_disposed)
+        {
+            _reloadDebouncer.Trigger();
+        }
+    }
 
     private static void ApplyStatus(AccountNodeViewModel node, AccountRuntimeStatus status)
     {
@@ -1283,16 +1480,37 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var rowsByKey = rows.GroupBy(r => r.Key).ToDictionary(g => g.Key, g => g.ToList());
-        foreach (var row in rows)
+        var confirmed = 0;
+        var failed = 0;
+        IReadOnlyList<MessageRowViewModel> serverRows = rows;
+        var isReadState = kind is MessageOperationKind.MarkRead or MessageOperationKind.MarkUnread;
+        if (isReadState)
+        {
+            // Accounts without a server read state (POP3), read-only or disabled accounts: the read state is kept locally.
+            var localRows = rows.Where(r => !UsesServerReadState(r.Key.AccountId)).ToList();
+            serverRows = [.. rows.Except(localRows)];
+            if (localRows.Count > 0)
+            {
+                var localKeys = localRows.Select(r => r.Key).Distinct().ToList();
+                if (await SetLocalReadAsync(localKeys, kind == MessageOperationKind.MarkRead).ConfigureAwait(true))
+                {
+                    confirmed += localKeys.Count;
+                }
+                else
+                {
+                    failed += localKeys.Count;
+                }
+            }
+        }
+
+        var rowsByKey = serverRows.GroupBy(r => r.Key).ToDictionary(g => g.Key, g => g.ToList());
+        foreach (var row in serverRows)
         {
             row.SetOperationStatus(kind, OperationState.Pending);
         }
 
-        var confirmed = 0;
-        var failed = 0;
         var affectedAccounts = new HashSet<AccountId>();
-        foreach (var request in OperationPlanner.BuildRequests(keys, kind, Guid.NewGuid))
+        foreach (var request in OperationPlanner.BuildRequests(serverRows.Select(r => r.Key), kind, Guid.NewGuid))
         {
             var pending = request.Messages.ToHashSet();
             try
@@ -1310,6 +1528,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                     {
                         confirmed++;
                         affectedAccounts.Add(request.AccountId);
+                        if (isReadState)
+                        {
+                            // The operation service stored the confirmed state as the local read state as well.
+                            ApplyReadStateToRows([outcome.Key], kind == MessageOperationKind.MarkRead);
+                        }
                     }
                     else
                     {
@@ -1349,6 +1572,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         RefreshMessageWindows();
         _reloadDebouncer.Trigger();
+        if (isReadState)
+        {
+            _countsDebouncer.Trigger();
+        }
+
         if (kind.IsDestructive())
         {
             foreach (var accountId in affectedAccounts)
@@ -1356,6 +1584,179 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                 _ = RefreshAfterOperationAsync(accountId);
             }
         }
+    }
+
+    // ----- Local read state and "new" -------------------------------------------------------
+
+    /// <summary>True when Mark read/unread of the account's messages goes to the server (else it is kept locally).</summary>
+    private bool UsesServerReadState(AccountId accountId) =>
+        FindAccount(accountId) is { } account && OperationPlanner.UsesServerReadState(account, CapabilitiesOf(account));
+
+    /// <summary>Stores the local read state off the UI thread and updates the shown rows; false when the cache write failed.</summary>
+    private async Task<bool> SetLocalReadAsync(List<MessageKey> keys, bool read)
+    {
+        try
+        {
+            await Task.Run(() => _cache.SetLocalReadAsync(keys, read, CancellationToken.None)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.LocalReadFailed(_logger, keys.Count, ex.GetType().Name);
+            return false;
+        }
+
+        ApplyReadStateToRows(keys, read);
+        return true;
+    }
+
+    /// <summary>Updates every shown row of the keys (list and message windows) in place; a read message is no longer new.</summary>
+    private void ApplyReadStateToRows(IReadOnlyCollection<MessageKey> keys, bool read)
+    {
+        var set = keys as IReadOnlySet<MessageKey> ?? keys.ToHashSet();
+        foreach (var row in Messages.Where(r => set.Contains(r.Key)))
+        {
+            row.ApplyReadState(read, row.IsNew && !read);
+        }
+
+        foreach (var window in _messageWindows.Values.Distinct().Where(w => set.Contains(w.Key)))
+        {
+            window.Row.ApplyReadState(read, window.Row.IsNew && !read);
+        }
+    }
+
+    /// <summary>Restarts the preview pane's mark-read delay for a single selected unread message (Settings > Reading).</summary>
+    private void ScheduleMarkReadOnView()
+    {
+        _markReadDebouncer.Cancel();
+        _markReadCandidate = null;
+        if (MarkReadOnView != MarkReadOnViewMode.PreviewAndWindow || !IsPreviewVisible || _selection.Count != 1)
+        {
+            return;
+        }
+
+        var row = _selection[0];
+        if (row.IsUnread || row.IsNew)
+        {
+            _markReadCandidate = row.Key;
+            _markReadDebouncer.Trigger();
+        }
+    }
+
+    /// <summary>The delay elapsed: marks the message read when it is still the only selected message in the preview.</summary>
+    private void MarkSelectionReadAfterDelay()
+    {
+        if (_disposed || !IsPreviewVisible || _selection.Count != 1 || _selection[0].Key != _markReadCandidate)
+        {
+            return;
+        }
+
+        _markReadCandidate = null;
+        LastViewedMark = MarkViewedAsync([_selection[0]]);
+    }
+
+    /// <summary>
+    /// The user viewed the messages: they are marked read locally (and no longer new). With
+    /// <see cref="MarkReadOnServerOnView"/> the server is asked too, where the account allows it; a failure there is only
+    /// logged (viewing must not raise error dialogs).
+    /// </summary>
+    internal async Task MarkViewedAsync(IReadOnlyList<MessageRowViewModel> rows)
+    {
+        var targets = rows.Where(r => r.IsUnread || r.IsNew).ToList();
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        var keys = targets.Select(r => r.Key).Distinct().ToList();
+        if (!await SetLocalReadAsync(keys, read: true).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        _countsDebouncer.Trigger();
+        if (!MarkReadOnServerOnView)
+        {
+            return;
+        }
+
+        var serverKeys = targets
+            .Where(r => r.Message.Summary.IsRead != true && UsesServerReadState(r.Key.AccountId))
+            .Select(r => r.Key)
+            .Distinct()
+            .ToList();
+        foreach (var request in OperationPlanner.BuildRequests(serverKeys, MessageOperationKind.MarkRead, Guid.NewGuid))
+        {
+            try
+            {
+                var result = await _operations.ExecuteAsync(request, CancellationToken.None).ConfigureAwait(true);
+                foreach (var outcome in result.Outcomes.Where(o => o.State != OperationState.Confirmed))
+                {
+                    MainLog.OperationOutcome(_logger, request.OperationId, request.Kind, outcome.State, outcome.ErrorCode);
+                }
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                MainLog.OperationFailed(_logger, request.OperationId, request.Kind, ex.GetType().Name);
+            }
+        }
+    }
+
+    /// <summary>Opening a message in a window marks it read unless the setting says never.</summary>
+    private void MarkOpenedInWindow(MessageRowViewModel row)
+    {
+        if (MarkReadOnView != MarkReadOnViewMode.Never)
+        {
+            LastViewedMark = MarkViewedAsync([row]);
+        }
+    }
+
+    /// <summary>Tray menu "Mark all as seen": every new message is acknowledged now.</summary>
+    [RelayCommand]
+    private Task MarkAllSeenAsync() => AcknowledgeNewAsync(CancellationToken.None);
+
+    /// <summary>Clears the new flag of every message and updates the shown rows and counts.</summary>
+    private async Task AcknowledgeNewAsync(CancellationToken cancellationToken)
+    {
+        int cleared;
+        try
+        {
+            cleared = await Task.Run(() => _cache.ClearAllNewAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            MainLog.AcknowledgeFailed(_logger, ex.GetType().Name);
+            return;
+        }
+
+        MainLog.NewAcknowledged(_logger, cleared);
+        _dispatcher.Post(() =>
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            foreach (var row in Messages.Where(r => r.IsNew))
+            {
+                row.ApplyReadState(row.IsRead, isNew: false);
+            }
+
+            foreach (var window in _messageWindows.Values.Distinct())
+            {
+                window.Row.ApplyReadState(window.Row.IsRead, isNew: false);
+            }
+
+            // The tray updates at once; the debounced refresh then confirms the counts from the cache.
+            foreach (var node in Navigation.OfType<AccountNodeViewModel>())
+            {
+                node.NewCount = 0;
+            }
+
+            _allAccountsNode.NewCount = 0;
+            TotalNew = 0;
+            AccountCounts = [.. AccountCounts.Select(c => c with { New = 0 })];
+            _countsDebouncer.Trigger();
+        });
     }
 
     private static void SetStatus(
@@ -1510,7 +1911,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     /// <summary>
     /// Handles a click, double-click or Enter on a message according to <see cref="OpenMode"/>. Returns true when a
-    /// message window was opened, updated or focused. Opening never marks the message read.
+    /// message window was opened, updated or focused. Opening marks the message read in this application unless
+    /// <see cref="MarkReadOnView"/> is <see cref="MarkReadOnViewMode.Never"/>; the server only with
+    /// <see cref="MarkReadOnServerOnView"/>.
     /// <list type="bullet">
     /// <item>Double-click mode: double-click and Enter open the message in its own window (or focus the window that shows it).</item>
     /// <item>Single-click mode: a plain click opens or updates the reading window without taking the focus from the list;
@@ -1547,6 +1950,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                 existing.RequestActivation();
             }
 
+            MarkOpenedInWindow(row);
             return true;
         }
 
@@ -1600,6 +2004,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
 
         _ = window.LoadAsync();
+        MarkOpenedInWindow(row);
         return true;
     }
 
@@ -1640,6 +2045,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         _messageWindows[target.Key] = window;
         _ = window.ShowMessageAsync(target);
+        MarkOpenedInWindow(target);
     }
 
     public void OnMessageWindowClosed(MessageWindowViewModel window, WindowPlacement? placement)
@@ -1693,6 +2099,24 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     [RelayCommand]
     private Task OpenDiagnosticsAsync() => _navigator.ShowDiagnosticsAsync();
+
+    /// <summary>Tools > Rules (Ctrl+R).</summary>
+    [RelayCommand]
+    private Task OpenRulesAsync() => _navigator.ShowRulesAsync();
+
+    /// <summary>Message context menu "Create rule from message…": a new rule prefilled with the sender and subject.</summary>
+    [RelayCommand(CanExecute = nameof(HasSingleSelection))]
+    private Task CreateRuleFromMessageAsync()
+    {
+        if (_selection.Count != 1)
+        {
+            return Task.CompletedTask;
+        }
+
+        var row = _selection[0];
+        var summary = row.Message.Summary;
+        return _navigator.ShowRulesAsync(new RuleSeed(row.Key.AccountId, summary.From?.Address, summary.Subject));
+    }
 
     /// <summary>True when the import from PopMan and Thunderbird is available (File menu, empty state).</summary>
     public bool CanImport => _importLauncher is not null;
@@ -1826,4 +2250,13 @@ internal static partial class MainLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the message window position failed ({ErrorType})")]
     public static partial void PlacementSaveFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Storing the local read state of {Count} message(s) failed ({ErrorType})")]
+    public static partial void LocalReadFailed(ILogger logger, int count, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Marking the new messages as seen failed ({ErrorType})")]
+    public static partial void AcknowledgeFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Count} new message(s) marked as seen")]
+    public static partial void NewAcknowledged(ILogger logger, int count);
 }

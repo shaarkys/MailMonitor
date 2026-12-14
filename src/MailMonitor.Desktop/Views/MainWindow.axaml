@@ -27,6 +27,7 @@
     <KeyBinding Gesture="Ctrl+Shift+U" Command="{Binding ToggleUnreadOnlyCommand}" />
     <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
     <KeyBinding Gesture="Ctrl+N" Command="{Binding AddAccountCommand}" />
+    <KeyBinding Gesture="Ctrl+R" Command="{Binding OpenRulesCommand}" />
   </Window.KeyBindings>
 
   <DockPanel>
@@ -112,6 +113,12 @@
         <MenuItem Header="{Binding PauseMenuText}" InputGesture="Ctrl+P" Command="{Binding TogglePauseCommand}">
           <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Pause}" /></MenuItem.Icon>
         </MenuItem>
+      </MenuItem>
+      <MenuItem x:Name="ToolsMenu" Header="{loc:Str Menu_Tools}">
+        <MenuItem x:Name="RulesMenuItem" Header="{loc:Str Command_Rules}" InputGesture="Ctrl+R" Command="{Binding OpenRulesCommand}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Filter}" /></MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="{loc:Str Command_CreateRuleFromMessage}" Command="{Binding CreateRuleFromMessageCommand}" />
       </MenuItem>
     </Menu>
 
@@ -332,18 +339,18 @@
                             Command="{Binding SetFolderDisplayCommand}" CommandParameter="{x:Static acc:FolderDisplayMode.Flat}" />
                   <Separator IsVisible="{Binding SupportsFolderOptions}" />
                   <MenuItem Header="{loc:Str View_ReadFilter_All}" ToggleType="Radio" GroupName="ReadFilter"
-                            IsChecked="{Binding IsReadFilterAll, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            IsChecked="{Binding IsReadFilterAll, Mode=OneWay}"
                             Command="{Binding SetReadFilterCommand}" CommandParameter="{x:Static acc:ReadStateFilter.All}" />
                   <MenuItem Header="{loc:Str View_ReadFilter_Unread}" ToggleType="Radio" GroupName="ReadFilter"
-                            IsChecked="{Binding IsReadFilterUnread, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            IsChecked="{Binding IsReadFilterUnread, Mode=OneWay}"
                             Command="{Binding SetReadFilterCommand}" CommandParameter="{x:Static acc:ReadStateFilter.UnreadOnly}" />
                   <MenuItem Header="{loc:Str View_ReadFilter_Read}" ToggleType="Radio" GroupName="ReadFilter"
-                            IsChecked="{Binding IsReadFilterRead, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            IsChecked="{Binding IsReadFilterRead, Mode=OneWay}"
                             Command="{Binding SetReadFilterCommand}" CommandParameter="{x:Static acc:ReadStateFilter.ReadOnly}" />
                   <MenuItem Header="{loc:Str View_FlaggedOnly}" ToggleType="CheckBox"
                             IsChecked="{Binding IsFlaggedOnly, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
                             Command="{Binding ToggleFlaggedOnlyCommand}" />
-                  <Separator IsVisible="{Binding SupportsFolderOptions}" />
+                  <Separator />
                   <MenuItem Header="{loc:Str Command_AccountSettings}" Command="{Binding OpenAccountSettingsCommand}">
                     <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Settings}" /></MenuItem.Icon>
                   </MenuItem>
@@ -393,7 +400,38 @@
                   HeadersVisibility="Column"
                   RowHeight="{DynamicResource MessageRowHeight}"
                   IsVisible="{Binding HasAccounts}"
+                  Classes.noAccountStripe="{Binding !ShowAccountStripe}"
+                  Classes.accountEdge="{Binding ShowAccountEdge}"
                   AutomationProperties.Name="{loc:Str Grid_Name}">
+          <DataGrid.Styles>
+            <!--
+              Account colour (Settings > Appearance): whole-row background (a rule highlight wins over the account tint, see
+              MessageRowViewModel.RowBackground), coloured left edge, or the bar in the Account column.
+            -->
+            <Style Selector="DataGridRow" x:DataType="vm:MessageRowViewModel">
+              <Setter Property="Background" Value="{Binding RowBackground}" />
+            </Style>
+            <!-- A selected row drops its tint, so the selection looks the same on every row. -->
+            <Style Selector="DataGridRow:selected">
+              <Setter Property="Background" Value="Transparent" />
+            </Style>
+            <!-- The accent subject of a new row would lack contrast on the selection background; bold and the icon remain. -->
+            <Style Selector="DataGridRow:selected TextBlock.new">
+              <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+            </Style>
+            <!-- 4 px: still recognisable in the dark theme; the border is outside the selection background, so it stays visible on the selected row. -->
+            <Style Selector="DataGrid.accountEdge DataGridRow" x:DataType="vm:MessageRowViewModel">
+              <Setter Property="BorderThickness" Value="4,0,0,0" />
+              <Setter Property="BorderBrush" Value="{Binding RowAccentBrush}" />
+            </Style>
+            <!-- Keeps the column headers aligned with the cells, which the edge moves to the right. -->
+            <Style Selector="DataGrid.accountEdge DataGridColumnHeadersPresenter">
+              <Setter Property="Margin" Value="4,0,0,0" />
+            </Style>
+            <Style Selector="DataGrid.noAccountStripe Border.accountMarker">
+              <Setter Property="IsVisible" Value="False" />
+            </Style>
+          </DataGrid.Styles>
           <DataGrid.KeyBindings>
             <KeyBinding Gesture="Delete" Command="{Binding MoveToTrashCommand}" />
             <KeyBinding Gesture="Shift+Delete" Command="{Binding DeletePermanentlyCommand}" />
@@ -403,6 +441,9 @@
             <ContextMenu>
               <MenuItem Header="{loc:Str Command_OpenInWindow}" InputGesture="Enter" Command="{Binding OpenSelectedInWindowCommand}">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Icon.WindowNew}" /></MenuItem.Icon>
+              </MenuItem>
+              <MenuItem x:Name="CreateRuleMenuItem" Header="{loc:Str Command_CreateRuleFromMessage}" Command="{Binding CreateRuleFromMessageCommand}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Filter}" /></MenuItem.Icon>
               </MenuItem>
               <Separator />
               <MenuItem Header="{loc:Str Command_MarkRead}" InputGesture="Ctrl+Q" Command="{Binding MarkReadCommand}">
@@ -443,7 +484,7 @@
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:MessageRowViewModel">
                   <DockPanel Margin="6,0,4,0">
-                    <Border DockPanel.Dock="Left" Classes="marker" Height="12" Margin="0,0,6,0" Background="{Binding AccountBrush}" />
+                    <Border DockPanel.Dock="Left" Classes="marker accountMarker" Height="12" Margin="0,0,6,0" Background="{Binding AccountBrush}" />
                     <TextBlock Text="{Binding AccountName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AccountName}" />
                   </DockPanel>
                 </DataTemplate>
@@ -454,9 +495,9 @@
                 <DataTemplate x:DataType="vm:MessageRowViewModel">
                   <Panel Background="Transparent" ToolTip.Tip="{Binding ReadToolTip}" AutomationProperties.Name="{Binding ReadToolTip}">
                     <PathIcon Width="8" Height="8" Classes="accent" HorizontalAlignment="Center" VerticalAlignment="Center"
-                              Data="{StaticResource Icon.Circle}" IsVisible="{Binding IsUnread}" />
-                    <PathIcon Classes="small muted" HorizontalAlignment="Center" VerticalAlignment="Center"
-                              Data="{StaticResource Icon.QuestionCircle}" IsVisible="{Binding IsReadUnknown}" />
+                              Data="{StaticResource Icon.Circle}" IsVisible="{Binding IsUnreadNotNew}" />
+                    <PathIcon Width="14" Height="14" Classes="accent" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Data="{StaticResource Icon.MailUnread}" IsVisible="{Binding IsNew}" />
                   </Panel>
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
@@ -476,7 +517,8 @@
                   <DockPanel Margin="6,0">
                     <Border DockPanel.Dock="Left" Classes="rowStrip" Margin="0,3,6,3" Background="{Binding HighlightBrush}"
                             IsVisible="{Binding HasHighlight}" />
-                    <TextBlock Text="{Binding Subject}" Classes.unread="{Binding IsUnread}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subject}" Classes.unread="{Binding IsUnread}" Classes.new="{Binding IsNew}" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding RuleToolTip}" />
                   </DockPanel>
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
@@ -527,6 +569,13 @@
             </DataGridTemplateColumn>
             <DataGridTextColumn Tag="RuleMatches" Header="{loc:Str Column_RuleMatches}" Width="110" x:DataType="vm:MessageRowViewModel"
                                 Binding="{Binding RuleMatchesText}" SortMemberPath="RuleMatchesText" IsVisible="False" />
+            <DataGridTemplateColumn Tag="Categories" Header="{loc:Str Column_Categories}" Width="130" MinWidth="70" SortMemberPath="CategoriesText" IsVisible="False">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate x:DataType="vm:MessageRowViewModel">
+                  <TextBlock Margin="6,0" Classes="muted" Text="{Binding CategoriesText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CategoriesText}" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTemplateColumn Tag="Status" Header="{loc:Str Column_Status}" Width="155" MinWidth="80" SortMemberPath="StatusText">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:MessageRowViewModel">

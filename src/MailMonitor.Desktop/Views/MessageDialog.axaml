@@ -11,6 +11,7 @@
     <Border DockPanel.Dock="Bottom" Classes="buttonRow">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
         <Button x:Name="ConfirmButton" Classes="accent" />
+        <Button x:Name="SecondaryButton" IsVisible="False" />
         <Button x:Name="CancelButton" IsCancel="True" Content="{loc:Str Common_Cancel}"
                 AutomationProperties.Name="{loc:Str Common_Cancel}" />
       </StackPanel>

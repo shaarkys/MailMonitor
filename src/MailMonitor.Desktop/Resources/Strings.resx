@@ -1147,15 +1147,6 @@ Settings, the message cache and stored credentials would be readable by other us
   <data name="Tray_RefreshAll" xml:space="preserve">
     <value>Refresh all accounts</value>
   </data>
-  <data name="Tray_Tooltip_Few" xml:space="preserve">
-    <value>{1} – {0} unread messages</value>
-  </data>
-  <data name="Tray_Tooltip_Many" xml:space="preserve">
-    <value>{1} – {0} unread messages</value>
-  </data>
-  <data name="Tray_Tooltip_One" xml:space="preserve">
-    <value>{1} – {0} unread message</value>
-  </data>
   <data name="Tip_TogglePause" xml:space="preserve">
     <value>Pause or resume automatic checking (Ctrl+P)</value>
   </data>
@@ -1897,7 +1888,7 @@ Settings, the message cache and stored credentials would be readable by other us
     <value>Account {0} uses POP3, which has no Trash folder. POP3 can only delete messages permanently.</value>
   </data>
   <data name="Reason_Pop3NoReadState" xml:space="preserve">
-    <value>Account {0} uses POP3, which keeps no read state on the server.</value>
+    <value>Marked in this app only: account {0} uses POP3, which keeps no read state on the server.</value>
   </data>
   <data name="Reason_Pop3NoFlags" xml:space="preserve">
     <value>Account {0} uses POP3, which does not support flags.</value>
@@ -2053,7 +2044,7 @@ Accounts: {1}</value>
     <value>Only in the preview pane</value>
   </data>
   <data name="Settings_OpenMode_Help" xml:space="preserve">
-    <value>Enter also opens the selected message in a window; Ctrl and Shift clicks only select. Opening a message never marks it as read on the server. The preview pane stays available (F8).</value>
+    <value>Enter also opens the selected message in a window; Ctrl and Shift clicks only select. The preview pane stays available (F8).</value>
   </data>
   <data name="OAuth_ChoiceLabel" xml:space="preserve">
     <value>{0} ({1})</value>
@@ -2960,5 +2951,1044 @@ Accounts: {1}</value>
   </data>
   <data name="Accounts_SignIn_IdentityInUse" xml:space="preserve">
     <value>Another account here already uses this sign-in. Choose a different account in the sign-in window.</value>
+  </data>
+  <data name="Unsaved_Title" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="Unsaved_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Unsaved_Discard" xml:space="preserve">
+    <value>Don't save</value>
+  </data>
+  <data name="Accounts_UnsavedMessage" xml:space="preserve">
+    <value>Account “{0}” has changes that are not saved yet. Do you want to save them?</value>
+  </data>
+  <data name="Accounts_UnsavedChanges" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="Settings_UnsavedMessage" xml:space="preserve">
+    <value>The settings have changes that are not saved yet. Do you want to save them?</value>
+  </data>
+  <data name="Settings_AccountColorStyle" xml:space="preserve">
+    <value>Account colour in lists</value>
+  </data>
+  <data name="Settings_AccountColorStyle_Stripe" xml:space="preserve">
+    <value>Bar in the Account column</value>
+  </data>
+  <data name="Settings_AccountColorStyle_RowTint" xml:space="preserve">
+    <value>Tinted row</value>
+  </data>
+  <data name="Settings_AccountColorStyle_LeftBorder" xml:space="preserve">
+    <value>Coloured left edge</value>
+  </data>
+  <data name="Settings_AccountColorStyle_None" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings_AccountColorStyle_Help" xml:space="preserve">
+    <value>Tells accounts apart in All accounts and in flat account lists. A rule highlight colour takes precedence.</value>
+  </data>
+  <data name="Settings_Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Settings_Preview_AccountPersonal" xml:space="preserve">
+    <value>Personal</value>
+  </data>
+  <data name="Settings_Preview_AccountWork" xml:space="preserve">
+    <value>Work</value>
+  </data>
+  <data name="Settings_Preview_Subject1" xml:space="preserve">
+    <value>Quarterly report</value>
+  </data>
+  <data name="Settings_Preview_Subject2" xml:space="preserve">
+    <value>Team meeting on Friday</value>
+  </data>
+  <data name="Settings_Preview_Subject3" xml:space="preserve">
+    <value>Your invoice is ready</value>
+  </data>
+  <data name="Menu_Tools" xml:space="preserve">
+    <value>_Tools</value>
+  </data>
+  <data name="Command_Rules" xml:space="preserve">
+    <value>_Rules…</value>
+  </data>
+  <data name="Command_CreateRuleFromMessage" xml:space="preserve">
+    <value>Create rule from message…</value>
+  </data>
+  <data name="Column_Categories" xml:space="preserve">
+    <value>Categories</value>
+  </data>
+  <data name="Row_RuleToolTip" xml:space="preserve">
+    <value>Matched rules: {0}</value>
+  </data>
+  <data name="Row_RuleToolTipWithCategories" xml:space="preserve">
+    <value>Matched rules: {0}
+Categories: {1}</value>
+  </data>
+  <data name="Preview_RuleMatches" xml:space="preserve">
+    <value>Rules: {0}</value>
+  </data>
+  <data name="Settings_Section_Rules" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="Settings_RulesHelp" xml:space="preserve">
+    <value>Rules highlight, categorize or silence messages and can optionally act on the server. New and imported rules start in simulation.</value>
+  </data>
+  <data name="Settings_OpenRules" xml:space="preserve">
+    <value>Open rules…</value>
+  </data>
+  <data name="Settings_RulesOpenFailed" xml:space="preserve">
+    <value>The rules window could not be opened.</value>
+  </data>
+  <data name="Demo_Rule_Phishing" xml:space="preserve">
+    <value>Suspicious sign-in alerts (phishing demo)</value>
+  </data>
+  <data name="Demo_Rule_PhishingCategory" xml:space="preserve">
+    <value>Suspicious</value>
+  </data>
+  <data name="Demo_Rule_Newsletters" xml:space="preserve">
+    <value>Newsletters</value>
+  </data>
+  <data name="Demo_Rule_NewslettersCategory" xml:space="preserve">
+    <value>Newsletter</value>
+  </data>
+  <data name="Demo_Rule_Invoices" xml:space="preserve">
+    <value>Invoices</value>
+  </data>
+  <data name="Demo_Rule_InvoicesCategory" xml:space="preserve">
+    <value>Invoice</value>
+  </data>
+  <data name="PopManPaste_Line" xml:space="preserve">
+    <value>Line {0}</value>
+  </data>
+  <data name="PopManPaste_DefaultRuleName" xml:space="preserve">
+    <value>PopMan rule {0}</value>
+  </data>
+  <data name="PopManPaste_TooLong" xml:space="preserve">
+    <value>The pasted text is too long. Paste at most about 2 million characters at once.</value>
+  </data>
+  <data name="PopManPaste_UnsupportedItem" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="PopManPaste_NoRules" xml:space="preserve">
+    <value>No rules were recognized in the pasted text.</value>
+  </data>
+  <data name="PopManPaste_Summary" xml:space="preserve">
+    <value>Converted rules: {0}, not supported: {1}.</value>
+  </data>
+  <data name="PopManPaste_Failed" xml:space="preserve">
+    <value>The rules could not be converted.</value>
+  </data>
+  <data name="PopManPaste_Title" xml:space="preserve">
+    <value>Paste PopMan rules</value>
+  </data>
+  <data name="PopManPaste_Subtitle" xml:space="preserve">
+    <value>Paste the contents of PopMan's Rules.txt. The rules are converted and checked before anything is added.</value>
+  </data>
+  <data name="PopManPaste_Add" xml:space="preserve">
+    <value>Add selected</value>
+  </data>
+  <data name="PopManPaste_TextLabel" xml:space="preserve">
+    <value>PopMan rules text</value>
+  </data>
+  <data name="PopManPaste_Convert" xml:space="preserve">
+    <value>Convert</value>
+  </data>
+  <data name="PopManPaste_SafetyNote" xml:space="preserve">
+    <value>Added rules start in simulation, and actions that move messages are not authorized. Open, Print and other external programs are never imported.</value>
+  </data>
+  <data name="PopManPaste_Watermark" xml:space="preserve">
+    <value>Subject contains "newsletter" -&gt; Color(#2E7D32), NotNew</value>
+  </data>
+  <data name="PopManPaste_Preview" xml:space="preserve">
+    <value>Converted rules</value>
+  </data>
+  <data name="PopManPaste_PreviewEmpty" xml:space="preserve">
+    <value>Paste rules and choose Convert to see a preview.</value>
+  </data>
+  <data name="PopManPaste_Unsupported" xml:space="preserve">
+    <value>Not supported</value>
+  </data>
+  <data name="PopManPaste_Notices" xml:space="preserve">
+    <value>Notices</value>
+  </data>
+  <data name="Rules_NoActions" xml:space="preserve">
+    <value>No actions</value>
+  </data>
+  <data name="Rules_NoConditions" xml:space="preserve">
+    <value>No conditions</value>
+  </data>
+  <data name="Rules_Unnamed" xml:space="preserve">
+    <value>(unnamed rule)</value>
+  </data>
+  <data name="Rules_Badge_Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="Rules_Badge_Simulation" xml:space="preserve">
+    <value>Simulation</value>
+  </data>
+  <data name="Rules_Badge_Destructive" xml:space="preserve">
+    <value>Moves mail</value>
+  </data>
+  <data name="Rules_Title" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="Rules_List" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="Rules_ListNote" xml:space="preserve">
+    <value>Rules run from top to bottom.</value>
+  </data>
+  <data name="Rules_New" xml:space="preserve">
+    <value>New rule</value>
+  </data>
+  <data name="Rules_NewTip" xml:space="preserve">
+    <value>Create a new rule (Ctrl+N)</value>
+  </data>
+  <data name="Rules_MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="Rules_MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="Rules_EnabledTip" xml:space="preserve">
+    <value>Rule is enabled</value>
+  </data>
+  <data name="Rules_UnsavedChanges" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="Rules_EmptyList" xml:space="preserve">
+    <value>No rules yet.</value>
+  </data>
+  <data name="Rules_SelectPrompt" xml:space="preserve">
+    <value>Select a rule on the left, or create a new one.</value>
+  </data>
+  <data name="Rules_EmptyTitle" xml:space="preserve">
+    <value>No rules yet</value>
+  </data>
+  <data name="Rules_EmptyText" xml:space="preserve">
+    <value>Rules can highlight messages, assign categories, silence notifications and, when you allow it, mark, flag or move messages on the server.</value>
+  </data>
+  <data name="Rules_Duplicate" xml:space="preserve">
+    <value>Duplicate</value>
+  </data>
+  <data name="Rules_DuplicateTip" xml:space="preserve">
+    <value>Create a copy of this rule in simulation</value>
+  </data>
+  <data name="Rules_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Rules_Revert" xml:space="preserve">
+    <value>Revert</value>
+  </data>
+  <data name="Rules_RevertTip" xml:space="preserve">
+    <value>Discard unsaved changes to this rule</value>
+  </data>
+  <data name="Rules_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Rules_SaveTip" xml:space="preserve">
+    <value>Save this rule (Ctrl+S)</value>
+  </data>
+  <data name="Rules_Tab_Rule" xml:space="preserve">
+    <value>Rule</value>
+  </data>
+  <data name="Rules_Tab_Test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="Rules_Tab_History" xml:space="preserve">
+    <value>History</value>
+  </data>
+  <data name="Rules_PastePopMan" xml:space="preserve">
+    <value>Paste PopMan rules…</value>
+  </data>
+  <data name="Rules_PastePopManTip" xml:space="preserve">
+    <value>Convert rules copied from PopMan's Rules.txt</value>
+  </data>
+  <data name="Rules_Import" xml:space="preserve">
+    <value>Import…</value>
+  </data>
+  <data name="Rules_ImportTip" xml:space="preserve">
+    <value>Import rules from a JSON file</value>
+  </data>
+  <data name="Rules_Export" xml:space="preserve">
+    <value>Export…</value>
+  </data>
+  <data name="Rules_ExportTip" xml:space="preserve">
+    <value>Export all rules to a JSON file</value>
+  </data>
+  <data name="Rules_UnsavedMessage" xml:space="preserve">
+    <value>The rule "{0}" has unsaved changes. Do you want to save them?</value>
+  </data>
+  <data name="Rules_CopyName" xml:space="preserve">
+    <value>{0} (copy)</value>
+  </data>
+  <data name="Rules_DeleteTitle" xml:space="preserve">
+    <value>Delete rule</value>
+  </data>
+  <data name="Rules_DeleteMessage" xml:space="preserve">
+    <value>Delete the rule "{0}"? Its history stays until you clear it.</value>
+  </data>
+  <data name="Rules_Deleted" xml:space="preserve">
+    <value>Rule deleted.</value>
+  </data>
+  <data name="Rules_OrderSaved" xml:space="preserve">
+    <value>Rule order saved.</value>
+  </data>
+  <data name="Rules_ExportNothing" xml:space="preserve">
+    <value>There are no saved rules to export.</value>
+  </data>
+  <data name="Rules_ExportFileName" xml:space="preserve">
+    <value>mailmonitor-rules.json</value>
+  </data>
+  <data name="Rules_JsonFileType" xml:space="preserve">
+    <value>Rule files (JSON)</value>
+  </data>
+  <data name="Rules_Exported" xml:space="preserve">
+    <value>{0} rules exported.</value>
+  </data>
+  <data name="Rules_ExportFailed" xml:space="preserve">
+    <value>The rules could not be exported.</value>
+  </data>
+  <data name="Rules_ImportTitle" xml:space="preserve">
+    <value>Import rules</value>
+  </data>
+  <data name="Rules_ImportFailed" xml:space="preserve">
+    <value>The rules could not be imported.</value>
+  </data>
+  <data name="Rules_ImportNothing" xml:space="preserve">
+    <value>The file contains no rules that can be imported.</value>
+  </data>
+  <data name="Rules_ImportConfirmMessage" xml:space="preserve">
+    <value>Add {0} rules from the file? They start in simulation.</value>
+  </data>
+  <data name="Rules_ImportConfirm" xml:space="preserve">
+    <value>Add rules</value>
+  </data>
+  <data name="Rules_Added" xml:space="preserve">
+    <value>{0} rules added in simulation.</value>
+  </data>
+  <data name="Rules_FixProblems" xml:space="preserve">
+    <value>Fix the problems shown above before saving.</value>
+  </data>
+  <data name="Rules_Saved" xml:space="preserve">
+    <value>Rule saved.</value>
+  </data>
+  <data name="Rules_Enabled" xml:space="preserve">
+    <value>Rule enabled.</value>
+  </data>
+  <data name="Rules_Disabled" xml:space="preserve">
+    <value>Rule disabled.</value>
+  </data>
+  <data name="Rules_SaveFailed" xml:space="preserve">
+    <value>The rules could not be saved.</value>
+  </data>
+  <data name="Rules_NewRuleName" xml:space="preserve">
+    <value>New rule</value>
+  </data>
+  <data name="Rules_FromMessageName" xml:space="preserve">
+    <value>Messages from {0}</value>
+  </data>
+  <data name="RuleField_SenderAddress" xml:space="preserve">
+    <value>Sender address</value>
+  </data>
+  <data name="RuleField_SenderDisplayName" xml:space="preserve">
+    <value>Sender name</value>
+  </data>
+  <data name="RuleField_SenderDomain" xml:space="preserve">
+    <value>Sender domain</value>
+  </data>
+  <data name="RuleField_Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="RuleField_Recipient" xml:space="preserve">
+    <value>Recipient</value>
+  </data>
+  <data name="RuleField_SizeBytes" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="RuleField_AgeMinutes" xml:space="preserve">
+    <value>Age</value>
+  </data>
+  <data name="RuleField_Header" xml:space="preserve">
+    <value>Header</value>
+  </data>
+  <data name="RuleField_Body" xml:space="preserve">
+    <value>Message text</value>
+  </data>
+  <data name="RuleField_HasAttachments" xml:space="preserve">
+    <value>Has attachments</value>
+  </data>
+  <data name="RuleField_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="RuleField_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="RuleField_IsRead" xml:space="preserve">
+    <value>Is read</value>
+  </data>
+  <data name="RuleField_HeaderNamed" xml:space="preserve">
+    <value>Header {0}</value>
+  </data>
+  <data name="RuleOp_Contains" xml:space="preserve">
+    <value>contains</value>
+  </data>
+  <data name="RuleOp_NotContains" xml:space="preserve">
+    <value>does not contain</value>
+  </data>
+  <data name="RuleOp_Equals" xml:space="preserve">
+    <value>is</value>
+  </data>
+  <data name="RuleOp_NotEquals" xml:space="preserve">
+    <value>is not</value>
+  </data>
+  <data name="RuleOp_StartsWith" xml:space="preserve">
+    <value>begins with</value>
+  </data>
+  <data name="RuleOp_NotStartsWith" xml:space="preserve">
+    <value>does not begin with</value>
+  </data>
+  <data name="RuleOp_EndsWith" xml:space="preserve">
+    <value>ends with</value>
+  </data>
+  <data name="RuleOp_NotEndsWith" xml:space="preserve">
+    <value>does not end with</value>
+  </data>
+  <data name="RuleOp_Wildcard" xml:space="preserve">
+    <value>matches wildcard</value>
+  </data>
+  <data name="RuleOp_NotWildcard" xml:space="preserve">
+    <value>does not match wildcard</value>
+  </data>
+  <data name="RuleOp_Regex" xml:space="preserve">
+    <value>matches regex</value>
+  </data>
+  <data name="RuleOp_NotRegex" xml:space="preserve">
+    <value>does not match regex</value>
+  </data>
+  <data name="RuleOp_GreaterThan" xml:space="preserve">
+    <value>is greater than</value>
+  </data>
+  <data name="RuleOp_LessThan" xml:space="preserve">
+    <value>is less than</value>
+  </data>
+  <data name="RuleOp_GreaterOrEqual" xml:space="preserve">
+    <value>is at least</value>
+  </data>
+  <data name="RuleOp_LessOrEqual" xml:space="preserve">
+    <value>is at most</value>
+  </data>
+  <data name="RuleOp_IsTrue" xml:space="preserve">
+    <value>yes</value>
+  </data>
+  <data name="RuleOp_IsFalse" xml:space="preserve">
+    <value>no</value>
+  </data>
+  <data name="RuleOp_NotFormat" xml:space="preserve">
+    <value>not ({0})</value>
+  </data>
+  <data name="RuleAction_Highlight" xml:space="preserve">
+    <value>Highlight</value>
+  </data>
+  <data name="RuleAction_AssignCategory" xml:space="preserve">
+    <value>Assign category</value>
+  </data>
+  <data name="RuleAction_SuppressNotification" xml:space="preserve">
+    <value>Don't notify</value>
+  </data>
+  <data name="RuleAction_PlaySound" xml:space="preserve">
+    <value>Play sound</value>
+  </data>
+  <data name="RuleAction_Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="RuleAction_MarkRead" xml:space="preserve">
+    <value>Mark as read</value>
+  </data>
+  <data name="RuleAction_MoveToTrash" xml:space="preserve">
+    <value>Move to Trash</value>
+  </data>
+  <data name="RuleAction_MoveToFolder" xml:space="preserve">
+    <value>Move to folder</value>
+  </data>
+  <data name="RuleAction_ReportSpam" xml:space="preserve">
+    <value>Report as spam</value>
+  </data>
+  <data name="RuleAction_Protect" xml:space="preserve">
+    <value>Protect (never delete)</value>
+  </data>
+  <data name="RuleAction_CategoryFormat" xml:space="preserve">
+    <value>Category "{0}"</value>
+  </data>
+  <data name="RuleAction_MoveToFolderFormat" xml:space="preserve">
+    <value>Move to "{0}"</value>
+  </data>
+  <data name="RuleAction_HighlightFormat" xml:space="preserve">
+    <value>Highlight {0}</value>
+  </data>
+  <data name="RuleSummary_ConditionBoolean" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="RuleSummary_Condition" xml:space="preserve">
+    <value>{0} {1} "{2}"</value>
+  </data>
+  <data name="RuleSummary_Or" xml:space="preserve">
+    <value> or </value>
+  </data>
+  <data name="RuleSummary_And" xml:space="preserve">
+    <value> and </value>
+  </data>
+  <data name="RuleSummary_NoneOf" xml:space="preserve">
+    <value>none of ({0})</value>
+  </data>
+  <data name="RuleHistory_Outcome_Simulated" xml:space="preserve">
+    <value>Simulated</value>
+  </data>
+  <data name="RuleHistory_Outcome_Executed" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="RuleHistory_Outcome_Skipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="RuleHistory_Outcome_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="RuleHistory_Reason_ReadOnlyAccount" xml:space="preserve">
+    <value>the account only allows reading</value>
+  </data>
+  <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
+    <value>moving messages is not authorized for this rule</value>
+  </data>
+  <data name="RuleHistory_Reason_Protected" xml:space="preserve">
+    <value>the message is protected by an earlier rule</value>
+  </data>
+  <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
+    <value>another rule already moves this message</value>
+  </data>
+  <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
+    <value>the limit of moved messages per run was reached</value>
+  </data>
+  <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
+    <value>already done earlier</value>
+  </data>
+  <data name="RuleHistory_Reason_AlreadyProcessed" xml:space="preserve">
+    <value>the same message was already processed by this rule</value>
+  </data>
+  <data name="RuleHistory_Reason_PendingConfirmation" xml:space="preserve">
+    <value>waiting for confirmation</value>
+  </data>
+  <data name="RuleHistory_Reason_Ambiguous" xml:space="preserve">
+    <value>the message could not be identified reliably</value>
+  </data>
+  <data name="RuleHistory_Reason_Other" xml:space="preserve">
+    <value>reason: {0}</value>
+  </data>
+  <data name="RuleHistory_Unavailable" xml:space="preserve">
+    <value>Rule history is not available.</value>
+  </data>
+  <data name="RuleHistory_Empty" xml:space="preserve">
+    <value>No history yet.</value>
+  </data>
+  <data name="RuleHistory_Count" xml:space="preserve">
+    <value>{0} entries</value>
+  </data>
+  <data name="RuleHistory_Failed" xml:space="preserve">
+    <value>The history could not be loaded.</value>
+  </data>
+  <data name="RuleHistory_ClearAllConfirm" xml:space="preserve">
+    <value>Clear the history of all rules?</value>
+  </data>
+  <data name="RuleHistory_ClearRuleConfirm" xml:space="preserve">
+    <value>Clear the history of the rule "{0}"?</value>
+  </data>
+  <data name="RuleHistory_ClearTitle" xml:space="preserve">
+    <value>Clear history</value>
+  </data>
+  <data name="RuleHistory_Clear" xml:space="preserve">
+    <value>Clear history</value>
+  </data>
+  <data name="RuleHistory_Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="RuleHistory_AllRules" xml:space="preserve">
+    <value>Show all rules</value>
+  </data>
+  <data name="RuleHistory_Help" xml:space="preserve">
+    <value>What rules did or would have done to messages. Subjects are shortened; no message text is stored.</value>
+  </data>
+  <data name="RuleTransfer_Notice_InvalidFormat" xml:space="preserve">
+    <value>The file is not a rules export.</value>
+  </data>
+  <data name="RuleTransfer_Notice_UnsupportedVersion" xml:space="preserve">
+    <value>The file was created by a newer version and cannot be read.</value>
+  </data>
+  <data name="RuleTransfer_Notice_TooLarge" xml:space="preserve">
+    <value>The file is too large.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleUnreadable" xml:space="preserve">
+    <value>A rule could not be read and was skipped.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleInvalid" xml:space="preserve">
+    <value>The rule is not valid and was skipped.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleSetToSimulation" xml:space="preserve">
+    <value>The rule was switched to simulation.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleIdReplaced" xml:space="preserve">
+    <value>The rule got a new identifier because it already exists.</value>
+  </data>
+  <data name="RuleTransfer_Notice_AccountScopeRemoved" xml:space="preserve">
+    <value>Unknown accounts were removed from the rule.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleDisabledNoAccount" xml:space="preserve">
+    <value>The rule was disabled because none of its accounts exist here.</value>
+  </data>
+  <data name="RuleTransfer_Notice_Other" xml:space="preserve">
+    <value>The file contains an item that was not imported.</value>
+  </data>
+  <data name="RuleTransfer_NoticeForRule" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="RuleWarning_RegexTimeout" xml:space="preserve">
+    <value>a regular expression took too long</value>
+  </data>
+  <data name="RuleWarning_InvalidPattern" xml:space="preserve">
+    <value>invalid pattern</value>
+  </data>
+  <data name="RuleWarning_PatternTooLong" xml:space="preserve">
+    <value>pattern too long</value>
+  </data>
+  <data name="RuleWarning_InvalidNumber" xml:space="preserve">
+    <value>invalid number</value>
+  </data>
+  <data name="RuleWarning_OperatorNotSupported" xml:space="preserve">
+    <value>operator not supported for the field</value>
+  </data>
+  <data name="RuleWarning_MissingHeaderName" xml:space="preserve">
+    <value>missing header name</value>
+  </data>
+  <data name="RuleWarning_DepthExceeded" xml:space="preserve">
+    <value>conditions nested too deeply</value>
+  </data>
+  <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
+    <value>moving messages not authorized</value>
+  </data>
+  <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
+    <value>message protected</value>
+  </data>
+  <data name="RuleWarning_ConflictingDestructiveAction" xml:space="preserve">
+    <value>conflicting move actions</value>
+  </data>
+  <data name="RuleWarning_InvalidAction" xml:space="preserve">
+    <value>invalid action</value>
+  </data>
+  <data name="RuleWarning_SimulatedStopProcessing" xml:space="preserve">
+    <value>stop processing simulated</value>
+  </data>
+  <data name="RuleWarning_BodyUnavailable" xml:space="preserve">
+    <value>message text not available</value>
+  </data>
+  <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
+    <value>limit of moved messages reached</value>
+  </data>
+  <data name="RuleTest_AllAccounts" xml:space="preserve">
+    <value>All accounts</value>
+  </data>
+  <data name="RuleTest_Unavailable" xml:space="preserve">
+    <value>Testing rules is not available.</value>
+  </data>
+  <data name="RuleTest_FixProblems" xml:space="preserve">
+    <value>Fix the problems in the rule before testing it.</value>
+  </data>
+  <data name="RuleTest_Summary" xml:space="preserve">
+    <value>{0} of {1} cached messages match.</value>
+  </data>
+  <data name="RuleTest_Warnings" xml:space="preserve">
+    <value>Warnings: {0}.</value>
+  </data>
+  <data name="RuleTest_Failed" xml:space="preserve">
+    <value>The test could not be run.</value>
+  </data>
+  <data name="RuleTest_SimulationOnly" xml:space="preserve">
+    <value>simulation only</value>
+  </data>
+  <data name="RuleTest_WouldRun" xml:space="preserve">
+    <value>would run</value>
+  </data>
+  <data name="RuleTest_ActionState" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleTest_Help" xml:space="preserve">
+    <value>Runs the rule as currently edited, including unsaved changes, against messages already in the local cache. Nothing is changed on the server or saved.</value>
+  </data>
+  <data name="RuleTest_Account" xml:space="preserve">
+    <value>Account</value>
+  </data>
+  <data name="RuleTest_Run" xml:space="preserve">
+    <value>Run test</value>
+  </data>
+  <data name="RuleNotice_NotAuthorized" xml:space="preserve">
+    <value>The rule is active but moving messages is not authorized, so it will only be recorded in the history.</value>
+  </data>
+  <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
+    <value>This rule both protects and moves messages. Protection applies to later rules only.</value>
+  </data>
+  <data name="RuleNotice_SoundNotYet" xml:space="preserve">
+    <value>Sound playback arrives with native notifications; until then the sound is not played.</value>
+  </data>
+  <data name="RuleNotice_Disabled" xml:space="preserve">
+    <value>The rule is disabled.</value>
+  </data>
+  <data name="RuleValidation_HeaderNameMissing" xml:space="preserve">
+    <value>Enter the header name.</value>
+  </data>
+  <data name="RuleValidation_NumberInvalid" xml:space="preserve">
+    <value>Enter a whole number of 0 or more.</value>
+  </data>
+  <data name="RuleValidation_ValueMissing" xml:space="preserve">
+    <value>Enter a value.</value>
+  </data>
+  <data name="RuleValidation_PatternTooLong" xml:space="preserve">
+    <value>The value is too long (at most {0} characters).</value>
+  </data>
+  <data name="RuleValidation_RegexInvalid" xml:space="preserve">
+    <value>The regular expression is not valid.</value>
+  </data>
+  <data name="RuleValidation_NameEmpty" xml:space="preserve">
+    <value>Enter a rule name.</value>
+  </data>
+  <data name="RuleValidation_NoAccountSelected" xml:space="preserve">
+    <value>Select at least one account.</value>
+  </data>
+  <data name="RuleValidation_NoConditions" xml:space="preserve">
+    <value>Add at least one condition.</value>
+  </data>
+  <data name="RuleValidation_ConditionErrors" xml:space="preserve">
+    <value>Some conditions are incomplete.</value>
+  </data>
+  <data name="RuleValidation_EmptyGroup" xml:space="preserve">
+    <value>A condition group is empty.</value>
+  </data>
+  <data name="RuleValidation_NoActions" xml:space="preserve">
+    <value>Choose at least one action.</value>
+  </data>
+  <data name="RuleValidation_ColorInvalid" xml:space="preserve">
+    <value>Enter the colour as #RRGGBB.</value>
+  </data>
+  <data name="RuleValidation_CategoryMissing" xml:space="preserve">
+    <value>Enter a category name.</value>
+  </data>
+  <data name="RuleValidation_FolderMissing" xml:space="preserve">
+    <value>Enter the target folder.</value>
+  </data>
+  <data name="RuleValidation_Other" xml:space="preserve">
+    <value>The rule is not valid: {0}</value>
+  </data>
+  <data name="RuleEditor_MatchAll" xml:space="preserve">
+    <value>Match all of the following</value>
+  </data>
+  <data name="RuleEditor_MatchAny" xml:space="preserve">
+    <value>Match any of the following</value>
+  </data>
+  <data name="RuleEditor_MatchNone" xml:space="preserve">
+    <value>Match none of the following</value>
+  </data>
+  <data name="RuleEditor_GroupAll" xml:space="preserve">
+    <value>All of these</value>
+  </data>
+  <data name="RuleEditor_GroupAny" xml:space="preserve">
+    <value>Any of these</value>
+  </data>
+  <data name="RuleEditor_GroupNone" xml:space="preserve">
+    <value>None of these</value>
+  </data>
+  <data name="RuleEditor_UnitBytes" xml:space="preserve">
+    <value>bytes</value>
+  </data>
+  <data name="RuleEditor_UnitMinutes" xml:space="preserve">
+    <value>minutes</value>
+  </data>
+  <data name="RuleEditor_RegexNote" xml:space="preserve">
+    <value>Regular expressions are checked with a {0} ms time limit; a pattern that takes longer does not match.</value>
+  </data>
+  <data name="RuleEditor_WildcardNote" xml:space="preserve">
+    <value>Use * for any text and ? for one character.</value>
+  </data>
+  <data name="RuleEditor_BodyNote" xml:space="preserve">
+    <value>The message text is downloaded only for rules that need it, within the size limit, and is never stored.</value>
+  </data>
+  <data name="RuleEditor_HeaderNote" xml:space="preserve">
+    <value>Only headers that the account already downloads can be checked.</value>
+  </data>
+  <data name="RuleEditor_ValueWatermark" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="RuleEditor_UnknownScopeAccounts" xml:space="preserve">
+    <value>The rule also applies to {0} accounts that no longer exist.</value>
+  </data>
+  <data name="RuleEditor_DestructiveNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="RuleEditor_Authorize_MoveToTrash" xml:space="preserve">
+    <value>I authorize this rule to move messages to Trash automatically</value>
+  </data>
+  <data name="RuleEditor_Authorize_MoveToFolder" xml:space="preserve">
+    <value>I authorize this rule to move messages to another folder automatically</value>
+  </data>
+  <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
+    <value>I authorize this rule to report messages as spam automatically</value>
+  </data>
+  <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
+    <value>Messages are moved on the server without asking. At most {0} messages per account are moved in one run; the rest wait for the next run. Test the rule first.</value>
+  </data>
+  <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
+    <value>To pick a folder, limit the rule to exactly one account.</value>
+  </data>
+  <data name="RuleEditor_FoldersLoading" xml:space="preserve">
+    <value>Loading folders…</value>
+  </data>
+  <data name="RuleEditor_FoldersNone" xml:space="preserve">
+    <value>This account offers no folders to choose from.</value>
+  </data>
+  <data name="RuleEditor_FoldersFailed" xml:space="preserve">
+    <value>The folders could not be loaded.</value>
+  </data>
+  <data name="RuleEditor_Section_General" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="RuleEditor_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="RuleEditor_AppliesTo" xml:space="preserve">
+    <value>Applies to</value>
+  </data>
+  <data name="RuleEditor_AllAccounts" xml:space="preserve">
+    <value>All accounts</value>
+  </data>
+  <data name="RuleEditor_SelectedAccounts" xml:space="preserve">
+    <value>Selected accounts</value>
+  </data>
+  <data name="RuleEditor_Mode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="RuleEditor_ModeSimulation" xml:space="preserve">
+    <value>Simulation</value>
+  </data>
+  <data name="RuleEditor_ModeActive" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="RuleEditor_ModeHelp" xml:space="preserve">
+    <value>Highlights and categories always apply. Silencing, the rule sound and server actions apply only in Active mode; in simulation, server actions are only recorded in the history.</value>
+  </data>
+  <data name="RuleEditor_StopProcessing" xml:space="preserve">
+    <value>Stop processing further rules</value>
+  </data>
+  <data name="RuleEditor_StopProcessingTip" xml:space="preserve">
+    <value>When this rule matches, rules below it are skipped</value>
+  </data>
+  <data name="RuleEditor_Section_Conditions" xml:space="preserve">
+    <value>Conditions</value>
+  </data>
+  <data name="RuleEditor_ComplexConditions" xml:space="preserve">
+    <value>These conditions are too complex for the editor. They are kept unchanged unless you replace them.</value>
+  </data>
+  <data name="RuleEditor_ReplaceConditions" xml:space="preserve">
+    <value>Replace with simple conditions</value>
+  </data>
+  <data name="RuleEditor_MatchLabel" xml:space="preserve">
+    <value>How conditions combine</value>
+  </data>
+  <data name="RuleEditor_Field" xml:space="preserve">
+    <value>Field</value>
+  </data>
+  <data name="RuleEditor_HeaderNameWatermark" xml:space="preserve">
+    <value>Header name</value>
+  </data>
+  <data name="RuleEditor_HeaderName" xml:space="preserve">
+    <value>Header name</value>
+  </data>
+  <data name="RuleEditor_Operator" xml:space="preserve">
+    <value>Operator</value>
+  </data>
+  <data name="RuleEditor_Value" xml:space="preserve">
+    <value>Value</value>
+  </data>
+  <data name="RuleEditor_CaseSensitive" xml:space="preserve">
+    <value>Match case</value>
+  </data>
+  <data name="RuleEditor_RemoveCondition" xml:space="preserve">
+    <value>Remove condition</value>
+  </data>
+  <data name="RuleEditor_RemoveGroup" xml:space="preserve">
+    <value>Remove group</value>
+  </data>
+  <data name="RuleEditor_GroupMode" xml:space="preserve">
+    <value>Group mode</value>
+  </data>
+  <data name="RuleEditor_AddCondition" xml:space="preserve">
+    <value>Add condition</value>
+  </data>
+  <data name="RuleEditor_AddGroup" xml:space="preserve">
+    <value>Add group</value>
+  </data>
+  <data name="RuleEditor_AddGroupTip" xml:space="preserve">
+    <value>Add a nested group, for example "any of" several senders</value>
+  </data>
+  <data name="RuleEditor_Section_Actions" xml:space="preserve">
+    <value>Actions</value>
+  </data>
+  <data name="RuleEditor_LocalActions" xml:space="preserve">
+    <value>In this app</value>
+  </data>
+  <data name="RuleEditor_LocalActionsHelp" xml:space="preserve">
+    <value>These actions only change how messages are shown here and never touch the server.</value>
+  </data>
+  <data name="RuleEditor_Highlight" xml:space="preserve">
+    <value>Highlight with colour</value>
+  </data>
+  <data name="RuleEditor_HighlightColor" xml:space="preserve">
+    <value>Highlight colour</value>
+  </data>
+  <data name="RuleEditor_Category" xml:space="preserve">
+    <value>Assign category</value>
+  </data>
+  <data name="RuleEditor_CategoryWatermark" xml:space="preserve">
+    <value>Category; separate several with ;</value>
+  </data>
+  <data name="RuleEditor_SuppressNotification" xml:space="preserve">
+    <value>Don't notify (like PopMan NotNew)</value>
+  </data>
+  <data name="RuleEditor_PlaySound" xml:space="preserve">
+    <value>Play sound (playback arrives with native notifications)</value>
+  </data>
+  <data name="RuleEditor_SoundWatermark" xml:space="preserve">
+    <value>Sound name</value>
+  </data>
+  <data name="RuleEditor_Protect" xml:space="preserve">
+    <value>Protect (never move or delete)</value>
+  </data>
+  <data name="RuleEditor_ProtectTip" xml:space="preserve">
+    <value>Rules below this one cannot move matching messages</value>
+  </data>
+  <data name="RuleEditor_ServerActions" xml:space="preserve">
+    <value>On the server</value>
+  </data>
+  <data name="RuleEditor_ServerActionsHelp" xml:space="preserve">
+    <value>These actions change messages on the server. They run only in Active mode and only for accounts with manage access.</value>
+  </data>
+  <data name="RuleEditor_Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="RuleEditor_MarkRead" xml:space="preserve">
+    <value>Mark as read</value>
+  </data>
+  <data name="RuleEditor_Destructive" xml:space="preserve">
+    <value>Move message</value>
+  </data>
+  <data name="RuleEditor_FolderWatermark" xml:space="preserve">
+    <value>Folder name</value>
+  </data>
+  <data name="RuleEditor_Folder" xml:space="preserve">
+    <value>Target folder</value>
+  </data>
+  <data name="RuleEditor_LoadFolders" xml:space="preserve">
+    <value>Load folders</value>
+  </data>
+  <data name="RuleEditor_DestructiveTitle" xml:space="preserve">
+    <value>This rule can move messages without asking</value>
+  </data>
+  <data name="RuleEditor_SimulationServerNote" xml:space="preserve">
+    <value>In simulation, server actions are only recorded in the history.</value>
+  </data>
+  <data name="RuleEditor_DestructiveTrashNote" xml:space="preserve">
+    <value>Messages moved to the Trash can be restored from there.</value>
+  </data>
+  <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
+    <value>Moves mail (not authorized)</value>
+  </data>
+  <data name="Common_ColorSwatch" xml:space="preserve">
+    <value>Colour {0}</value>
+  </data>
+  <data name="Read_New" xml:space="preserve">
+    <value>New message, not seen yet</value>
+  </data>
+  <data name="Read_ReadLocally" xml:space="preserve">
+    <value>Read (marked in this app; the server is unchanged)</value>
+  </data>
+  <data name="Note_ReadStateLocalOnly" xml:space="preserve">
+    <value>Marked in this app only: account {0} is read-only or disabled, so the server is not changed.</value>
+  </data>
+  <data name="Reason_ReadStateServerUnavailable" xml:space="preserve">
+    <value>The connection of account {0} is not available right now, so its read state cannot be changed on the server. Try again after the next check.</value>
+  </data>
+  <data name="RuleHistory_Reason_LocalOnly" xml:space="preserve">
+    <value>Marked read in this app only (POP3 keeps no read state on the server)</value>
+  </data>
+  <data name="Settings_MarkReadOnView" xml:space="preserve">
+    <value>Mark as read</value>
+  </data>
+  <data name="Settings_MarkReadOnView_PreviewAndWindow" xml:space="preserve">
+    <value>In the preview (after 1.5 s) or in a window</value>
+  </data>
+  <data name="Settings_MarkReadOnView_MessageWindow" xml:space="preserve">
+    <value>When opened in a window</value>
+  </data>
+  <data name="Settings_MarkReadOnView_Never" xml:space="preserve">
+    <value>Never (only with the Mark as read command)</value>
+  </data>
+  <data name="Settings_MarkReadOnServerOnView" xml:space="preserve">
+    <value>Also mark as read on the server (accounts in manage mode that keep a read state, such as IMAP)</value>
+  </data>
+  <data name="Settings_MarkReadOnView_Help" xml:space="preserve">
+    <value>The read state is kept in this app and survives a restart. POP3 keeps no read state on the server, so POP3 messages are marked in this app only. Viewing changes the server only with the option above.</value>
+  </data>
+  <data name="Settings_TrayCount" xml:space="preserve">
+    <value>Tray icon number</value>
+  </data>
+  <data name="Settings_TrayCount_New" xml:space="preserve">
+    <value>New messages</value>
+  </data>
+  <data name="Settings_TrayCount_Unread" xml:space="preserve">
+    <value>Unread messages</value>
+  </data>
+  <data name="Settings_TrayCount_NewAndUnread" xml:space="preserve">
+    <value>New messages, otherwise unread messages</value>
+  </data>
+  <data name="Settings_TrayCount_None" xml:space="preserve">
+    <value>No number</value>
+  </data>
+  <data name="Settings_TrayCount_Help" xml:space="preserve">
+    <value>New messages arrived since the first check and have not been seen yet. They count as seen once the main window stays active for a moment, or with Mark all as seen in the tray menu. Red shows new messages, orange unread ones.</value>
+  </data>
+  <data name="Tray_MarkAllSeen" xml:space="preserve">
+    <value>Mark all as seen</value>
+  </data>
+  <data name="Tray_ToolTipSummary" xml:space="preserve">
+    <value>{0}: {1}, {2}</value>
+  </data>
+  <data name="Tray_ToolTipAccount" xml:space="preserve">
+    <value>{0}: {1} / {2}</value>
+  </data>
+  <data name="Tray_ToolTipAccountSingle" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Tray_New_One" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="Tray_New_Few" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="Tray_New_Many" xml:space="preserve">
+    <value>{0} new</value>
+  </data>
+  <data name="Tray_Unread_One" xml:space="preserve">
+    <value>{0} unread</value>
+  </data>
+  <data name="Tray_Unread_Few" xml:space="preserve">
+    <value>{0} unread</value>
+  </data>
+  <data name="Tray_Unread_Many" xml:space="preserve">
+    <value>{0} unread</value>
   </data>
 </root>

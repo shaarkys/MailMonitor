@@ -97,6 +97,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `ui` | object | defaults | Section 3.6. |
 | `accounts` | array of account | `[]` | Section 3.3. Order in the array is not significant; display order is `sortOrder`. |
 | `rules` | array of rule | `[]` | Section 3.7. |
+| `ruleExecution` | object | defaults | Section 3.7.1. Added without a schema version bump: absent in older files = defaults. |
 | `customOAuthRegistrations` | array of registration | `[]` | Advanced-mode OAuth registrations (section 3.8). |
 
 ### 3.3 Account (`AccountSettings`)
@@ -119,7 +120,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `view` | object | `{ "folderDisplay": "FolderTree", "readFilter": "All", "flaggedOnly": false }` | Main-window view of the account; purely local, never sent to a server. `folderDisplay`: `"FolderTree"` (monitored folders as a tree under the account) \| `"Flat"` (account node only; it lists the messages of all monitored folders together with a Folder column). `readFilter`: `"All"` \| `"UnreadOnly"` (includes POP3 messages whose read state is unknown) \| `"ReadOnly"` (only messages known to be read; not applied to POP3). `flaggedOnly`: only messages known to be flagged. The filter applies when the account or one of its folders is selected and to the account's messages under "All accounts". The toolbar "Unread only" toggle (Ctrl+Shift+U, not persisted) overrides `readFilter` with `"UnreadOnly"` for the current view; `flaggedOnly` still applies. Undefined values in a hand-edited file are rejected like every enum (section 3.1). |
 | `pollInterval` | TimeSpan | `"00:05:00"` | Minimum `00:01:00` (`AccountSettings.MinimumPollInterval`); POP3 additionally respects the server's `LOGIN-DELAY`. |
 | `notifications` | object | `{ "enabled": true, "soundName": null }` | `soundName`: `null` = global default, `""` = silent. |
-| `color` | string \| null | `null` | `#RRGGBB`. |
+| `color` | string \| null | `null` | `#RRGGBB` (anything else is ignored). New accounts get the first palette colour no other account uses (`AccountColorPalette.NextColor`; the palette is cycled when all ten are in use): the wizard when no colour was picked, demo accounts, and imports without a source colour (a PopMan `CustomColor` with `UseCustomColor` is kept). An account stored without a colour (older files, hand edits) is *shown* with a stable fallback colour chosen the same way in account order; the file is not rewritten until the account is saved. |
 | `sortOrder` | integer | `0` | Display order. |
 | `ruleIds` | array of GUID | `[]` | Rules explicitly assigned to this account; empty = rules decide by their own scope. |
 
@@ -138,6 +139,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `language` | string \| null | `null` | `"en"`, `"cs"`; `null` follows the OS. |
 | `theme` | `"System"` \| `"Light"` \| `"Dark"` | `"System"` | |
 | `compactMode` | bool | `true` | |
+| `accountColorStyle` | `"Stripe"` \| `"RowTint"` \| `"LeftBorder"` \| `"None"` | `"Stripe"` | Settings > Appearance. How message lists with several accounts (All accounts, flat lists) mark the account: `Stripe` = coloured bar in the Account column; `RowTint` = the bar plus a light row background in the account colour (alpha chosen so every row text colour keeps a contrast of at least 4.5:1 in the light and dark theme); `LeftBorder` = a coloured left edge of the whole row; `None` = no account colour. A rule highlight colour of a message takes precedence over the account colour (priority: rule row background > rule highlight colour > account colour). Added additively: older files without the key load with `"Stripe"` (the previous look); an unknown name is rejected like every other enum value. |
 | `startMinimized` | bool | `false` | |
 | `minimizeToTray` | bool | `true` | |
 | `closeToTray` | bool | `true` | |
@@ -149,8 +151,11 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `doNotDisturbFrom`, `doNotDisturbUntil` | TimeOnly \| null | `null` | Local time; both null = disabled; the window may span midnight. |
 | `maxConcurrentSyncs` | integer | `4` | Bounded global sync concurrency. |
 | `cacheRetentionDays` | integer | `30` | Days removed-message rows and the notification ledger are kept. |
-| `maxDestructiveRuleActionsPerRun` | integer | `25` | Safety cap per rule execution pass. |
-| `messageOpenMode` | `"DoubleClickOpensWindow"` \| `"SingleClickOpensWindow"` \| `"PreviewPaneOnly"` | `"DoubleClickOpensWindow"` | Settings > Reading. Double-click (or Enter) opens the message in its own non-modal window; single-click mode opens or updates one reading window on a plain click (Ctrl/Shift clicks only select; Enter and double-click also bring it to the front); preview-pane-only never opens a window from the list (the Message menu "Open in new window" still does). Opening a message never changes its read state on the server. The preview pane is toggled independently (F8, `ui.previewPaneVisible`). |
+| `maxDestructiveRuleActionsPerRun` | integer | `25` | Safety cap of destructive rule actions per account and rule run (one sync cycle or one on-demand run); clamped to 0–1000, `0` disables destructive rule actions. See [rules.md §4](rules.md). |
+| `messageOpenMode` | `"DoubleClickOpensWindow"` \| `"SingleClickOpensWindow"` \| `"PreviewPaneOnly"` | `"DoubleClickOpensWindow"` | Settings > Reading. Double-click (or Enter) opens the message in its own non-modal window; single-click mode opens or updates one reading window on a plain click (Ctrl/Shift clicks only select; Enter and double-click also bring it to the front); preview-pane-only never opens a window from the list (the Message menu "Open in new window" still does). Opening a message changes its read state on the server only with `markReadOnServerOnView`. The preview pane is toggled independently (F8, `ui.previewPaneVisible`). |
+| `markReadOnView` | `"PreviewAndWindow"` \| `"MessageWindow"` \| `"Never"` | `"PreviewAndWindow"` | Settings > Reading. When viewing marks a message read **in this app** (local read state in the cache, kept across restarts): `PreviewAndWindow` = after the message stayed the only selected message in the preview pane for 1.5 s, or when it is opened in a message window; `MessageWindow` = only when opened in a window; `Never` = only with the Mark as read command. Added additively: older files load with `"PreviewAndWindow"`. |
+| `markReadOnServerOnView` | bool | `false` | Settings > Reading. When `true`, viewing (as selected by `markReadOnView`) also sends Mark read to the server, for enabled accounts in Manage mode whose provider keeps a read state (IMAP, Graph, Gmail; never POP3). A server failure is only logged. Off by default: viewing never changes the server unless the user enables this. |
+| `trayCountMode` | `"New"` \| `"Unread"` \| `"NewAndUnread"` \| `"None"` | `"New"` | Settings > Notifications. The number badge on the tray icon (PopMan-like): `New` = messages discovered after an account's initial synchronization and not yet seen (red badge); `Unread` = all unread messages (orange badge); `NewAndUnread` = the new count, or the unread count when nothing is new; `None` = no number. 1–99, "99+" above (1–9, "9+" in the 16 and 20 px icon images). The tooltip always lists the new and unread totals and up to five accounts. Added additively: older files load with `"New"`. |
 
 ### 3.6 UI preferences
 
@@ -194,6 +199,18 @@ messages; the other columns sort only the loaded rows (at most 5000)
 | `actions` | array | `[]` | `{ "kind": RuleActionKind, "argument": string \| null }` (colour, category, sound name or folder ID). |
 
 `RuleField`, `RuleOperator` and `RuleActionKind` values are the member names in `src/MailMonitor.Core/Rules/MailRule.cs`.
+How rules are executed is described in [rules.md](rules.md).
+
+#### 3.7.1 Rule execution (`RuleExecutionSettings`)
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `allowBodyFetchForRules` | bool | `true` | Allows downloading message bodies (read-only, bounded, in memory only) when an enabled rule has a body condition. `false` = body conditions never match. See [privacy.md](../privacy.md). |
+| `maxBodyFetchBytes` | integer | `262144` | Largest raw message downloaded for a body condition; larger messages are not fetched. Clamped to 16 KiB–4 MiB. |
+| `maxBodyTextChars` | integer | `65536` | Plain-text characters available to body conditions. Clamped to 1024–262144. |
+| `maxBodyFetchesPerCycle` | integer | `50` | Body downloads per account and rule run. Clamped to 0–500. |
+
+The destructive-action cap stays in `general.maxDestructiveRuleActionsPerRun` (section 3.5).
 
 ### 3.8 Advanced OAuth registrations
 
@@ -215,6 +232,7 @@ Synthetic values only.
     "language": null,
     "theme": "System",
     "compactMode": true,
+    "accountColorStyle": "Stripe",
     "startMinimized": false,
     "minimizeToTray": true,
     "closeToTray": true,
@@ -227,7 +245,11 @@ Synthetic values only.
     "doNotDisturbUntil": "07:00:00",
     "maxConcurrentSyncs": 4,
     "cacheRetentionDays": 30,
-    "maxDestructiveRuleActionsPerRun": 25
+    "maxDestructiveRuleActionsPerRun": 25,
+    "messageOpenMode": "DoubleClickOpensWindow",
+    "markReadOnView": "PreviewAndWindow",
+    "markReadOnServerOnView": false,
+    "trayCountMode": "New"
   },
   "ui": {
     "windowWidth": 1100,
@@ -409,3 +431,23 @@ Timestamps are stored in UTC.
   accounts resync as initial syncs. A cache with a newer schema version than the build supports is not modified; the
   build works with a fresh cache file instead.
 - **Delete all local data** removes configuration, cache, logs, the secrets directory and MSAL cache.
+
+### 8.4 Schema version 2 (rules)
+
+Migration 2 is additive: it only creates the tables below; existing tables and rows are unchanged, so a version 1
+`cache.db` opens and keeps all messages, cursors and ledgers. (A build that only knows version 1 treats a version 2 file
+as newer and works with a fresh cache instead, see section 8.3.)
+
+| Table | Key | Content |
+| --- | --- | --- |
+| `rule_annotations` | (`account_id`, `provider_id`), foreign key to `messages` with `ON DELETE CASCADE` | Result of the local rule actions for a message: rule-set hash, evaluation time, highlight colour, categories (JSON), matched rule IDs and names (JSON), suppress-notification flag, sound request. When present, `IMailboxCache` reads `Local.HighlightColor`, `Categories` and `MatchedRules` from this row instead of `messages.local_json`. |
+| `rule_history` | autoincrement `id` | Rule execution history: time, rule ID and name, account, message key, action, outcome (`Simulated`/`Executed`/`Skipped`/`Failed`), reason code, subject truncated to 120 characters. At most 5000 rows and 30 days. No bodies or addresses. |
+| `rule_action_ledger` | (`rule_id`, `rule_hash`, `account_id`, `provider_id`, `action`, `disposition`, `detail`) | Loop protection: server actions already attempted, simulated or skipped per rule content. At most 200 000 rows and 400 days. Besides provider message IDs, `provider_id` may hold a content identity (`U+0001` + `content:` + SHA-256 hex of Message-ID, sender address and subject) for attempted actions. |
+
+`DeleteAccountDataAsync` removes the account's rows from all three tables. Semantics: [rules.md](rules.md).
+
+Compatibility of later changes (no schema change, no migration): `rule_annotations.rule_set_hash` now holds
+`RuleFingerprint.ComputeEvaluationInputs` (rule set plus each account's display name and rule assignment) instead of the
+rule-set hash alone. Annotations written before simply count as outdated and are recomputed once by the background
+recompute after the first start. Content-identity ledger rows use the existing columns; older ledgers without them keep
+working (such messages are protected by their provider key only).

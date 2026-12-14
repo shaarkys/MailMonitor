@@ -49,10 +49,11 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
     private MainWindow? _mainWindow;
     private MainWindowViewModel? _mainViewModel;
     private TrayIcon? _trayIcon;
-    private bool _trayShowsUnread;
+    private (string Text, TrayBadgeKind Kind, bool Paused)? _trayIconState;
     private NativeMenuItem? _trayPauseItem;
     private SettingsWindow? _settingsWindow;
     private AccountsWindow? _accountsWindow;
+    private RulesWindow? _rulesWindow;
     private DiagnosticsWindow? _diagnosticsWindow;
     private readonly List<MessageWindow> _messageWindows = [];
     private GeneralSettings _general = new();
@@ -134,6 +135,13 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             var created = await DemoAccountSeeder.SeedIfEmptyAsync(services.GetRequiredService<IAccountService>(), CancellationToken.None)
                 .ConfigureAwait(true);
             LogDemoSeeded(_logger, created);
+            if (created > 0)
+            {
+                // Example rules only together with freshly created demo accounts, never in an existing configuration.
+                var rules = await services.GetRequiredService<ConfigurationUpdater>()
+                    .UpdateRulesAsync(c => c.Rules.Count == 0 ? DemoRules.Create() : c.Rules, CancellationToken.None).ConfigureAwait(true);
+                LogDemoRulesSeeded(_logger, rules.Count);
+            }
         }
 
         await _host.StartAsync(CancellationToken.None).ConfigureAwait(true);
@@ -224,7 +232,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             return active;
         }
 
-        Window?[] candidates = [_settingsWindow, _accountsWindow, _diagnosticsWindow, .. _messageWindows];
+        Window?[] candidates = [_settingsWindow, _accountsWindow, _rulesWindow, _diagnosticsWindow, .. _messageWindows];
         return candidates.FirstOrDefault(w => w is { IsActive: true, IsVisible: true })
             ?? (_mainWindow is { IsVisible: true } ? _mainWindow : candidates.FirstOrDefault(w => w is { IsVisible: true }));
     }
@@ -288,6 +296,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             var open = new NativeMenuItem(Strings.Tray_Open);
             open.Click += (_, _) => ShowMainWindow();
             var refresh = new NativeMenuItem(Strings.Tray_RefreshAll) { Command = viewModel.RefreshAllCommand };
+            var markSeen = new NativeMenuItem(Strings.Tray_MarkAllSeen) { Command = viewModel.MarkAllSeenCommand };
             _trayPauseItem = new NativeMenuItem(viewModel.PauseMenuText) { Command = viewModel.TogglePauseCommand };
             var exit = new NativeMenuItem(Strings.Tray_Exit);
             exit.Click += (_, _) => RequestExit();
@@ -295,6 +304,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             var menu = new NativeMenu();
             menu.Items.Add(open);
             menu.Items.Add(refresh);
+            menu.Items.Add(markSeen);
             menu.Items.Add(_trayPauseItem);
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(exit);
@@ -325,15 +335,12 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             return;
         }
 
-        if (e.PropertyName is nameof(MainWindowViewModel.TotalUnread) or nameof(MainWindowViewModel.IsPaused))
+        // The counts are applied together and AccountCounts is replaced last, so one update per refresh suffices.
+        if (e.PropertyName is nameof(MainWindowViewModel.AccountCounts) or nameof(MainWindowViewModel.IsPaused)
+            or nameof(MainWindowViewModel.TrayCountMode))
         {
             _trayIcon.ToolTipText = TrayToolTip(viewModel);
-        }
-
-        if (e.PropertyName is nameof(MainWindowViewModel.IsPaused)
-            || (e.PropertyName == nameof(MainWindowViewModel.TotalUnread) && (viewModel.TotalUnread > 0) != _trayShowsUnread))
-        {
-            _trayIcon.Icon = TrayIconImage(viewModel);
+            UpdateTrayIcon(viewModel);
         }
 
         if (e.PropertyName == nameof(MainWindowViewModel.IsPaused))
@@ -345,18 +352,30 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         }
     }
 
-    /// <summary>Tray icon variant: paused badge and an unread dot (the tooltip carries the exact count).</summary>
+    /// <summary>
+    /// Tray icon variant: paused badge and the number badge chosen by Settings > Notifications (new, unread or none). The
+    /// icon is rendered again only when the shown number, its colour or the paused state changed.
+    /// </summary>
     private WindowIcon TrayIconImage(MainWindowViewModel viewModel)
     {
-        _trayShowsUnread = viewModel.TotalUnread > 0;
-        return AppIconFactory.CreateIcon(viewModel.IsPaused, _trayShowsUnread, AppIconFactory.TraySizes);
+        var badge = TrayIndicator.Badge(viewModel.TrayCountMode, viewModel.TotalNew, viewModel.TotalUnread);
+        _trayIconState = (badge.Text, badge.Kind, viewModel.IsPaused);
+        return AppIconFactory.CreateTrayIcon(viewModel.IsPaused, badge);
     }
 
-    private string TrayToolTip(MainWindowViewModel viewModel)
+    private void UpdateTrayIcon(MainWindowViewModel viewModel)
     {
-        var text = UiCulture.FormatCount(nameof(Strings.Tray_Tooltip_One)[..^4], viewModel.TotalUnread, _context.Paths.ProductName);
-        return viewModel.IsPaused ? text + " – " + Strings.Status_Paused : text;
+        var badge = TrayIndicator.Badge(viewModel.TrayCountMode, viewModel.TotalNew, viewModel.TotalUnread);
+        if (_trayIcon is null || _trayIconState == (badge.Text, badge.Kind, viewModel.IsPaused))
+        {
+            return;
+        }
+
+        _trayIcon.Icon = TrayIconImage(viewModel);
     }
+
+    private string TrayToolTip(MainWindowViewModel viewModel) =>
+        TrayIndicator.ToolTip(_context.Paths.ProductName, viewModel.TotalNew, viewModel.TotalUnread, viewModel.AccountCounts, viewModel.IsPaused);
 
     // ----- IWindowNavigator ------------------------------------------------------------------
 
@@ -377,7 +396,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             services.GetRequiredService<ISyncCoordinator>(),
             _theme.Apply,
             services.GetRequiredService<ILogger<SettingsViewModel>>(),
-            () => oauthRegistrations.ShowAsync(CancellationToken.None));
+            () => oauthRegistrations.ShowAsync(CancellationToken.None),
+            services.GetRequiredService<IDialogService>(),
+            () => ShowRulesAsync());
         await RunWindowActionAsync(async () =>
         {
             await viewModel.LoadAsync(CancellationToken.None).ConfigureAwait(true);
@@ -409,6 +430,36 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         }).ConfigureAwait(true);
     }
 
+    public async Task ShowRulesAsync(RuleSeed? seed = null)
+    {
+        if (_rulesWindow is { } open)
+        {
+            open.Activate();
+            if (seed is not null && open.DataContext is RulesViewModel existing)
+            {
+                await existing.StartNewRuleAsync(seed).ConfigureAwait(true);
+            }
+
+            return;
+        }
+
+        var viewModel = RequireServices().GetRequiredService<RulesViewModel>();
+        await RunWindowActionAsync(async () =>
+        {
+            await viewModel.LoadAsync(CancellationToken.None).ConfigureAwait(true);
+            if (seed is not null)
+            {
+                await viewModel.StartNewRuleAsync(seed).ConfigureAwait(true);
+            }
+
+            var window = new RulesWindow { Icon = _mainWindow?.Icon };
+            window.Attach(viewModel);
+            window.Closed += (_, _) => _rulesWindow = null;
+            _rulesWindow = window;
+            ShowOwned(window);
+        }).ConfigureAwait(true);
+    }
+
     public async Task ShowDiagnosticsAsync()
     {
         if (_diagnosticsWindow is { } open)
@@ -434,7 +485,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         await ShowAccountsAsync().ConfigureAwait(true);
         if (_accountsWindow is { } window)
         {
-            window.SelectAccount(accountId);
+            await window.SelectAccountAsync(accountId).ConfigureAwait(true);
         }
     }
 
@@ -549,6 +600,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
 
             _settingsWindow?.Close();
             _accountsWindow?.Close();
+            _rulesWindow?.Close();
             _diagnosticsWindow?.Close();
             _mainWindow?.CloseForExit();
             DisposeTrayIcon();
@@ -657,6 +709,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Demo mode: {Count} demo account(s) created")]
     private static partial void LogDemoSeeded(Microsoft.Extensions.Logging.ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Demo mode: the configuration has {Count} rule(s) after seeding the example rules")]
+    private static partial void LogDemoRulesSeeded(Microsoft.Extensions.Logging.ILogger logger, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading cache statistics at startup failed ({ErrorType})")]
     private static partial void LogStatisticsFailed(Microsoft.Extensions.Logging.ILogger logger, string errorType);

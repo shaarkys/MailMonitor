@@ -24,6 +24,7 @@ internal static class IconKeys
     public const string Play = "Icon.Play";
     public const string LockClosed = "Icon.LockClosed";
     public const string UnreadDot = "Icon.Circle";
+    public const string NewMail = "Icon.MailUnread";
     public const string Unknown = "Icon.QuestionCircle";
     public const string Flagged = "Icon.FlagFilled";
     public const string Attachment = "Icon.Attach";
@@ -34,12 +35,13 @@ internal static class IconKeys
     public const string Mail = "Icon.Mail";
     public const string Server = "Icon.Server";
     public const string Pulse = "Icon.Pulse";
+    public const string Save = "Icon.Save";
 
     /// <summary>Every key above (tests check that each one resolves to a geometry).</summary>
     public static IReadOnlyList<string> All { get; } =
     [
         AllAccounts, Inbox, Trash, Archive, Junk, Sent, Drafts, Folder, Error, Sync, Pause, Play, LockClosed,
-        UnreadDot, Unknown, Flagged, Attachment, Pending, Confirmed, Failed, Ambiguous, Mail, Server, Pulse,
+        UnreadDot, NewMail, Unknown, Flagged, Attachment, Pending, Confirmed, Failed, Ambiguous, Mail, Server, Pulse, Save,
     ];
 
     /// <summary>Looks up an icon geometry in the application resources; null for an unknown or null key.</summary>

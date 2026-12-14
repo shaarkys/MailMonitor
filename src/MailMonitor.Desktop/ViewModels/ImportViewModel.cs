@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Rules;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Import;
 using MailMonitor.Desktop.Localization;
@@ -144,11 +146,26 @@ internal sealed partial class ImportViewModel : ObservableObject, IDisposable
     private readonly IImportService _import;
     private readonly IDialogService _dialogs;
     private readonly ILogger<ImportViewModel> _logger;
+    private readonly IAccountService? _accounts;
+    private readonly IRuleProcessingService? _rules;
     private CancellationTokenSource _cts = new();
     private ImportPlan? _plan;
     private bool _disposed;
 
-    public ImportViewModel(IImportService import, IDialogService dialogs, ILogger<ImportViewModel> logger)
+    /// <param name="accounts">
+    /// Existing accounts, used to give imported accounts without a source colour a palette colour that is not used yet.
+    /// Optional: without it the palette is assigned from its start.
+    /// </param>
+    /// <param name="rules">
+    /// Rule processing, asked to re-evaluate the cached messages after an import that added rules or accounts (the import
+    /// writes the configuration directly). Optional.
+    /// </param>
+    public ImportViewModel(
+        IImportService import,
+        IDialogService dialogs,
+        ILogger<ImportViewModel> logger,
+        IAccountService? accounts = null,
+        IRuleProcessingService? rules = null)
     {
         ArgumentNullException.ThrowIfNull(import);
         ArgumentNullException.ThrowIfNull(dialogs);
@@ -156,6 +173,8 @@ internal sealed partial class ImportViewModel : ObservableObject, IDisposable
         _import = import;
         _dialogs = dialogs;
         _logger = logger;
+        _accounts = accounts;
+        _rules = rules;
         Title = SourceTitle = SourceHelp = StatusText = ErrorText = ResultSummary = string.Empty;
     }
 
@@ -524,7 +543,14 @@ internal sealed partial class ImportViewModel : ObservableObject, IDisposable
         StatusText = Strings.Import_Applying;
         try
         {
+            plan = await WithDefaultColorsAsync(plan, selection.AccountItemIds, _cts.Token).ConfigureAwait(true);
             var result = await _import.ApplyAsync(plan, selection, _cts.Token).ConfigureAwait(true);
+            if (result.ImportedRuleCount > 0 || result.ImportedAccountCount > 0)
+            {
+                // Highlights and categories of imported rules appear without waiting for new mail.
+                _rules?.RequestRecompute();
+            }
+
             ShowResult(plan, result);
             Page = ImportPage.Result;
             ImportLog.Applied(_logger, SourceKind, result.ImportedAccountCount, result.ImportedRuleCount);
@@ -554,6 +580,56 @@ internal sealed partial class ImportViewModel : ObservableObject, IDisposable
             StatusText = string.Empty;
             IsBusy = false;
         }
+    }
+
+    /// <summary>
+    /// Gives every account draft without a colour (PopMan without a custom colour, Thunderbird) a palette colour: the
+    /// least used one among the existing accounts and the drafts coloured so far, so imported accounts are told apart.
+    /// A colour from the source is kept. Only selected drafts are coloured (so they get consecutive palette colours); the
+    /// alternative settings of a draft get the same colour.
+    /// </summary>
+    internal async Task<ImportPlan> WithDefaultColorsAsync(ImportPlan plan, IReadOnlySet<string> selectedItemIds, CancellationToken cancellationToken)
+    {
+        if (plan.Accounts.All(d => d.Settings.Color is not null || !selectedItemIds.Contains(d.ItemId)))
+        {
+            return plan;
+        }
+
+        var used = new List<string?>();
+        if (_accounts is not null)
+        {
+            try
+            {
+                var existing = await _accounts.GetAccountsAsync(cancellationToken).ConfigureAwait(true);
+                used.AddRange(existing.Select(a => a.Color));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+            {
+                // Colours are cosmetic: continue with the palette from its start.
+                ImportLog.ColorAccountsFailed(_logger, ex.GetType().Name);
+            }
+        }
+
+        used.AddRange(plan.Accounts.Select(d => d.Settings.Color).Where(c => c is not null));
+        var drafts = new List<ImportedAccountDraft>(plan.Accounts.Count);
+        foreach (var draft in plan.Accounts)
+        {
+            if (draft.Settings.Color is not null || !selectedItemIds.Contains(draft.ItemId))
+            {
+                drafts.Add(draft);
+                continue;
+            }
+
+            var color = AccountColorPalette.NextColor(used);
+            used.Add(color);
+            drafts.Add(draft with
+            {
+                Settings = draft.Settings with { Color = color },
+                Alternative = draft.Alternative is { } alternative && alternative.Color is null ? alternative with { Color = color } : draft.Alternative,
+            });
+        }
+
+        return plan with { Accounts = drafts };
     }
 
     private void ShowResult(ImportPlan plan, ImportResult result)
@@ -646,4 +722,7 @@ internal static partial class ImportLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Applying the import failed ({Code})")]
     public static partial void ApplyFailed(ILogger logger, string code);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the accounts for import colours failed ({ErrorType})")]
+    public static partial void ColorAccountsFailed(ILogger logger, string errorType);
 }

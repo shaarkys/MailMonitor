@@ -149,7 +149,8 @@ internal sealed partial class AccountWizardViewModel : ObservableObject, IDispos
         SelectedAccessMode = AccessModeOptions[0];
         Port = PortFor(MailProtocol.Imap, TransportSecurity.ImplicitTls);
         PollIntervalMinutes = DefaultPollMinutes;
-        SelectedColor = AccountsViewModel.Palette[1];
+        // No colour yet: before the Finish page the wizard picks the first palette colour no other account uses.
+        SelectedColor = null;
         NotificationsEnabled = true;
         Page = WizardPage.Address;
     }
@@ -560,9 +561,11 @@ internal sealed partial class AccountWizardViewModel : ObservableObject, IDispos
 
                 break;
             case WizardPage.Test:
+                await EnsureDefaultColorAsync().ConfigureAwait(true);
                 PrepareAfterTest();
                 break;
             case WizardPage.Folders:
+                await EnsureDefaultColorAsync().ConfigureAwait(true);
                 PrepareFinish();
                 Page = WizardPage.Finish;
                 break;
@@ -1436,9 +1439,37 @@ internal sealed partial class AccountWizardViewModel : ObservableObject, IDispos
         return FinishCoreAsync();
     }
 
+    /// <summary>
+    /// Chooses a default colour when the user has not picked one: the first palette colour that no existing account uses
+    /// (cycling when the palette is exhausted). A failure to read the accounts falls back to the first palette colour.
+    /// </summary>
+    internal async Task EnsureDefaultColorAsync()
+    {
+        if (SelectedColor is not null)
+        {
+            return;
+        }
+
+        string hex;
+        try
+        {
+            var accounts = await _accounts.GetAccountsAsync(CancellationToken.None).ConfigureAwait(true);
+            hex = AccountColorPalette.NextColor(accounts.Select(a => a.Color));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            WizardLog.DefaultColorFailed(_logger, ex.GetType().Name);
+            hex = AccountColorPalette.Colors[0];
+        }
+
+        // The user may have picked a colour while the accounts were read.
+        SelectedColor ??= Colors.FirstOrDefault(c => string.Equals(c.Hex, hex, StringComparison.OrdinalIgnoreCase)) ?? Colors[0];
+    }
+
     private async Task FinishCoreAsync()
     {
         ErrorText = string.Empty;
+        await EnsureDefaultColorAsync().ConfigureAwait(true);
         if (AccountName.Trim().Length == 0)
         {
             ErrorText = Strings.Accounts_Error_NameRequired;
@@ -1716,11 +1747,15 @@ internal sealed partial class FolderChoiceViewModel : ObservableObject
     public FolderChoiceViewModel(MailFolder folder, bool isSelected)
     {
         ArgumentNullException.ThrowIfNull(folder);
+        Folder = folder;
         Id = folder.Id;
         Name = FolderNodeViewModel.LabelFor(folder);
         IconKey = FolderNodeViewModel.IconFor(folder.Role);
         IsSelected = isSelected;
     }
+
+    /// <summary>The folder as the server listed it.</summary>
+    public MailFolder Folder { get; }
 
     public string Id { get; }
 
@@ -1804,6 +1839,9 @@ internal static partial class WizardLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Wizard: opening the OAuth registrations failed ({ErrorType})")]
     public static partial void OAuthSettingsFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Wizard: reading the accounts for a default colour failed ({ErrorType})")]
+    public static partial void DefaultColorFailed(ILogger logger, string errorType);
 }
 
 /// <summary>A completed interactive sign-in of the wizard: what was used and the identity it returned.</summary>

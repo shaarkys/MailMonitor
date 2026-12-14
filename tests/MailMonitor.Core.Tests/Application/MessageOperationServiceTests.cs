@@ -51,6 +51,45 @@ public sealed class MessageOperationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ConfirmedReadStateChanges_AreKeptAsTheLocalReadState()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _cache.MarkNewAsync([Key("m1")], ct);
+        await _cache.SetLocalReadAsync([Key("m2")], read: true, ct);
+
+        Assert.True((await _service.ExecuteAsync(Request(MessageOperationKind.MarkRead, Key("m1")), ct)).AllConfirmed);
+        Assert.True((await _service.ExecuteAsync(Request(MessageOperationKind.MarkUnread, Key("m2")), ct)).AllConfirmed);
+
+        var read = (await _cache.GetAsync(Key("m1"), ct))!;
+        Assert.True(read.Local.LocalRead);
+        Assert.False(read.Local.IsNew);
+        Assert.False((await _cache.GetAsync(Key("m2"), ct))!.Local.LocalRead);
+    }
+
+    [Fact]
+    public async Task MovingAMessageAway_ClearsItsNewFlag()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await _cache.MarkNewAsync([Key("m1"), Key("m2")], ct);
+
+        await _service.ExecuteAsync(Request(MessageOperationKind.MoveToTrash, Key("m1")), ct);
+
+        Assert.False((await _cache.GetAsync(Key("m1"), ct))!.Local.IsNew);
+        Assert.True((await _cache.GetAsync(Key("m2"), ct))!.Local.IsNew);
+    }
+
+    [Fact]
+    public async Task RejectedReadStateChange_DoesNotTouchTheLocalReadState()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _accounts.SetAccounts(_account with { AccessMode = AccessMode.ReadOnly });
+
+        await _service.ExecuteAsync(Request(MessageOperationKind.MarkRead, Key("m1")), ct);
+
+        Assert.Null((await _cache.GetAsync(Key("m1"), ct))!.Local.LocalRead);
+    }
+
+    [Fact]
     public async Task ReadOnlyAccount_IsRejectedWithoutContactingTheServer()
     {
         _accounts.SetAccounts(_account with { AccessMode = AccessMode.ReadOnly });

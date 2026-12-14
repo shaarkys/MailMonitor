@@ -1147,15 +1147,6 @@ Nastavení, mezipaměť zpráv a uložené přihlašovací údaje by mohli čís
   <data name="Tray_RefreshAll" xml:space="preserve">
     <value>Aktualizovat všechny účty</value>
   </data>
-  <data name="Tray_Tooltip_Few" xml:space="preserve">
-    <value>{1} – {0} nepřečtené zprávy</value>
-  </data>
-  <data name="Tray_Tooltip_Many" xml:space="preserve">
-    <value>{1} – {0} nepřečtených zpráv</value>
-  </data>
-  <data name="Tray_Tooltip_One" xml:space="preserve">
-    <value>{1} – {0} nepřečtená zpráva</value>
-  </data>
   <data name="Tip_TogglePause" xml:space="preserve">
     <value>Pozastavit nebo obnovit automatickou kontrolu (Ctrl+P)</value>
   </data>
@@ -1897,7 +1888,7 @@ Nastavení, mezipaměť zpráv a uložené přihlašovací údaje by mohli čís
     <value>Účet {0} používá POP3, který nemá složku Koš. Přes POP3 lze zprávy jen trvale smazat.</value>
   </data>
   <data name="Reason_Pop3NoReadState" xml:space="preserve">
-    <value>Účet {0} používá POP3, který na serveru neuchovává stav přečtení.</value>
+    <value>Označí se jen v této aplikaci: účet {0} používá POP3, který na serveru neuchovává stav přečtení.</value>
   </data>
   <data name="Reason_Pop3NoFlags" xml:space="preserve">
     <value>Účet {0} používá POP3, který nepodporuje příznaky.</value>
@@ -2053,7 +2044,7 @@ Tuto akci nelze vrátit; zprávy se nepřesunou do koše.
     <value>Jen v podokně náhledu</value>
   </data>
   <data name="Settings_OpenMode_Help" xml:space="preserve">
-    <value>Klávesa Enter také otevře vybranou zprávu v okně; kliknutí s Ctrl nebo Shift jen vybírá. Otevření zprávy ji na serveru nikdy neoznačí jako přečtenou. Podokno náhledu zůstává k dispozici (F8).</value>
+    <value>Klávesa Enter také otevře vybranou zprávu v okně; kliknutí s Ctrl nebo Shift jen vybírá. Podokno náhledu zůstává k dispozici (F8).</value>
   </data>
   <data name="OAuth_ChoiceLabel" xml:space="preserve">
     <value>{0} ({1})</value>
@@ -2960,5 +2951,1044 @@ Tuto akci nelze vrátit; zprávy se nepřesunou do koše.
   </data>
   <data name="Accounts_SignIn_IdentityInUse" xml:space="preserve">
     <value>Toto přihlášení už používá jiný účet zde. V okně přihlášení vyberte jiný účet.</value>
+  </data>
+  <data name="Unsaved_Title" xml:space="preserve">
+    <value>Neuložené změny</value>
+  </data>
+  <data name="Unsaved_Save" xml:space="preserve">
+    <value>Uložit</value>
+  </data>
+  <data name="Unsaved_Discard" xml:space="preserve">
+    <value>Neukládat</value>
+  </data>
+  <data name="Accounts_UnsavedMessage" xml:space="preserve">
+    <value>Účet „{0}“ má neuložené změny. Chcete je uložit?</value>
+  </data>
+  <data name="Accounts_UnsavedChanges" xml:space="preserve">
+    <value>Neuložené změny</value>
+  </data>
+  <data name="Settings_UnsavedMessage" xml:space="preserve">
+    <value>Nastavení obsahuje neuložené změny. Chcete je uložit?</value>
+  </data>
+  <data name="Settings_AccountColorStyle" xml:space="preserve">
+    <value>Barva účtu v seznamech</value>
+  </data>
+  <data name="Settings_AccountColorStyle_Stripe" xml:space="preserve">
+    <value>Proužek ve sloupci Účet</value>
+  </data>
+  <data name="Settings_AccountColorStyle_RowTint" xml:space="preserve">
+    <value>Podbarvený řádek</value>
+  </data>
+  <data name="Settings_AccountColorStyle_LeftBorder" xml:space="preserve">
+    <value>Barevný levý okraj</value>
+  </data>
+  <data name="Settings_AccountColorStyle_None" xml:space="preserve">
+    <value>Vypnuto</value>
+  </data>
+  <data name="Settings_AccountColorStyle_Help" xml:space="preserve">
+    <value>Pomáhá rozlišit účty ve Všech účtech a v plochých seznamech účtu. Barva zvýraznění z pravidla má přednost.</value>
+  </data>
+  <data name="Settings_Preview" xml:space="preserve">
+    <value>Náhled</value>
+  </data>
+  <data name="Settings_Preview_AccountPersonal" xml:space="preserve">
+    <value>Osobní</value>
+  </data>
+  <data name="Settings_Preview_AccountWork" xml:space="preserve">
+    <value>Práce</value>
+  </data>
+  <data name="Settings_Preview_Subject1" xml:space="preserve">
+    <value>Čtvrtletní zpráva</value>
+  </data>
+  <data name="Settings_Preview_Subject2" xml:space="preserve">
+    <value>Porada týmu v pátek</value>
+  </data>
+  <data name="Settings_Preview_Subject3" xml:space="preserve">
+    <value>Vaše faktura je připravena</value>
+  </data>
+  <data name="Menu_Tools" xml:space="preserve">
+    <value>_Nástroje</value>
+  </data>
+  <data name="Command_Rules" xml:space="preserve">
+    <value>_Pravidla…</value>
+  </data>
+  <data name="Command_CreateRuleFromMessage" xml:space="preserve">
+    <value>Vytvořit pravidlo ze zprávy…</value>
+  </data>
+  <data name="Column_Categories" xml:space="preserve">
+    <value>Kategorie</value>
+  </data>
+  <data name="Row_RuleToolTip" xml:space="preserve">
+    <value>Odpovídající pravidla: {0}</value>
+  </data>
+  <data name="Row_RuleToolTipWithCategories" xml:space="preserve">
+    <value>Odpovídající pravidla: {0}
+Kategorie: {1}</value>
+  </data>
+  <data name="Preview_RuleMatches" xml:space="preserve">
+    <value>Pravidla: {0}</value>
+  </data>
+  <data name="Settings_Section_Rules" xml:space="preserve">
+    <value>Pravidla</value>
+  </data>
+  <data name="Settings_RulesHelp" xml:space="preserve">
+    <value>Pravidla zvýrazňují, třídí do kategorií nebo ztišují zprávy a volitelně mohou provádět akce na serveru. Nová a importovaná pravidla začínají v režimu simulace.</value>
+  </data>
+  <data name="Settings_OpenRules" xml:space="preserve">
+    <value>Otevřít pravidla…</value>
+  </data>
+  <data name="Settings_RulesOpenFailed" xml:space="preserve">
+    <value>Okno pravidel se nepodařilo otevřít.</value>
+  </data>
+  <data name="Demo_Rule_Phishing" xml:space="preserve">
+    <value>Podezřelá upozornění na přihlášení (ukázka phishingu)</value>
+  </data>
+  <data name="Demo_Rule_PhishingCategory" xml:space="preserve">
+    <value>Podezřelé</value>
+  </data>
+  <data name="Demo_Rule_Newsletters" xml:space="preserve">
+    <value>Newslettery</value>
+  </data>
+  <data name="Demo_Rule_NewslettersCategory" xml:space="preserve">
+    <value>Newsletter</value>
+  </data>
+  <data name="Demo_Rule_Invoices" xml:space="preserve">
+    <value>Faktury</value>
+  </data>
+  <data name="Demo_Rule_InvoicesCategory" xml:space="preserve">
+    <value>Faktura</value>
+  </data>
+  <data name="PopManPaste_Line" xml:space="preserve">
+    <value>Řádek {0}</value>
+  </data>
+  <data name="PopManPaste_DefaultRuleName" xml:space="preserve">
+    <value>Pravidlo z PopManu {0}</value>
+  </data>
+  <data name="PopManPaste_TooLong" xml:space="preserve">
+    <value>Vložený text je příliš dlouhý. Vložte najednou nejvýše asi 2 miliony znaků.</value>
+  </data>
+  <data name="PopManPaste_UnsupportedItem" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="PopManPaste_NoRules" xml:space="preserve">
+    <value>Ve vloženém textu nebylo rozpoznáno žádné pravidlo.</value>
+  </data>
+  <data name="PopManPaste_Summary" xml:space="preserve">
+    <value>Převedená pravidla: {0}, nepodporované položky: {1}.</value>
+  </data>
+  <data name="PopManPaste_Failed" xml:space="preserve">
+    <value>Pravidla se nepodařilo převést.</value>
+  </data>
+  <data name="PopManPaste_Title" xml:space="preserve">
+    <value>Vložit pravidla z PopManu</value>
+  </data>
+  <data name="PopManPaste_Subtitle" xml:space="preserve">
+    <value>Vložte obsah souboru Rules.txt z PopManu. Pravidla se převedou a zkontrolují dřív, než se cokoli přidá.</value>
+  </data>
+  <data name="PopManPaste_Add" xml:space="preserve">
+    <value>Přidat vybraná</value>
+  </data>
+  <data name="PopManPaste_TextLabel" xml:space="preserve">
+    <value>Text pravidel PopManu</value>
+  </data>
+  <data name="PopManPaste_Convert" xml:space="preserve">
+    <value>Převést</value>
+  </data>
+  <data name="PopManPaste_SafetyNote" xml:space="preserve">
+    <value>Přidaná pravidla začínají v režimu simulace a akce, které přesouvají zprávy, nejsou povolené. Akce Open, Print a jiné externí programy se nikdy neimportují.</value>
+  </data>
+  <data name="PopManPaste_Watermark" xml:space="preserve">
+    <value>Subject contains "newsletter" -&gt; Color(#2E7D32), NotNew</value>
+  </data>
+  <data name="PopManPaste_Preview" xml:space="preserve">
+    <value>Převedená pravidla</value>
+  </data>
+  <data name="PopManPaste_PreviewEmpty" xml:space="preserve">
+    <value>Vložte pravidla a zvolte Převést, zobrazí se náhled.</value>
+  </data>
+  <data name="PopManPaste_Unsupported" xml:space="preserve">
+    <value>Nepodporováno</value>
+  </data>
+  <data name="PopManPaste_Notices" xml:space="preserve">
+    <value>Upozornění</value>
+  </data>
+  <data name="Rules_NoActions" xml:space="preserve">
+    <value>Žádné akce</value>
+  </data>
+  <data name="Rules_NoConditions" xml:space="preserve">
+    <value>Žádné podmínky</value>
+  </data>
+  <data name="Rules_Unnamed" xml:space="preserve">
+    <value>(nepojmenované pravidlo)</value>
+  </data>
+  <data name="Rules_Badge_Active" xml:space="preserve">
+    <value>Aktivní</value>
+  </data>
+  <data name="Rules_Badge_Simulation" xml:space="preserve">
+    <value>Simulace</value>
+  </data>
+  <data name="Rules_Badge_Destructive" xml:space="preserve">
+    <value>Přesouvá poštu</value>
+  </data>
+  <data name="Rules_Title" xml:space="preserve">
+    <value>Pravidla</value>
+  </data>
+  <data name="Rules_List" xml:space="preserve">
+    <value>Pravidla</value>
+  </data>
+  <data name="Rules_ListNote" xml:space="preserve">
+    <value>Pravidla se vyhodnocují shora dolů.</value>
+  </data>
+  <data name="Rules_New" xml:space="preserve">
+    <value>Nové pravidlo</value>
+  </data>
+  <data name="Rules_NewTip" xml:space="preserve">
+    <value>Vytvořit nové pravidlo (Ctrl+N)</value>
+  </data>
+  <data name="Rules_MoveUp" xml:space="preserve">
+    <value>Posunout nahoru</value>
+  </data>
+  <data name="Rules_MoveDown" xml:space="preserve">
+    <value>Posunout dolů</value>
+  </data>
+  <data name="Rules_EnabledTip" xml:space="preserve">
+    <value>Pravidlo je zapnuté</value>
+  </data>
+  <data name="Rules_UnsavedChanges" xml:space="preserve">
+    <value>Neuložené změny</value>
+  </data>
+  <data name="Rules_EmptyList" xml:space="preserve">
+    <value>Zatím žádná pravidla.</value>
+  </data>
+  <data name="Rules_SelectPrompt" xml:space="preserve">
+    <value>Vyberte pravidlo vlevo, nebo vytvořte nové.</value>
+  </data>
+  <data name="Rules_EmptyTitle" xml:space="preserve">
+    <value>Zatím žádná pravidla</value>
+  </data>
+  <data name="Rules_EmptyText" xml:space="preserve">
+    <value>Pravidla umí zvýraznit zprávy, přiřadit kategorie, ztišit upozornění a s vaším svolením zprávy na serveru označit, opatřit příznakem nebo přesunout.</value>
+  </data>
+  <data name="Rules_Duplicate" xml:space="preserve">
+    <value>Duplikovat</value>
+  </data>
+  <data name="Rules_DuplicateTip" xml:space="preserve">
+    <value>Vytvořit kopii pravidla v režimu simulace</value>
+  </data>
+  <data name="Rules_Delete" xml:space="preserve">
+    <value>Smazat</value>
+  </data>
+  <data name="Rules_Revert" xml:space="preserve">
+    <value>Vrátit změny</value>
+  </data>
+  <data name="Rules_RevertTip" xml:space="preserve">
+    <value>Zahodit neuložené změny pravidla</value>
+  </data>
+  <data name="Rules_Save" xml:space="preserve">
+    <value>Uložit</value>
+  </data>
+  <data name="Rules_SaveTip" xml:space="preserve">
+    <value>Uložit pravidlo (Ctrl+S)</value>
+  </data>
+  <data name="Rules_Tab_Rule" xml:space="preserve">
+    <value>Pravidlo</value>
+  </data>
+  <data name="Rules_Tab_Test" xml:space="preserve">
+    <value>Test</value>
+  </data>
+  <data name="Rules_Tab_History" xml:space="preserve">
+    <value>Historie</value>
+  </data>
+  <data name="Rules_PastePopMan" xml:space="preserve">
+    <value>Vložit pravidla z PopManu…</value>
+  </data>
+  <data name="Rules_PastePopManTip" xml:space="preserve">
+    <value>Převést pravidla zkopírovaná ze souboru Rules.txt z PopManu</value>
+  </data>
+  <data name="Rules_Import" xml:space="preserve">
+    <value>Importovat…</value>
+  </data>
+  <data name="Rules_ImportTip" xml:space="preserve">
+    <value>Importovat pravidla ze souboru JSON</value>
+  </data>
+  <data name="Rules_Export" xml:space="preserve">
+    <value>Exportovat…</value>
+  </data>
+  <data name="Rules_ExportTip" xml:space="preserve">
+    <value>Exportovat všechna pravidla do souboru JSON</value>
+  </data>
+  <data name="Rules_UnsavedMessage" xml:space="preserve">
+    <value>Pravidlo „{0}“ má neuložené změny. Chcete je uložit?</value>
+  </data>
+  <data name="Rules_CopyName" xml:space="preserve">
+    <value>{0} (kopie)</value>
+  </data>
+  <data name="Rules_DeleteTitle" xml:space="preserve">
+    <value>Smazat pravidlo</value>
+  </data>
+  <data name="Rules_DeleteMessage" xml:space="preserve">
+    <value>Smazat pravidlo „{0}“? Jeho historie zůstane, dokud ji nevymažete.</value>
+  </data>
+  <data name="Rules_Deleted" xml:space="preserve">
+    <value>Pravidlo bylo smazáno.</value>
+  </data>
+  <data name="Rules_OrderSaved" xml:space="preserve">
+    <value>Pořadí pravidel bylo uloženo.</value>
+  </data>
+  <data name="Rules_ExportNothing" xml:space="preserve">
+    <value>Nejsou žádná uložená pravidla k exportu.</value>
+  </data>
+  <data name="Rules_ExportFileName" xml:space="preserve">
+    <value>mailmonitor-pravidla.json</value>
+  </data>
+  <data name="Rules_JsonFileType" xml:space="preserve">
+    <value>Soubory pravidel (JSON)</value>
+  </data>
+  <data name="Rules_Exported" xml:space="preserve">
+    <value>Exportovaná pravidla: {0}.</value>
+  </data>
+  <data name="Rules_ExportFailed" xml:space="preserve">
+    <value>Pravidla se nepodařilo exportovat.</value>
+  </data>
+  <data name="Rules_ImportTitle" xml:space="preserve">
+    <value>Import pravidel</value>
+  </data>
+  <data name="Rules_ImportFailed" xml:space="preserve">
+    <value>Pravidla se nepodařilo importovat.</value>
+  </data>
+  <data name="Rules_ImportNothing" xml:space="preserve">
+    <value>Soubor neobsahuje žádná pravidla, která lze importovat.</value>
+  </data>
+  <data name="Rules_ImportConfirmMessage" xml:space="preserve">
+    <value>Přidat pravidla ze souboru (počet: {0})? Začnou v režimu simulace.</value>
+  </data>
+  <data name="Rules_ImportConfirm" xml:space="preserve">
+    <value>Přidat pravidla</value>
+  </data>
+  <data name="Rules_Added" xml:space="preserve">
+    <value>Přidaná pravidla v režimu simulace: {0}.</value>
+  </data>
+  <data name="Rules_FixProblems" xml:space="preserve">
+    <value>Před uložením opravte zobrazené problémy.</value>
+  </data>
+  <data name="Rules_Saved" xml:space="preserve">
+    <value>Pravidlo bylo uloženo.</value>
+  </data>
+  <data name="Rules_Enabled" xml:space="preserve">
+    <value>Pravidlo bylo zapnuto.</value>
+  </data>
+  <data name="Rules_Disabled" xml:space="preserve">
+    <value>Pravidlo bylo vypnuto.</value>
+  </data>
+  <data name="Rules_SaveFailed" xml:space="preserve">
+    <value>Pravidla se nepodařilo uložit.</value>
+  </data>
+  <data name="Rules_NewRuleName" xml:space="preserve">
+    <value>Nové pravidlo</value>
+  </data>
+  <data name="Rules_FromMessageName" xml:space="preserve">
+    <value>Zprávy od {0}</value>
+  </data>
+  <data name="RuleField_SenderAddress" xml:space="preserve">
+    <value>Adresa odesílatele</value>
+  </data>
+  <data name="RuleField_SenderDisplayName" xml:space="preserve">
+    <value>Jméno odesílatele</value>
+  </data>
+  <data name="RuleField_SenderDomain" xml:space="preserve">
+    <value>Doména odesílatele</value>
+  </data>
+  <data name="RuleField_Subject" xml:space="preserve">
+    <value>Předmět</value>
+  </data>
+  <data name="RuleField_Recipient" xml:space="preserve">
+    <value>Příjemce</value>
+  </data>
+  <data name="RuleField_SizeBytes" xml:space="preserve">
+    <value>Velikost</value>
+  </data>
+  <data name="RuleField_AgeMinutes" xml:space="preserve">
+    <value>Stáří</value>
+  </data>
+  <data name="RuleField_Header" xml:space="preserve">
+    <value>Hlavička</value>
+  </data>
+  <data name="RuleField_Body" xml:space="preserve">
+    <value>Text zprávy</value>
+  </data>
+  <data name="RuleField_HasAttachments" xml:space="preserve">
+    <value>Má přílohy</value>
+  </data>
+  <data name="RuleField_Account" xml:space="preserve">
+    <value>Účet</value>
+  </data>
+  <data name="RuleField_Folder" xml:space="preserve">
+    <value>Složka</value>
+  </data>
+  <data name="RuleField_IsRead" xml:space="preserve">
+    <value>Je přečtená</value>
+  </data>
+  <data name="RuleField_HeaderNamed" xml:space="preserve">
+    <value>Hlavička {0}</value>
+  </data>
+  <data name="RuleOp_Contains" xml:space="preserve">
+    <value>obsahuje</value>
+  </data>
+  <data name="RuleOp_NotContains" xml:space="preserve">
+    <value>neobsahuje</value>
+  </data>
+  <data name="RuleOp_Equals" xml:space="preserve">
+    <value>je</value>
+  </data>
+  <data name="RuleOp_NotEquals" xml:space="preserve">
+    <value>není</value>
+  </data>
+  <data name="RuleOp_StartsWith" xml:space="preserve">
+    <value>začíná na</value>
+  </data>
+  <data name="RuleOp_NotStartsWith" xml:space="preserve">
+    <value>nezačíná na</value>
+  </data>
+  <data name="RuleOp_EndsWith" xml:space="preserve">
+    <value>končí na</value>
+  </data>
+  <data name="RuleOp_NotEndsWith" xml:space="preserve">
+    <value>nekončí na</value>
+  </data>
+  <data name="RuleOp_Wildcard" xml:space="preserve">
+    <value>odpovídá masce</value>
+  </data>
+  <data name="RuleOp_NotWildcard" xml:space="preserve">
+    <value>neodpovídá masce</value>
+  </data>
+  <data name="RuleOp_Regex" xml:space="preserve">
+    <value>odpovídá regulárnímu výrazu</value>
+  </data>
+  <data name="RuleOp_NotRegex" xml:space="preserve">
+    <value>neodpovídá regulárnímu výrazu</value>
+  </data>
+  <data name="RuleOp_GreaterThan" xml:space="preserve">
+    <value>je větší než</value>
+  </data>
+  <data name="RuleOp_LessThan" xml:space="preserve">
+    <value>je menší než</value>
+  </data>
+  <data name="RuleOp_GreaterOrEqual" xml:space="preserve">
+    <value>je alespoň</value>
+  </data>
+  <data name="RuleOp_LessOrEqual" xml:space="preserve">
+    <value>je nejvýše</value>
+  </data>
+  <data name="RuleOp_IsTrue" xml:space="preserve">
+    <value>ano</value>
+  </data>
+  <data name="RuleOp_IsFalse" xml:space="preserve">
+    <value>ne</value>
+  </data>
+  <data name="RuleOp_NotFormat" xml:space="preserve">
+    <value>ne ({0})</value>
+  </data>
+  <data name="RuleAction_Highlight" xml:space="preserve">
+    <value>Zvýraznit</value>
+  </data>
+  <data name="RuleAction_AssignCategory" xml:space="preserve">
+    <value>Přiřadit kategorii</value>
+  </data>
+  <data name="RuleAction_SuppressNotification" xml:space="preserve">
+    <value>Neupozorňovat</value>
+  </data>
+  <data name="RuleAction_PlaySound" xml:space="preserve">
+    <value>Přehrát zvuk</value>
+  </data>
+  <data name="RuleAction_Flag" xml:space="preserve">
+    <value>Označit příznakem</value>
+  </data>
+  <data name="RuleAction_MarkRead" xml:space="preserve">
+    <value>Označit jako přečtené</value>
+  </data>
+  <data name="RuleAction_MoveToTrash" xml:space="preserve">
+    <value>Přesunout do koše</value>
+  </data>
+  <data name="RuleAction_MoveToFolder" xml:space="preserve">
+    <value>Přesunout do složky</value>
+  </data>
+  <data name="RuleAction_ReportSpam" xml:space="preserve">
+    <value>Nahlásit jako spam</value>
+  </data>
+  <data name="RuleAction_Protect" xml:space="preserve">
+    <value>Chránit (nikdy nemazat)</value>
+  </data>
+  <data name="RuleAction_CategoryFormat" xml:space="preserve">
+    <value>Kategorie „{0}“</value>
+  </data>
+  <data name="RuleAction_MoveToFolderFormat" xml:space="preserve">
+    <value>Přesunout do „{0}“</value>
+  </data>
+  <data name="RuleAction_HighlightFormat" xml:space="preserve">
+    <value>Zvýraznit {0}</value>
+  </data>
+  <data name="RuleSummary_ConditionBoolean" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="RuleSummary_Condition" xml:space="preserve">
+    <value>{0} {1} „{2}“</value>
+  </data>
+  <data name="RuleSummary_Or" xml:space="preserve">
+    <value> nebo </value>
+  </data>
+  <data name="RuleSummary_And" xml:space="preserve">
+    <value> a </value>
+  </data>
+  <data name="RuleSummary_NoneOf" xml:space="preserve">
+    <value>nic z ({0})</value>
+  </data>
+  <data name="RuleHistory_Outcome_Simulated" xml:space="preserve">
+    <value>Simulováno</value>
+  </data>
+  <data name="RuleHistory_Outcome_Executed" xml:space="preserve">
+    <value>Provedeno</value>
+  </data>
+  <data name="RuleHistory_Outcome_Skipped" xml:space="preserve">
+    <value>Přeskočeno</value>
+  </data>
+  <data name="RuleHistory_Outcome_Failed" xml:space="preserve">
+    <value>Selhalo</value>
+  </data>
+  <data name="RuleHistory_Reason_ReadOnlyAccount" xml:space="preserve">
+    <value>účet povoluje jen čtení</value>
+  </data>
+  <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
+    <value>přesouvání zpráv není pro toto pravidlo povoleno</value>
+  </data>
+  <data name="RuleHistory_Reason_Protected" xml:space="preserve">
+    <value>zpráva je chráněná dřívějším pravidlem</value>
+  </data>
+  <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
+    <value>zprávu už přesouvá jiné pravidlo</value>
+  </data>
+  <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
+    <value>byl dosažen limit přesunutých zpráv na jeden běh</value>
+  </data>
+  <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
+    <value>už bylo provedeno dříve</value>
+  </data>
+  <data name="RuleHistory_Reason_AlreadyProcessed" xml:space="preserve">
+    <value>stejnou zprávu už toto pravidlo zpracovalo</value>
+  </data>
+  <data name="RuleHistory_Reason_PendingConfirmation" xml:space="preserve">
+    <value>čeká na potvrzení</value>
+  </data>
+  <data name="RuleHistory_Reason_Ambiguous" xml:space="preserve">
+    <value>zprávu nelze spolehlivě určit</value>
+  </data>
+  <data name="RuleHistory_Reason_Other" xml:space="preserve">
+    <value>důvod: {0}</value>
+  </data>
+  <data name="RuleHistory_Unavailable" xml:space="preserve">
+    <value>Historie pravidel není k dispozici.</value>
+  </data>
+  <data name="RuleHistory_Empty" xml:space="preserve">
+    <value>Zatím žádná historie.</value>
+  </data>
+  <data name="RuleHistory_Count" xml:space="preserve">
+    <value>Počet záznamů: {0}</value>
+  </data>
+  <data name="RuleHistory_Failed" xml:space="preserve">
+    <value>Historii se nepodařilo načíst.</value>
+  </data>
+  <data name="RuleHistory_ClearAllConfirm" xml:space="preserve">
+    <value>Vymazat historii všech pravidel?</value>
+  </data>
+  <data name="RuleHistory_ClearRuleConfirm" xml:space="preserve">
+    <value>Vymazat historii pravidla „{0}“?</value>
+  </data>
+  <data name="RuleHistory_ClearTitle" xml:space="preserve">
+    <value>Vymazat historii</value>
+  </data>
+  <data name="RuleHistory_Clear" xml:space="preserve">
+    <value>Vymazat historii</value>
+  </data>
+  <data name="RuleHistory_Refresh" xml:space="preserve">
+    <value>Obnovit</value>
+  </data>
+  <data name="RuleHistory_AllRules" xml:space="preserve">
+    <value>Zobrazit všechna pravidla</value>
+  </data>
+  <data name="RuleHistory_Help" xml:space="preserve">
+    <value>Co pravidla se zprávami udělala nebo by udělala. Předměty jsou zkrácené, text zpráv se neukládá.</value>
+  </data>
+  <data name="RuleTransfer_Notice_InvalidFormat" xml:space="preserve">
+    <value>Soubor není exportem pravidel.</value>
+  </data>
+  <data name="RuleTransfer_Notice_UnsupportedVersion" xml:space="preserve">
+    <value>Soubor vytvořila novější verze a nelze jej přečíst.</value>
+  </data>
+  <data name="RuleTransfer_Notice_TooLarge" xml:space="preserve">
+    <value>Soubor je příliš velký.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleUnreadable" xml:space="preserve">
+    <value>Pravidlo nelze přečíst, bylo přeskočeno.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleInvalid" xml:space="preserve">
+    <value>Pravidlo není platné, bylo přeskočeno.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleSetToSimulation" xml:space="preserve">
+    <value>Pravidlo bylo přepnuto do režimu simulace.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleIdReplaced" xml:space="preserve">
+    <value>Pravidlo dostalo nový identifikátor, protože už existuje.</value>
+  </data>
+  <data name="RuleTransfer_Notice_AccountScopeRemoved" xml:space="preserve">
+    <value>Z pravidla byly odebrány neznámé účty.</value>
+  </data>
+  <data name="RuleTransfer_Notice_RuleDisabledNoAccount" xml:space="preserve">
+    <value>Pravidlo bylo vypnuto, protože žádný z jeho účtů zde neexistuje.</value>
+  </data>
+  <data name="RuleTransfer_Notice_Other" xml:space="preserve">
+    <value>Soubor obsahuje položku, která nebyla importována.</value>
+  </data>
+  <data name="RuleTransfer_NoticeForRule" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="RuleWarning_RegexTimeout" xml:space="preserve">
+    <value>regulární výraz trval příliš dlouho</value>
+  </data>
+  <data name="RuleWarning_InvalidPattern" xml:space="preserve">
+    <value>neplatný vzor</value>
+  </data>
+  <data name="RuleWarning_PatternTooLong" xml:space="preserve">
+    <value>příliš dlouhý vzor</value>
+  </data>
+  <data name="RuleWarning_InvalidNumber" xml:space="preserve">
+    <value>neplatné číslo</value>
+  </data>
+  <data name="RuleWarning_OperatorNotSupported" xml:space="preserve">
+    <value>operátor není pro pole podporován</value>
+  </data>
+  <data name="RuleWarning_MissingHeaderName" xml:space="preserve">
+    <value>chybí název hlavičky</value>
+  </data>
+  <data name="RuleWarning_DepthExceeded" xml:space="preserve">
+    <value>podmínky jsou příliš hluboko vnořené</value>
+  </data>
+  <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
+    <value>přesouvání zpráv není povoleno</value>
+  </data>
+  <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
+    <value>zpráva je chráněná</value>
+  </data>
+  <data name="RuleWarning_ConflictingDestructiveAction" xml:space="preserve">
+    <value>konfliktní akce přesunu</value>
+  </data>
+  <data name="RuleWarning_InvalidAction" xml:space="preserve">
+    <value>neplatná akce</value>
+  </data>
+  <data name="RuleWarning_SimulatedStopProcessing" xml:space="preserve">
+    <value>simulované zastavení dalších pravidel</value>
+  </data>
+  <data name="RuleWarning_BodyUnavailable" xml:space="preserve">
+    <value>text zprávy není k dispozici</value>
+  </data>
+  <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
+    <value>dosažen limit přesunutých zpráv</value>
+  </data>
+  <data name="RuleTest_AllAccounts" xml:space="preserve">
+    <value>Všechny účty</value>
+  </data>
+  <data name="RuleTest_Unavailable" xml:space="preserve">
+    <value>Testování pravidel není k dispozici.</value>
+  </data>
+  <data name="RuleTest_FixProblems" xml:space="preserve">
+    <value>Před testem opravte problémy v pravidle.</value>
+  </data>
+  <data name="RuleTest_Summary" xml:space="preserve">
+    <value>Odpovídá {0} z {1} uložených zpráv.</value>
+  </data>
+  <data name="RuleTest_Warnings" xml:space="preserve">
+    <value>Varování: {0}.</value>
+  </data>
+  <data name="RuleTest_Failed" xml:space="preserve">
+    <value>Test se nepodařilo spustit.</value>
+  </data>
+  <data name="RuleTest_SimulationOnly" xml:space="preserve">
+    <value>jen simulace</value>
+  </data>
+  <data name="RuleTest_WouldRun" xml:space="preserve">
+    <value>by se provedlo</value>
+  </data>
+  <data name="RuleTest_ActionState" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
+  <data name="RuleTest_Help" xml:space="preserve">
+    <value>Spustí pravidlo v aktuální podobě včetně neuložených změn nad zprávami, které už jsou v místní mezipaměti. Na serveru se nic nezmění a nic se neuloží.</value>
+  </data>
+  <data name="RuleTest_Account" xml:space="preserve">
+    <value>Účet</value>
+  </data>
+  <data name="RuleTest_Run" xml:space="preserve">
+    <value>Spustit test</value>
+  </data>
+  <data name="RuleNotice_NotAuthorized" xml:space="preserve">
+    <value>Pravidlo je aktivní, ale přesouvání zpráv není povoleno, takže se pouze zaznamená do historie.</value>
+  </data>
+  <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
+    <value>Toto pravidlo zprávy chrání i přesouvá. Ochrana platí jen pro pravidla, která následují.</value>
+  </data>
+  <data name="RuleNotice_SoundNotYet" xml:space="preserve">
+    <value>Přehrávání zvuků přijde s nativními upozorněními, do té doby se zvuk nepřehraje.</value>
+  </data>
+  <data name="RuleNotice_Disabled" xml:space="preserve">
+    <value>Pravidlo je vypnuté.</value>
+  </data>
+  <data name="RuleValidation_HeaderNameMissing" xml:space="preserve">
+    <value>Zadejte název hlavičky.</value>
+  </data>
+  <data name="RuleValidation_NumberInvalid" xml:space="preserve">
+    <value>Zadejte celé číslo 0 nebo větší.</value>
+  </data>
+  <data name="RuleValidation_ValueMissing" xml:space="preserve">
+    <value>Zadejte hodnotu.</value>
+  </data>
+  <data name="RuleValidation_PatternTooLong" xml:space="preserve">
+    <value>Hodnota je příliš dlouhá (nejvýše {0} znaků).</value>
+  </data>
+  <data name="RuleValidation_RegexInvalid" xml:space="preserve">
+    <value>Regulární výraz není platný.</value>
+  </data>
+  <data name="RuleValidation_NameEmpty" xml:space="preserve">
+    <value>Zadejte název pravidla.</value>
+  </data>
+  <data name="RuleValidation_NoAccountSelected" xml:space="preserve">
+    <value>Vyberte alespoň jeden účet.</value>
+  </data>
+  <data name="RuleValidation_NoConditions" xml:space="preserve">
+    <value>Přidejte alespoň jednu podmínku.</value>
+  </data>
+  <data name="RuleValidation_ConditionErrors" xml:space="preserve">
+    <value>Některé podmínky nejsou úplné.</value>
+  </data>
+  <data name="RuleValidation_EmptyGroup" xml:space="preserve">
+    <value>Skupina podmínek je prázdná.</value>
+  </data>
+  <data name="RuleValidation_NoActions" xml:space="preserve">
+    <value>Zvolte alespoň jednu akci.</value>
+  </data>
+  <data name="RuleValidation_ColorInvalid" xml:space="preserve">
+    <value>Zadejte barvu ve tvaru #RRGGBB.</value>
+  </data>
+  <data name="RuleValidation_CategoryMissing" xml:space="preserve">
+    <value>Zadejte název kategorie.</value>
+  </data>
+  <data name="RuleValidation_FolderMissing" xml:space="preserve">
+    <value>Zadejte cílovou složku.</value>
+  </data>
+  <data name="RuleValidation_Other" xml:space="preserve">
+    <value>Pravidlo není platné: {0}</value>
+  </data>
+  <data name="RuleEditor_MatchAll" xml:space="preserve">
+    <value>Musí platit všechny podmínky</value>
+  </data>
+  <data name="RuleEditor_MatchAny" xml:space="preserve">
+    <value>Musí platit alespoň jedna podmínka</value>
+  </data>
+  <data name="RuleEditor_MatchNone" xml:space="preserve">
+    <value>Nesmí platit žádná podmínka</value>
+  </data>
+  <data name="RuleEditor_GroupAll" xml:space="preserve">
+    <value>Všechny z těchto</value>
+  </data>
+  <data name="RuleEditor_GroupAny" xml:space="preserve">
+    <value>Kterákoli z těchto</value>
+  </data>
+  <data name="RuleEditor_GroupNone" xml:space="preserve">
+    <value>Žádná z těchto</value>
+  </data>
+  <data name="RuleEditor_UnitBytes" xml:space="preserve">
+    <value>bajtů</value>
+  </data>
+  <data name="RuleEditor_UnitMinutes" xml:space="preserve">
+    <value>minut</value>
+  </data>
+  <data name="RuleEditor_RegexNote" xml:space="preserve">
+    <value>Regulární výrazy mají časový limit {0} ms; vzor, který trvá déle, se nevyhodnotí jako shoda.</value>
+  </data>
+  <data name="RuleEditor_WildcardNote" xml:space="preserve">
+    <value>Použijte * pro libovolný text a ? pro jeden znak.</value>
+  </data>
+  <data name="RuleEditor_BodyNote" xml:space="preserve">
+    <value>Text zprávy se stahuje jen pro pravidla, která jej potřebují, v rámci limitu velikosti, a nikdy se neukládá.</value>
+  </data>
+  <data name="RuleEditor_HeaderNote" xml:space="preserve">
+    <value>Kontrolovat lze jen hlavičky, které účet už stahuje.</value>
+  </data>
+  <data name="RuleEditor_ValueWatermark" xml:space="preserve">
+    <value>Hodnota</value>
+  </data>
+  <data name="RuleEditor_UnknownScopeAccounts" xml:space="preserve">
+    <value>Pravidlo platí i pro účty, které už neexistují (počet: {0}).</value>
+  </data>
+  <data name="RuleEditor_DestructiveNone" xml:space="preserve">
+    <value>Žádná</value>
+  </data>
+  <data name="RuleEditor_Authorize_MoveToTrash" xml:space="preserve">
+    <value>Povoluji tomuto pravidlu automaticky přesouvat zprávy do koše</value>
+  </data>
+  <data name="RuleEditor_Authorize_MoveToFolder" xml:space="preserve">
+    <value>Povoluji tomuto pravidlu automaticky přesouvat zprávy do jiné složky</value>
+  </data>
+  <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
+    <value>Povoluji tomuto pravidlu automaticky hlásit zprávy jako spam</value>
+  </data>
+  <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
+    <value>Zprávy se na serveru přesunou bez dotazu. V jednom běhu se přesune nejvýše {0} zpráv na účet, ostatní počkají na další běh. Pravidlo nejdřív otestujte.</value>
+  </data>
+  <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
+    <value>Chcete-li vybrat složku, omezte pravidlo právě na jeden účet.</value>
+  </data>
+  <data name="RuleEditor_FoldersLoading" xml:space="preserve">
+    <value>Načítání složek…</value>
+  </data>
+  <data name="RuleEditor_FoldersNone" xml:space="preserve">
+    <value>Tento účet nenabízí žádné složky k výběru.</value>
+  </data>
+  <data name="RuleEditor_FoldersFailed" xml:space="preserve">
+    <value>Složky se nepodařilo načíst.</value>
+  </data>
+  <data name="RuleEditor_Section_General" xml:space="preserve">
+    <value>Obecné</value>
+  </data>
+  <data name="RuleEditor_Name" xml:space="preserve">
+    <value>Název</value>
+  </data>
+  <data name="RuleEditor_AppliesTo" xml:space="preserve">
+    <value>Platí pro</value>
+  </data>
+  <data name="RuleEditor_AllAccounts" xml:space="preserve">
+    <value>Všechny účty</value>
+  </data>
+  <data name="RuleEditor_SelectedAccounts" xml:space="preserve">
+    <value>Vybrané účty</value>
+  </data>
+  <data name="RuleEditor_Mode" xml:space="preserve">
+    <value>Režim</value>
+  </data>
+  <data name="RuleEditor_ModeSimulation" xml:space="preserve">
+    <value>Simulace</value>
+  </data>
+  <data name="RuleEditor_ModeActive" xml:space="preserve">
+    <value>Aktivní</value>
+  </data>
+  <data name="RuleEditor_ModeHelp" xml:space="preserve">
+    <value>Zvýraznění a kategorie platí vždy. Ztišení, zvuk pravidla a akce na serveru platí jen v aktivním režimu, v simulaci se akce na serveru pouze zaznamenají do historie.</value>
+  </data>
+  <data name="RuleEditor_StopProcessing" xml:space="preserve">
+    <value>Nezpracovávat další pravidla</value>
+  </data>
+  <data name="RuleEditor_StopProcessingTip" xml:space="preserve">
+    <value>Když pravidlo odpovídá, pravidla pod ním se přeskočí</value>
+  </data>
+  <data name="RuleEditor_Section_Conditions" xml:space="preserve">
+    <value>Podmínky</value>
+  </data>
+  <data name="RuleEditor_ComplexConditions" xml:space="preserve">
+    <value>Tyto podmínky jsou pro editor příliš složité. Zůstanou beze změny, dokud je nenahradíte.</value>
+  </data>
+  <data name="RuleEditor_ReplaceConditions" xml:space="preserve">
+    <value>Nahradit jednoduchými podmínkami</value>
+  </data>
+  <data name="RuleEditor_MatchLabel" xml:space="preserve">
+    <value>Jak se podmínky kombinují</value>
+  </data>
+  <data name="RuleEditor_Field" xml:space="preserve">
+    <value>Pole</value>
+  </data>
+  <data name="RuleEditor_HeaderNameWatermark" xml:space="preserve">
+    <value>Název hlavičky</value>
+  </data>
+  <data name="RuleEditor_HeaderName" xml:space="preserve">
+    <value>Název hlavičky</value>
+  </data>
+  <data name="RuleEditor_Operator" xml:space="preserve">
+    <value>Operátor</value>
+  </data>
+  <data name="RuleEditor_Value" xml:space="preserve">
+    <value>Hodnota</value>
+  </data>
+  <data name="RuleEditor_CaseSensitive" xml:space="preserve">
+    <value>Rozlišovat velikost písmen</value>
+  </data>
+  <data name="RuleEditor_RemoveCondition" xml:space="preserve">
+    <value>Odebrat podmínku</value>
+  </data>
+  <data name="RuleEditor_RemoveGroup" xml:space="preserve">
+    <value>Odebrat skupinu</value>
+  </data>
+  <data name="RuleEditor_GroupMode" xml:space="preserve">
+    <value>Režim skupiny</value>
+  </data>
+  <data name="RuleEditor_AddCondition" xml:space="preserve">
+    <value>Přidat podmínku</value>
+  </data>
+  <data name="RuleEditor_AddGroup" xml:space="preserve">
+    <value>Přidat skupinu</value>
+  </data>
+  <data name="RuleEditor_AddGroupTip" xml:space="preserve">
+    <value>Přidat vnořenou skupinu, například „kterýkoli z“ několika odesílatelů</value>
+  </data>
+  <data name="RuleEditor_Section_Actions" xml:space="preserve">
+    <value>Akce</value>
+  </data>
+  <data name="RuleEditor_LocalActions" xml:space="preserve">
+    <value>V této aplikaci</value>
+  </data>
+  <data name="RuleEditor_LocalActionsHelp" xml:space="preserve">
+    <value>Tyto akce mění jen zobrazení zpráv v aplikaci a server nikdy nemění.</value>
+  </data>
+  <data name="RuleEditor_Highlight" xml:space="preserve">
+    <value>Zvýraznit barvou</value>
+  </data>
+  <data name="RuleEditor_HighlightColor" xml:space="preserve">
+    <value>Barva zvýraznění</value>
+  </data>
+  <data name="RuleEditor_Category" xml:space="preserve">
+    <value>Přiřadit kategorii</value>
+  </data>
+  <data name="RuleEditor_CategoryWatermark" xml:space="preserve">
+    <value>Kategorie; více oddělte středníkem</value>
+  </data>
+  <data name="RuleEditor_SuppressNotification" xml:space="preserve">
+    <value>Neupozorňovat (jako NotNew v PopManu)</value>
+  </data>
+  <data name="RuleEditor_PlaySound" xml:space="preserve">
+    <value>Přehrát zvuk (přehrávání přijde s nativními upozorněními)</value>
+  </data>
+  <data name="RuleEditor_SoundWatermark" xml:space="preserve">
+    <value>Název zvuku</value>
+  </data>
+  <data name="RuleEditor_Protect" xml:space="preserve">
+    <value>Chránit (nikdy nepřesouvat ani nemazat)</value>
+  </data>
+  <data name="RuleEditor_ProtectTip" xml:space="preserve">
+    <value>Pravidla pod tímto nemohou odpovídající zprávy přesunout</value>
+  </data>
+  <data name="RuleEditor_ServerActions" xml:space="preserve">
+    <value>Na serveru</value>
+  </data>
+  <data name="RuleEditor_ServerActionsHelp" xml:space="preserve">
+    <value>Tyto akce mění zprávy na serveru. Provádějí se jen v aktivním režimu a jen u účtů s přístupem ke správě.</value>
+  </data>
+  <data name="RuleEditor_Flag" xml:space="preserve">
+    <value>Označit příznakem</value>
+  </data>
+  <data name="RuleEditor_MarkRead" xml:space="preserve">
+    <value>Označit jako přečtené</value>
+  </data>
+  <data name="RuleEditor_Destructive" xml:space="preserve">
+    <value>Přesunout zprávu</value>
+  </data>
+  <data name="RuleEditor_FolderWatermark" xml:space="preserve">
+    <value>Název složky</value>
+  </data>
+  <data name="RuleEditor_Folder" xml:space="preserve">
+    <value>Cílová složka</value>
+  </data>
+  <data name="RuleEditor_LoadFolders" xml:space="preserve">
+    <value>Načíst složky</value>
+  </data>
+  <data name="RuleEditor_DestructiveTitle" xml:space="preserve">
+    <value>Toto pravidlo může přesouvat zprávy bez dotazu</value>
+  </data>
+  <data name="RuleEditor_SimulationServerNote" xml:space="preserve">
+    <value>V simulaci se akce na serveru jen zaznamenají do historie.</value>
+  </data>
+  <data name="RuleEditor_DestructiveTrashNote" xml:space="preserve">
+    <value>Zprávy přesunuté do koše lze odtud obnovit.</value>
+  </data>
+  <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
+    <value>Přesouvá poštu (nepovoleno)</value>
+  </data>
+  <data name="Common_ColorSwatch" xml:space="preserve">
+    <value>Barva {0}</value>
+  </data>
+  <data name="Read_New" xml:space="preserve">
+    <value>Nová zpráva, dosud neviděná</value>
+  </data>
+  <data name="Read_ReadLocally" xml:space="preserve">
+    <value>Přečtená (označeno v této aplikaci; server se nemění)</value>
+  </data>
+  <data name="Note_ReadStateLocalOnly" xml:space="preserve">
+    <value>Označí se jen v této aplikaci: účet {0} je jen pro čtení nebo vypnutý, server se proto nemění.</value>
+  </data>
+  <data name="Reason_ReadStateServerUnavailable" xml:space="preserve">
+    <value>Připojení účtu {0} teď není k dispozici, stav přečtení proto nelze na serveru změnit. Zkuste to znovu po příští kontrole.</value>
+  </data>
+  <data name="RuleHistory_Reason_LocalOnly" xml:space="preserve">
+    <value>Označeno jako přečtené jen v této aplikaci (POP3 neuchovává stav přečtení na serveru)</value>
+  </data>
+  <data name="Settings_MarkReadOnView" xml:space="preserve">
+    <value>Označit jako přečtené</value>
+  </data>
+  <data name="Settings_MarkReadOnView_PreviewAndWindow" xml:space="preserve">
+    <value>V náhledu po 1,5 s nebo v okně</value>
+  </data>
+  <data name="Settings_MarkReadOnView_MessageWindow" xml:space="preserve">
+    <value>Při otevření v okně</value>
+  </data>
+  <data name="Settings_MarkReadOnView_Never" xml:space="preserve">
+    <value>Nikdy (jen ručním označením)</value>
+  </data>
+  <data name="Settings_MarkReadOnServerOnView" xml:space="preserve">
+    <value>Označit jako přečtené i na serveru (účty v režimu správy se stavem přečtení, například IMAP)</value>
+  </data>
+  <data name="Settings_MarkReadOnView_Help" xml:space="preserve">
+    <value>Stav přečtení se uchovává v této aplikaci a přetrvá i restart. POP3 na serveru stav přečtení neuchovává, zprávy POP3 se proto označují jen zde. Zobrazení mění server jen s volbou výše.</value>
+  </data>
+  <data name="Settings_TrayCount" xml:space="preserve">
+    <value>Číslo na ikoně</value>
+  </data>
+  <data name="Settings_TrayCount_New" xml:space="preserve">
+    <value>Nové zprávy</value>
+  </data>
+  <data name="Settings_TrayCount_Unread" xml:space="preserve">
+    <value>Nepřečtené zprávy</value>
+  </data>
+  <data name="Settings_TrayCount_NewAndUnread" xml:space="preserve">
+    <value>Nové zprávy, jinak nepřečtené</value>
+  </data>
+  <data name="Settings_TrayCount_None" xml:space="preserve">
+    <value>Žádné číslo</value>
+  </data>
+  <data name="Settings_TrayCount_Help" xml:space="preserve">
+    <value>Nové jsou zprávy, které dorazily po první kontrole účtu a které jste ještě neviděli. Za viděné se považují, jakmile je hlavní okno chvíli aktivní, nebo po příkazu Označit vše jako viděné v nabídce ikony. Červená značí nové zprávy, oranžová nepřečtené.</value>
+  </data>
+  <data name="Tray_MarkAllSeen" xml:space="preserve">
+    <value>Označit vše jako viděné</value>
+  </data>
+  <data name="Tray_ToolTipSummary" xml:space="preserve">
+    <value>{0}: {1}, {2}</value>
+  </data>
+  <data name="Tray_ToolTipAccount" xml:space="preserve">
+    <value>{0}: {1} / {2}</value>
+  </data>
+  <data name="Tray_ToolTipAccountSingle" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="Tray_New_One" xml:space="preserve">
+    <value>{0} nová</value>
+  </data>
+  <data name="Tray_New_Few" xml:space="preserve">
+    <value>{0} nové</value>
+  </data>
+  <data name="Tray_New_Many" xml:space="preserve">
+    <value>{0} nových</value>
+  </data>
+  <data name="Tray_Unread_One" xml:space="preserve">
+    <value>{0} nepřečtená</value>
+  </data>
+  <data name="Tray_Unread_Few" xml:space="preserve">
+    <value>{0} nepřečtené</value>
+  </data>
+  <data name="Tray_Unread_Many" xml:space="preserve">
+    <value>{0} nepřečtených</value>
   </data>
 </root>

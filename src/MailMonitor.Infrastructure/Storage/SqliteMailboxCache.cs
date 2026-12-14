@@ -39,7 +39,15 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
     private const string MessageColumns =
         "m.account_id, m.provider_id, m.subject, m.from_name, m.from_address, m.to_json, m.received_utc, m.size_bytes, " +
         "m.size_approx, m.is_read, m.is_flagged, m.has_attachments, m.internet_message_id, m.headers_json, " +
-        "m.folder_ids_json, m.first_seen_utc, m.local_json, m.last_op_kind, m.last_op_state";
+        "m.folder_ids_json, m.first_seen_utc, m.local_json, m.last_op_kind, m.last_op_state, " +
+        "ra.rule_set_hash, ra.highlight_color, ra.categories_json, ra.matched_rule_names_json, m.local_read, m.is_new";
+
+    // The read state the user sees (schema v3): the local override, else the server state; unknown counts as unread.
+    private const string EffectiveRead = "COALESCE(m.local_read, m.is_read, 0)";
+
+    // Rule annotations (schema v2) supply the local highlight/categories/matched rules when present.
+    private const string MessageSource =
+        " FROM messages m LEFT JOIN rule_annotations ra ON ra.account_id = m.account_id AND ra.provider_id = m.provider_id";
 
     private readonly string _databasePath;
     private readonly string _connectionString;
@@ -232,7 +240,7 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         await using (connection.ConfigureAwait(false))
         {
             await using var command = connection.CreateCommand();
-            var sql = new StringBuilder("SELECT ").Append(MessageColumns).Append(" FROM messages m");
+            var sql = new StringBuilder("SELECT ").Append(MessageColumns).Append(MessageSource);
             AppendFilters(sql, command, query);
             var direction = query.Descending ? " DESC" : " ASC";
             sql.Append(" ORDER BY ").Append(SortExpression(query.SortBy)).Append(direction)
@@ -283,7 +291,7 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         await using (connection.ConfigureAwait(false))
         {
             await using var command = CreateCommand(connection, null,
-                "SELECT " + MessageColumns + " FROM messages m " +
+                "SELECT " + MessageColumns + MessageSource + " " +
                 "WHERE m.account_id = $account AND m.provider_id = $provider AND m.removed_utc IS NULL;");
             command.Parameters.AddWithValue("$account", key.AccountId.ToString());
             command.Parameters.AddWithValue("$provider", key.ProviderMessageId);
@@ -356,6 +364,99 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
 
             transaction.Commit();
         }
+    }
+
+    public Task<int> SetLocalReadAsync(IReadOnlyList<MessageKey> keys, bool? read, CancellationToken cancellationToken) =>
+        UpdateMessagesAsync(
+            keys,
+            "UPDATE messages SET local_read = $read, is_new = CASE WHEN COALESCE($read, is_read, 0) = 1 THEN 0 ELSE is_new END " +
+            "WHERE account_id = $account AND provider_id = $provider;",
+            parameters => parameters.AddWithValue("$read", ToDb(read)),
+            cancellationToken);
+
+    /// <summary>
+    /// A row of the same account with the same Internet Message-ID, first seen before this one: the same message under an
+    /// earlier provider key (an IMAP message moved to another monitored folder, or also present in another folder).
+    /// </summary>
+    private const string EarlierSiblingCondition =
+        "o.account_id = messages.account_id AND o.internet_message_id = messages.internet_message_id " +
+        "AND o.provider_id <> messages.provider_id AND o.first_seen_utc < messages.first_seen_utc";
+
+    public async Task<int> MarkNewAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken)
+    {
+        // A message known before under another key keeps its local read state (unless the server read state differs: the
+        // server wins, as in the upsert) and is not new mail.
+        await UpdateMessagesAsync(
+            keys,
+            "UPDATE messages SET local_read = (SELECT o.local_read FROM messages o WHERE " + EarlierSiblingCondition + " " +
+            "AND o.local_read IS NOT NULL AND o.is_read IS messages.is_read ORDER BY o.last_seen_utc DESC LIMIT 1) " +
+            "WHERE account_id = $account AND provider_id = $provider AND local_read IS NULL " +
+            "AND internet_message_id IS NOT NULL AND internet_message_id <> '' " +
+            "AND EXISTS (SELECT 1 FROM messages o WHERE " + EarlierSiblingCondition + " AND o.local_read IS NOT NULL AND o.is_read IS messages.is_read);",
+            null,
+            cancellationToken).ConfigureAwait(false);
+
+        return await UpdateMessagesAsync(
+            keys,
+            "UPDATE messages SET is_new = 1 WHERE account_id = $account AND provider_id = $provider AND is_new = 0 " +
+            "AND removed_utc IS NULL AND COALESCE(local_read, is_read, 0) = 0 " +
+            "AND (internet_message_id IS NULL OR internet_message_id = '' " +
+            "OR NOT EXISTS (SELECT 1 FROM messages o WHERE " + EarlierSiblingCondition + "));",
+            null,
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    public Task<int> ClearNewAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken) =>
+        UpdateMessagesAsync(
+            keys,
+            "UPDATE messages SET is_new = 0 WHERE account_id = $account AND provider_id = $provider AND is_new = 1;",
+            null,
+            cancellationToken);
+
+    public async Task<int> ClearAllNewAsync(CancellationToken cancellationToken)
+    {
+        var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            await using var command = CreateCommand(connection, null, "UPDATE messages SET is_new = 0 WHERE is_new = 1;");
+            return await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Runs one keyed UPDATE per message in a single transaction; returns the number of rows changed.</summary>
+    private async Task<int> UpdateMessagesAsync(
+        IReadOnlyList<MessageKey> keys,
+        string sql,
+        Action<SqliteParameterCollection>? addParameters,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (keys.Count == 0)
+        {
+            return 0;
+        }
+
+        var changed = 0;
+        var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            using var transaction = connection.BeginTransaction();
+            foreach (var key in keys.Distinct())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                ArgumentException.ThrowIfNullOrEmpty(key.ProviderMessageId, nameof(keys));
+                await using var command = CreateCommand(connection, transaction, sql);
+                addParameters?.Invoke(command.Parameters);
+                command.Parameters.AddWithValue("$account", key.AccountId.ToString());
+                command.Parameters.AddWithValue("$provider", key.ProviderMessageId);
+                changed += await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            transaction.Commit();
+        }
+
+        return changed;
     }
 
     public async Task<IReadOnlyList<MessageKey>> MarkNotifiedAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken)
@@ -535,6 +636,9 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
                 "DELETE FROM cursors WHERE account_id = $account;",
                 "DELETE FROM notified WHERE account_id = $account;",
                 "DELETE FROM account_status WHERE account_id = $account;",
+                "DELETE FROM rule_annotations WHERE account_id = $account;",
+                "DELETE FROM rule_history WHERE account_id = $account;",
+                "DELETE FROM rule_action_ledger WHERE account_id = $account;",
             })
             {
                 await using var command = CreateCommand(connection, transaction, sql);
@@ -672,9 +776,14 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         }
 
         // Re-appearing (soft-removed) rows are updated, not re-inserted, so they keep their local
-        // state and first-seen time and are not reported as newly discovered.
+        // state and first-seen time and are not reported as newly discovered. When the server reports a different read
+        // state than stored (another client read or unread the message, or it became known), the local read override is
+        // dropped: the server wins. A message that is effectively read afterwards is no longer new. SET expressions see
+        // the old row values.
         var sql = exists
             ? "UPDATE messages SET subject = $subject, from_name = $fromName, from_address = $fromAddress, to_json = $to, " +
+              "local_read = CASE WHEN is_read IS $isRead THEN local_read ELSE NULL END, " +
+              "is_new = CASE WHEN COALESCE(CASE WHEN is_read IS $isRead THEN local_read ELSE NULL END, $isRead, 0) = 1 THEN 0 ELSE is_new END, " +
               "received_utc = $received, size_bytes = $size, size_approx = $sizeApprox, is_read = $isRead, is_flagged = $isFlagged, " +
               "has_attachments = $hasAttachments, internet_message_id = $messageId, headers_json = $headers, folder_ids_json = $folders, " +
               "search_text = $search, last_seen_utc = $now, removed_utc = NULL WHERE account_id = $account AND provider_id = $provider;"
@@ -842,13 +951,18 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
 
         if (query.UnreadOnly)
         {
-            // An unknown read state (POP3) is not known to be read, so such messages stay visible.
-            sql.Append(" AND (m.is_read IS NULL OR m.is_read = 0)");
+            // An unknown read state (POP3) without a local override counts as unread.
+            sql.Append(" AND ").Append(EffectiveRead).Append(" = 0");
         }
 
         if (query.ReadMessagesOnly)
         {
-            sql.Append(" AND m.is_read = 1");
+            sql.Append(" AND ").Append(EffectiveRead).Append(" = 1");
+        }
+
+        if (query.NewOnly)
+        {
+            sql.Append(" AND m.is_new = 1");
         }
 
         if (query.FlaggedOnly)
@@ -913,14 +1027,21 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         var stored = reader.IsDBNull(16)
             ? null
             : DeserializeOrDefault<StoredLocalState?>(reader.GetString(16), CacheJsonContext.Default.StoredLocalState!, null);
+        var hasRuleAnnotation = !reader.IsDBNull(19);
         var local = new LocalMessageState
         {
-            HighlightColor = stored?.HighlightColor,
-            Categories = stored?.Categories ?? [],
-            MatchedRules = stored?.MatchedRules ?? [],
+            HighlightColor = hasRuleAnnotation ? (reader.IsDBNull(20) ? null : reader.GetString(20)) : stored?.HighlightColor,
+            Categories = hasRuleAnnotation
+                ? (reader.IsDBNull(21) ? [] : DeserializeOrDefault(reader.GetString(21), CacheJsonContext.Default.StringArray, []))
+                : stored?.Categories ?? [],
+            MatchedRules = hasRuleAnnotation
+                ? (reader.IsDBNull(22) ? [] : DeserializeOrDefault(reader.GetString(22), CacheJsonContext.Default.StringArray, []))
+                : stored?.MatchedRules ?? [],
             FirstSeenUtc = DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(15)),
             LastOperationKind = reader.IsDBNull(17) ? null : ToDefinedEnum<MessageOperationKind>(reader.GetInt32(17)),
             LastOperationState = reader.IsDBNull(18) ? null : ToDefinedEnum<OperationState>(reader.GetInt32(18)),
+            LocalRead = ReadBoolean(reader, 23),
+            IsNew = reader.GetInt64(24) != 0,
         };
 
         return new CachedMessage(summary, local);
@@ -1003,6 +1124,12 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         command.CommandText = sql;
         return command;
     }
+
+    /// <summary>
+    /// Opens a pooled connection to the initialized (migrated) cache database with the cache's pragmas. Used by stores
+    /// that keep their tables in the same database (rule annotations, history, ledger). The caller disposes it.
+    /// </summary>
+    internal Task<SqliteConnection> OpenSharedConnectionAsync(CancellationToken cancellationToken) => OpenAsync(cancellationToken);
 
     private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
     {

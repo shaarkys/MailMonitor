@@ -90,7 +90,7 @@ public sealed class SqliteMailboxCacheTests : IDisposable
         var statistics = await cache.GetStatisticsAsync(Ct);
 
         Assert.True(File.Exists(DatabasePath));
-        Assert.Equal(1, statistics.SchemaVersion);
+        Assert.Equal(CacheSchema.CurrentVersion, statistics.SchemaVersion);
         Assert.Equal(0, statistics.MessageCount);
         Assert.True(statistics.DatabaseSizeBytes > 0);
         var version = Version.Parse(statistics.SqliteVersion);
@@ -575,7 +575,7 @@ public sealed class SqliteMailboxCacheTests : IDisposable
 
         Assert.Single(Directory.GetFiles(Path.GetDirectoryName(DatabasePath)!, "cache.db.newer-v7-*"));
         Assert.Equal(0, await reopened.CountAsync(new MessageQuery(), Ct));
-        Assert.Equal(1, (await reopened.GetStatisticsAsync(Ct)).SchemaVersion);
+        Assert.Equal(CacheSchema.CurrentVersion, (await reopened.GetStatisticsAsync(Ct)).SchemaVersion);
     }
 
     [Fact]

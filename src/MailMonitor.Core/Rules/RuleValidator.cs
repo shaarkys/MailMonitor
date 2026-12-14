@@ -17,11 +17,22 @@ public static class RuleValidator
     /// <summary>Validates <paramref name="rule"/> against the limits the evaluator will apply.</summary>
     public static IReadOnlyList<string> Validate(MailRule rule, RuleEvaluatorOptions options)
     {
-        ArgumentNullException.ThrowIfNull(rule);
         ArgumentNullException.ThrowIfNull(options);
+        return [.. ValidateDetailed(rule, options).Select(problem => problem.Message)];
+    }
+
+    /// <summary>
+    /// Like <see cref="Validate(MailRule, RuleEvaluatorOptions)"/>, with each problem classified: errors make the rule
+    /// (or a part of it) ineffective; safety notices (<see cref="RuleValidationProblem.IsError"/> false) describe
+    /// safeguards that will hold back destructive actions of an otherwise valid rule.
+    /// </summary>
+    public static IReadOnlyList<RuleValidationProblem> ValidateDetailed(MailRule rule, RuleEvaluatorOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+        options ??= DefaultOptions;
         options.Validate();
 
-        var problems = new List<string>();
+        var problems = new ProblemList();
 
         if (string.IsNullOrWhiteSpace(rule.Name))
         {
@@ -30,7 +41,7 @@ public static class RuleValidator
 
         if (!Enum.IsDefined(rule.Mode))
         {
-            problems.Add(Invariant($"Execution mode {(int)rule.Mode} is not supported; the rule is treated as a simulation."));
+            problems.AddNotice(Invariant($"Execution mode {(int)rule.Mode} is not supported; the rule is treated as a simulation."));
         }
 
         var conditionCount = 0;
@@ -49,14 +60,14 @@ public static class RuleValidator
         }
 
         ValidateActions(rule, problems);
-        return problems;
+        return problems.Items;
     }
 
     private static void ValidateGroup(
         RuleConditionGroup group,
         int depth,
         RuleEvaluatorOptions options,
-        List<string> problems,
+        ProblemList problems,
         ref int conditionCount)
     {
         if (depth > options.MaxConditionDepth)
@@ -90,7 +101,7 @@ public static class RuleValidator
         }
     }
 
-    private static void ValidateCondition(RuleCondition condition, int index, RuleEvaluatorOptions options, List<string> problems)
+    private static void ValidateCondition(RuleCondition condition, int index, RuleEvaluatorOptions options, ProblemList problems)
     {
         var prefix = Invariant($"Condition {index} ({condition.Field} {condition.Operator})");
         var kind = RuleConditionSemantics.GetFieldKind(condition.Field);
@@ -122,7 +133,7 @@ public static class RuleValidator
         }
     }
 
-    private static void ValidatePattern(RuleCondition condition, string prefix, RuleEvaluatorOptions options, List<string> problems)
+    private static void ValidatePattern(RuleCondition condition, string prefix, RuleEvaluatorOptions options, ProblemList problems)
     {
         var pattern = condition.Value ?? string.Empty;
         if (pattern.Length > options.MaxPatternLength)
@@ -145,7 +156,7 @@ public static class RuleValidator
         }
     }
 
-    private static void ValidateActions(MailRule rule, List<string> problems)
+    private static void ValidateActions(MailRule rule, ProblemList problems)
     {
         var actions = (rule.Actions ?? []).Where(action => action is not null).ToList();
         if (actions.Count == 0)
@@ -174,19 +185,33 @@ public static class RuleValidator
 
         if (!rule.DestructiveActionsAuthorized)
         {
-            problems.Add("Rule contains destructive actions that are not authorized; they will not be executed until authorized.");
+            problems.AddNotice("Rule contains destructive actions that are not authorized; they will not be executed until authorized.");
         }
 
         if (destructive.Count > 1)
         {
-            problems.Add("Rule contains more than one destructive action; only the first is executed.");
+            problems.AddNotice("Rule contains more than one destructive action; only the first is executed.");
         }
 
         if (actions.Any(action => action.Kind == RuleActionKind.Protect))
         {
-            problems.Add("Rule contains both Protect and destructive actions; the destructive actions are never executed.");
+            problems.AddNotice("Rule contains both Protect and destructive actions; the destructive actions are never executed.");
         }
     }
 
     private static string Invariant(FormattableString value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private sealed class ProblemList
+    {
+        public List<RuleValidationProblem> Items { get; } = [];
+
+        public void Add(string message) => Items.Add(new RuleValidationProblem(message, IsError: true));
+
+        public void AddNotice(string message) => Items.Add(new RuleValidationProblem(message, IsError: false));
+    }
 }
+
+/// <summary>A rule validation finding; <see cref="Message"/> describes only the rule configuration.</summary>
+/// <param name="Message">Invariant English description.</param>
+/// <param name="IsError">True when the rule or part of it cannot work as written; false for safety notices.</param>
+public sealed record RuleValidationProblem(string Message, bool IsError);

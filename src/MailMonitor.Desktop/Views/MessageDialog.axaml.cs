@@ -1,6 +1,7 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using MailMonitor.Desktop.Services;
 
 namespace MailMonitor.Desktop.Views;
 
@@ -16,13 +17,36 @@ internal sealed partial class MessageDialog : Window
         ConfirmButton.Click += (_, _) =>
         {
             Result = true;
+            Choice = UnsavedChangesChoice.Save;
             Close(true);
+        };
+        SecondaryButton.Click += (_, _) =>
+        {
+            Choice = UnsavedChangesChoice.Discard;
+            Close(false);
         };
         CancelButton.Click += (_, _) => Close(false);
     }
 
     /// <summary>True when the user confirmed (also available for non-modal use).</summary>
     public bool Result { get; private set; }
+
+    /// <summary>The button of an unsaved-changes dialog the user chose; <see cref="UnsavedChangesChoice.Cancel"/> when closed otherwise.</summary>
+    public UnsavedChangesChoice Choice { get; private set; }
+
+    /// <summary>
+    /// "Save changes?" with Save (primary, Enter), Don't save and Cancel (Esc, also the window's close button). Cancel keeps
+    /// the user where they are.
+    /// </summary>
+    public static MessageDialog CreateUnsavedChanges(string title, string message, string saveText, string discardText)
+    {
+        var dialog = CreateConfirmation(title, message, saveText, isDestructive: false);
+        dialog.DialogIcon.Data = Themes.IconKeys.Find(Themes.IconKeys.Save);
+        dialog.SecondaryButton.Content = discardText;
+        dialog.SecondaryButton.IsVisible = true;
+        AutomationProperties.SetName(dialog.SecondaryButton, discardText);
+        return dialog;
+    }
 
     public static MessageDialog CreateConfirmation(string title, string message, string confirmText, bool isDestructive)
     {

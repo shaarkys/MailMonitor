@@ -49,11 +49,11 @@ public sealed class AccountViewTests
     }
 
     [Fact]
-    public void Read_only_does_not_apply_to_pop3_which_has_no_read_state()
+    public void Read_only_applies_to_pop3_whose_read_state_is_kept_locally()
     {
         var account = WithView(MainViewModelFixture.Account("A") with { Protocol = MailProtocol.Pop3 }, read: ReadStateFilter.ReadOnly);
 
-        Assert.Equal(ReadStateFilter.All, MainWindowViewModel.EffectiveFilter(account, unreadOnly: false).Read);
+        Assert.Equal(ReadStateFilter.ReadOnly, MainWindowViewModel.EffectiveFilter(account, unreadOnly: false).Read);
         Assert.Equal(ReadStateFilter.UnreadOnly, MainWindowViewModel.EffectiveFilter(account, unreadOnly: true).Read);
     }
 

@@ -80,6 +80,7 @@ public sealed class AccountsConnectionTests
     {
         var account = Imap("Personal") with { MonitoredFolders = ["Archive"] };
         var vm = await CreateAsync(account);
+        vm.SelectedItem!.DisplayName = "Renamed";
 
         await vm.SaveCommand.ExecuteAsync(null);
 

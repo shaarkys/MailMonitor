@@ -19,6 +19,26 @@
             <SelectableTextBlock Text="{Binding From}" TextWrapping="Wrap" />
             <SelectableTextBlock Classes="muted" Text="{Binding To}" TextWrapping="Wrap" />
             <TextBlock Classes="muted" Text="{Binding DateText}" />
+            <!-- Local rule annotation: matched rules (names in the tooltip) and categories as chips. -->
+            <WrapPanel x:Name="RuleInfoPanel" IsVisible="{Binding HasRuleInfo}" Margin="0,2,0,0">
+              <Border Classes="rowStrip" Height="14" Margin="0,0,6,2" VerticalAlignment="Center" Background="{Binding RuleHighlightBrush}"
+                      IsVisible="{Binding RuleHighlightBrush, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              <StackPanel Classes="iconText" Margin="0,0,8,2" Background="Transparent" ToolTip.Tip="{Binding RuleMatchesToolTip}"
+                          IsVisible="{Binding RuleMatchesText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                <PathIcon Classes="small muted" Data="{StaticResource Icon.Filter}" />
+                <TextBlock Classes="muted" Text="{Binding RuleMatchesText}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding RuleCategories}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <Border Classes="chip"><TextBlock Text="{Binding}" /></Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </WrapPanel>
             <TextBlock Classes="muted" Text="{loc:Str Preview_Loading}" IsVisible="{Binding IsLoading}" />
             <TextBlock Classes="muted" Text="{Binding NoticeText}" IsVisible="{Binding HasNotice}" TextWrapping="Wrap" />
             <Border Classes="banner" IsVisible="{Binding HasBlockedResources}" Margin="0,4" CornerRadius="4">

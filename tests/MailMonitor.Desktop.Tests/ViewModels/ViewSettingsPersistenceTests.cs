@@ -112,6 +112,7 @@ public sealed class ViewSettingsPersistenceTests : IDisposable
         var (vm, accounts) = await CreateAccountsAsync(account);
         var editor = vm.SelectedItem!;
         Assert.False(editor.HasViewOptions);
+        editor.DisplayName = "Renamed";
 
         await vm.SaveCommand.ExecuteAsync(null);
 
@@ -125,9 +126,9 @@ public sealed class ViewSettingsPersistenceTests : IDisposable
         var second = Imap() with { DisplayName = "Second" };
         var (vm, _) = await CreateAccountsAsync(first, second);
 
-        Assert.True(vm.SelectAccount(second.Id));
+        Assert.True(await vm.SelectAccountAsync(second.Id));
         Assert.Equal(second.Id, vm.SelectedItem!.Id);
-        Assert.False(vm.SelectAccount(AccountId.New()));
+        Assert.False(await vm.SelectAccountAsync(AccountId.New()));
         Assert.Equal(second.Id, vm.SelectedItem!.Id);
     }
 

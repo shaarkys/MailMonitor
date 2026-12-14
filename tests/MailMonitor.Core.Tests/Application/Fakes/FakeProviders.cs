@@ -17,6 +17,7 @@ internal sealed class FakeMailProvider : IMailProvider, IPushNotifyingMailProvid
     private readonly List<MessageOperationRequest> _executeRequests = [];
     private int _activeSyncs;
     private int _pushWaits;
+    private int _rawDownloads;
 
     public FakeMailProvider(AccountId accountId, ProviderCapabilities capabilities = ProviderCapabilities.None)
     {
@@ -90,8 +91,19 @@ internal sealed class FakeMailProvider : IMailProvider, IPushNotifyingMailProvid
     public Task<IReadOnlyList<KeyValuePair<string, string>>> GetHeadersAsync(MessageKey key, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<KeyValuePair<string, string>>>([]);
 
-    public Task DownloadRawMessageAsync(MessageKey key, Stream destination, long maxBytes, CancellationToken cancellationToken) =>
-        throw new MailProviderException(ProviderErrorCategory.NotSupported, "Not supported by the fake.");
+    /// <summary>Handles raw downloads; null (default) = not supported.</summary>
+    public Func<MessageKey, Stream, long, CancellationToken, Task>? RawHandler { get; set; }
+
+    /// <summary>Number of <see cref="DownloadRawMessageAsync"/> calls.</summary>
+    public int RawDownloads => Volatile.Read(ref _rawDownloads);
+
+    public Task DownloadRawMessageAsync(MessageKey key, Stream destination, long maxBytes, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _rawDownloads);
+        return RawHandler is { } handler
+            ? handler(key, destination, maxBytes, cancellationToken)
+            : throw new MailProviderException(ProviderErrorCategory.NotSupported, "Not supported by the fake.");
+    }
 
     public Task<MessageOperationResult> ExecuteAsync(MessageOperationRequest request, CancellationToken cancellationToken)
     {

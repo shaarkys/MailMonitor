@@ -40,6 +40,57 @@ public enum MessageOpenMode
     PreviewPaneOnly = 2,
 }
 
+/// <summary>
+/// How the account colour marks messages in lists that mix accounts ("All accounts", flat account lists). A rule
+/// highlight colour always takes precedence over the account colour (rule highlight &gt; account tint).
+/// </summary>
+[JsonConverter(typeof(StrictStringEnumConverter<MessageListAccountColorStyle>))]
+public enum MessageListAccountColorStyle
+{
+    /// <summary>A coloured bar in the Account column (default).</summary>
+    Stripe = 0,
+
+    /// <summary>The whole row is tinted with a low-alpha account colour; the Account column bar stays.</summary>
+    RowTint = 1,
+
+    /// <summary>A coloured edge on the left of the whole row.</summary>
+    LeftBorder = 2,
+
+    /// <summary>No account colour in the message list.</summary>
+    None = 3,
+}
+
+/// <summary>When viewing a message marks it as read in this application.</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<MarkReadOnViewMode>))]
+public enum MarkReadOnViewMode
+{
+    /// <summary>Viewing never marks a message as read.</summary>
+    Never = 0,
+
+    /// <summary>Opening a message in its own window marks it as read.</summary>
+    MessageWindow = 1,
+
+    /// <summary>Opening a message window, or keeping a message selected in the preview pane for a moment, marks it as read (default).</summary>
+    PreviewAndWindow = 2,
+}
+
+/// <summary>Which count the tray icon shows as a number badge (PopMan-like).</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<TrayCountMode>))]
+public enum TrayCountMode
+{
+    /// <summary>No number on the tray icon.</summary>
+    None = 0,
+
+    /// <summary>The number of new messages (default).</summary>
+    New = 1,
+
+    /// <summary>The number of unread messages.</summary>
+    Unread = 2,
+
+    /// <summary>The number of new messages when there are any, otherwise the number of unread messages (different badge colours).</summary>
+    NewAndUnread = 3,
+}
+
 /// <summary>Application-wide behaviour settings.</summary>
 public sealed record GeneralSettings
 {
@@ -49,6 +100,9 @@ public sealed record GeneralSettings
     public ThemePreference Theme { get; init; } = ThemePreference.System;
 
     public bool CompactMode { get; init; } = true;
+
+    /// <summary>How the account colour marks rows of the message list (Settings > Appearance).</summary>
+    public MessageListAccountColorStyle AccountColorStyle { get; init; } = MessageListAccountColorStyle.Stripe;
 
     public bool StartMinimized { get; init; }
 
@@ -84,6 +138,18 @@ public sealed record GeneralSettings
 
     /// <summary>How a message is opened from the list. Opening never changes the read state on the server.</summary>
     public MessageOpenMode MessageOpenMode { get; init; } = MessageOpenMode.DoubleClickOpensWindow;
+
+    /// <summary>When viewing a message marks it as read in this application (local read state, Settings > Reading).</summary>
+    public MarkReadOnViewMode MarkReadOnView { get; init; } = MarkReadOnViewMode.PreviewAndWindow;
+
+    /// <summary>
+    /// Viewing a message also marks it as read on the server, where the provider supports it and the account is in manage
+    /// mode. Off by default: viewing then changes only the local read state.
+    /// </summary>
+    public bool MarkReadOnServerOnView { get; init; }
+
+    /// <summary>The count shown as a number on the tray icon.</summary>
+    public TrayCountMode TrayCountMode { get; init; } = TrayCountMode.New;
 }
 
 /// <summary>Persisted window/layout preferences; purely cosmetic and safe to reset.</summary>
@@ -149,6 +215,9 @@ public sealed record AppConfiguration
     public IReadOnlyList<AccountSettings> Accounts { get; init; } = [];
 
     public IReadOnlyList<MailRule> Rules { get; init; } = [];
+
+    /// <summary>How rules are executed (body retrieval for body conditions). Missing in older files: defaults apply.</summary>
+    public RuleExecutionSettings RuleExecution { get; init; } = new();
 
     /// <summary>User-supplied OAuth registrations for advanced mode (public client data only).</summary>
     public IReadOnlyList<OAuthProviderRegistration> CustomOAuthRegistrations { get; init; } = [];

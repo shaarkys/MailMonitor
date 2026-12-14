@@ -1,0 +1,171 @@
+# Rule execution
+
+How the rule engine (`src/MailMonitor.Core/Rules`) is run against the mailbox: spec 8.5 and Phase 6 (rule engine,
+simulation, notification suppression, destructive-action safeguards). The rule model and its JSON form are described in
+[configuration.md §3.7](configuration.md); execution settings in configuration.md §3.7.1; the cache tables in §8.4.
+
+## 1. Components
+
+| Component | Layer | Role |
+| --- | --- | --- |
+| `RuleEvaluator` (`IRuleEvaluator`) | Core | Pure evaluation of one message against the ordered rules: three-valued conditions, regex timeouts, safety filtering of destructive actions, warnings. Never performs I/O. |
+| `RuleProcessingService` (`IRuleProcessingService`) | Application | Runs the evaluator after sync cycles and on demand, persists annotations, executes or simulates server actions, writes history. Hosted service. |
+| `SqliteRuleStore` (`IRuleAnnotationStore`, `IRuleHistoryStore`, `IRuleActionLedger`) | Infrastructure | Tables `rule_annotations`, `rule_history`, `rule_action_ledger` in `cache.db`. |
+| `SafeReaderBodyTextExtractor` (`IMessageBodyTextExtractor`) | Infrastructure | Bounded plain-text extraction from raw MIME through `SafeMessageReader` (no links, no attachments, 5 s timeout). |
+| `JsonRuleTransferService` (`IRuleTransferService`) | Infrastructure | Rule export/import as versioned JSON. |
+| `PopManRuleTextConverter` (`IRuleTextConverter`) | Infrastructure | PopMan `Rules.txt` text to rule drafts (same parser and mapper as the PopMan import). |
+
+## 2. When rules run
+
+1. **After each sync cycle.** `SyncCoordinator` implements `ISyncCycleProcessorRegistry`; `RuleProcessingService`
+   registers itself in `StartAsync` (it is registered as a hosted service before `NotificationCoordinator`). At the end of
+   every account cycle the coordinator builds a `SyncCycleReport` (new keys, whether they came from an initial sync,
+   changed keys; at most 5000 changed keys) and **awaits** the processors before it raises `SyncCompleted`. A processor
+   failure or cancellation is logged and never blocks `SyncCompleted`.
+2. **Before notifications.** `NotificationCoordinator` reacts to `SyncCompleted`, so annotations of the cycle are already
+   stored when it decides what to announce. As a second guard it calls `EnsureAnnotationsAsync` for the keys it is about to
+   announce (evaluating only local actions for keys that have no current annotation). There is therefore no race between
+   rule evaluation and notifications.
+3. **On demand.** `RunAsync(RuleRunRequest)` evaluates given messages (or the newest cached messages of an account) and,
+   when `ExecuteServerActions` is set, applies server actions with all safeguards below.
+4. **Rule set changes.** The service fingerprints its evaluation inputs (`RuleFingerprint.ComputeEvaluationInputs`: the
+   rule set plus each account's display name and rule assignment, which the evaluation reads). When they change
+   (`RequestRecompute()` from the rules window after saving, from the import window after an import, on
+   `IAccountService.AccountsChanged`, or detected at the start of every successful cycle, also one without new mail) a
+   background recompute re-evaluates **local** actions for the cached messages of every configured account whose
+   annotation is missing or carries another hash: per account, batches of 200, newest first, cancellable, one at a time,
+   restarted when the inputs change again. Messages of an account that is no longer configured are skipped (they cannot
+   hide the stale messages of the configured accounts). A recompute never executes server actions and never downloads
+   bodies: body conditions only see bodies still held in memory and are otherwise unknown (the rule does not match).
+5. **Simulation preview.** `SimulateAsync(rules, request)` evaluates an unsaved rule list against cached messages and returns
+   what would happen. Nothing is stored or executed.
+
+A failed sync cycle still annotates the messages it saw (locally, without downloading bodies from the provider that just
+failed), but server actions for them are deferred (in memory, at most 1000 keys per account) to the next successful cycle
+of that account. A cancelled cycle that already committed new messages (account reconfigured, refresh cancelled,
+shutdown) is reported to the processors the same way, so its server actions are deferred too. The deferral does not
+survive a restart; after a restart those actions run when the message is next reported as new or changed, or on demand.
+
+Disabled accounts (`AccountSettings.IsEnabled = false`) are evaluated locally only, in every kind of run: rules never
+download a body from them and never execute a server action on them.
+
+## 3. Local actions and annotations
+
+Display actions (`Highlight`, `AssignCategory`) apply for matches in **both** `Active` and `Simulation` mode: they change
+only what MailMonitor shows, so a simulation rule's matches are visible. `SuppressNotification` and `PlaySound` apply
+only for **active** rules: a rule in simulation never changes what is announced (it would otherwise silently and
+permanently drop notifications, because suppressed messages are written to the notification ledger).
+
+| Action | Annotation |
+| --- | --- |
+| `Highlight` (`#RRGGBB`) | `HighlightColor`: the first valid colour of the first matching rule wins. Invalid colours are ignored with a warning. |
+| `AssignCategory` | `Categories`: de-duplicated, at most 16, each at most 100 characters, control characters removed. |
+| `SuppressNotification` | `SuppressNotification = true`: no toast, sound or count increase for this message; it is still listed. The message is written to the notification ledger, so it is not announced later either. |
+| `PlaySound` | `SoundRequested` and `SoundName` (a name, never a path): used by the notification for that message instead of the default sound. |
+
+Every annotation also records the matched rule IDs and names (at most 32) and the rule-set hash. Annotations are stored per
+account and message key; `CachedMessage.Local` (highlight colour, categories, matched rules) is read from them by
+`IMailboxCache.QueryAsync`/`GetAsync`, so the existing message list shows them without further changes. Annotations are
+rewritten only when their content changes; `IRuleProcessingService.AnnotationsChanged` reports the changed keys (or a
+bulk change after a recompute or clear). An annotation is deleted with its message (foreign key) and with the account's
+cache data.
+
+## 4. Server actions and safeguards
+
+Server actions are `Flag`, `MarkRead` (non-destructive) and `MoveToTrash`, `MoveToFolder`, `ReportSpam` (destructive).
+They are executed only during a sync-cycle run or `RunAsync` with `ExecuteServerActions` on an enabled account, never by
+recompute, `Ensure` or `Simulate`. A message that a rule (or the user) marked read, moved to the Trash, to another folder
+or reported as spam, with the operation `Confirmed` or `Pending`, is not announced by the notification of that cycle: it is
+written to the notification ledger instead (the cache still lists it as unread until the next sync). For each matching
+rule, in rule order:
+
+1. `StopProcessing` of an earlier active match ends evaluation (a simulation rule's `StopProcessing` does not stop later
+   rules; see the evaluator).
+2. `AccountScope` and the account's `RuleIds` assignment decide which rules apply to the account.
+3. **Simulation mode:** the action is recorded once in history as `Simulated` ("would do X", including the reason it would
+   be blocked, for example `NotAuthorized`). Nothing is sent to the server.
+4. **Active mode:** the account must be in `Manage` access mode (otherwise `Skipped: ReadOnlyAccount`). Exception:
+   `MarkRead` on a POP3 account (no server read state) only sets the local read state in the cache, never contacts the
+   server and therefore also runs in read-only mode (`Executed: LocalOnly`, once only like every action).
+   Destructive actions additionally need `DestructiveActionsAuthorized` (`NotAuthorized`), must not be preceded by a
+   `Protect` of an earlier matching rule (`Protected`), and only one destructive action per message is allowed
+   (`ConflictingDestructiveAction`).
+5. **Per-cycle cap:** at most `general.maxDestructiveRuleActionsPerRun` (default 25, clamped 0–1000) destructive actions per
+   account run. Over the cap, further destructive actions of the run are skipped (`DestructiveLimitReached`), a warning is
+   recorded and the summary flags it. These skips are **not** written to the ledger, so a later run can execute them.
+   Non-destructive actions are applied first and do not count.
+6. **Once only:** each (rule ID, rule content hash, account, message, action) is executed at most once. The ledger entry is
+   claimed *before* the operation is sent, so a crash leads to a missed action rather than a repeated one; re-sync,
+   re-evaluation or restart never repeat it, and a ledger hit writes nothing to history again. Skips are recorded once per
+   reason through the same ledger. `MarkRead`/`Flag` on a message that is already read/flagged is skipped as
+   `AlreadyApplied` without contacting the server, and the skip consumes the action: when the user later marks the message
+   unread or unflags it, the rule does not undo that. Editing a rule's conditions or actions changes its content hash and
+   makes it eligible again; renaming, reordering or enabling/disabling does not.
+   A message is identified twice: by its provider key and by a **content identity** (SHA-256 of Message-ID, sender address
+   and subject, stored in the same ledger table under a synthetic message ID that starts with a control character). An
+   IMAP message moved back from the Trash gets a new UID, and a server UIDVALIDITY reset gives every message a new key;
+   the content identity is unchanged, so the rule does not act on it again (history: `Skipped: AlreadyProcessed`, once).
+   Limits: a message without a Message-ID has no content identity (only the provider key protects it), and two
+   deliveries with the same Message-ID, sender and subject count as one message for each rule.
+7. Execution goes through `IMessageOperationService` (capability checks, POP3 deletion semantics including `Pending`,
+   ambiguous outcomes, never expunging unrelated messages). Its outcome is recorded as `Executed`, `Skipped` (for example
+   `PendingConfirmation`, `CapabilityMissing`) or `Failed` (sanitized category, never a server message).
+
+Rules never start external programs (PopMan `Open`/`Print` are unsupported).
+
+## 5. Body and header conditions
+
+- **Body (`RuleField.Body`, PopMan `Message`).** The body is fetched only when at least one enabled rule in scope for the
+  account has a body condition, `ruleExecution.allowBodyFetchForRules` is `true`, the account is enabled, the run may
+  download (a successful cycle, `Ensure` for messages a cancelled cycle did not process, or `RunAsync`; never a recompute,
+  a failed cycle or `Simulate`), the provider supports raw MIME download, and the message's size is not known to exceed
+  `maxBodyFetchBytes` (an unknown size is allowed: the download itself is bounded by `maxBodyFetchBytes`). It is downloaded through
+  `IMailProvider.DownloadRawMessageAsync` (IMAP `BODY.PEEK[]`, POP3 `RETR`; neither changes the read state), limited to
+  `maxBodyFetchBytes`, and reduced to at most `maxBodyTextChars` characters of plain text by the safe reader. At most
+  `maxBodyFetchesPerCycle` bodies are fetched per run. Extracted text is kept only in a small in-memory cache (64 entries)
+  and never written to disk. When the body is unavailable (switch off, too large, budget exhausted, download or extraction
+  failure) the condition is *unknown*, the rule does not match on it, and a `BodyUnavailable` warning is recorded; the
+  previous annotation of that message is kept rather than replaced by a weaker result.
+- **Headers (`RuleField.Header`).** Only headers the provider already returns in `MessageSummary.Headers` can be matched.
+  For IMAP/POP3 these are `MailKitProviderOptions.RuleHeaderNames` (From, Reply-To, Return-Path, To, Cc, Subject, Date,
+  Message-ID, List-Id, Authentication-Results, Content-Type); Microsoft Graph and Gmail return their own selection. A
+  header that is not present evaluates as unknown and does not match. PopMan's raw areas `Mail`, `Header` and `HTML`
+  (whole source or whole header block) are not supported and are reported as unsupported by the converter.
+
+## 6. Robustness
+
+- Regex conditions run with a timeout; a timeout or invalid pattern produces a warning (`RegexTimeout`/invalid pattern),
+  the condition is unknown, and processing continues. A rule that times out 3 times in one run is suspended for the rest
+  of that run (it does not match, exactly like a timed-out condition; a warning says so), so a catastrophic pattern costs a
+  bounded time per run (about 3 × patterns × the 100 ms timeout) instead of one timeout per message. When the suspended
+  rule is an active rule with `Protect`, destructive actions are held back for the rest of the run (no ledger entry) and
+  deferred to the next successful cycle, because the rule might have protected those messages. The same breaker applies
+  to `SimulateAsync`; the rules window's test run is cancelled when another rule is selected or the window closes.
+- Body downloads: after the first provider failure (network, authentication, timeout) no further body is downloaded for
+  that account in the same run, so a dead connection costs one connect timeout per run, not one per message.
+- All work is bounded: 5000 messages per run, 2000 history entries per run, 100 warnings in a summary, batches of 200.
+- An exception in one account's processing is logged with the category only; it does not affect other accounts, sync or
+  notifications. Notifications fail open: if annotations cannot be read, messages are announced normally.
+
+## 7. History and ledger
+
+`rule_history` keeps at most 5000 entries and nothing older than 30 days (pruned on every append). Entries hold time, rule
+ID and name, account, message key, action, outcome, a short reason code and the subject truncated to 120 characters.
+Never bodies, addresses or server messages. `rule_action_ledger` keeps at most 200 000 keys and nothing older than 400
+days. Both are removed with the account's cache data.
+
+## 8. Import, export and PopMan text
+
+- **JSON export** writes `{ "format": "rules-export", "version": 1, "exportedUtc": ..., "rules": [...] }`; each rule uses the
+  settings.json representation.
+- **JSON import** (untrusted input): at most 4 MiB, 2000 rules, nesting depth 64, comments refused; newer versions refused.
+  Missing properties take the model defaults. Every rule is made safe: server-changing rules are set to `Simulation`
+  with `destructiveActionsAuthorized = false`; conflicting or empty IDs are replaced; unknown accounts are removed from the
+  scope (a rule whose whole scope is unknown is disabled, so it never widens to all accounts); rules failing validation
+  (for example an invalid regex or colour) are imported disabled; unreadable rules are skipped with a notice. Nothing is
+  saved; the caller merges the result.
+- **PopMan text** (`IRuleTextConverter.ConvertPopManRules`): the same parser and mapping as the PopMan import, at most
+  `ImportLimits.MaxRulesBytes` characters, `Account="..."` matched against account display names, all rules in
+  simulation without destructive authorization. Mapping: Read → MarkRead, NotNew → SuppressNotification,
+  MarkForDelete/Delete → MoveToTrash, Color → Highlight, PrependSubject → AssignCategory, PlaySound → PlaySound (no path);
+  Open/Print are unsupported.

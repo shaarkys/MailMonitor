@@ -26,6 +26,13 @@ internal sealed class AvaloniaDialogService : IDialogService, IClipboardService
         return await ShowAsync<bool>(dialog).ConfigureAwait(true);
     }
 
+    public async Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string title, string message)
+    {
+        var dialog = MessageDialog.CreateUnsavedChanges(title, message, Strings.Unsaved_Save, Strings.Unsaved_Discard);
+        await ShowAsync<bool>(dialog).ConfigureAwait(true);
+        return dialog.Choice;
+    }
+
     public async Task ShowMessageAsync(string title, string message)
     {
         var dialog = MessageDialog.CreateInformation(title, message, Strings.Common_Ok);

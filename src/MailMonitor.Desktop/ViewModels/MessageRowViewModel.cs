@@ -1,6 +1,7 @@
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
+using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Messages;
 using MailMonitor.Core.Providers;
 using MailMonitor.Core.Storage;
@@ -14,16 +15,33 @@ namespace MailMonitor.Desktop.ViewModels;
 /// <summary>
 /// One row of the message list. Header values are untrusted server data and are cleaned of control,
 /// bidirectional and invisible characters before display. Unknown values stay distinguishable
-/// ("?" for an unknown read/flag/attachment state, empty for an unknown size).
+/// ("?" for an unknown flag/attachment state, empty for an unknown size). The read column shows the effective read state
+/// (<see cref="CachedMessage.IsEffectivelyRead"/>: an unknown server state counts as unread) and the "new" state; both can
+/// change in place (<see cref="ApplyReadState"/>) when the message is marked read or seen without reloading the list.
 /// </summary>
 internal sealed partial class MessageRowViewModel : ObservableObject
 {
     public const string UnreadGlyph = "●";
+    public const string NewGlyph = "✦";
     public const string UnknownGlyph = "?";
     public const string FlagGlyph = "⚑";
     public const string AttachmentGlyph = "📎";
 
-    public MessageRowViewModel(CachedMessage message, string accountName, IBrush accountBrush, TimeZoneInfo timeZone, string? folderName = null)
+    /// <param name="message">The cached message.</param>
+    /// <param name="accountName">Display name of its account.</param>
+    /// <param name="accountBrush">Solid account colour (Account column marker).</param>
+    /// <param name="timeZone">Local time zone for the received date.</param>
+    /// <param name="folderName">Display name of the folder, when known.</param>
+    /// <param name="accountColor">
+    /// The account's effective colour for row tints and edges (<see cref="ApplyAppearance"/>); null for an unknown account.
+    /// </param>
+    public MessageRowViewModel(
+        CachedMessage message,
+        string accountName,
+        IBrush accountBrush,
+        TimeZoneInfo timeZone,
+        string? folderName = null,
+        Color? accountColor = null)
     {
         ArgumentNullException.ThrowIfNull(message);
         ArgumentNullException.ThrowIfNull(accountName);
@@ -51,11 +69,8 @@ internal sealed partial class MessageRowViewModel : ObservableObject
         SizeSortKey = summary.SizeBytes ?? -1;
         SizeText = DisplayFormat.Size(summary.SizeBytes, summary.SizeIsApproximate);
 
-        ReadText = summary.IsRead switch { false => UnreadGlyph, null => UnknownGlyph, _ => string.Empty };
-        ReadSortKey = summary.IsRead switch { false => 0, null => 1, _ => 2 };
-        ReadToolTip = summary.IsRead switch { false => Strings.Read_Unread, null => Strings.Read_Unknown, _ => Strings.Read_Read };
-
-        ReadIconKey = summary.IsRead switch { false => IconKeys.UnreadDot, null => IconKeys.Unknown, _ => null };
+        _isRead = message.IsEffectivelyRead;
+        _isNew = message.Local.IsNew && !_isRead;
 
         FlagText = summary.IsFlagged switch { true => FlagGlyph, null => UnknownGlyph, _ => string.Empty };
         FlagIconKey = summary.IsFlagged switch { true => IconKeys.Flagged, null => IconKeys.Unknown, _ => null };
@@ -70,11 +85,27 @@ internal sealed partial class MessageRowViewModel : ObservableObject
         };
 
         // Rule highlight colours come from the local rule engine; anything that is not a valid colour is ignored.
-        HighlightBrush = message.Local.HighlightColor is { Length: > 0 and <= 16 } highlight && Color.TryParse(highlight, out var color)
-            ? new ImmutableSolidColorBrush(color)
-            : null;
+        if (message.Local.HighlightColor is { Length: > 0 and <= 16 } highlight && Color.TryParse(highlight, out var color))
+        {
+            _highlightColor = color;
+            HighlightBrush = new ImmutableSolidColorBrush(color);
+        }
+
+        _accountColor = accountColor;
 
         RuleMatchesText = string.Join(", ", message.Local.MatchedRules.Select(r => DisplayTextSanitizer.CleanSingleLine(r, 100)));
+        Categories = [.. message.Local.Categories
+            .Select(c => DisplayTextSanitizer.CleanSingleLine(c, 100))
+            .Where(c => c.Length > 0)
+            .Distinct(StringComparer.Ordinal)];
+        CategoriesText = string.Join(", ", Categories);
+        if (RuleMatchesText.Length > 0)
+        {
+            RuleToolTip = CategoriesText.Length > 0
+                ? UiCulture.Format(Strings.Row_RuleToolTipWithCategories, RuleMatchesText, CategoriesText)
+                : UiCulture.Format(Strings.Row_RuleToolTip, RuleMatchesText);
+        }
+
         SetOperationStatus(message.Local.LastOperationKind, message.Local.LastOperationState);
     }
 
@@ -85,6 +116,61 @@ internal sealed partial class MessageRowViewModel : ObservableObject
     public string AccountName { get; }
 
     public IBrush AccountBrush { get; }
+
+    // ----- Account colour and rule highlight on the whole row ---------------------------------------------------------
+    //
+    // Priority, highest first: RuleRowBackground (explicit override), the rule highlight colour of the message
+    // (Local.HighlightColor, from a rule annotation) as a row tint in every account-colour style, the account colour.
+    // The account colour marks rows only as the configured MessageListAccountColorStyle says; a rule highlight always
+    // wins over the account tint, stripe or edge.
+
+    private readonly Color? _accountColor;
+    private readonly Color? _highlightColor;
+    private MessageListAppearance _appearance = MessageListAppearance.Default;
+    private AccountColorBrushes? _brushes;
+
+    /// <summary>The appearance the row was last styled with.</summary>
+    internal MessageListAppearance Appearance => _appearance;
+
+    /// <summary>
+    /// Row background set by a rule annotation. When set it replaces every account tint, whatever
+    /// <see cref="MessageListAccountColorStyle"/> is configured (rule highlight &gt; account tint).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowBackground))]
+    public partial IBrush? RuleRowBackground { get; set; }
+
+    /// <summary>
+    /// Whole-row background: <see cref="RuleRowBackground"/>; else the (stronger) theme tint of the rule highlight colour
+    /// (whatever account-colour style is configured); else, in <see cref="MessageListAccountColorStyle.RowTint"/>, the tint of the
+    /// account colour; null (the list background) otherwise.
+    /// </summary>
+    public IBrush? RowBackground =>
+        RuleRowBackground
+        ?? (_brushes is not { } brushes
+            ? null
+            : _highlightColor is { } highlight
+                ? brushes.HighlightTint(highlight, _appearance.IsDarkTheme)
+                : _appearance.Style == MessageListAccountColorStyle.RowTint && _accountColor is { } account
+                    ? brushes.Tint(account, _appearance.IsDarkTheme)
+                    : null);
+
+    /// <summary>Colour of the row's left edge in <see cref="MessageListAccountColorStyle.LeftBorder"/>: the rule highlight, else the account colour.</summary>
+    public IBrush RowAccentBrush => HighlightBrush ?? AccountBrush;
+
+    /// <summary>Applies the configured account-colour style and theme; raises change notifications only when they changed.</summary>
+    internal void ApplyAppearance(MessageListAppearance appearance, AccountColorBrushes brushes)
+    {
+        ArgumentNullException.ThrowIfNull(brushes);
+        if (appearance == _appearance && ReferenceEquals(brushes, _brushes))
+        {
+            return;
+        }
+
+        _appearance = appearance;
+        _brushes = brushes;
+        OnPropertyChanged(nameof(RowBackground));
+    }
 
     /// <summary>Provider identifier of the (first) folder that contains the message, if known.</summary>
     public string? FolderId { get; }
@@ -106,15 +192,53 @@ internal sealed partial class MessageRowViewModel : ObservableObject
 
     public string SizeText { get; }
 
-    public string ReadText { get; }
+    private bool _isRead;
+    private bool _isNew;
 
-    public int ReadSortKey { get; }
+    /// <summary>The effective read state shown (local override, else server; unknown counts as unread).</summary>
+    public bool IsRead => _isRead;
 
-    public string ReadToolTip { get; }
+    public bool IsUnread => !_isRead;
 
-    public bool IsUnread => Message.Summary.IsRead == false;
+    /// <summary>Discovered after the initial synchronization and not seen yet (PopMan "new").</summary>
+    public bool IsNew => _isNew;
 
-    public bool IsReadUnknown => Message.Summary.IsRead is null;
+    /// <summary>Unread but no longer new (the plain unread dot).</summary>
+    public bool IsUnreadNotNew => !_isRead && !_isNew;
+
+    public string ReadText => _isRead ? string.Empty : _isNew ? NewGlyph : UnreadGlyph;
+
+    /// <summary>Sorts new first, then unread, then read.</summary>
+    public int ReadSortKey => _isNew ? 0 : _isRead ? 2 : 1;
+
+    public string ReadToolTip => _isNew ? Strings.Read_New
+        : !_isRead ? Strings.Read_Unread
+        : Message.Summary.IsRead != true ? Strings.Read_ReadLocally
+        : Strings.Read_Read;
+
+    /// <summary>
+    /// Updates the read and "new" state in place (marked read or unread in this application, or seen). A read message is
+    /// never new. Raises change notifications only when something changed.
+    /// </summary>
+    internal void ApplyReadState(bool isRead, bool isNew)
+    {
+        isNew &= !isRead;
+        if (isRead == _isRead && isNew == _isNew)
+        {
+            return;
+        }
+
+        _isRead = isRead;
+        _isNew = isNew;
+        OnPropertyChanged(nameof(IsRead));
+        OnPropertyChanged(nameof(IsUnread));
+        OnPropertyChanged(nameof(IsNew));
+        OnPropertyChanged(nameof(IsUnreadNotNew));
+        OnPropertyChanged(nameof(ReadText));
+        OnPropertyChanged(nameof(ReadSortKey));
+        OnPropertyChanged(nameof(ReadToolTip));
+        OnPropertyChanged(nameof(ReadIconKey));
+    }
 
     public bool? IsFlagged => Message.Summary.IsFlagged;
 
@@ -124,8 +248,8 @@ internal sealed partial class MessageRowViewModel : ObservableObject
 
     public string AttachmentText { get; }
 
-    /// <summary>Icon resource key of the read-state column (null when read).</summary>
-    public string? ReadIconKey { get; }
+    /// <summary>Icon resource key of the read-state column: new, unread or null when read.</summary>
+    public string? ReadIconKey => _isRead ? null : _isNew ? IconKeys.NewMail : IconKeys.UnreadDot;
 
     public string? FlagIconKey { get; }
 
@@ -141,6 +265,15 @@ internal sealed partial class MessageRowViewModel : ObservableObject
     public bool HasHighlight => HighlightBrush is not null;
 
     public string RuleMatchesText { get; }
+
+    /// <summary>Categories assigned by rules (sanitized, de-duplicated).</summary>
+    public IReadOnlyList<string> Categories { get; }
+
+    /// <summary>Categories as one comma-separated text (Categories column).</summary>
+    public string CategoriesText { get; }
+
+    /// <summary>Subject tooltip naming the rules that matched (and their categories); null when no rule matched.</summary>
+    public string? RuleToolTip { get; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOperationFailed), nameof(IsOperationPending), nameof(IsOperationAmbiguous),

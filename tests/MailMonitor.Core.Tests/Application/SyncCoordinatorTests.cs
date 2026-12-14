@@ -11,6 +11,7 @@ using MailMonitor.Core.Tests.Application.Fakes;
 using MailMonitor.Providers.Mock;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 
 namespace MailMonitor.Core.Tests.Application;
 
@@ -100,6 +101,31 @@ public sealed class SyncCoordinatorTests : IDisposable
         var second = Completed[1];
         Assert.False(second.WasInitialSync);
         Assert.Equal([new MessageKey(account.Id, "m2")], second.NewlyDiscovered);
+    }
+
+    [Fact]
+    public async Task OnlyMessagesDiscoveredAfterTheInitialListing_AreMarkedNew()
+    {
+        var account = AddAccount();
+        var provider = _providers.For(account.Id);
+        provider.SyncHandler = (_, _) => Task.FromResult(Snapshot(account.Id, "c1", "m1"));
+        await Coordinator.RefreshAsync(account.Id, TestContext.Current.CancellationToken);
+
+        provider.SyncHandler = (_, _) => Task.FromResult(new SyncResult
+        {
+            Kind = SyncResultKind.Incremental,
+            Upserts = [Summary(account.Id, "m2"), Summary(account.Id, "m3") with { IsRead = true }],
+            NextCursor = "c2",
+        });
+        _time.Advance(TimeSpan.FromMinutes(5));
+        await Coordinator.RefreshAsync(account.Id, TestContext.Current.CancellationToken);
+
+        var ct = TestContext.Current.CancellationToken;
+        Assert.False((await _cache.GetAsync(new MessageKey(account.Id, "m1"), ct))!.Local.IsNew);
+        Assert.True((await _cache.GetAsync(new MessageKey(account.Id, "m2"), ct))!.Local.IsNew);
+
+        // A message another client already read is not new.
+        Assert.False((await _cache.GetAsync(new MessageKey(account.Id, "m3"), ct))!.Local.IsNew);
     }
 
     [Fact]
@@ -470,6 +496,11 @@ public sealed class SyncCoordinatorTests : IDisposable
     {
         var account = AddAccount(a => a with { MonitoredFolders = ["a", "b"] });
         await Coordinator.RefreshAsync(account.Id, TestContext.Current.CancellationToken);
+        var reports = new List<SyncCycleReport>();
+        var processor = Substitute.For<ISyncCycleProcessor>();
+        processor.ProcessCycleAsync(Arg.Do<SyncCycleReport>(r => { lock (reports) { reports.Add(r); } }), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        using var registration = Coordinator.AddCycleProcessor(processor);
         using var cancellation = new CancellationTokenSource();
         _providers.For(account.Id).SyncHandler = async (request, ct) =>
         {
@@ -491,6 +522,11 @@ public sealed class SyncCoordinatorTests : IDisposable
         Assert.Equal([new MessageKey(account.Id, "m1")], cancelled.NewlyDiscovered);
         Assert.Empty(cancelled.DiscoveredByInitialSync);
         Assert.NotEqual(AccountConnectionState.Synchronizing, (await LastStatusAsync(account.Id)).State);
+
+        // Cycle processors (rules) get the committed messages as a failed report, so they can defer server actions.
+        var report = Assert.Single(reports);
+        Assert.False(report.Success);
+        Assert.Equal([new MessageKey(account.Id, "m1")], report.NewlyDiscovered);
     }
 
     [Fact]

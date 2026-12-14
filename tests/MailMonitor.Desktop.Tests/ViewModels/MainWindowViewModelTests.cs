@@ -117,7 +117,9 @@ public sealed class MainWindowViewModelTests
 
         vm.SetSelection([.. vm.Messages]);
 
-        Assert.False(vm.MarkReadCommand.CanExecute(null));
+        // Mark read stays available: it is kept in this application and the tooltip says so.
+        Assert.True(vm.MarkReadCommand.CanExecute(null));
+        Assert.Contains("Archive", vm.MarkReadToolTip, StringComparison.Ordinal);
         Assert.False(vm.MoveToTrashCommand.CanExecute(null));
         Assert.False(vm.ToggleFlagCommand.CanExecute(null));
         Assert.Contains("Archive", vm.MoveToTrashToolTip, StringComparison.Ordinal);
@@ -136,10 +138,35 @@ public sealed class MainWindowViewModelTests
         await vm.InitializeAsync(Ct);
 
         vm.SetSelection([.. vm.Messages]);
+        await vm.ExecuteOperationAsync(MessageOperationKind.MoveToTrash, vm.Selection);
+
+        Assert.False(vm.MoveToTrashCommand.CanExecute(null));
+        await fixture.Operations.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Mark_read_of_a_mixed_selection_goes_to_the_server_only_for_the_manage_account()
+    {
+        var manage = MainViewModelFixture.Account("Personal");
+        var readOnly = MainViewModelFixture.Account("Archive", AccessMode.ReadOnly);
+        var fixture = new MainViewModelFixture(manage, readOnly);
+        var a = fixture.AddMessage(manage, "A");
+        var b = fixture.AddMessage(readOnly, "B");
+        using var vm = fixture.Create();
+        await vm.InitializeAsync(Ct);
+
+        vm.SetSelection([.. vm.Messages]);
         await vm.ExecuteOperationAsync(MessageOperationKind.MarkRead, vm.Selection);
 
-        Assert.False(vm.MarkReadCommand.CanExecute(null));
-        await fixture.Operations.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, TestContext.Current.CancellationToken);
+        await fixture.Operations.Received(1).ExecuteAsync(
+            Arg.Is<MessageOperationRequest>(r => r.AccountId == manage.Id && r.Messages.SequenceEqual(new[] { a.Summary.Key })),
+            Arg.Any<CancellationToken>());
+        await fixture.Operations.DidNotReceive().ExecuteAsync(
+            Arg.Is<MessageOperationRequest>(r => r.AccountId == readOnly.Id), Arg.Any<CancellationToken>());
+        await fixture.Cache.Received(1).SetLocalReadAsync(
+            Arg.Is<IReadOnlyList<MessageKey>>(k => k.SequenceEqual(new[] { b.Summary.Key })), true, Arg.Any<CancellationToken>());
+        Assert.All(vm.Messages, row => Assert.True(row.IsRead));
+        fixture.Notifier.DidNotReceiveWithAnyArgs().ShowError(default!, default!);
     }
 
     [Fact]
@@ -540,7 +567,10 @@ public sealed class MainWindowViewModelTests
         await vm.InitializeAsync(Ct);
 
         var row = vm.Messages.Single();
-        Assert.Equal(MessageRowViewModel.UnknownGlyph, row.ReadText);
+
+        // An unknown server read state (POP3) without a local override counts as unread.
+        Assert.Equal(MessageRowViewModel.UnreadGlyph, row.ReadText);
+        Assert.True(row.IsUnread);
         Assert.Equal(MessageRowViewModel.UnknownGlyph, row.FlagText);
         Assert.Equal(MessageRowViewModel.UnknownGlyph, row.AttachmentText);
         Assert.Equal(string.Empty, row.SizeText);

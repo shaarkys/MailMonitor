@@ -1,10 +1,25 @@
 namespace MailMonitor.Desktop.Services;
 
+/// <summary>The answer to "Save changes?". The default value is Cancel, so an unanswered prompt never discards anything.</summary>
+internal enum UnsavedChangesChoice
+{
+    /// <summary>Stay where you are; nothing is saved or discarded.</summary>
+    Cancel = 0,
+
+    Save = 1,
+
+    /// <summary>Discard the edits and continue.</summary>
+    Discard = 2,
+}
+
 /// <summary>Modal dialogs owned by the main window. Abstracted so view models can be tested.</summary>
 internal interface IDialogService
 {
     /// <summary>Shows a confirmation; returns true only when the user explicitly confirmed.</summary>
     Task<bool> ConfirmAsync(string title, string message, string confirmText, bool isDestructive);
+
+    /// <summary>Asks whether unsaved edits are saved, discarded, or whether the user stays (Cancel, also Esc and closing the dialog).</summary>
+    Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string title, string message);
 
     Task ShowMessageAsync(string title, string message);
 
@@ -37,6 +52,12 @@ internal interface IWindowNavigator
     Task ShowAccountsAsync();
 
     Task ShowDiagnosticsAsync();
+
+    /// <summary>
+    /// Opens the rules window (Tools > Rules, Settings). With <paramref name="seed"/> a new rule prefilled from a message is
+    /// started ("Create rule from message…"), after the usual question about unsaved edits.
+    /// </summary>
+    Task ShowRulesAsync(ViewModels.RuleSeed? seed = null);
 
     /// <summary>Opens the Accounts window with <paramref name="accountId"/> selected (navigation context menu).</summary>
     Task ShowAccountSettingsAsync(Core.Accounts.AccountId accountId);

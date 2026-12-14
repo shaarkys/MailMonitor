@@ -90,6 +90,39 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 
     public bool HasNotice => NoticeText.Length > 0;
 
+    /// <summary>"Rules: A, B" for the shown message (local rule annotation); empty when no rule matched.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRuleInfo))]
+    public partial string RuleMatchesText { get; private set; } = string.Empty;
+
+    /// <summary>Tooltip of the rule line: the matched rule names, one per line.</summary>
+    [ObservableProperty]
+    public partial string? RuleMatchesToolTip { get; private set; }
+
+    /// <summary>Categories assigned by rules (chips).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRuleInfo))]
+    public partial IReadOnlyList<string> RuleCategories { get; private set; } = [];
+
+    /// <summary>The rule highlight colour of the shown message, if any.</summary>
+    [ObservableProperty]
+    public partial Avalonia.Media.IBrush? RuleHighlightBrush { get; private set; }
+
+    public bool HasRuleInfo => RuleMatchesText.Length > 0 || RuleCategories.Count > 0;
+
+    /// <summary>Shows the rule annotation of <paramref name="row"/> (also after the list was reloaded, without reloading the body).</summary>
+    public void ApplyRuleInfo(MessageRowViewModel? row)
+    {
+        var names = row?.Message.Local.MatchedRules
+            .Select(r => DisplayTextSanitizer.CleanSingleLine(r, 100))
+            .Where(r => r.Length > 0)
+            .ToList() ?? [];
+        RuleMatchesText = names.Count == 0 ? string.Empty : UiCulture.Format(Strings.Preview_RuleMatches, string.Join(", ", names));
+        RuleMatchesToolTip = names.Count == 0 ? null : string.Join(Environment.NewLine, names);
+        RuleCategories = row?.Categories ?? [];
+        RuleHighlightBrush = row?.HighlightBrush;
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasBlockedResources))]
     public partial string BlockedResourcesText { get; set; } = string.Empty;
@@ -139,6 +172,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     private void ResetContent()
     {
         From = To = Subject = DateText = Body = NoticeText = BlockedResourcesText = string.Empty;
+        ApplyRuleInfo(null);
         Attachments.Clear();
         Links.Clear();
         OnPropertyChanged(nameof(HasAttachments));
@@ -154,6 +188,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         From = row.SenderName;
         Subject = row.Subject;
         DateText = row.ReceivedText;
+        ApplyRuleInfo(row);
         var fullDownload = account.Protocol == MailProtocol.Pop3;
         if (fullDownload)
         {

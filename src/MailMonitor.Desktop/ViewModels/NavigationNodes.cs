@@ -48,6 +48,10 @@ internal sealed partial class AllAccountsNodeViewModel : NavigationNodeViewModel
     public partial int UnreadCount { get; set; }
 
     public string UnreadText => UnreadCount > 0 ? UnreadCount.ToString(System.Globalization.CultureInfo.CurrentCulture) : string.Empty;
+
+    /// <summary>New (not yet seen) messages of every account.</summary>
+    [ObservableProperty]
+    public partial int NewCount { get; set; }
 }
 
 /// <summary>
@@ -63,6 +67,7 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     private readonly Func<AccountNodeViewModel, AccountViewSettings, Task> _changeView;
     private readonly Func<AccountNodeViewModel, Task> _openSettings;
     private bool _foldersRequested;
+    private ImmutableSolidColorBrush? _fallbackMarker;
 
     public AccountNodeViewModel(
         AccountSettings settings,
@@ -95,7 +100,7 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
 
     public bool IsFlaggedOnly => View.FlaggedOnly;
 
-    /// <summary>POP3 has no folders and no server-side read state: the folder and read-filter view options do not apply.</summary>
+    /// <summary>POP3 has no folders and no flags: the folder and flag view options do not apply (the read filter does: the read state is kept locally).</summary>
     public bool SupportsFolderOptions => Settings.Protocol != MailProtocol.Pop3;
 
     public static AccountViewSettings Normalize(AccountViewSettings? view)
@@ -126,7 +131,21 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
 
     public override string Name => DisplayTextSanitizer.CleanSingleLine(Settings.DisplayName, 100);
 
-    public IBrush MarkerBrush => ParseColor(Settings.Color);
+    /// <summary>The account colour; an account without one shows its stable fallback colour (<see cref="SetFallbackColor"/>).</summary>
+    public IBrush MarkerBrush => ParseColor(Settings.Color) ?? _fallbackMarker ?? DefaultMarker;
+
+    /// <summary>Display-only colour for an account without a stored colour (<see cref="AccountColorPalette.Resolve"/>); never saved.</summary>
+    public void SetFallbackColor(string? color)
+    {
+        var brush = ParseColor(color);
+        if (Equals(brush?.Color, _fallbackMarker?.Color))
+        {
+            return;
+        }
+
+        _fallbackMarker = brush;
+        OnPropertyChanged(nameof(MarkerBrush));
+    }
 
     public bool IsReadOnly => Settings.AccessMode == AccessMode.ReadOnly;
 
@@ -144,6 +163,10 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     public partial int UnreadCount { get; set; }
 
     public bool HasUnread => UnreadCount > 0;
+
+    /// <summary>New (not yet seen) messages of the account.</summary>
+    [ObservableProperty]
+    public partial int NewCount { get; set; }
 
     /// <summary>Status icon next to the account: error, synchronizing or paused/disabled; none when idle.</summary>
     public string? StatusIconKey => State switch
@@ -287,8 +310,8 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
         }
     }
 
-    private static IBrush ParseColor(string? color) =>
-        color is not null && Color.TryParse(color, out var parsed) ? new ImmutableSolidColorBrush(parsed) : DefaultMarker;
+    private static ImmutableSolidColorBrush? ParseColor(string? color) =>
+        AccountColorPalette.Normalize(color) is { } normalized && Color.TryParse(normalized, out var parsed) ? new ImmutableSolidColorBrush(parsed) : null;
 }
 
 /// <summary>A server folder or label of one account.</summary>

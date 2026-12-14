@@ -1,0 +1,635 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        xmlns:msg="using:MailMonitor.Core.Messages"
+        x:Class="MailMonitor.Desktop.Views.RulesWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:RulesViewModel"
+        Title="{loc:Str Rules_Title}"
+        Width="1120" Height="760" MinWidth="860" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+    <KeyBinding Gesture="Ctrl+N" Command="{Binding NewRuleCommand}" />
+  </Window.KeyBindings>
+  <Window.Styles>
+    <!-- A condition row: compact fields side by side. -->
+    <Style Selector="Border.conditionGroup">
+      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="10,8" />
+      <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />
+    </Style>
+    <Style Selector="Button.swatch">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    </Style>
+    <Style Selector="Border.swatchPreview">
+      <Setter Property="Width" Value="22" />
+      <Setter Property="Height" Value="22" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
+    </Style>
+    <Style Selector="TextBlock.subheading">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+      <Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <!-- Window button row: status on the left; import/export and Close on the right. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="PastePopManButton" Classes="command" Command="{Binding PastePopManCommand}"
+                  ToolTip.Tip="{loc:Str Rules_PastePopManTip}" AutomationProperties.Name="{loc:Str Rules_PastePopMan}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.TextBulletList}" />
+              <TextBlock Text="{loc:Str Rules_PastePopMan}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="ImportButton" Classes="command" Command="{Binding ImportCommand}"
+                  ToolTip.Tip="{loc:Str Rules_ImportTip}" AutomationProperties.Name="{loc:Str Rules_Import}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Open}" />
+              <TextBlock Text="{loc:Str Rules_Import}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="ExportButton" Classes="command" Command="{Binding ExportCommand}"
+                  ToolTip.Tip="{loc:Str Rules_ExportTip}" AutomationProperties.Name="{loc:Str Rules_Export}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Save}" />
+              <TextBlock Text="{loc:Str Rules_Export}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="CloseButton" IsCancel="True" Content="{loc:Str Common_Close}" AutomationProperties.Name="{loc:Str Common_Close}" />
+        </StackPanel>
+        <DockPanel IsVisible="{Binding HasStatus}" Margin="0,0,16,0" VerticalAlignment="Center">
+          <Panel DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,1,6,0">
+            <PathIcon Classes="small error" Data="{StaticResource Icon.Error}" IsVisible="{Binding IsError}" />
+            <PathIcon Classes="small success" Data="{StaticResource Icon.CheckmarkCircle}" IsVisible="{Binding !IsError}" />
+          </Panel>
+          <TextBlock x:Name="StatusTextBlock" Text="{Binding StatusText}" Classes.error="{Binding IsError}" TextWrapping="Wrap" />
+        </DockPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="320,1,*">
+      <!-- Master: ordered rule list -->
+      <DockPanel Grid.Column="0" Background="{DynamicResource PaneBackgroundBrush}">
+        <DockPanel DockPanel.Dock="Top" Margin="12,10,8,4">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+            <Button x:Name="MoveUpButton" Classes="command" Command="{Binding MoveUpCommand}"
+                    ToolTip.Tip="{loc:Str Rules_MoveUp}" AutomationProperties.Name="{loc:Str Rules_MoveUp}">
+              <PathIcon Data="{StaticResource Icon.ArrowUp}" />
+            </Button>
+            <Button x:Name="MoveDownButton" Classes="command" Command="{Binding MoveDownCommand}"
+                    ToolTip.Tip="{loc:Str Rules_MoveDown}" AutomationProperties.Name="{loc:Str Rules_MoveDown}">
+              <PathIcon Data="{StaticResource Icon.ArrowDown}" />
+            </Button>
+            <Button x:Name="NewRuleButton" Classes="command" Command="{Binding NewRuleCommand}"
+                    ToolTip.Tip="{loc:Str Rules_NewTip}" AutomationProperties.Name="{loc:Str Rules_New}">
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Icon.Add}" />
+                <TextBlock Text="{loc:Str Rules_New}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <TextBlock Classes="heading" VerticalAlignment="Center" Margin="0" Text="{loc:Str Rules_List}" />
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="12,8,12,12">
+          <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Rules_ListNote}" />
+        </DockPanel>
+        <Panel>
+          <ListBox x:Name="RuleList" Classes="master" ItemsSource="{Binding Items}" SelectedItem="{Binding ListSelectedItem}"
+                   IsVisible="{Binding HasItems}" AutomationProperties.Name="{loc:Str Rules_List}">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:RuleEditorViewModel">
+                <DockPanel AutomationProperties.Name="{Binding AutomationName}">
+                  <CheckBox DockPanel.Dock="Left" VerticalAlignment="Center" Margin="0,0,2,0" MinWidth="0" Padding="4,0,0,0"
+                            IsChecked="{Binding IsEnabled}"
+                            ToolTip.Tip="{loc:Str Rules_EnabledTip}" AutomationProperties.Name="{loc:Str Rules_EnabledTip}" />
+                  <Border DockPanel.Dock="Left" Classes="marker" Height="30" Margin="0,0,8,0" Background="{Binding SwatchBrush}"
+                          IsVisible="{Binding HasSwatch}" />
+                  <PathIcon DockPanel.Dock="Right" Classes="small accentIcon" Margin="6,0,0,0" VerticalAlignment="Center"
+                            Data="{StaticResource Icon.Edit}" IsVisible="{Binding IsDirty}"
+                            ToolTip.Tip="{loc:Str Rules_UnsavedChanges}" AutomationProperties.Name="{loc:Str Rules_UnsavedChanges}" />
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding ListName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <WrapPanel>
+                      <Border Classes="pill" Classes.accent="{Binding IsActiveMode}" Margin="0,0,4,0">
+                        <TextBlock Text="{Binding ModeBadgeText}" />
+                      </Border>
+                      <Border Classes="pill" Classes.warning="{Binding IsDestructiveBadgeWarning}" Margin="0,0,4,0"
+                              IsVisible="{Binding HasDestructiveBadge}">
+                        <TextBlock Text="{Binding DestructiveBadgeText}" />
+                      </Border>
+                    </WrapPanel>
+                    <TextBlock Classes="caption" Text="{Binding ListCaption}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="EmptyListState" Classes="muted" Margin="12,8" TextWrapping="Wrap"
+                     IsVisible="{Binding IsEmpty}" Text="{loc:Str Rules_EmptyList}" />
+        </Panel>
+      </DockPanel>
+
+      <Border Grid.Column="1" Classes="divider" />
+
+      <!-- Detail -->
+      <Panel Grid.Column="2" Background="{DynamicResource ContentBackgroundBrush}">
+        <StackPanel Classes="emptyState" IsVisible="{Binding ShowSelectionPrompt}">
+          <PathIcon Data="{StaticResource Icon.Filter}" />
+          <TextBlock Classes="muted" Text="{loc:Str Rules_SelectPrompt}" />
+        </StackPanel>
+        <StackPanel x:Name="EmptyDetailState" Classes="emptyState" IsVisible="{Binding IsEmpty}">
+          <PathIcon Data="{StaticResource Icon.Filter}" />
+          <TextBlock Classes="title" Text="{loc:Str Rules_EmptyTitle}" />
+          <TextBlock Classes="muted" Text="{loc:Str Rules_EmptyText}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Classes="accent" Command="{Binding NewRuleCommand}" AutomationProperties.Name="{loc:Str Rules_New}">
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Icon.Add}" />
+                <TextBlock Text="{loc:Str Rules_New}" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding PastePopManCommand}" AutomationProperties.Name="{loc:Str Rules_PastePopMan}">
+              <StackPanel Classes="iconText">
+                <PathIcon Data="{StaticResource Icon.TextBulletList}" />
+                <TextBlock Text="{loc:Str Rules_PastePopMan}" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+
+        <DockPanel x:Name="DetailPane" IsVisible="{Binding HasSelection}">
+          <!-- Header: rule name and rule actions -->
+          <Border DockPanel.Dock="Top" Padding="20,14,16,10" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                <Button x:Name="DuplicateButton" Classes="command" Command="{Binding DuplicateCommand}"
+                        ToolTip.Tip="{loc:Str Rules_DuplicateTip}" AutomationProperties.Name="{loc:Str Rules_Duplicate}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Copy}" />
+                    <TextBlock Text="{loc:Str Rules_Duplicate}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="DeleteButton" Classes="command" Command="{Binding DeleteCommand}"
+                        ToolTip.Tip="{loc:Str Rules_Delete}" AutomationProperties.Name="{loc:Str Rules_Delete}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Classes="error" Data="{StaticResource Icon.Delete}" />
+                    <TextBlock Text="{loc:Str Rules_Delete}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <Border DockPanel.Dock="Left" Classes="marker" Width="6" Height="32" CornerRadius="3" Margin="0,0,12,0"
+                      Background="{Binding SelectedItem.SwatchBrush}" IsVisible="{Binding SelectedItem.HasSwatch, FallbackValue=False}" />
+              <TextBlock x:Name="DetailTitle" Classes="title" VerticalAlignment="Center" Text="{Binding SelectedItem.ListName}" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+          </Border>
+
+          <!-- Footer: Save / Revert for the edited rule -->
+          <Border DockPanel.Dock="Bottom" Padding="20,10" BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="RevertButton" Command="{Binding RevertCommand}"
+                        ToolTip.Tip="{loc:Str Rules_RevertTip}" AutomationProperties.Name="{loc:Str Rules_Revert}">
+                  <TextBlock Text="{loc:Str Rules_Revert}" />
+                </Button>
+                <Button x:Name="SaveButton" Classes="accent" Command="{Binding SaveCommand}"
+                        ToolTip.Tip="{loc:Str Rules_SaveTip}" AutomationProperties.Name="{loc:Str Rules_Save}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Save}" />
+                    <TextBlock Text="{loc:Str Rules_Save}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <StackPanel x:Name="UnsavedIndicator" Classes="iconText" VerticalAlignment="Center" Margin="0,0,12,0"
+                          IsVisible="{Binding HasUnsavedChanges}">
+                <PathIcon Classes="small accentIcon" Data="{StaticResource Icon.Edit}" />
+                <TextBlock Classes="muted" Text="{loc:Str Rules_UnsavedChanges}" TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
+          <TabControl x:Name="DetailTabs" SelectedIndex="{Binding SelectedTabIndex}" Padding="0" Margin="12,4,0,0">
+            <!-- ===== Rule editor ===== -->
+            <TabItem x:Name="EditorTab" Header="{loc:Str Rules_Tab_Rule}">
+              <!-- The divider separates the tab strip from content scrolled beneath it. -->
+              <Border BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,1,0,0" ClipToBounds="True">
+              <ScrollViewer x:Name="EditorScroller" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="8,8,20,40" Spacing="12" Grid.IsSharedSizeScope="True"
+                            DataContext="{Binding SelectedItem}" x:DataType="vm:RuleEditorViewModel">
+                  <!-- Problems first, so they are seen -->
+                  <Border x:Name="ProblemsBanner" Classes="banner" CornerRadius="4" IsVisible="{Binding HasErrors}">
+                    <ItemsControl ItemsSource="{Binding Errors}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                          <StackPanel Classes="iconText" Margin="0,1">
+                            <PathIcon Classes="small error" Data="{StaticResource Icon.Error}" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+
+                  <!-- General -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="8">
+                      <StackPanel Classes="sectionHeader">
+                        <PathIcon Data="{StaticResource Icon.Settings}" />
+                        <TextBlock Text="{loc:Str RuleEditor_Section_General}" />
+                      </StackPanel>
+                      <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                          <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Row="0" Classes="label" Text="{loc:Str RuleEditor_Name}" />
+                        <TextBox x:Name="NameBox" Grid.Row="0" Grid.Column="1" MaxLength="200" Text="{Binding Name}"
+                                 AutomationProperties.Name="{loc:Str RuleEditor_Name}" />
+
+                        <TextBlock Grid.Row="1" Classes="label" VerticalAlignment="Top" Margin="0,6,12,0" Text="{loc:Str RuleEditor_AppliesTo}" />
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                          <StackPanel Orientation="Horizontal" Spacing="16">
+                            <RadioButton x:Name="AllAccountsRadio" GroupName="Scope" Content="{loc:Str RuleEditor_AllAccounts}" IsChecked="{Binding AppliesToAllAccounts}" />
+                            <RadioButton x:Name="SelectedAccountsRadio" GroupName="Scope" Content="{loc:Str RuleEditor_SelectedAccounts}" IsChecked="{Binding AppliesToSelectedAccounts}" />
+                          </StackPanel>
+                          <ItemsControl ItemsSource="{Binding AccountChoices}" IsVisible="{Binding AppliesToSelectedAccounts}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:AccountScopeChoice">
+                                <CheckBox IsChecked="{Binding IsSelected}" Margin="0,0,16,0" AutomationProperties.Name="{Binding Name}">
+                                  <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Border Classes="marker" Background="{Binding Brush}" />
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                  </StackPanel>
+                                </CheckBox>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding UnknownScopeAccountsText}" IsVisible="{Binding HasUnknownScopeAccounts}" />
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="2" Classes="label" VerticalAlignment="Top" Margin="0,6,12,0" Text="{loc:Str RuleEditor_Mode}" />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
+                          <StackPanel Orientation="Horizontal" Spacing="16">
+                            <RadioButton x:Name="SimulationRadio" GroupName="Mode" Content="{loc:Str RuleEditor_ModeSimulation}" IsChecked="{Binding IsSimulationMode}" />
+                            <RadioButton x:Name="ActiveRadio" GroupName="Mode" Content="{loc:Str RuleEditor_ModeActive}" IsChecked="{Binding IsActiveMode}" />
+                          </StackPanel>
+                          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str RuleEditor_ModeHelp}" />
+                        </StackPanel>
+
+                        <CheckBox x:Name="StopProcessingBox" Grid.Row="3" Grid.Column="1" IsChecked="{Binding StopProcessing}"
+                                  Content="{loc:Str RuleEditor_StopProcessing}" ToolTip.Tip="{loc:Str RuleEditor_StopProcessingTip}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Conditions -->
+                  <Border Classes="card">
+                    <StackPanel Spacing="8">
+                      <StackPanel Classes="sectionHeader">
+                        <PathIcon Data="{StaticResource Icon.Filter}" />
+                        <TextBlock Text="{loc:Str RuleEditor_Section_Conditions}" />
+                      </StackPanel>
+
+                      <StackPanel Spacing="6" IsVisible="{Binding IsConditionTreeTooComplex}">
+                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{loc:Str RuleEditor_ComplexConditions}" />
+                        <SelectableTextBlock TextWrapping="Wrap" Text="{Binding ComplexConditionsText}" />
+                        <Button Command="{Binding ReplaceComplexConditionsCommand}" Content="{loc:Str RuleEditor_ReplaceConditions}" />
+                      </StackPanel>
+
+                      <StackPanel Spacing="8" IsVisible="{Binding ShowsConditionEditor}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <ComboBox x:Name="RootModeBox" MinWidth="260" ItemsSource="{Binding RootModeOptions}" SelectedItem="{Binding RootMode}"
+                                    AutomationProperties.Name="{loc:Str RuleEditor_MatchLabel}" />
+                        </StackPanel>
+
+                        <ItemsControl x:Name="ConditionRows" ItemsSource="{Binding Conditions}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConditionRowViewModel">
+                              <StackPanel Spacing="2" Margin="0,0,0,6">
+                                <Grid ColumnDefinitions="180,Auto,190,*,Auto,Auto,Auto" ColumnSpacing="6">
+                                  <ComboBox Grid.Column="0" HorizontalAlignment="Stretch" ItemsSource="{Binding FieldOptions}" SelectedItem="{Binding SelectedField}"
+                                            AutomationProperties.Name="{loc:Str RuleEditor_Field}" />
+                                  <TextBox Grid.Column="1" Width="130" MaxLength="100" Text="{Binding HeaderName}" IsVisible="{Binding IsHeaderField}"
+                                           PlaceholderText="{loc:Str RuleEditor_HeaderNameWatermark}" AutomationProperties.Name="{loc:Str RuleEditor_HeaderName}" />
+                                  <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Operators}" SelectedItem="{Binding SelectedOperator}"
+                                            AutomationProperties.Name="{loc:Str RuleEditor_Operator}" />
+                                  <TextBox Grid.Column="3" MaxLength="1000" Text="{Binding Value}" IsVisible="{Binding ShowsValue}"
+                                           PlaceholderText="{Binding ValueWatermark}" Classes.error="{Binding HasError}"
+                                           AutomationProperties.Name="{loc:Str RuleEditor_Value}" />
+                                  <TextBlock Grid.Column="4" Classes="muted" VerticalAlignment="Center" Text="{Binding ValueUnit}" IsVisible="{Binding HasValueUnit}" />
+                                  <CheckBox Grid.Column="5" MinWidth="0" IsChecked="{Binding CaseSensitive}" IsVisible="{Binding ShowsCaseSensitive}"
+                                            Content="Aa" ToolTip.Tip="{loc:Str RuleEditor_CaseSensitive}" AutomationProperties.Name="{loc:Str RuleEditor_CaseSensitive}" />
+                                  <Button Grid.Column="6" Classes="command" VerticalAlignment="Center"
+                                          Command="{Binding $parent[ItemsControl].((vm:RuleEditorViewModel)DataContext).RemoveConditionCommand}"
+                                          CommandParameter="{Binding}"
+                                          ToolTip.Tip="{loc:Str RuleEditor_RemoveCondition}" AutomationProperties.Name="{loc:Str RuleEditor_RemoveCondition}">
+                                    <PathIcon Classes="small" Data="{StaticResource Icon.Dismiss}" />
+                                  </Button>
+                                </Grid>
+                                <TextBlock Classes="error caption" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+                              </StackPanel>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ItemsControl x:Name="ConditionGroups" ItemsSource="{Binding Groups}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ConditionGroupViewModel">
+                              <Border Classes="conditionGroup" Margin="0,0,0,8">
+                                <StackPanel Spacing="6">
+                                  <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="command"
+                                            Command="{Binding $parent[ItemsControl].((vm:RuleEditorViewModel)DataContext).RemoveGroupCommand}"
+                                            CommandParameter="{Binding}"
+                                            ToolTip.Tip="{loc:Str RuleEditor_RemoveGroup}" AutomationProperties.Name="{loc:Str RuleEditor_RemoveGroup}">
+                                      <StackPanel Classes="iconText">
+                                        <PathIcon Classes="small" Data="{StaticResource Icon.Dismiss}" />
+                                        <TextBlock Text="{loc:Str RuleEditor_RemoveGroup}" />
+                                      </StackPanel>
+                                    </Button>
+                                    <ComboBox HorizontalAlignment="Left" MinWidth="220" ItemsSource="{Binding ModeOptions}" SelectedItem="{Binding SelectedMode}"
+                                              AutomationProperties.Name="{loc:Str RuleEditor_GroupMode}" />
+                                  </DockPanel>
+                                  <ItemsControl ItemsSource="{Binding Conditions}">
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate x:DataType="vm:ConditionRowViewModel">
+                                        <StackPanel Spacing="2" Margin="0,0,0,6">
+                                          <Grid ColumnDefinitions="170,Auto,180,*,Auto,Auto,Auto" ColumnSpacing="6">
+                                            <ComboBox Grid.Column="0" HorizontalAlignment="Stretch" ItemsSource="{Binding FieldOptions}" SelectedItem="{Binding SelectedField}"
+                                                      AutomationProperties.Name="{loc:Str RuleEditor_Field}" />
+                                            <TextBox Grid.Column="1" Width="120" MaxLength="100" Text="{Binding HeaderName}" IsVisible="{Binding IsHeaderField}"
+                                                     PlaceholderText="{loc:Str RuleEditor_HeaderNameWatermark}" AutomationProperties.Name="{loc:Str RuleEditor_HeaderName}" />
+                                            <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding Operators}" SelectedItem="{Binding SelectedOperator}"
+                                                      AutomationProperties.Name="{loc:Str RuleEditor_Operator}" />
+                                            <TextBox Grid.Column="3" MaxLength="1000" Text="{Binding Value}" IsVisible="{Binding ShowsValue}"
+                                                     PlaceholderText="{Binding ValueWatermark}" AutomationProperties.Name="{loc:Str RuleEditor_Value}" />
+                                            <TextBlock Grid.Column="4" Classes="muted" VerticalAlignment="Center" Text="{Binding ValueUnit}" IsVisible="{Binding HasValueUnit}" />
+                                            <CheckBox Grid.Column="5" MinWidth="0" IsChecked="{Binding CaseSensitive}" IsVisible="{Binding ShowsCaseSensitive}"
+                                                      Content="Aa" ToolTip.Tip="{loc:Str RuleEditor_CaseSensitive}" AutomationProperties.Name="{loc:Str RuleEditor_CaseSensitive}" />
+                                            <Button Grid.Column="6" Classes="command" VerticalAlignment="Center"
+                                                    Command="{Binding $parent[ItemsControl].((vm:ConditionGroupViewModel)DataContext).RemoveConditionCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="{loc:Str RuleEditor_RemoveCondition}" AutomationProperties.Name="{loc:Str RuleEditor_RemoveCondition}">
+                                              <PathIcon Classes="small" Data="{StaticResource Icon.Dismiss}" />
+                                            </Button>
+                                          </Grid>
+                                          <TextBlock Classes="error caption" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+                                          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Note}" IsVisible="{Binding HasNote}" />
+                                        </StackPanel>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                  <Button Classes="command" HorizontalAlignment="Left" Command="{Binding AddConditionCommand}"
+                                          AutomationProperties.Name="{loc:Str RuleEditor_AddCondition}">
+                                    <StackPanel Classes="iconText">
+                                      <PathIcon Classes="small" Data="{StaticResource Icon.Add}" />
+                                      <TextBlock Text="{loc:Str RuleEditor_AddCondition}" />
+                                    </StackPanel>
+                                  </Button>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                          <Button x:Name="AddConditionButton" Classes="command" Command="{Binding AddConditionCommand}"
+                                  AutomationProperties.Name="{loc:Str RuleEditor_AddCondition}">
+                            <StackPanel Classes="iconText">
+                              <PathIcon Data="{StaticResource Icon.Add}" />
+                              <TextBlock Text="{loc:Str RuleEditor_AddCondition}" />
+                            </StackPanel>
+                          </Button>
+                          <Button x:Name="AddGroupButton" Classes="command" Command="{Binding AddGroupCommand}"
+                                  ToolTip.Tip="{loc:Str RuleEditor_AddGroupTip}" AutomationProperties.Name="{loc:Str RuleEditor_AddGroup}">
+                            <StackPanel Classes="iconText">
+                              <PathIcon Data="{StaticResource Icon.TextBulletList}" />
+                              <TextBlock Text="{loc:Str RuleEditor_AddGroup}" />
+                            </StackPanel>
+                          </Button>
+                        </StackPanel>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Actions -->
+                  <Border x:Name="ActionsCard" Classes="card">
+                    <StackPanel Spacing="6">
+                      <StackPanel Classes="sectionHeader">
+                        <PathIcon Data="{StaticResource Icon.Checkmark}" />
+                        <TextBlock Text="{loc:Str RuleEditor_Section_Actions}" />
+                      </StackPanel>
+
+                      <TextBlock Classes="subheading" Text="{loc:Str RuleEditor_LocalActions}" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str RuleEditor_LocalActionsHelp}" />
+                      <DockPanel>
+                        <CheckBox x:Name="HighlightBox" DockPanel.Dock="Left" MinWidth="200" VerticalAlignment="Center"
+                                  IsChecked="{Binding Highlight}" Content="{loc:Str RuleEditor_Highlight}" />
+                        <StackPanel Orientation="Horizontal" Spacing="4" IsEnabled="{Binding Highlight}">
+                          <ItemsControl ItemsSource="{Binding Palette}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:ColorOption">
+                                <Button Classes="swatch" Background="{Binding Brush}"
+                                        Command="{Binding $parent[ItemsControl].((vm:RuleEditorViewModel)DataContext).SelectColorCommand}"
+                                        CommandParameter="{Binding}" ToolTip.Tip="{Binding AccessibleName}" AutomationProperties.Name="{Binding AccessibleName}" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                          <TextBox x:Name="HighlightColorBox" Width="96" MaxLength="7" Margin="8,0,0,0" Text="{Binding HighlightColor}"
+                                   PlaceholderText="#RRGGBB" AutomationProperties.Name="{loc:Str RuleEditor_HighlightColor}" />
+                          <Border Classes="swatchPreview" Background="{Binding HighlightPreviewBrush}" />
+                        </StackPanel>
+                      </DockPanel>
+                      <DockPanel>
+                        <CheckBox x:Name="CategoryBox" DockPanel.Dock="Left" MinWidth="200" VerticalAlignment="Center"
+                                  IsChecked="{Binding AssignCategory}" Content="{loc:Str RuleEditor_Category}" />
+                        <TextBox MaxLength="300" Text="{Binding CategoryText}" IsEnabled="{Binding AssignCategory}"
+                                 PlaceholderText="{loc:Str RuleEditor_CategoryWatermark}" AutomationProperties.Name="{loc:Str RuleEditor_Category}" />
+                      </DockPanel>
+                      <CheckBox x:Name="SuppressBox" IsChecked="{Binding SuppressNotification}" Content="{loc:Str RuleEditor_SuppressNotification}" />
+                      <DockPanel>
+                        <CheckBox x:Name="SoundBox" DockPanel.Dock="Left" MinWidth="200" Margin="0,0,12,0" VerticalAlignment="Center"
+                                  IsChecked="{Binding PlaySound}" Content="{loc:Str RuleEditor_PlaySound}" />
+                        <TextBox Width="200" HorizontalAlignment="Left" MaxLength="100" Text="{Binding SoundName}" IsEnabled="{Binding PlaySound}"
+                                 PlaceholderText="{loc:Str RuleEditor_SoundWatermark}" AutomationProperties.Name="{loc:Str RuleEditor_PlaySound}" />
+                      </DockPanel>
+                      <CheckBox x:Name="ProtectBox" IsChecked="{Binding Protect}" Content="{loc:Str RuleEditor_Protect}"
+                                ToolTip.Tip="{loc:Str RuleEditor_ProtectTip}" />
+
+                      <TextBlock Classes="subheading" Margin="0,10,0,0" Text="{loc:Str RuleEditor_ServerActions}" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str RuleEditor_ServerActionsHelp}" />
+                      <CheckBox x:Name="FlagBox" IsChecked="{Binding Flag}" Content="{loc:Str RuleEditor_Flag}" />
+                      <CheckBox x:Name="MarkReadBox" IsChecked="{Binding MarkRead}" Content="{loc:Str RuleEditor_MarkRead}" />
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" MinWidth="200" VerticalAlignment="Center" Text="{loc:Str RuleEditor_Destructive}" />
+                        <ComboBox x:Name="DestructiveBox" MinWidth="240" ItemsSource="{Binding DestructiveOptions}" SelectedItem="{Binding SelectedDestructive}"
+                                  AutomationProperties.Name="{loc:Str RuleEditor_Destructive}" />
+                      </DockPanel>
+                      <StackPanel Spacing="4" Margin="200,0,0,0" IsVisible="{Binding IsMoveToFolder}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBox x:Name="FolderBox" Width="240" MaxLength="500" Text="{Binding MoveFolder}"
+                                   PlaceholderText="{loc:Str RuleEditor_FolderWatermark}" AutomationProperties.Name="{loc:Str RuleEditor_Folder}" />
+                          <Button Command="{Binding LoadFoldersCommand}" IsVisible="{Binding CanPickFolders}"
+                                  AutomationProperties.Name="{loc:Str RuleEditor_LoadFolders}">
+                            <StackPanel Classes="iconText">
+                              <PathIcon Classes="small" Data="{StaticResource Icon.Folder}" />
+                              <TextBlock Text="{loc:Str RuleEditor_LoadFolders}" />
+                            </StackPanel>
+                          </Button>
+                          <ComboBox MinWidth="180" ItemsSource="{Binding FolderChoices}" SelectedItem="{Binding SelectedFolderChoice}"
+                                    IsVisible="{Binding HasFolderChoices}" AutomationProperties.Name="{loc:Str RuleEditor_Folder}">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="msg:MailFolder">
+                                <TextBlock Text="{Binding DisplayName}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </StackPanel>
+                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding FolderStatus}" />
+                      </StackPanel>
+
+                      <!-- Destructive authorization: explicit, with the safeguards spelled out -->
+                      <Border x:Name="AuthorizationPanel" Classes="banner" CornerRadius="4" Margin="0,6,0,0" IsVisible="{Binding HasDestructive}">
+                        <StackPanel Spacing="6">
+                          <StackPanel Classes="iconText">
+                            <PathIcon Data="{StaticResource Icon.Warning}" />
+                            <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{loc:Str RuleEditor_DestructiveTitle}" />
+                          </StackPanel>
+                          <TextBlock TextWrapping="Wrap" Text="{Binding DestructiveWarningText}" />
+                          <CheckBox x:Name="AuthorizeBox" IsChecked="{Binding DestructiveAuthorized}" AutomationProperties.Name="{Binding AuthorizationText}">
+                            <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding AuthorizationText}" />
+                          </CheckBox>
+                        </StackPanel>
+                      </Border>
+                      <StackPanel Classes="iconText" IsVisible="{Binding ShowsSimulationServerNote}">
+                        <PathIcon Classes="small muted" Data="{StaticResource Icon.Info}" />
+                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str RuleEditor_SimulationServerNote}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Safety notices -->
+                  <ItemsControl x:Name="NoticeList" ItemsSource="{Binding Notices}" IsVisible="{Binding HasNotices}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <DockPanel Margin="0,2">
+                          <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                          <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                        </DockPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </ScrollViewer>
+              </Border>
+            </TabItem>
+
+            <!-- ===== Test rule ===== -->
+            <TabItem x:Name="TestTab" Header="{loc:Str Rules_Tab_Test}">
+              <DockPanel Margin="8,8,20,16" DataContext="{Binding Test}" x:DataType="vm:RuleTestViewModel">
+                <StackPanel DockPanel.Dock="Top" Spacing="8">
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="{loc:Str RuleTest_Help}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ComboBox x:Name="TestAccountBox" MinWidth="200" ItemsSource="{Binding AccountOptions}" SelectedItem="{Binding SelectedAccount}"
+                              AutomationProperties.Name="{loc:Str RuleTest_Account}" />
+                    <Button x:Name="RunTestButton" Classes="accent" Command="{Binding RunCommand}" AutomationProperties.Name="{loc:Str RuleTest_Run}">
+                      <StackPanel Classes="iconText">
+                        <PathIcon Data="{StaticResource Icon.Play}" />
+                        <TextBlock Text="{loc:Str RuleTest_Run}" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                  <TextBlock x:Name="TestSummary" TextWrapping="Wrap" Text="{Binding SummaryText}" Classes.error="{Binding IsError}" IsVisible="{Binding HasSummary}" />
+                </StackPanel>
+                <ListBox x:Name="TestResults" Margin="0,8,0,0" ItemsSource="{Binding Results}" Background="Transparent"
+                         AutomationProperties.Name="{loc:Str Rules_Tab_Test}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RuleTestResultItem">
+                      <StackPanel Spacing="2">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Classes="caption" Margin="8,0,0,0" Text="{Binding AccountName}" />
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding EffectText}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+
+            <!-- ===== History ===== -->
+            <TabItem x:Name="HistoryTab" Header="{loc:Str Rules_Tab_History}">
+              <DockPanel Margin="8,8,20,16" DataContext="{Binding History}" x:DataType="vm:RuleHistoryViewModel">
+                <DockPanel DockPanel.Dock="Top">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2">
+                    <Button Classes="command" Command="{Binding RefreshCommand}" AutomationProperties.Name="{loc:Str RuleHistory_Refresh}">
+                      <StackPanel Classes="iconText">
+                        <PathIcon Data="{StaticResource Icon.Refresh}" />
+                        <TextBlock Text="{loc:Str RuleHistory_Refresh}" />
+                      </StackPanel>
+                    </Button>
+                    <Button x:Name="ClearHistoryButton" Classes="command" Command="{Binding ClearCommand}" AutomationProperties.Name="{loc:Str RuleHistory_Clear}">
+                      <StackPanel Classes="iconText">
+                        <PathIcon Classes="error" Data="{StaticResource Icon.Delete}" />
+                        <TextBlock Text="{loc:Str RuleHistory_Clear}" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                  <CheckBox x:Name="AllRulesBox" VerticalAlignment="Center" IsChecked="{Binding ShowAllRules}" Content="{loc:Str RuleHistory_AllRules}" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="caption" Margin="0,4,0,0" TextWrapping="Wrap" Text="{loc:Str RuleHistory_Help}" />
+                <TextBlock DockPanel.Dock="Top" Classes="muted" Margin="0,6,0,0" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" />
+                <ListBox x:Name="HistoryList" Margin="0,8,0,0" ItemsSource="{Binding Entries}" Background="Transparent"
+                         AutomationProperties.Name="{loc:Str Rules_Tab_History}">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RuleHistoryItem">
+                      <StackPanel Spacing="2" Margin="0,0,12,0">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Classes="caption" Margin="8,0,0,0" Text="{Binding TimeText}" />
+                          <TextBlock FontWeight="SemiBold" Text="{Binding Subject}" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <WrapPanel>
+                          <TextBlock Classes="caption" Text="{Binding RuleName}" Margin="0,0,8,0" />
+                          <TextBlock Classes="caption" Text="{Binding AccountName}" Margin="0,0,8,0" />
+                          <TextBlock Text="{Binding ActionText}" Margin="0,0,8,0" FontSize="11" />
+                          <TextBlock Text="{Binding OutcomeText}" FontSize="11" FontWeight="SemiBold" Classes.error="{Binding IsFailure}" />
+                        </WrapPanel>
+                        <!-- The reason on its own line, so long (Czech) reasons do not wrap into the summary line. -->
+                        <TextBlock Classes="caption" Text="{Binding ReasonText}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding ReasonText}" IsVisible="{Binding HasReason}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </TabItem>
+          </TabControl>
+        </DockPanel>
+      </Panel>
+    </Grid>
+  </DockPanel>
+</Window>

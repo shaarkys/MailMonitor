@@ -21,7 +21,11 @@ public sealed record RuleEvaluationContext(MessageSummary Message, DateTimeOffse
 /// executable: invalid actions, unauthorized or protected destructive actions and, for active rules, destructive
 /// actions that conflict with an earlier destructive action. Every removal produces a warning.
 /// </param>
-/// <param name="IsSimulation">True when the rule is not in <see cref="RuleExecutionMode.Active"/> mode; its actions are never executed.</param>
+/// <param name="IsSimulation">
+/// True when the rule is not in <see cref="RuleExecutionMode.Active"/> mode: its server actions are never executed and it
+/// never suppresses a notification or selects its sound; only its display actions (highlight, category) are shown as a
+/// preview.
+/// </param>
 public sealed record RuleMatch(MailRule Rule, IReadOnlyList<RuleAction> Actions, bool IsSimulation);
 
 /// <summary>Outcome of evaluating an ordered rule set against one message.</summary>
@@ -76,6 +80,15 @@ public enum RuleWarningKind
 
     /// <summary>A simulation rule with <see cref="MailRule.StopProcessing"/> matched; processing continued because simulation rules never affect execution.</summary>
     SimulatedStopProcessing = 11,
+
+    /// <summary>
+    /// Reported by rule processing (not by the evaluator): a body condition could not be evaluated because the body was
+    /// not retrieved (disabled, too large, fetch budget exhausted, provider error); the condition counted as not matched.
+    /// </summary>
+    BodyUnavailable = 12,
+
+    /// <summary>Reported by rule processing: the maximum number of destructive actions per run was reached; the rest were skipped.</summary>
+    DestructiveLimitReached = 13,
 }
 
 /// <summary>

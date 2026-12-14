@@ -18,7 +18,7 @@ Legend:
 | 3 | Microsoft integration (MSAL, Graph) | **In progress** (OAuth sign-in work started 2026-12-13; release blocked by B1 and B6) |
 | 4 | Google integration (Gmail API) | **In progress** (OAuth sign-in work started 2026-12-13; release blocked by B2 and B7) |
 | 5 | PopMan migration | **In progress** (settings import work started 2026-12-13; runtime verification blocked by B4) |
-| 6 | Background operation and rules | Planned |
+| 6 | Background operation and rules | **In progress** (rules 6.3 to 6.5 implemented 2026-12-14, not yet committed; tested with the mock provider and fakes only. Native notifications 6.2, auto-start and 6.7 open) |
 | 7 | Production hardening and Windows packaging | Planned, signing blocked by B3 |
 | 8 | Linux and macOS | Planned |
 | 9 | Optional enhancements | Deferred |
@@ -181,10 +181,10 @@ State 2026-12-13: 5.1 to 5.3 and 5.5 are implemented in Infrastructure; 5.4 is i
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |
 | 6.1 | System tray (counter, status, menu, pause and resume) | P0 | Graceful degradation where unsupported | 1.9 |
-| 6.2 | Native notifications with de-duplication, aggregation, DND, lock-screen privacy, initial-sync suppression | P0 | No duplicates after restart (persisted ledger) | D5, 1.4 |
-| 6.3 | Rule engine (conditions, boolean groups, regex timeouts, priorities, stop processing, protect) | P0 | Unknown values evaluate as unknown, never as match; ReDoS tests | 1.2 |
-| 6.4 | Rule editor, simulation and execution history | P0 | Dry-run shows effects without server writes | 6.3 |
-| 6.5 | Destructive-action safeguards | P0 | Explicit authorization; per-run cap (`MaxDestructiveRuleActionsPerRun`); loop protection; never irreversible by default | 6.3 |
+| 6.2 | Native notifications with de-duplication, aggregation, DND, lock-screen privacy, initial-sync suppression | P0 | No duplicates after restart (persisted ledger). Status: open (rule suppression and rule sound selection are wired into notifications; the rule sound is not played yet) | D5, 1.4 |
+| 6.3 | Rule engine (conditions, boolean groups, regex timeouts, priorities, stop processing, protect) | P0 | Unknown values evaluate as unknown, never as match; ReDoS tests. Status: implemented 2026-12-14, uncommitted, tested with the mock provider and fakes only, runtime-unverified against real servers | 1.2 |
+| 6.4 | Rule editor, simulation and execution history | P0 | Dry-run shows effects without server writes. Status: implemented 2026-12-14, uncommitted, headless-tested, runtime-unverified | 6.3 |
+| 6.5 | Destructive-action safeguards | P0 | Explicit authorization; per-run cap (`MaxDestructiveRuleActionsPerRun`); loop protection; never irreversible by default. Status: implemented 2026-12-14 (including content-identity loop protection), uncommitted, tested with fakes only, runtime-unverified | 6.3 |
 | 6.6 | Start minimized, minimize/close to tray, single instance, auto-start (per user) | P0 | No administrator rights needed | 1.9 |
 | 6.7 | Recovery after sleep and network changes | P0 | Tested with simulated suspend and network loss | 1.8 |
 

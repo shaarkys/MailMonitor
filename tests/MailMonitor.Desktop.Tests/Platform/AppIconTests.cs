@@ -55,6 +55,71 @@ public sealed class AppIconTests
         Assert.NotNull(AppIconFactory.CreateIcon(paused: true, unread: true, AppIconFactory.TraySizes));
     }
 
+    [AvaloniaTheory]
+    [InlineData(0, false)]
+    [InlineData(7, false)]
+    [InlineData(150, false)]
+    [InlineData(7, true)]
+    [InlineData(150, true)]
+    public void Tray_icon_with_a_count_badge_renders_at_every_tray_size(int count, bool paused)
+    {
+        foreach (var kind in new[] { TrayBadgeKind.New, TrayBadgeKind.Unread })
+        {
+            var badge = new TrayBadge(count, kind);
+            Assert.NotNull(AppIconFactory.CreateTrayIcon(paused, badge));
+            foreach (var size in AppIconFactory.TraySizes)
+            {
+                Assert.NotEmpty(AppIconFactory.RenderPng(size, paused, unread: false, badge));
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void Count_badges_differ_by_number_and_kind_and_an_empty_badge_draws_nothing()
+    {
+        var plain = RenderPixels(32, paused: false, unread: false);
+        var none = RenderPixels(32, false, new TrayBadge(0, TrayBadgeKind.New));
+        var seven = RenderPixels(32, false, new TrayBadge(7, TrayBadgeKind.New));
+        var eight = RenderPixels(32, false, new TrayBadge(8, TrayBadgeKind.New));
+        var sevenUnread = RenderPixels(32, false, new TrayBadge(7, TrayBadgeKind.Unread));
+        var many = RenderPixels(32, false, new TrayBadge(150, TrayBadgeKind.New));
+
+        Assert.Equal(plain, none);
+        Assert.NotEqual(plain, seven);
+        Assert.NotEqual(seven, eight);
+        Assert.NotEqual(seven, sevenUnread);
+        Assert.NotEqual(seven, many);
+    }
+
+    /// <summary>Writes tray icon variants to <c>MAILMONITOR_SCREENSHOT_DIR</c> for visual review (only with <c>MAILMONITOR_SCREENSHOTS=1</c>).</summary>
+    [AvaloniaFact]
+    public void Tray_icon_previews()
+    {
+        Assert.SkipUnless(
+            Environment.GetEnvironmentVariable("MAILMONITOR_SCREENSHOTS") == "1"
+                && Environment.GetEnvironmentVariable("MAILMONITOR_SCREENSHOT_DIR") is { Length: > 0 },
+            "Set MAILMONITOR_SCREENSHOTS=1 and MAILMONITOR_SCREENSHOT_DIR to render the tray icon previews.");
+        var directory = Environment.GetEnvironmentVariable("MAILMONITOR_SCREENSHOT_DIR")!;
+        Directory.CreateDirectory(directory);
+        var variants = new (string Name, bool Paused, TrayBadge Badge)[]
+        {
+            ("none", false, TrayBadge.None),
+            ("new-3", false, new TrayBadge(3, TrayBadgeKind.New)),
+            ("new-42", false, new TrayBadge(42, TrayBadgeKind.New)),
+            ("new-150", false, new TrayBadge(150, TrayBadgeKind.New)),
+            ("unread-7", false, new TrayBadge(7, TrayBadgeKind.Unread)),
+            ("unread-150-paused", true, new TrayBadge(150, TrayBadgeKind.Unread)),
+            ("paused", true, TrayBadge.None),
+        };
+        foreach (var (name, paused, badge) in variants)
+        {
+            foreach (var size in new[] { 16, 32, 64 })
+            {
+                File.WriteAllBytes(Path.Combine(directory, $"tray-{name}-{size}.png"), AppIconFactory.RenderPng(size, paused, unread: false, badge));
+            }
+        }
+    }
+
     [Fact]
     public void Invalid_sizes_are_rejected()
     {
@@ -123,9 +188,13 @@ public sealed class AppIconTests
         return entries;
     }
 
-    private static byte[] RenderPixels(int size, bool paused, bool unread)
+    private static byte[] RenderPixels(int size, bool paused, bool unread) => RenderPixels(size, paused, unread, TrayBadge.None);
+
+    private static byte[] RenderPixels(int size, bool paused, TrayBadge badge) => RenderPixels(size, paused, unread: false, badge);
+
+    private static byte[] RenderPixels(int size, bool paused, bool unread, TrayBadge badge)
     {
-        using var bitmap = AppIconFactory.Render(size, paused, unread);
+        using var bitmap = AppIconFactory.Render(size, paused, unread, badge);
         var stride = size * 4;
         var buffer = new byte[stride * size];
         var handle = GCHandle.Alloc(buffer, GCHandleType.Pinned);

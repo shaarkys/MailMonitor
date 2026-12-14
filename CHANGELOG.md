@@ -55,6 +55,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - MailKit 5.1.0; POP3 `TOP` responses are size-limited; POP3 deletions delayed by LOGIN-DELAY are re-checked on later syncs; Microsoft-hosted mail servers are detected more broadly and never offered a password login.
 - Message window, per-account view settings and monitoring of all IMAP folders.
 
+#### Phase 6: rules (in progress, 2026-12-14)
+
+- Rules run after every synchronization and before notifications: highlight colour, categories, "don't notify" (PopMan NotNew) and a notification sound name are stored per message; flag, mark as read, move to Trash or to a folder run on the server only in Active mode, for accounts with manage access, and (for moves) only after an explicit per-rule authorization, capped per account and run. Protect keeps a message from being moved by later rules. Every action is recorded once in a rule history.
+- Rules window (Tools > Rules, Ctrl+R; Settings; "Create rule from message…" in the message context menu): ordered list with enable switches and Simulation/Active/Moves mail badges, an editor with account scope, all/any/none condition groups with one nested level, field-specific operators (text, numbers, yes/no, regular expressions with a time limit), local and server actions, a colour picker, localized validation and the same unsaved-changes prompt as the Accounts window.
+- "Test" tab: a dry run of the rule as edited (also unsaved) against up to 2,000 of the newest cached messages, listing each match and what would happen. "History" tab: what rules did or would have done, filterable by rule, with Clear history.
+- Export and import rules as JSON (imported rules start in simulation without authorization) and "Paste PopMan rules…": paste the text of a PopMan `Rules.txt` and add the converted rules after a preview with per-line notices.
+- Message list, preview and message window show rule colours (over the account colour in every account-colour style), categories (optional Categories and Rules columns) and the names of the matched rules.
+- `--demo` on an empty configuration adds three example rules (phishing demo in simulation, newsletters, invoices).
+- Cache schema v2 (additive migration) and the `ruleExecution` settings section ([docs/architecture/rules.md](docs/architecture/rules.md)).
+
+#### Read state, new mail and the tray count (2026-12-14)
+
+- The read state is kept in the local cache and survives a restart. Mark read and Mark unread work for every account: on the server where the account (Manage mode) and the provider support it, otherwise only in this app (POP3, read-only accounts), with a tooltip that says so. If the connection of a Manage IMAP account is unavailable, the command is refused with a reason rather than silently marked only locally. A POP3 message whose read state is unknown counts as unread. When another client changes a message's read state on the server, the server state wins.
+- Viewing marks a message read in this app: after 1.5 s in the preview pane or when opened in a message window (Settings > Reading, `markReadOnView`). Viewing changes the server only when "Also mark as read on the server" (`markReadOnServerOnView`, off by default) is enabled.
+- "New" messages (PopMan semantics): messages discovered after an account's initial synchronization stay new until they are read, a rule silences them ("don't notify"), marks them read or moves them, the main window has been active for 2 s, or "Mark all as seen" in the tray menu (also for new mail kept from the previous session when the window is active at startup). A message moved to another monitored folder keeps its local read state and is not new again. New messages have an accent envelope icon and a bold accent-coloured subject in the list.
+- The tray icon shows a number badge (1–99, "99+"; 1–9, "9+" in the smallest 16 and 20 px images): new messages (red, default), unread messages (orange), new otherwise unread, or none (Settings > Notifications, `trayCountMode`). The tooltip lists the new and unread totals and up to five accounts (a zero count is left out of an account's line).
+- A rule's "mark as read" on a POP3 account marks the message read in this app instead of failing, also in read-only mode (it never changes the server).
+- Cache schema v3 (additive migration): `local_read` and `is_new` columns on `messages`.
+
 ### Security
 
 - Transport security has no plaintext option: IMAP and POP3 accounts can only use implicit TLS or mandatory STARTTLS.

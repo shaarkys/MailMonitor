@@ -35,6 +35,10 @@ internal sealed record ImportedServerAccount
 
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromMinutes(10);
 
+    /// <summary>
+    /// Account colour from the source (PopMan <c>CustomColor</c> when <c>UseCustomColor</c> is set); null when the source
+    /// has none. Anything that is not <c>#RRGGBB</c> is dropped by <see cref="ImportAccountBuilder.Build"/>.
+    /// </summary>
     public string? Color { get; init; }
 
     public IReadOnlyList<string> MonitoredFolders { get; init; } = [];
@@ -185,7 +189,9 @@ internal sealed class ImportAccountBuilder
             MonitoredFolders = source.MonitoredFolders,
             PollInterval = source.PollInterval,
             Notifications = new AccountNotificationSettings { SoundName = source.SoundName },
-            Color = source.Color,
+            // A source colour wins. Without one the draft keeps no colour, so the apply step can choose a palette colour
+            // that existing and other imported accounts do not use yet (AccountColorPalette.NextColor).
+            Color = AccountColorPalette.Normalize(source.Color),
         };
 
         if (!source.IsEnabled)

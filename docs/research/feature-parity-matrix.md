@@ -76,9 +76,9 @@ Status: Phase 0. Research date: 2026-12-09. Baseline: PopMan 1.3.18 (see `docs/r
 | Delete = mark, then Empty Trash (F12); Shift+Del immediate | Two-step delete; POP3 `DELE` | Move to Trash (IMAP/Graph/Gmail); POP3 staged delete with confirmation; pending, confirmed and failed states (spec 7.4, 8.3) | 2–4 | Planned |
 | Unmark (Ins) | Restore from Trash tab | Restore from Trash where the provider supports it; un-stage for POP3 | 2–4 | Planned |
 | Delete confirmations (main / message window) | `ConfirmDeleteMain`/`ConfirmDeleteMsg` | Confirmation for destructive and multi-message operations | 2 | Planned |
-| Protect message | Ctrl+T or rule `Protect`; prevents deletion | Local "protected" flag excluded from destructive actions and rules | 6 | Planned |
+| Protect message | Ctrl+T or rule `Protect`; prevents deletion | Local "protected" flag excluded from destructive actions and rules | 6 | Partial: rule action `Protect` implemented (mock/fakes only); manual per-message protect (Ctrl+T) Planned |
 | Mark as seen on server (IMAP, F8) | Sets `\Seen` | Mark read/unread on the server (spec 8.3) | 2 | Planned |
-| Local read state | `MailCache.dat` | Local state in SQLite, separate from server state (spec 8.3, 13) | 1–2 | Planned |
+| Local read state | `MailCache.dat` | Local state in SQLite, separate from server state (spec 8.3, 13) | 1–2 | Implemented (mock/fakes and SQLite tests): local read/unread for every account, kept across restarts; server state wins when it changes; viewing marks read locally (setting); "new" until seen (PopMan semantics) |
 | Copy sender / subject | Partial (via the message window copy) | Copy sender address / subject (spec 8.3) | 2 | Planned |
 | Flag / archive / report spam | Not present | Per spec 8.3 where supported | 2–4 | Planned (new) |
 
@@ -86,7 +86,7 @@ Status: Phase 0. Research date: 2026-12-09. Baseline: PopMan 1.3.18 (see `docs/r
 
 | PopMan feature | PopMan behavior | MailMonitor planned equivalent | Phase | Status |
 |---|---|---|---|---|
-| Text-file rules DSL | `Rules.txt`, external editor, auto-reload | Structured rule engine with editor, import/export (spec 8.5); PopMan DSL import | 5 (import), 6 (engine/editor) | Planned |
+| Text-file rules DSL | `Rules.txt`, external editor, auto-reload | Structured rule engine with editor, import/export (spec 8.5); PopMan DSL import | 5 (import), 6 (engine/editor) | Implemented (mock/fakes only) |
 | Conditions on header fields / Message / Header / Mail / HTML | Areas | Sender, recipient, subject, headers, content when retrieved, size, age, account, folder, read status | 6 | Planned |
 | Predicates contains, equals, begins with, ends with, is empty, not | Case-insensitive | Equals, Contains, StartsWith, EndsWith, IsEmpty, negation | 6 | Planned |
 | Whole-word strings `'..'` | PopMan word boundaries | Whole-word matcher (PopMan-compatible boundary option) | 6 | Planned |
@@ -98,12 +98,12 @@ Status: Phase 0. Research date: 2026-12-09. Baseline: PopMan 1.3.18 (see `docs/r
 | Actions NotNew, Read | Suppress notification; local read | Suppress notifications; mark read | 6 | Planned |
 | PlaySound / PlaySingleSound | WAV, deduplicated per check | Play a notification sound (deduplicated) | 6 | Planned |
 | Color | List text colour | Highlight message | 6 | Planned |
-| PrependSubject | Mutates the displayed subject on every match (not new-only); later rules' `Subject` conditions see the prefixed subject | Assign a local category/label | 6 | Planned (semantic change documented) |
-| Protect | Protection from deletion | Protected flag | 6 | Planned |
+| PrependSubject | Mutates the displayed subject on every match (not new-only); later rules' `Subject` conditions see the prefixed subject | Assign a local category/label | 6 | Implemented (mock/fakes only; semantic change documented) |
+| Protect | Protection from deletion | Protected flag | 6 | Implemented as rule action (mock/fakes only) |
 | Open(file, params) | **Executes** a program/document | — | — | Not supported (spec 8.5 forbids executing programs) |
 | Print (automatic) | Prints on every match (not new-only) | — | — | Not supported (unattended side effect; manual print Deferred) |
-| No stop-processing; all rules always run | — | Priority, ordering, stop-processing, dry-run, history, loop protection, destructive caps (spec 8.5) | 6 | Planned (superset) |
-| Rule log (`RuleLogFile.log`) and Rules column tooltip | Explains matches | Rule execution history and match display | 6 | Planned |
+| No stop-processing; all rules always run | — | Priority, ordering, stop-processing, dry-run, history, loop protection, destructive caps (spec 8.5) | 6 | Implemented (mock/fakes only; superset) |
+| Rule log (`RuleLogFile.log`) and Rules column tooltip | Explains matches | Rule execution history and match display | 6 | Implemented (mock/fakes only) |
 | Add item to Rules list (F9) | Appends to a named list in the file | "Add sender/subject to list" action in the UI | 6 | Planned |
 | Black list (block sender) | Address or domain(+subdomains); **auto-delete** by default or mark | Blocked-senders list; Move to Trash; simulation by default; never silent permanent delete | 6 | Planned (safer default) |
 | White list (trust sender) | Immune to the black list and destructive/suppress actions | Trusted-senders list with the same immunity | 6 | Planned |
@@ -124,7 +124,7 @@ Status: Phase 0. Research date: 2026-12-09. Baseline: PopMan 1.3.18 (see `docs/r
 | Keyboard LED flash | Scroll/Num/Caps | — | — | Not supported (obsolete; not cross-platform) |
 | Notify protected only | `NotifyProtectedOnly` | Rule-based notification suppression | 6 | Planned (via rules) |
 | Mute mode | Runtime toggle | Pause notifications / DND | 6 | Planned |
-| Tray icon with count (all/new/unread) | Badge with per-account colours | Tray icon with unread/new counter (spec 8.4) | 6 | Planned |
+| Tray icon with count (all/new/unread) | Badge with per-account colours | Tray icon with unread/new counter (spec 8.4) | 6 | Partial: number badge for new, unread, new-otherwise-unread or none (setting), tooltip with totals and up to five accounts, "Mark all as seen" in the tray menu; no per-account colours |
 | Per-account rotation and advanced tray markers | Rotation interval, coloured markers | Per-account status in the tray menu | 6 | Planned (menu); rotation Not supported |
 | Configurable tray mouse actions | Left, middle, right, double | Tray context menu; left-click opens (platform conventions) | 6 | Planned (subset); full mapping Deferred |
 | X / Min hides to tray | `XHide`, `MinHide` | Close to tray / minimize to tray (spec 8.4) | 6 | Planned |

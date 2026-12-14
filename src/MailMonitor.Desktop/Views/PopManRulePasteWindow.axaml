@@ -1,0 +1,140 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        x:Class="MailMonitor.Desktop.Views.PopManRulePasteWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:PopManRulePasteViewModel"
+        Title="{loc:Str PopManPaste_Title}"
+        Width="900" Height="680" MinWidth="680" MinHeight="480"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel>
+    <!-- Header -->
+    <Border DockPanel.Dock="Top" Padding="24,16,24,14" Background="{DynamicResource ChromeBackgroundBrush}"
+            BorderBrush="{DynamicResource PaneBorderBrush}" BorderThickness="0,0,0,1">
+      <StackPanel Spacing="4">
+        <TextBlock Classes="title" Text="{loc:Str PopManPaste_Title}" />
+        <TextBlock Classes="muted" Text="{loc:Str PopManPaste_Subtitle}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+
+    <!-- Buttons: summary on the left; Add selected (primary) and Cancel on the right. -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button x:Name="AddButton" Classes="accent" Command="{Binding AddCommand}" AutomationProperties.Name="{loc:Str PopManPaste_Add}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Add}" />
+              <TextBlock Text="{loc:Str PopManPaste_Add}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="CancelButton" IsCancel="True" Content="{loc:Str Common_Cancel}" Command="{Binding CancelCommand}"
+                  AutomationProperties.Name="{loc:Str Common_Cancel}" />
+        </StackPanel>
+        <TextBlock x:Name="SummaryTextBlock" Text="{Binding SummaryText}" Classes.error="{Binding IsError}" Classes.muted="{Binding !IsError}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+      </DockPanel>
+    </Border>
+
+    <Grid ColumnDefinitions="*,1,*" Background="{DynamicResource ContentBackgroundBrush}">
+      <!-- Left: the pasted text -->
+      <DockPanel Grid.Column="0" Margin="16,12,12,16">
+        <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{loc:Str PopManPaste_TextLabel}" />
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <Button x:Name="ConvertButton" Command="{Binding ConvertCommand}" AutomationProperties.Name="{loc:Str PopManPaste_Convert}">
+            <StackPanel Classes="iconText">
+              <PathIcon Data="{StaticResource Icon.Refresh}" />
+              <TextBlock Text="{loc:Str PopManPaste_Convert}" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="0,6,0,0" TextWrapping="Wrap" Text="{loc:Str PopManPaste_SafetyNote}" />
+        <TextBox x:Name="RulesTextBox" Text="{Binding Text}" AcceptsReturn="True" AcceptsTab="False" TextWrapping="NoWrap"
+                 MaxLength="{x:Static vm:PopManRulePasteViewModel.MaxTextLength}"
+                 FontFamily="Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace" FontSize="12"
+                 VerticalContentAlignment="Top"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                 PlaceholderText="{loc:Str PopManPaste_Watermark}"
+                 AutomationProperties.Name="{loc:Str PopManPaste_TextLabel}" />
+      </DockPanel>
+
+      <Border Grid.Column="1" Classes="divider" />
+
+      <!-- Right: preview of the converted rules -->
+      <DockPanel Grid.Column="2" Margin="12,12,16,16">
+        <TextBlock DockPanel.Dock="Top" Classes="heading" Text="{loc:Str PopManPaste_Preview}" />
+        <Panel>
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{loc:Str PopManPaste_PreviewEmpty}" IsVisible="{Binding !HasPreview}" />
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding HasPreview}">
+            <StackPanel Spacing="8">
+              <ItemsControl x:Name="PreviewList" ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:PastedRuleItemViewModel">
+                    <Border Classes="card" Margin="0,0,0,8" Padding="10,8">
+                      <DockPanel>
+                        <CheckBox DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,0,6,0" IsChecked="{Binding IsSelected}"
+                                  AutomationProperties.Name="{Binding Name}" />
+                        <StackPanel Spacing="3">
+                          <WrapPanel>
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <Border Classes="pill"><TextBlock Text="{loc:Str Rules_Badge_Simulation}" /></Border>
+                            <Border Classes="pill warning" IsVisible="{Binding IsDestructive}"><TextBlock Text="{loc:Str Rules_Badge_Destructive}" /></Border>
+                            <TextBlock Classes="caption" Text="{Binding LineText}" IsVisible="{Binding HasLine}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                          </WrapPanel>
+                          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding ConditionsText}" />
+                          <StackPanel Classes="iconText">
+                            <PathIcon Classes="small muted" Data="{StaticResource Icon.Checkmark}" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding ActionsText}" />
+                          </StackPanel>
+                          <ItemsControl ItemsSource="{Binding Notices}" IsVisible="{Binding HasNotices}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <DockPanel>
+                                  <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding}" />
+                                </DockPanel>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </DockPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+
+              <StackPanel Spacing="4" IsVisible="{Binding HasUnsupported}">
+                <StackPanel Classes="sectionHeader">
+                  <PathIcon Data="{StaticResource Icon.DismissCircle}" />
+                  <TextBlock Text="{loc:Str PopManPaste_Unsupported}" />
+                </StackPanel>
+                <ItemsControl x:Name="UnsupportedList" ItemsSource="{Binding Unsupported}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Margin="0,1" Text="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+
+              <StackPanel Spacing="4" IsVisible="{Binding HasGeneralNotices}">
+                <StackPanel Classes="sectionHeader">
+                  <PathIcon Data="{StaticResource Icon.Info}" />
+                  <TextBlock Text="{loc:Str PopManPaste_Notices}" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding GeneralNotices}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Margin="0,1" Text="{Binding}" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

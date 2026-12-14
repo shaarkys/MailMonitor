@@ -2,9 +2,11 @@ using Xunit;
 using MailMonitor.Application;
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Application.Notifications;
+using MailMonitor.Application.Rules;
 using MailMonitor.Application.Sync;
 using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Providers;
+using MailMonitor.Core.Rules;
 using MailMonitor.Core.Security;
 using MailMonitor.Core.Storage;
 using MailMonitor.Core.Tests.Application.Fakes;
@@ -25,7 +27,12 @@ public sealed class ServiceCollectionExtensionsTests
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
         services.AddSingleton<IConfigurationStore>(new InMemoryConfigurationStore());
         services.AddSingleton<ISecretStore>(new InMemorySecretStore());
-        services.AddSingleton<IMailboxCache>(new InMemoryMailboxCache());
+        var cache = new InMemoryMailboxCache();
+        var ruleStore = new InMemoryRuleStore(cache);
+        services.AddSingleton<IMailboxCache>(cache);
+        services.AddSingleton<IRuleAnnotationStore>(ruleStore);
+        services.AddSingleton<IRuleHistoryStore>(ruleStore);
+        services.AddSingleton<IRuleActionLedger>(ruleStore);
         services.AddMailMonitorApplication();
         services.AddMockMailProvider();
         services.AddMockMailProvider();
@@ -37,6 +44,15 @@ public sealed class ServiceCollectionExtensionsTests
         Assert.IsType<SyncCoordinator>(coordinator);
         Assert.Contains(hosted, h => ReferenceEquals(h, coordinator));
         Assert.Contains(hosted, h => h is NotificationCoordinator);
+        var rules = Assert.Single(hosted.OfType<RuleProcessingService>());
+        Assert.Same(rules, provider.GetRequiredService<IRuleProcessingService>());
+        Assert.Same(coordinator, provider.GetRequiredService<ISyncCycleProcessorRegistry>());
+        Assert.IsType<RuleEvaluator>(provider.GetRequiredService<IRuleEvaluator>());
+
+        // Rules attach to the sync coordinator before it starts its first cycle.
+        Assert.True(
+            hosted.FindIndex(h => h is RuleProcessingService) < hosted.FindIndex(h => ReferenceEquals(h, coordinator)),
+            "Rule processing must be registered before the sync coordinator.");
 
         // Notifications start before and stop after synchronization (hosts stop in reverse order).
         Assert.True(

@@ -68,7 +68,8 @@ internal sealed partial class MainWindow : Window
         Title = ProductInfo.ProductName;
         LabelGlyphColumns();
         MessageGrid.SelectionChanged += OnGridSelectionChanged;
-        MessageGrid.AddHandler(PointerPressedEvent, OnGridPointerPressed, RoutingStrategies.Tunnel);
+        // Tunnel: runs before the grid's own ContextMenu (rows) handles the request on the way back up.
+        MessageGrid.AddHandler(ContextRequestedEvent, OnGridContextRequested, RoutingStrategies.Tunnel);
         MessageGrid.AddHandler(PointerReleasedEvent, OnGridPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         MessageGrid.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
         MessageGrid.DoubleTapped += OnGridDoubleTapped;
@@ -77,6 +78,19 @@ internal sealed partial class MainWindow : Window
         MessageGrid.SizeChanged += (_, _) => FitColumnsToWidth();
         PositionChanged += (_, _) => RememberNormalBounds();
         PropertyChanged += OnWindowPropertyChanged;
+        ActualThemeVariantChanged += (_, _) => PushThemeVariant();
+    }
+
+    /// <summary>The column chooser shown by a right-click (or the context-menu key) on a column header.</summary>
+    internal ContextMenu ColumnMenu => _columnMenu;
+
+    /// <summary>Row tints depend on the effective theme variant (light or dark).</summary>
+    private void PushThemeVariant()
+    {
+        if (_viewModel is not null)
+        {
+            _viewModel.IsDarkTheme = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
+        }
     }
 
     public MainWindowViewModel? ViewModel => _viewModel;
@@ -211,6 +225,7 @@ internal sealed partial class MainWindow : Window
         _hideOnMinimize = hideOnMinimize;
         _requestExit = requestExit;
         DataContext = viewModel;
+        PushThemeVariant();
 
         _view = new DataGridCollectionView(viewModel.Messages);
         MessageGrid.ItemsSource = _view;
@@ -226,6 +241,10 @@ internal sealed partial class MainWindow : Window
         // Sorting runs in the cache (ADR 0009): the grid's sort column selects the cache query order.
         _view.SortDescriptions.CollectionChanged += (_, _) => PushSortToViewModel();
         PushSortToViewModel();
+
+        // A window that stays active for a moment acknowledges the new messages (PopMan semantics).
+        Activated += (_, _) => _viewModel?.SetWindowActive(true);
+        Deactivated += (_, _) => _viewModel?.SetWindowActive(false);
     }
 
     private void PushSortToViewModel()
@@ -666,20 +685,23 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private void OnGridPointerPressed(object? sender, PointerPressedEventArgs e)
+    /// <summary>
+    /// A context request (right-button release, context-menu key, Shift+F10) on a column header opens only the column
+    /// chooser: the request is handled here, so the grid's row menu does not open as well. Requests from rows reach the
+    /// row menu unchanged.
+    /// </summary>
+    private void OnGridContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        // Right-click on a column header opens the column chooser instead of the row menu.
-        if (!e.GetCurrentPoint(MessageGrid).Properties.IsRightButtonPressed)
+        if (e.Source is not Visual source || source.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) is not { } header)
         {
             return;
         }
 
-        if (e.Source is Visual source && source.FindAncestorOfType<DataGridColumnHeader>(includeSelf: true) is not null)
-        {
-            SyncColumnMenus();
-            _columnMenu.Open(MessageGrid);
-            e.Handled = true;
-        }
+        e.Handled = true;
+        MessageGrid.ContextMenu?.Close();
+        SyncColumnMenus();
+        _columnMenu.Placement = e.TryGetPosition(header, out _) ? PlacementMode.Pointer : PlacementMode.BottomEdgeAlignedLeft;
+        _columnMenu.Open(header);
     }
 
     private void OnGridSelectionChanged(object? sender, SelectionChangedEventArgs e)

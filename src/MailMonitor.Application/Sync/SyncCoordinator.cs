@@ -19,7 +19,7 @@ namespace MailMonitor.Application.Sync;
 /// prevents overlapping cycles and a global limiter bounds the number of simultaneous cycles.
 /// Register the same singleton instance as <see cref="IHostedService"/> and <see cref="ISyncCoordinator"/>.
 /// </summary>
-public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinator
+public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinator, ISyncCycleProcessorRegistry
 {
     /// <summary>Scope identifier used in the cache when the provider's inbox is monitored.</summary>
     public const string InboxScopeId = "inbox";
@@ -57,6 +57,8 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
     private readonly HashSet<AccountId> _knownDisabled = [];
     private readonly SemaphoreSlim _reloadGate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly Lock _processorsGate = new();
+    private ISyncCycleProcessor[] _cycleProcessors = [];
 
     private SemaphoreSlim _concurrencyLimiter;
     private int _maxConcurrency;
@@ -108,6 +110,18 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
     public event EventHandler<AccountStatusChangedEventArgs>? StatusChanged;
 
     public bool IsPaused => _paused;
+
+    /// <inheritdoc />
+    public IDisposable AddCycleProcessor(ISyncCycleProcessor processor)
+    {
+        ArgumentNullException.ThrowIfNull(processor);
+        lock (_processorsGate)
+        {
+            _cycleProcessors = [.. _cycleProcessors, processor];
+        }
+
+        return new CycleProcessorRegistration(this, processor);
+    }
 
     public void Pause()
     {
@@ -823,7 +837,9 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         catch (OperationCanceledException) when (progress.NewlyDiscovered.Count > 0)
         {
             // Pages committed before the cancellation are cached; on the next cycle they are no longer
-            // "new", so they must be reported now or their notification is lost for good.
+            // "new", so they must be reported now or their notification (and their rule server actions,
+            // which the processors defer for a failed report) is lost for good.
+            await RunCycleProcessorsAsync(progress.ToReport(worker.AccountId, success: false), cancellationToken).ConfigureAwait(false);
             SafeEventInvoker.Raise(SyncCompleted, this, progress.ToEventArgs(worker.AccountId, success: false, error: null), _logger, nameof(SyncCompleted));
             throw;
         }
@@ -837,7 +853,44 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         RaiseStatusChanged(outcome.Status);
         if (outcome.Completed is { } completed)
         {
+            // Processors (rules) run before SyncCompleted, so notification handlers see their results.
+            await RunCycleProcessorsAsync(progress.ToReport(worker.AccountId, completed.Success), cancellationToken).ConfigureAwait(false);
             SafeEventInvoker.Raise(SyncCompleted, this, completed, _logger, nameof(SyncCompleted));
+        }
+    }
+
+    private async Task RunCycleProcessorsAsync(SyncCycleReport report, CancellationToken cancellationToken)
+    {
+        ISyncCycleProcessor[] processors;
+        lock (_processorsGate)
+        {
+            processors = _cycleProcessors;
+        }
+
+        foreach (var processor in processors)
+        {
+            try
+            {
+                await processor.ProcessCycleAsync(report, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The cycle's results are still announced; the worker loop observes the cancellation itself.
+                LogCycleProcessorCancelled(_logger, report.AccountId);
+                return;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                LogCycleProcessorFailed(_logger, report.AccountId, ex);
+            }
+        }
+    }
+
+    private void RemoveCycleProcessor(ISyncCycleProcessor processor)
+    {
+        lock (_processorsGate)
+        {
+            _cycleProcessors = [.. _cycleProcessors.Where(p => !ReferenceEquals(p, processor))];
         }
     }
 
@@ -1017,6 +1070,11 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
                 : result with { NextCursor = ScopeCursor.Encode(result.NextCursor, initialListingCompleted || !result.HasMore) };
             var applied = await _cache.ApplySyncResultAsync(accountId, scopeId, toApply, cancellationToken).ConfigureAwait(false);
             progress.Add(applied.NewlyDiscovered, isInitialListing);
+            progress.AddChanged(toApply.Upserts, applied.NewlyDiscovered);
+            if (!isInitialListing && applied.NewlyDiscovered.Count > 0)
+            {
+                await MarkNewAsync(accountId, applied.NewlyDiscovered, cancellationToken).ConfigureAwait(false);
+            }
 
             if (result.Kind == SyncResultKind.CursorInvalid)
             {
@@ -1058,6 +1116,23 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             cursor = result.NextCursor;
         }
     }
+    /// <summary>
+    /// Flags messages discovered after a scope's initial listing as new (PopMan semantics; existing mailbox content found by
+    /// an initial listing or a resynchronization is never new). A failure only loses the "new" marker, so it is logged and
+    /// does not fail the cycle, whose changes are already committed.
+    /// </summary>
+    private async Task MarkNewAsync(AccountId accountId, IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _cache.MarkNewAsync(keys, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            LogMarkNewFailed(_logger, accountId, keys.Count, ex);
+        }
+    }
+
     private FailureDecision ClassifyFailure(Exception exception, AccountSettings settings, AccountRuntimeStatus previous)
     {
         var (category, message, retryAfter) = exception switch
@@ -1213,10 +1288,27 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
     private sealed record CycleOutcome(AccountRuntimeStatus Status, SyncCompletedEventArgs? Completed);
 
+    private sealed class CycleProcessorRegistration(SyncCoordinator owner, ISyncCycleProcessor processor) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                owner.RemoveCycleProcessor(processor);
+            }
+        }
+    }
+
     /// <summary>What a cycle has committed so far; survives failures and cancellation of the cycle.</summary>
     private sealed class CycleProgress
     {
+        /// <summary>Upper bound of changed (re-reported) messages tracked per cycle for cycle processors.</summary>
+        private const int MaxChangedTracked = 5000;
+
         private readonly List<MessageKey> _initial = [];
+        private readonly HashSet<MessageKey> _changed = [];
 
         public List<MessageKey> NewlyDiscovered { get; } = [];
 
@@ -1230,6 +1322,41 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             {
                 _initial.AddRange(discovered);
             }
+        }
+
+        public void AddChanged(IReadOnlyList<MessageSummary> upserts, IReadOnlyList<MessageKey> discovered)
+        {
+            if (upserts.Count == 0 || _changed.Count >= MaxChangedTracked)
+            {
+                return;
+            }
+
+            var isNew = discovered.Count == 0 ? null : discovered.ToHashSet();
+            foreach (var summary in upserts)
+            {
+                if (_changed.Count >= MaxChangedTracked)
+                {
+                    break;
+                }
+
+                if (isNew is null || !isNew.Contains(summary.Key))
+                {
+                    _changed.Add(summary.Key);
+                }
+            }
+        }
+
+        public SyncCycleReport ToReport(AccountId accountId, bool success)
+        {
+            var discovered = NewlyDiscovered.ToHashSet();
+            return new SyncCycleReport
+            {
+                AccountId = accountId,
+                Success = success,
+                NewlyDiscovered = [.. NewlyDiscovered],
+                DiscoveredByInitialSync = [.. _initial],
+                Changed = [.. _changed.Where(k => !discovered.Contains(k))],
+            };
         }
 
         public SyncCompletedEventArgs ToEventArgs(AccountId accountId, bool success, string? error) => new()
@@ -1248,6 +1375,9 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         TimeSpan RetryDelay,
         AuthenticationStatus Authentication,
         string LastError);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Flagging {Count} newly discovered message(s) of account {AccountId} as new failed.")]
+    private static partial void LogMarkNewFailed(ILogger logger, AccountId accountId, int count, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Background synchronization paused.")]
     private static partial void LogPaused(ILogger logger);
@@ -1329,4 +1459,10 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId}, scope {ScopeId}: page limit {PageLimit} reached; continuing in the next cycle.")]
     private static partial void LogPageLimitReached(ILogger logger, AccountId accountId, string scopeId, int pageLimit);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Post-cycle processing of account {AccountId} was cancelled.")]
+    private static partial void LogCycleProcessorCancelled(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Post-cycle processing of account {AccountId} failed.")]
+    private static partial void LogCycleProcessorFailed(ILogger logger, AccountId accountId, Exception exception);
 }

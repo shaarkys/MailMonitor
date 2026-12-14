@@ -209,6 +209,7 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
         }
 
         await RecordOutcomesAsync(request, outcomes).ConfigureAwait(false);
+        await ApplyLocalStateAsync(request, outcomes).ConfigureAwait(false);
         var pendingKeys = outcomes.Where(o => o.State == OperationState.Pending).Select(o => o.Key).ToList();
         if (pendingKeys.Count > 0)
         {
@@ -291,6 +292,43 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
         }
     }
 
+    /// <summary>
+    /// Keeps the local read and "new" state in step with what the server confirmed: a confirmed Mark read/unread sets the
+    /// local read state (the cache shows it before the next synchronization reports it), and a message that was marked
+    /// read or moved away (confirmed or pending) is no longer new. Failures are logged; the server state is unaffected.
+    /// </summary>
+    private async Task ApplyLocalStateAsync(MessageOperationRequest request, List<MessageOperationOutcome> outcomes)
+    {
+        try
+        {
+            if (request.Kind is MessageOperationKind.MarkRead or MessageOperationKind.MarkUnread)
+            {
+                var confirmed = outcomes.Where(o => o.State == OperationState.Confirmed).Select(o => o.Key).ToList();
+                if (confirmed.Count > 0)
+                {
+                    await _cache.SetLocalReadAsync(confirmed, request.Kind == MessageOperationKind.MarkRead, CancellationToken.None)
+                        .ConfigureAwait(false);
+                }
+
+                return;
+            }
+
+            if (request.Kind is MessageOperationKind.MoveToTrash or MessageOperationKind.MoveToFolder or MessageOperationKind.ReportSpam
+                or MessageOperationKind.Archive or MessageOperationKind.DeletePermanently)
+            {
+                var handled = outcomes.Where(o => o.State is OperationState.Confirmed or OperationState.Pending).Select(o => o.Key).ToList();
+                if (handled.Count > 0)
+                {
+                    await _cache.ClearNewAsync(handled, CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogLocalStateFailed(_logger, request.OperationId, request.AccountId, ex);
+        }
+    }
+
     private MessageOperationResult Reject(MessageOperationRequest request, IReadOnlyList<MessageKey> keys, string code, string detail)
     {
         LogRejected(_logger, request.OperationId, request.AccountId, request.Kind, code);
@@ -322,6 +360,9 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Recording state {State} of operation {OperationId} (account {AccountId}) in the cache failed.")]
     private static partial void LogRecordFailed(ILogger logger, Guid operationId, AccountId accountId, OperationState state, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Updating the local read/new state after operation {OperationId} (account {AccountId}) failed.")]
+    private static partial void LogLocalStateFailed(ILogger logger, Guid operationId, AccountId accountId, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Operation {OperationId} ({Kind}) on account {AccountId} finished: {Confirmed} confirmed, {Failed} failed, {Ambiguous} ambiguous, {Pending} pending verification.")]
     private static partial void LogCompleted(ILogger logger, Guid operationId, AccountId accountId, MessageOperationKind kind, int confirmed, int failed, int ambiguous, int pending);

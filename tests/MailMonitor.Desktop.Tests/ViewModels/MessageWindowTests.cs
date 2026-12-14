@@ -167,7 +167,7 @@ public sealed class MessageWindowTests
     }
 
     [Fact]
-    public async Task Opening_a_message_shows_the_safe_preview_and_does_not_mark_it_read()
+    public async Task Opening_a_message_shows_the_safe_preview_and_marks_it_read_only_locally()
     {
         var (fixture, vm, account) = await CreateAsync(MessageOpenMode.DoubleClickOpensWindow);
         using var _ = vm;
@@ -187,10 +187,47 @@ public sealed class MessageWindowTests
         await window.CurrentLoad;
 
         Assert.Contains("Hello from the window.", window.Preview.Body, StringComparison.Ordinal);
+        await vm.LastViewedMark;
+
+        // The server is never changed by viewing unless the user enabled it (Settings > Reading).
         await provider.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, Ct);
         await fixture.Operations.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, Ct);
-        Assert.True(row.IsUnread);
+        await fixture.Cache.Received(1).SetLocalReadAsync(
+            Arg.Is<IReadOnlyList<MessageKey>>(k => k.Single() == row.Key), true, Arg.Any<CancellationToken>());
+        Assert.True(row.IsRead);
         Assert.Equal(account.Id, window.Key.AccountId);
+    }
+
+    [Fact]
+    public async Task Opening_a_message_with_mark_read_on_view_never_keeps_it_unread()
+    {
+        var (fixture, vm, _) = await CreateAsync(MessageOpenMode.DoubleClickOpensWindow);
+        using var _ = vm;
+        vm.MarkReadOnView = MarkReadOnViewMode.Never;
+        var row = Select(vm, 0);
+
+        Assert.True(vm.ActivateMessage(row, MessageActivation.DoubleClick));
+        await vm.LastViewedMark;
+
+        Assert.True(row.IsUnread);
+        await fixture.Cache.DidNotReceiveWithAnyArgs().SetLocalReadAsync(default!, default, Ct);
+    }
+
+    [Fact]
+    public async Task Opening_a_message_marks_it_read_on_the_server_only_when_enabled()
+    {
+        var (fixture, vm, _) = await CreateAsync(MessageOpenMode.DoubleClickOpensWindow);
+        using var _ = vm;
+        vm.MarkReadOnServerOnView = true;
+        var row = Select(vm, 0);
+
+        Assert.True(vm.ActivateMessage(row, MessageActivation.DoubleClick));
+        await vm.LastViewedMark;
+
+        await fixture.Operations.Received(1).ExecuteAsync(
+            Arg.Is<MessageOperationRequest>(r => r.Kind == MessageOperationKind.MarkRead && r.Messages.Single() == row.Key),
+            Arg.Any<CancellationToken>());
+        Assert.True(row.IsRead);
     }
 
     [Fact]
@@ -202,11 +239,13 @@ public sealed class MessageWindowTests
         vm.ActivateMessage(row, MessageActivation.DoubleClick);
         var window = Assert.Single(vm.MessageWindows);
 
-        Assert.False(window.MarkReadCommand.CanExecute(null));
+        // Mark read is kept locally for a read-only account; both windows explain that the same way.
+        Assert.True(window.MarkReadCommand.CanExecute(null));
         Assert.False(window.ToggleFlagCommand.CanExecute(null));
         Assert.False(window.MoveToTrashCommand.CanExecute(null));
         Assert.Equal(vm.MarkReadToolTip, window.MarkReadToolTip);
         Assert.NotEqual(Strings.Tip_MarkRead, window.MarkReadToolTip);
+        Assert.Equal(vm.FlagToolTip, window.FlagToolTip);
         Assert.Equal(vm.MarkReadCommand.CanExecute(null), window.MarkReadCommand.CanExecute(null));
         await fixture.Operations.DidNotReceiveWithAnyArgs().ExecuteAsync(default!, Ct);
     }

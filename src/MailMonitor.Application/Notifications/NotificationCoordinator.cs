@@ -1,8 +1,10 @@
 using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Rules;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Messages;
 using MailMonitor.Core.Platform;
+using MailMonitor.Core.Providers;
 using MailMonitor.Core.Storage;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -34,6 +36,11 @@ public static class DoNotDisturbWindow
 /// persistent notification ledger (<see cref="IMailboxCache.MarkNotifiedAsync"/>) guarantees that a
 /// message is never announced twice, also across restarts. Delivery is at-most-once: messages are
 /// marked before the notification is shown, preferring a missed toast over duplicates.
+/// When rule processing is available, messages a rule marked with SuppressNotification are recorded in the ledger but
+/// not announced, and a rule's PlaySound request selects the notification sound. Rules run before this handler: the sync
+/// coordinator awaits its cycle processors (rules) before raising <c>SyncCompleted</c>, and messages without a current
+/// rule result (for example from a cancelled cycle) are evaluated here first. Messages that an operation (a rule action
+/// or the user) already marked read or moved away (confirmed or pending) are recorded in the ledger but not announced.
 /// </summary>
 public sealed partial class NotificationCoordinator : IHostedService
 {
@@ -46,6 +53,7 @@ public sealed partial class NotificationCoordinator : IHostedService
     private readonly INotificationService? _notificationService;
     private readonly TimeProvider _time;
     private readonly ILogger<NotificationCoordinator> _logger;
+    private readonly IRuleProcessingService? _rules;
     private readonly Lock _pendingGate = new();
     private readonly HashSet<Task> _pending = [];
     private bool _subscribed;
@@ -57,7 +65,8 @@ public sealed partial class NotificationCoordinator : IHostedService
         INotificationTextFormatter formatter,
         IEnumerable<INotificationService> notificationServices,
         TimeProvider timeProvider,
-        ILogger<NotificationCoordinator> logger)
+        ILogger<NotificationCoordinator> logger,
+        IRuleProcessingService? rules = null)
     {
         ArgumentNullException.ThrowIfNull(syncCoordinator);
         ArgumentNullException.ThrowIfNull(configurationStore);
@@ -73,6 +82,7 @@ public sealed partial class NotificationCoordinator : IHostedService
         _notificationService = notificationServices.LastOrDefault();
         _time = timeProvider;
         _logger = logger;
+        _rules = rules;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -136,14 +146,49 @@ public sealed partial class NotificationCoordinator : IHostedService
             return;
         }
 
-        var candidates = await LoadUnreadCandidatesAsync(args.AccountId, announceable, cancellationToken).ConfigureAwait(false);
+        var (candidates, handled) = await LoadUnreadCandidatesAsync(args.AccountId, announceable, cancellationToken).ConfigureAwait(false);
+        if (handled.Count > 0)
+        {
+            // Rules run before this handler: a message a rule trashed, reported as spam or marked read in this cycle is
+            // still cached as unread until the next sync, but it must not be announced (now or later).
+            await _cache.MarkNotifiedAsync(handled, cancellationToken).ConfigureAwait(false);
+            LogHandledByOperation(_logger, args.AccountId, handled.Count);
+        }
+
         if (candidates.Count == 0)
         {
             return;
         }
 
-        // Extension point (Phase 6): rule-based notification suppression filters `candidates` here,
-        // before the ledger is updated, so suppressed messages are recorded as handled consistently.
+        // Rule-based suppression happens before the ledger is updated, so suppressed messages are recorded as handled
+        // consistently and never announced later.
+        var ruleSound = (string?)null;
+        var ruleSoundRequested = false;
+        if (_rules is not null)
+        {
+            var annotations = await GetAnnotationsAsync(args.AccountId, candidates, cancellationToken).ConfigureAwait(false);
+            var suppressed = candidates.Where(c => annotations.TryGetValue(c.Key, out var a) && a.SuppressNotification).ToList();
+            if (suppressed.Count > 0)
+            {
+                await _cache.MarkNotifiedAsync([.. suppressed.Select(c => c.Key)], cancellationToken).ConfigureAwait(false);
+                candidates = [.. candidates.Except(suppressed)];
+                LogSuppressedByRules(_logger, args.AccountId, suppressed.Count);
+                if (candidates.Count == 0)
+                {
+                    return;
+                }
+            }
+
+            foreach (var candidate in candidates.OrderByDescending(c => c.ReceivedUtc))
+            {
+                if (annotations.TryGetValue(candidate.Key, out var annotation) && annotation.SoundRequested)
+                {
+                    ruleSoundRequested = true;
+                    ruleSound ??= annotation.SoundName;
+                }
+            }
+        }
+
         var fresh = await _cache.MarkNotifiedAsync([.. candidates.Select(c => c.Key)], cancellationToken).ConfigureAwait(false);
         if (fresh.Count == 0)
         {
@@ -166,7 +211,7 @@ public sealed partial class NotificationCoordinator : IHostedService
         var content = new NotificationContent(
             text.Title,
             text.Body,
-            SoundName: account.Notifications.SoundName ?? general.DefaultSoundName,
+            SoundName: (ruleSoundRequested ? ruleSound : null) ?? account.Notifications.SoundName ?? general.DefaultSoundName,
             ContainsSensitiveContent: !general.HideNotificationDetails,
             ActivationArgument: "account:" + account.Id);
 
@@ -213,9 +258,13 @@ public sealed partial class NotificationCoordinator : IHostedService
         return announceable;
     }
 
-    private async Task<List<MessageSummary>> LoadUnreadCandidatesAsync(AccountId accountId, List<MessageKey> keys, CancellationToken cancellationToken)
+    private async Task<(List<MessageSummary> Candidates, List<MessageKey> Handled)> LoadUnreadCandidatesAsync(
+        AccountId accountId,
+        List<MessageKey> keys,
+        CancellationToken cancellationToken)
     {
         var candidates = new List<MessageSummary>();
+        var handled = new List<MessageKey>();
         foreach (var key in keys.Distinct().Take(MaxNotifiedMessagesPerCycle))
         {
             if (key.AccountId != accountId)
@@ -226,13 +275,53 @@ public sealed partial class NotificationCoordinator : IHostedService
             var cached = await _cache.GetAsync(key, cancellationToken).ConfigureAwait(false);
 
             // Unknown read state (POP3) counts as unread; messages already gone are skipped.
-            if (cached is not null && cached.Summary.IsRead != true)
+            if (cached is null || cached.Summary.IsRead == true)
+            {
+                continue;
+            }
+
+            // Read in this application (a rule marked a POP3 message read locally) or already handled by an operation.
+            if (cached.Local.LocalRead == true || IsHandledByOperation(cached.Local))
+            {
+                handled.Add(key);
+            }
+            else
             {
                 candidates.Add(cached.Summary);
             }
         }
 
-        return candidates;
+        return (candidates, handled);
+    }
+
+    /// <summary>
+    /// True when the latest operation marked the message read or moved it out of view (trash, spam, another folder,
+    /// archive, deletion) and the server confirmed it or will confirm it later. Failed and ambiguous operations do not count.
+    /// </summary>
+    internal static bool IsHandledByOperation(LocalMessageState local) =>
+        local.LastOperationState is OperationState.Confirmed or OperationState.Pending
+        && local.LastOperationKind is MessageOperationKind.MarkRead or MessageOperationKind.MoveToTrash or MessageOperationKind.MoveToFolder
+            or MessageOperationKind.ReportSpam or MessageOperationKind.Archive or MessageOperationKind.DeletePermanently;
+
+    /// <summary>Rule results of the candidates; on failure nothing is suppressed (a notification is preferred to a silent loss).</summary>
+    private async Task<IReadOnlyDictionary<MessageKey, Core.Rules.RuleAnnotation>> GetAnnotationsAsync(
+        AccountId accountId,
+        List<MessageSummary> candidates,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _rules!.EnsureAnnotationsAsync(accountId, [.. candidates.Select(c => c.Key)], cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogRuleLookupFailed(_logger, accountId, ex);
+            return new Dictionary<MessageKey, Core.Rules.RuleAnnotation>();
+        }
     }
 
     private void OnSyncCompleted(object? sender, SyncCompletedEventArgs e)
@@ -277,6 +366,15 @@ public sealed partial class NotificationCoordinator : IHostedService
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "All {Count} candidate message(s) of account {AccountId} were already notified.")]
     private static partial void LogAllAlreadyNotified(ILogger logger, AccountId accountId, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Count} new message(s) of account {AccountId} not announced because of rules.")]
+    private static partial void LogSuppressedByRules(ILogger logger, AccountId accountId, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "{Count} new message(s) of account {AccountId} not announced because they were already marked read or moved.")]
+    private static partial void LogHandledByOperation(ILogger logger, AccountId accountId, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Rule results for the notification of account {AccountId} are unavailable; nothing is suppressed.")]
+    private static partial void LogRuleLookupFailed(ILogger logger, AccountId accountId, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Notification shown for account {AccountId} ({Count} message(s)).")]
     private static partial void LogNotificationShown(ILogger logger, AccountId accountId, int count);

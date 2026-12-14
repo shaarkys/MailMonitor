@@ -26,7 +26,7 @@ public sealed class ScreenshotTests
 
     internal static bool Enabled => Environment.GetEnvironmentVariable("MAILMONITOR_SCREENSHOTS") == "1";
 
-    private static string OutputDirectory
+    internal static string OutputDirectory
     {
         get
         {
@@ -208,7 +208,7 @@ public sealed class ScreenshotTests
     /// The preview follows the selection after a short debounce on the real clock; screenshot runs
     /// wait (bounded) until it shows the selected message.
     /// </summary>
-    private static async Task WaitForPreviewAsync(MainWindowViewModel viewModel, DataGrid grid)
+    internal static async Task WaitForPreviewAsync(MainWindowViewModel viewModel, DataGrid grid)
     {
         for (var attempt = 0; attempt < 60; attempt++)
         {

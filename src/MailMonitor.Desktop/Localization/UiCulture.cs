@@ -78,6 +78,12 @@ internal static class UiCulture
     /// <summary>Formats a resource pattern with the formatting culture.</summary>
     public static string Format(string pattern, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, pattern, args);
+
+    /// <summary>The text with its first character in upper case (UI culture), for fragments shown on their own.</summary>
+    public static string Capitalize(string text) =>
+        string.IsNullOrEmpty(text) || !char.IsLower(text[0])
+            ? text ?? string.Empty
+            : string.Concat(char.ToUpper(text[0], CultureInfo.CurrentUICulture).ToString(), text.AsSpan(1));
 }
 
 internal enum PluralForm

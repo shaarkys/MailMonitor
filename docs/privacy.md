@@ -27,6 +27,8 @@ MailMonitor (provisional name) is **local-first** (spec §19):
 | Synchronization cursors (delta links, history IDs, UIDVALIDITY/modseq) | SQLite | As above | Opaque provider state. |
 | Notification ledger (which messages were already announced) | SQLite | As above | Prevents duplicate notifications after restarts. |
 | Local annotations (highlight, categories, matched rules, last operation state) | SQLite | As above | Local only, never sent to the server. |
+| Local read state and "new" flag of each cached message | SQLite | As above | Whether you read or marked a message in this app and whether it is still new. Sent to the server only when you use Mark read/unread on an account that allows it, or enabled "Also mark as read on the server" for viewing. |
+| Rule history and executed-action ledger | SQLite | As above | Time, rule, account, message key, action, outcome and the subject truncated to 120 characters. Never bodies or addresses. At most 5000 history entries, kept 30 days. The ledger also stores a one-way SHA-256 hash of Message-ID, sender address and subject, so a rule does not act again on a message that returns under a new key. |
 | Account status (last attempt, last success, sanitized last error) | SQLite | As above | |
 | Message bodies and attachments | **Not stored persistently by default.** Fetched on demand for preview and kept in memory. | | Saved to disk only when you explicitly export a message as `.eml` to a location you choose. |
 | Log files | `logs` folder in the app data directory, rolling | File-system permissions | Never contain passwords, tokens, authorization codes or headers, or message bodies. Real email addresses are not logged unless an explicit diagnostic option allows it. See [security/data-retention.md](security/data-retention.md). |
@@ -43,6 +45,10 @@ Even without message bodies, the local cache and logs can reveal a lot: who writ
 - use the cache retention setting and "delete local data" when you stop using an account or the app.
 
 Standard SQLite is **not encrypted**, and MailMonitor does not claim otherwise. An optional encrypted metadata database may be evaluated later (backlog D17).
+
+### Rules that read message bodies
+
+A rule condition on the message text (PopMan "Message") needs the body. MailMonitor downloads a body for this only when an enabled rule for that account has such a condition, and only for messages up to a size limit (default 256 KiB, at most 50 per run: a sync cycle, an on-demand rule run, or the check before a notification for messages whose sync was cancelled). Bodies are never downloaded from a disabled account, after a failed sync, during the background re-evaluation after a rule change, or by the rule test in the rules window. The download does not mark the message as read (IMAP `BODY.PEEK`, POP3 `RETR`). At most 64 KiB of plain text is extracted, kept in memory only and never written to disk, logs or the rule history. You can turn this off with `ruleExecution.allowBodyFetchForRules = false`; body conditions then never match. Details: [architecture/rules.md](architecture/rules.md).
 
 ## 3. Network destinations
 

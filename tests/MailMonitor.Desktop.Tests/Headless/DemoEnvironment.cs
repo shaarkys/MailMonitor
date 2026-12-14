@@ -33,7 +33,19 @@ internal sealed class DemoEnvironment : IAsyncDisposable
 
     public IDialogService Dialogs => Services.GetRequiredService<IDialogService>();
 
-    public static async Task<DemoEnvironment> CreateAsync(bool seedDemoAccounts, CancellationToken cancellationToken, Action<MailKitProviderOptions>? configureMailKit = null)
+    /// <param name="seedDemoAccounts">Seed the three demo accounts and synchronize once.</param>
+    /// <param name="cancellationToken">Test cancellation.</param>
+    /// <param name="configureMailKit">MailKit provider options.</param>
+    /// <param name="seedDemoRules">Also store the demo example rules (as <c>--demo</c> does) before the first synchronization.</param>
+    /// <param name="configureServices">Last-registration overrides (e.g. a recording notification service).</param>
+    /// <param name="beforeStart">Runs after seeding and before the hosted services start (e.g. configuration changes).</param>
+    public static async Task<DemoEnvironment> CreateAsync(
+        bool seedDemoAccounts,
+        CancellationToken cancellationToken,
+        Action<MailKitProviderOptions>? configureMailKit = null,
+        bool seedDemoRules = false,
+        Action<IServiceCollection>? configureServices = null,
+        Func<IServiceProvider, Task>? beforeStart = null)
     {
         var root = Directory.CreateTempSubdirectory("mm-headless-");
         string Dir(string name) => Path.Combine(root.FullName, name);
@@ -47,12 +59,23 @@ internal sealed class DemoEnvironment : IAsyncDisposable
         collection.AddSingleton(Substitute.For<IDialogService>());
         collection.AddSingleton(Substitute.For<IClipboardService>());
         collection.AddSingleton(Substitute.For<IWindowNavigator>());
+        configureServices?.Invoke(collection);
 
         var environment = new DemoEnvironment(root, collection.BuildServiceProvider());
         await environment.Services.GetRequiredService<IMailboxCache>().InitializeAsync(cancellationToken);
         if (seedDemoAccounts)
         {
             await DemoAccountSeeder.SeedIfEmptyAsync(environment.Services.GetRequiredService<IAccountService>(), cancellationToken);
+        }
+
+        if (seedDemoRules)
+        {
+            await environment.Services.GetRequiredService<ConfigurationUpdater>().UpdateRulesAsync(_ => DemoRules.Create(), cancellationToken);
+        }
+
+        if (beforeStart is not null)
+        {
+            await beforeStart(environment.Services);
         }
 
         foreach (var service in environment._hostedServices)

@@ -29,21 +29,38 @@ internal static class DemoAccountSeeder
         return 3;
     }
 
-    /// <summary>Adds one more default demo account (account dialog "Add demo account").</summary>
-    public static Task<AccountSettings> AddDemoAccountAsync(IAccountService accounts, CancellationToken cancellationToken)
+    /// <summary>
+    /// Adds one more default demo account (account dialog "Add demo account"), coloured with the first palette colour
+    /// that no existing account uses.
+    /// </summary>
+    public static async Task<AccountSettings> AddDemoAccountAsync(IAccountService accounts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(accounts);
-        return accounts.AddAsync(
-            CreateMockAccount(Strings.Demo_NewAccountName, MockPresets.Default, AccessMode.Manage, "#6A1B9A"),
-            cancellationToken);
+        var existing = await accounts.GetAccountsAsync(cancellationToken).ConfigureAwait(false);
+        var color = AccountColorPalette.NextColor(existing.Select(a => a.Color));
+        return await accounts.AddAsync(
+            CreateMockAccount(Strings.Demo_NewAccountName, MockPresets.Default, AccessMode.Manage, color),
+            cancellationToken).ConfigureAwait(false);
     }
 
-    internal static IReadOnlyList<AccountSettings> CreateDemoAccounts() =>
-    [
-        CreateMockAccount(Strings.Demo_Personal, MockPresets.Default, AccessMode.Manage, "#2E7D32"),
-        CreateMockAccount(Strings.Demo_Work, MockPresets.Flaky, AccessMode.Manage, "#1565C0"),
-        CreateMockAccount(Strings.Demo_Large, MockPresets.Large, AccessMode.ReadOnly, "#C62828"),
-    ];
+    internal static IReadOnlyList<AccountSettings> CreateDemoAccounts()
+    {
+        // Distinct palette colours in palette order (the first three palette entries).
+        var used = new List<string>();
+        AccountSettings Create(string name, string presetId, AccessMode accessMode)
+        {
+            var color = AccountColorPalette.NextColor(used);
+            used.Add(color);
+            return CreateMockAccount(name, presetId, accessMode, color);
+        }
+
+        return
+        [
+            Create(Strings.Demo_Personal, MockPresets.Default, AccessMode.Manage),
+            Create(Strings.Demo_Work, MockPresets.Flaky, AccessMode.Manage),
+            Create(Strings.Demo_Large, MockPresets.Large, AccessMode.ReadOnly),
+        ];
+    }
 
     private static AccountSettings CreateMockAccount(string name, string presetId, AccessMode accessMode, string color) => new()
     {

@@ -22,10 +22,17 @@ using Microsoft.Extensions.Logging;
 
 namespace MailMonitor.Desktop.ViewModels;
 
-/// <summary>A selectable account colour.</summary>
+/// <summary>A selectable account colour. Two options are equal when they name the same colour (case-insensitive).</summary>
 internal sealed record ColorOption(string Hex)
 {
     public IBrush Brush { get; } = new ImmutableSolidColorBrush(Color.Parse(Hex));
+
+    /// <summary>Screen-reader name and tooltip ("Colour #2E7D32").</summary>
+    public string AccessibleName => UiCulture.Format(Strings.Common_ColorSwatch, Hex);
+
+    public bool Equals(ColorOption? other) => other is not null && string.Equals(Hex, other.Hex, StringComparison.OrdinalIgnoreCase);
+
+    public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Hex);
 
     public override string ToString() => Hex;
 }
@@ -34,14 +41,17 @@ internal sealed record ColorOption(string Hex)
 /// Account management (master-detail): rename, access mode, poll interval, colour, monitored folders, enable/disable,
 /// duplicate, remove, connection test and password change. "Add account" delegates to <see cref="IAccountWizardLauncher"/>
 /// (the account wizard). Switching an account from read-only to manage needs an explicit confirmation.
+/// <para>
+/// Unsaved edits are never dropped silently: selecting another account (<see cref="ListSelectedItem"/>), closing the
+/// window, adding or duplicating an account and opening another account from the main window first ask "Save
+/// changes?" (<see cref="ConfirmLeaveAsync"/>). Actions that only reload the list (enable/disable, password, sign-in)
+/// keep the edits (<see cref="AccountEditorViewModel.CopyEditsFrom"/>).
+/// </para>
 /// </summary>
 internal sealed partial class AccountsViewModel : ObservableObject
 {
-    public static IReadOnlyList<ColorOption> Palette { get; } =
-    [
-        new("#2E7D32"), new("#1565C0"), new("#C62828"), new("#6A1B9A"), new("#EF6C00"),
-        new("#00838F"), new("#AD1457"), new("#4E342E"), new("#455A64"), new("#9E9D24"),
-    ];
+    /// <summary>The account colours (<see cref="AccountColorPalette"/>, shared with the wizard).</summary>
+    public static IReadOnlyList<ColorOption> Palette { get; } = [.. AccountColorPalette.Colors.Select(c => new ColorOption(c))];
 
     private readonly IAccountService _accounts;
     private readonly IDialogService _dialogs;
@@ -50,6 +60,10 @@ internal sealed partial class AccountsViewModel : ObservableObject
     private readonly ISecretStore _secretStore;
     private readonly IOAuthSignInService? _oauth;
     private readonly ILogger _logger;
+    private bool _navigating;
+
+    /// <summary>The account whose edits were just stored: the following reload starts it from the saved settings.</summary>
+    private AccountId? _savedAccountId;
 
     public AccountsViewModel(
         IAccountService accounts,
@@ -101,6 +115,43 @@ internal sealed partial class AccountsViewModel : ObservableObject
 
     public bool HasSelection => SelectedItem is not null;
 
+    /// <summary>
+    /// The account list's selection. Choosing another account while the shown one has unsaved edits asks first; on
+    /// Cancel (or a failed save) the list returns to the edited account. Programmatic changes use <see cref="SelectedItem"/>.
+    /// </summary>
+    public AccountEditorViewModel? ListSelectedItem
+    {
+        get => SelectedItem;
+        set
+        {
+            if (ReferenceEquals(value, SelectedItem))
+            {
+                return;
+            }
+
+            if (_navigating)
+            {
+                // A prompt is open: keep the list on the edited account until it is answered.
+                OnPropertyChanged(nameof(ListSelectedItem));
+                return;
+            }
+
+            if (SelectedItem is not { IsDirty: true } || !Items.Contains(SelectedItem))
+            {
+                SelectedItem = value;
+                return;
+            }
+
+            PendingNavigation = SwitchSelectionAsync(value);
+        }
+    }
+
+    /// <summary>The last "save changes?" navigation started from the list (for tests).</summary>
+    public Task PendingNavigation { get; private set; } = Task.CompletedTask;
+
+    /// <summary>The shown account has edits that are not saved yet.</summary>
+    public bool HasUnsavedChanges => SelectedItem?.IsDirty == true;
+
     public bool HasItems => Items.Count > 0;
 
     /// <summary>No account exists: the list shows its empty state.</summary>
@@ -112,7 +163,31 @@ internal sealed partial class AccountsViewModel : ObservableObject
     /// <summary>The selected account can be tested (IMAP, POP3 and demo accounts).</summary>
     public bool IsConnectionTestAvailable => SelectedItem?.CanTestConnection == true;
 
-    partial void OnSelectedItemChanged(AccountEditorViewModel? value) => OnPropertyChanged(nameof(IsConnectionTestAvailable));
+    partial void OnSelectedItemChanged(AccountEditorViewModel? oldValue, AccountEditorViewModel? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.PropertyChanged -= OnEditorPropertyChanged;
+        }
+
+        if (newValue is not null)
+        {
+            newValue.PropertyChanged += OnEditorPropertyChanged;
+        }
+
+        OnPropertyChanged(nameof(IsConnectionTestAvailable));
+        OnPropertyChanged(nameof(ListSelectedItem));
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+    }
+
+    private void OnEditorPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AccountEditorViewModel.IsDirty))
+        {
+            OnPropertyChanged(nameof(HasUnsavedChanges));
+            SaveCommand.NotifyCanExecuteChanged();
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatus))]
@@ -128,21 +203,46 @@ internal sealed partial class AccountsViewModel : ObservableObject
     {
         var selectedId = SelectedItem?.Id;
         var accounts = await _accounts.GetAccountsAsync(cancellationToken).ConfigureAwait(true);
+
+        // Edits that are not saved survive a reload (enable/disable, password, sign-in reload the list).
+        var edited = Items.Where(i => i.IsDirty && i.Id != _savedAccountId).ToDictionary(i => i.Id);
+        _savedAccountId = null;
+        var colors = AccountColorPalette.ResolveAccounts(accounts);
         Items.Clear();
         foreach (var account in accounts)
         {
             var choice = account.Authentication is { Kind: AuthenticationKind.OAuth2, OAuth: { } oauth } && _oauth is not null
                 ? _oauth.Describe(oauth.RegistrationId, account.Protocol)
                 : null;
-            Items.Add(new AccountEditorViewModel(account, AccessModeOptions, choice));
+            var editor = new AccountEditorViewModel(account, AccessModeOptions, choice, colors.GetValueOrDefault(account.Id));
+            if (edited.TryGetValue(account.Id, out var previous))
+            {
+                editor.CopyEditsFrom(previous);
+            }
+
+            Items.Add(editor);
         }
 
         SelectedItem = Items.FirstOrDefault(i => i.Id == selectedId) ?? Items.FirstOrDefault();
     }
 
-    /// <summary>Selects the account (navigation context menu "Account settings"); returns false when it does not exist.</summary>
-    public bool SelectAccount(AccountId accountId)
+    /// <summary>
+    /// Selects the account (navigation context menu "Account settings") after asking about unsaved edits of the shown
+    /// account. Returns false when it does not exist or the user stayed on the edited account.
+    /// </summary>
+    public async Task<bool> SelectAccountAsync(AccountId accountId)
     {
+        if (Items.FirstOrDefault(i => i.Id == accountId) is null)
+        {
+            return false;
+        }
+
+        if (SelectedItem?.Id != accountId && !await ConfirmLeaveAsync().ConfigureAwait(true))
+        {
+            return false;
+        }
+
+        // A save reloads the list: look the account up again.
         if (Items.FirstOrDefault(i => i.Id == accountId) is not { } item)
         {
             return false;
@@ -152,20 +252,90 @@ internal sealed partial class AccountsViewModel : ObservableObject
         return true;
     }
 
-    private bool CanEdit() => SelectedItem is not null;
-
-    [RelayCommand(CanExecute = nameof(CanEdit))]
-    private async Task SaveAsync()
+    /// <summary>
+    /// Asks what happens to unsaved edits of the shown account before it is left (another account, closing the window,
+    /// the wizard). Save runs the same validation and confirmations as the Save button; Don't save reverts the editor;
+    /// Cancel stays. Returns true when the caller may continue. Nothing is asked when there are no edits.
+    /// </summary>
+    public async Task<bool> ConfirmLeaveAsync()
     {
-        if (SelectedItem is not { } item)
+        if (SelectedItem is not { IsDirty: true } item || !Items.Contains(item))
         {
-            return;
+            return true;
         }
 
+        if (_navigating)
+        {
+            return false;
+        }
+
+        _navigating = true;
+        try
+        {
+            var choice = await _dialogs.AskUnsavedChangesAsync(
+                    Strings.Unsaved_Title,
+                    UiCulture.Format(Strings.Accounts_UnsavedMessage, item.OriginalName))
+                .ConfigureAwait(true);
+            switch (choice)
+            {
+                case UnsavedChangesChoice.Save:
+                    return await SaveEditorAsync(item).ConfigureAwait(true);
+                case UnsavedChangesChoice.Discard:
+                    item.RevertEdits();
+                    return true;
+                default:
+                    return false;
+            }
+        }
+        finally
+        {
+            _navigating = false;
+        }
+    }
+
+    private async Task SwitchSelectionAsync(AccountEditorViewModel? target)
+    {
+        var leave = await ConfirmLeaveAsync().ConfigureAwait(true);
+
+        // Let the list finish the selection change it is processing before it is moved again.
+        await Task.Yield();
+        if (leave)
+        {
+            // A save reloads the list, which replaces the editors.
+            SelectedItem = target is null ? null : Items.FirstOrDefault(i => i.Id == target.Id) ?? SelectedItem;
+        }
+
+        // Moves the list back to the edited account (Cancel, failed save), or confirms the new selection.
+        OnPropertyChanged(nameof(ListSelectedItem));
+    }
+
+    private bool CanEdit() => SelectedItem is not null;
+
+    private bool CanSave() => SelectedItem is { IsDirty: true };
+
+    /// <summary>Saves the shown account's edits, including a new password typed but not saved yet. Enabled only with unsaved edits.</summary>
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SaveAsync()
+    {
+        if (SelectedItem is { } item)
+        {
+            await SaveEditorAsync(item).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Validates and saves one editor; true when everything pending was saved.</summary>
+    private async Task<bool> SaveEditorAsync(AccountEditorViewModel item)
+    {
         if (item.Validate() is { } error)
         {
             Report(error, isError: true);
-            return;
+            return false;
+        }
+
+        if (item.HasPendingPassword && ValidatePassword(item) is { } passwordError)
+        {
+            Report(passwordError, isError: true);
+            return false;
         }
 
         // Granting write access is a privilege change: it needs an explicit confirmation that names the account.
@@ -183,16 +353,35 @@ internal sealed partial class AccountsViewModel : ObservableObject
             {
                 item.SelectedAccessMode = AccessModeOptions.First(o => o.Value == AccessMode.ReadOnly);
                 Report(Strings.Accounts_AccessUnchanged, isError: false);
-                return;
+                return false;
             }
         }
 
-        await RunAsync(async () =>
+        var accountId = item.Id;
+        if (item.HasSettingsChanges)
         {
-            var updated = await _accounts.UpdateAsync(item.BuildSettings(), CancellationToken.None).ConfigureAwait(true);
-            AccountsLog.Updated(_logger, updated.Id);
-            Report(Strings.Accounts_Saved, isError: false);
-        }).ConfigureAwait(true);
+            var saved = await RunAsync(
+                async () =>
+                {
+                    var updated = await _accounts.UpdateAsync(item.BuildSettings(), CancellationToken.None).ConfigureAwait(true);
+                    _savedAccountId = updated.Id; // also when the reload follows the password below
+                    AccountsLog.Updated(_logger, updated.Id);
+                    Report(Strings.Accounts_Saved, isError: false);
+                },
+                reload: !item.HasPendingPassword).ConfigureAwait(true);
+            if (!saved)
+            {
+                return false;
+            }
+        }
+
+        if (item.HasPendingPassword)
+        {
+            return await SavePasswordCoreAsync(item).ConfigureAwait(true);
+        }
+
+        // The reload replaced the editor; the new one starts from the saved settings.
+        return Items.FirstOrDefault(i => i.Id == accountId) is not { IsDirty: true };
     }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -215,6 +404,12 @@ internal sealed partial class AccountsViewModel : ObservableObject
     private async Task DuplicateAsync()
     {
         if (SelectedItem is not { } item)
+        {
+            return;
+        }
+
+        // The copy is made from the stored settings and selected afterwards: unsaved edits are saved or dropped first.
+        if (!await ConfirmLeaveAsync().ConfigureAwait(true))
         {
             return;
         }
@@ -267,6 +462,12 @@ internal sealed partial class AccountsViewModel : ObservableObject
     [RelayCommand]
     private async Task AddAccountAsync()
     {
+        // The new account is selected afterwards: unsaved edits are saved or dropped first.
+        if (!await ConfirmLeaveAsync().ConfigureAwait(true))
+        {
+            return;
+        }
+
         await RunAsync(async () =>
         {
             var added = await _wizard.AddAccountAsync(CancellationToken.None).ConfigureAwait(true);
@@ -345,18 +546,26 @@ internal sealed partial class AccountsViewModel : ObservableObject
             return;
         }
 
-        if (item.NewPassword.Length == 0)
+        if (ValidatePassword(item) is { } error)
         {
-            Report(Strings.Wizard_Error_PasswordRequired, isError: true);
+            Report(error, isError: true);
             return;
         }
 
-        if (item.NewPassword.Length > AccountWizardViewModel.MaxPasswordLength)
-        {
-            Report(Strings.Wizard_Error_PasswordTooLong, isError: true);
-            return;
-        }
+        await SavePasswordCoreAsync(item).ConfigureAwait(true);
+    }
 
+    private static string? ValidatePassword(AccountEditorViewModel item) =>
+        item.NewPassword.Length == 0 ? Strings.Wizard_Error_PasswordRequired
+        : item.NewPassword.Length > AccountWizardViewModel.MaxPasswordLength ? Strings.Wizard_Error_PasswordTooLong
+        : null;
+
+    /// <summary>
+    /// Stores the typed password; true when it was saved. When the store is unavailable the typed text is kept (nothing
+    /// was attempted); otherwise it is cleared, whatever the outcome.
+    /// </summary>
+    private async Task<bool> SavePasswordCoreAsync(AccountEditorViewModel item)
+    {
         SecretStoreStatus status;
         try
         {
@@ -371,11 +580,16 @@ internal sealed partial class AccountsViewModel : ObservableObject
         if (status.Availability != SecretStoreAvailability.Available)
         {
             Report(status.Availability == SecretStoreAvailability.Locked ? Strings.Accounts_PasswordStoreLocked : Strings.Accounts_PasswordStoreUnavailable, isError: true);
-            return;
+            return false;
         }
 
         var password = Encoding.UTF8.GetBytes(item.NewPassword);
         var accountId = item.Id;
+
+        // Cleared before the list reloads, so the typed password is not carried into the new editor.
+        item.NewPassword = string.Empty;
+        item.IsChangingPassword = false;
+        var stored = false;
         try
         {
             await RunAsync(async () =>
@@ -385,6 +599,7 @@ internal sealed partial class AccountsViewModel : ObservableObject
                     await _accounts.SetPasswordAsync(accountId, password, CancellationToken.None).ConfigureAwait(true);
                     AccountsLog.PasswordChanged(_logger, accountId);
                     Report(Strings.Accounts_PasswordSaved, isError: false);
+                    stored = true;
                 }
                 catch (SecretStoreException ex)
                 {
@@ -396,9 +611,9 @@ internal sealed partial class AccountsViewModel : ObservableObject
         finally
         {
             Array.Clear(password);
-            item.NewPassword = string.Empty;
-            item.IsChangingPassword = false;
         }
+
+        return stored;
     }
 
     private bool CanSignInAgain() => SelectedItem is { CanSignIn: true } && _oauth is { IsSignInSupported: true };
@@ -538,11 +753,14 @@ internal sealed partial class AccountsViewModel : ObservableObject
         }).ConfigureAwait(true);
     }
 
-    private async Task RunAsync(Func<Task> action, bool reload = true)
+    /// <summary>Runs an account action, reports failures and reloads the list; true when the action did not throw.</summary>
+    private async Task<bool> RunAsync(Func<Task> action, bool reload = true)
     {
+        var succeeded = false;
         try
         {
             await action().ConfigureAwait(true);
+            succeeded = true;
         }
         catch (AccountValidationException ex)
         {
@@ -565,6 +783,8 @@ internal sealed partial class AccountsViewModel : ObservableObject
                 AccountsLog.Failed(_logger, ex.GetType().Name);
             }
         }
+
+        return succeeded;
     }
 
     private void Report(string text, bool isError)
@@ -577,20 +797,41 @@ internal sealed partial class AccountsViewModel : ObservableObject
 /// <summary>Editable copy of one account's settings, with its connection summary and last connection test.</summary>
 internal sealed partial class AccountEditorViewModel : ObservableObject
 {
-    private readonly AccountSettings _settings;
+    /// <summary>Editable properties whose change can make the editor dirty.</summary>
+    private static readonly HashSet<string> TrackedProperties =
+    [
+        nameof(DisplayName), nameof(SelectedAccessMode), nameof(PollIntervalMinutes), nameof(SelectedColor),
+        nameof(SelectedFolderDisplay), nameof(SelectedReadFilter), nameof(FlaggedOnly), nameof(MonitorAllFolders),
+        nameof(IncludeTrash), nameof(IncludeJunk), nameof(IncludeDrafts), nameof(IncludeSent),
+        nameof(NewPassword), nameof(IsChangingPassword), nameof(HasLoadedFolders),
+    ];
 
-    public AccountEditorViewModel(AccountSettings settings, IReadOnlyList<Option<AccessMode>> accessModes, OAuthChoice? oauthChoice = null)
+    private readonly AccountSettings _settings;
+    private readonly IReadOnlyList<Option<AccessMode>> _accessModes;
+    private readonly IBrush? _fallbackBrush;
+    private readonly Dictionary<string, bool> _loadedFolderSelection = new(StringComparer.Ordinal);
+    private bool _tracking;
+
+    /// <param name="settings">The stored account.</param>
+    /// <param name="accessModes">The access mode options of the window (shared instances).</param>
+    /// <param name="oauthChoice">The sign-in registration of an OAuth account.</param>
+    /// <param name="fallbackColor">
+    /// Colour shown for an account without a stored colour (<see cref="AccountColorPalette.Resolve"/>); display only, it
+    /// is neither selected in the colour box nor saved.
+    /// </param>
+    public AccountEditorViewModel(
+        AccountSettings settings,
+        IReadOnlyList<Option<AccessMode>> accessModes,
+        OAuthChoice? oauthChoice = null,
+        string? fallbackColor = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(accessModes);
         _settings = settings;
+        _accessModes = accessModes;
+        _fallbackBrush = AccountColorPalette.Normalize(fallbackColor) is { } fallback ? new ImmutableSolidColorBrush(Color.Parse(fallback)) : null;
         OAuthChoice = oauthChoice;
         OriginalName = DisplayTextSanitizer.CleanSingleLine(settings.DisplayName, 100);
-        DisplayName = settings.DisplayName;
-        SelectedAccessMode = accessModes.First(o => o.Value == settings.AccessMode);
-        PollIntervalMinutes = (decimal)Math.Round(settings.PollInterval.TotalMinutes);
-        SelectedColor = AccountsViewModel.Palette.FirstOrDefault(c => string.Equals(c.Hex, settings.Color, StringComparison.OrdinalIgnoreCase))
-            ?? (settings.Color is not null && Color.TryParse(settings.Color, out _) ? new ColorOption(settings.Color.ToUpperInvariant()) : null);
 
         FolderDisplayOptions =
         [
@@ -603,15 +844,140 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
             new Option<ReadStateFilter>(ReadStateFilter.UnreadOnly, Strings.View_ReadFilter_Unread),
             new Option<ReadStateFilter>(ReadStateFilter.ReadOnly, Strings.View_ReadFilter_Read),
         ];
-        var view = AccountNodeViewModel.Normalize(settings.View);
+        DisplayName = settings.DisplayName;
+        SelectedAccessMode = accessModes.First(o => o.Value == settings.AccessMode);
+        SelectedFolderDisplay = FolderDisplayOptions[0];
+        SelectedReadFilter = ReadFilterOptions[0];
+        ResetEditableFields();
+        _tracking = true;
+    }
+
+    // ----- Unsaved changes ------------------------------------------------------------------------
+
+    /// <summary>The editor differs from the stored settings, or a new password was typed but not saved.</summary>
+    [ObservableProperty]
+    public partial bool IsDirty { get; private set; }
+
+    /// <summary>A setting (not the password) differs from the stored account.</summary>
+    public bool HasSettingsChanges =>
+        !string.Equals(DisplayName, _settings.DisplayName, StringComparison.Ordinal)
+        || SelectedAccessMode.Value != _settings.AccessMode
+        || PollIntervalMinutes != InitialPollMinutes
+        || !Equals(SelectedColor, InitialColor())
+        || SelectedFolderDisplay.Value != StoredView.FolderDisplay
+        || SelectedReadFilter.Value != StoredView.ReadFilter
+        || FlaggedOnly != StoredView.FlaggedOnly
+        || MonitorAllFolders != _settings.MonitorAllFolders
+        || IncludeTrash != _settings.AllFolders.IncludeTrash
+        || IncludeJunk != _settings.AllFolders.IncludeJunk
+        || IncludeDrafts != _settings.AllFolders.IncludeDrafts
+        || IncludeSent != _settings.AllFolders.IncludeSent
+        || Folders.Any(f => _loadedFolderSelection.TryGetValue(f.Id, out var loaded) && loaded != f.IsSelected);
+
+    /// <summary>A new password was typed in the password box but not saved yet.</summary>
+    public bool HasPendingPassword => IsChangingPassword && NewPassword.Length > 0;
+
+    private AccountViewSettings StoredView => AccountNodeViewModel.Normalize(_settings.View);
+
+    private decimal InitialPollMinutes => (decimal)Math.Round(_settings.PollInterval.TotalMinutes);
+
+    private ColorOption? InitialColor() =>
+        AccountsViewModel.Palette.FirstOrDefault(c => string.Equals(c.Hex, _settings.Color, StringComparison.OrdinalIgnoreCase))
+        ?? (AccountColorPalette.Normalize(_settings.Color) is { } stored ? new ColorOption(stored) : null);
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnPropertyChanged(e);
+        if (_tracking && e.PropertyName is { } name && TrackedProperties.Contains(name))
+        {
+            UpdateDirty();
+        }
+    }
+
+    private void UpdateDirty() => IsDirty = HasSettingsChanges || HasPendingPassword;
+
+    private void OnFolderChoiceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (_tracking && e.PropertyName == nameof(FolderChoiceViewModel.IsSelected))
+        {
+            UpdateDirty();
+        }
+    }
+
+    /// <summary>Puts every editable field back to the stored settings ("Don't save").</summary>
+    internal void RevertEdits()
+    {
+        _tracking = false;
+        try
+        {
+            DisplayName = _settings.DisplayName;
+            SelectedAccessMode = _accessModes.First(o => o.Value == _settings.AccessMode);
+            NewPassword = string.Empty;
+            IsChangingPassword = false;
+            foreach (var folder in Folders)
+            {
+                if (_loadedFolderSelection.TryGetValue(folder.Id, out var loaded))
+                {
+                    folder.IsSelected = loaded;
+                }
+            }
+
+            ResetEditableFields();
+        }
+        finally
+        {
+            _tracking = true;
+            UpdateDirty();
+        }
+    }
+
+    /// <summary>
+    /// Takes over the unsaved edits of the editor this one replaces after the list was reloaded for the same account, so
+    /// an action that reloads the list (enable/disable, password, sign-in) does not drop them.
+    /// </summary>
+    internal void CopyEditsFrom(AccountEditorViewModel previous)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        if (previous.Id != Id)
+        {
+            return;
+        }
+
+        DisplayName = previous.DisplayName;
+        SelectedAccessMode = _accessModes.FirstOrDefault(o => o.Value == previous.SelectedAccessMode.Value) ?? SelectedAccessMode;
+        PollIntervalMinutes = previous.PollIntervalMinutes;
+        SelectedColor = previous.SelectedColor;
+        SelectedFolderDisplay = FolderDisplayOptions.First(o => o.Value == previous.SelectedFolderDisplay.Value);
+        SelectedReadFilter = ReadFilterOptions.First(o => o.Value == previous.SelectedReadFilter.Value);
+        FlaggedOnly = previous.FlaggedOnly;
+        MonitorAllFolders = previous.MonitorAllFolders;
+        IncludeTrash = previous.IncludeTrash;
+        IncludeJunk = previous.IncludeJunk;
+        IncludeDrafts = previous.IncludeDrafts;
+        IncludeSent = previous.IncludeSent;
+        if (previous.HasLoadedFolders)
+        {
+            ReplaceFolders(previous.Folders.Select(f => (f.Folder, f.IsSelected)));
+        }
+
+        IsChangingPassword = previous.IsChangingPassword;
+        NewPassword = previous.NewPassword;
+    }
+
+    private void ResetEditableFields()
+    {
+        PollIntervalMinutes = InitialPollMinutes;
+        SelectedColor = InitialColor();
+        var view = StoredView;
         SelectedFolderDisplay = FolderDisplayOptions.First(o => o.Value == view.FolderDisplay);
         SelectedReadFilter = ReadFilterOptions.First(o => o.Value == view.ReadFilter);
         FlaggedOnly = view.FlaggedOnly;
-        MonitorAllFolders = settings.MonitorAllFolders;
-        IncludeTrash = settings.AllFolders.IncludeTrash;
-        IncludeJunk = settings.AllFolders.IncludeJunk;
-        IncludeDrafts = settings.AllFolders.IncludeDrafts;
-        IncludeSent = settings.AllFolders.IncludeSent;
+        MonitorAllFolders = _settings.MonitorAllFolders;
+        IncludeTrash = _settings.AllFolders.IncludeTrash;
+        IncludeJunk = _settings.AllFolders.IncludeJunk;
+        IncludeDrafts = _settings.AllFolders.IncludeDrafts;
+        IncludeSent = _settings.AllFolders.IncludeSent;
     }
 
     // ----- View (main window) ---------------------------------------------------------------------
@@ -808,21 +1174,45 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
 
     private void SetFolders(IReadOnlyList<MailFolder> folders, bool listFailed)
     {
-        Folders.Clear();
         if (listFailed)
         {
-            HasLoadedFolders = false;
+            ReplaceFolders([]);
             return;
         }
 
+        // Folders checked earlier in this editor (before a new connection test) stay checked.
+        var current = Folders.ToDictionary(f => f.Id, f => f.IsSelected, StringComparer.Ordinal);
         var monitored = _settings.MonitoredFolders.ToHashSet(StringComparer.Ordinal);
-        foreach (var folder in folders.OrderBy(f => f.Role == FolderRole.Inbox ? 0 : 1).ThenBy(f => f.DisplayName, StringComparer.CurrentCultureIgnoreCase))
+        ReplaceFolders(folders
+            .OrderBy(f => f.Role == FolderRole.Inbox ? 0 : 1)
+            .ThenBy(f => f.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(f => (f, current.TryGetValue(f.Id, out var chosen) ? chosen : StoredSelection(f, monitored))));
+    }
+
+    private static bool StoredSelection(MailFolder folder, HashSet<string> monitored) =>
+        monitored.Count == 0 ? folder.Role == FolderRole.Inbox : monitored.Contains(folder.Id);
+
+    /// <summary>Shows a folder list; the stored selection is the baseline for <see cref="IsDirty"/>.</summary>
+    private void ReplaceFolders(IEnumerable<(MailFolder Folder, bool IsSelected)> folders)
+    {
+        foreach (var folder in Folders)
         {
-            var selected = monitored.Count == 0 ? folder.Role == FolderRole.Inbox : monitored.Contains(folder.Id);
-            Folders.Add(new FolderChoiceViewModel(folder, selected));
+            folder.PropertyChanged -= OnFolderChoiceChanged;
+        }
+
+        Folders.Clear();
+        _loadedFolderSelection.Clear();
+        var monitored = _settings.MonitoredFolders.ToHashSet(StringComparer.Ordinal);
+        foreach (var (folder, selected) in folders)
+        {
+            var choice = new FolderChoiceViewModel(folder, selected);
+            choice.PropertyChanged += OnFolderChoiceChanged;
+            Folders.Add(choice);
+            _loadedFolderSelection[folder.Id] = StoredSelection(folder, monitored);
         }
 
         HasLoadedFolders = Folders.Count > 0;
+        UpdateDirty();
     }
 
     public string OriginalName { get; }
@@ -875,7 +1265,8 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
 
     public string ToggleEnabledText => IsEnabled ? Strings.Accounts_Disable : Strings.Accounts_Enable;
 
-    public IBrush MarkerBrush => SelectedColor?.Brush ?? Brushes.Gray;
+    /// <summary>The chosen colour; an account without one shows its stable fallback colour (not saved).</summary>
+    public IBrush MarkerBrush => SelectedColor?.Brush ?? _fallbackBrush ?? Brushes.Gray;
 
     [ObservableProperty]
     public partial string DisplayName { get; set; }

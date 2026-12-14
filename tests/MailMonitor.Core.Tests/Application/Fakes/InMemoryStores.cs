@@ -220,7 +220,20 @@ internal sealed class InMemoryMailboxCache : IMailboxCache
             {
                 if (_messages.TryGetValue(summary.Key, out var existing))
                 {
-                    _messages[summary.Key] = (existing.Message with { Summary = summary }, scopeId);
+                    // Same semantics as the SQLite cache: a changed server read state drops the local override.
+                    var local = existing.Message.Local;
+                    if (existing.Message.Summary.IsRead != summary.IsRead)
+                    {
+                        local = local with { LocalRead = null };
+                    }
+
+                    var updatedMessage = new CachedMessage(summary, local);
+                    if (updatedMessage.IsEffectivelyRead)
+                    {
+                        updatedMessage = updatedMessage with { Local = local with { IsNew = false } };
+                    }
+
+                    _messages[summary.Key] = (updatedMessage, scopeId);
                     updated++;
                 }
                 else
@@ -272,6 +285,7 @@ internal sealed class InMemoryMailboxCache : IMailboxCache
             IReadOnlyList<CachedMessage> result = [.. _messages.Values
                 .Select(v => v.Message)
                 .Where(m => query.Accounts.Count == 0 || query.Accounts.Contains(m.Summary.Key.AccountId))
+                .Where(m => (!query.UnreadOnly || !m.IsEffectivelyRead) && (!query.ReadMessagesOnly || m.IsEffectivelyRead) && (!query.NewOnly || m.Local.IsNew))
                 .OrderByDescending(m => m.Summary.ReceivedUtc)
                 .Skip(query.Offset)
                 .Take(query.Limit)];
@@ -318,6 +332,47 @@ internal sealed class InMemoryMailboxCache : IMailboxCache
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<int> SetLocalReadAsync(IReadOnlyList<MessageKey> keys, bool? read, CancellationToken cancellationToken) =>
+        Task.FromResult(Update(keys, m =>
+        {
+            var local = m.Local with { LocalRead = read };
+            var changed = m with { Local = local };
+            return changed.IsEffectivelyRead ? changed with { Local = local with { IsNew = false } } : changed;
+        }));
+
+    public Task<int> MarkNewAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken) =>
+        Task.FromResult(Update(keys, m => m.IsEffectivelyRead || m.Local.IsNew ? null : m with { Local = m.Local with { IsNew = true } }));
+
+    public Task<int> ClearNewAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken) =>
+        Task.FromResult(Update(keys, m => m.Local.IsNew ? m with { Local = m.Local with { IsNew = false } } : null));
+
+    public Task<int> ClearAllNewAsync(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            return ClearNewAsync([.. _messages.Keys], cancellationToken);
+        }
+    }
+
+    /// <summary>Applies <paramref name="change"/> (null = unchanged) to the known keys; returns the number changed.</summary>
+    private int Update(IReadOnlyList<MessageKey> keys, Func<CachedMessage, CachedMessage?> change)
+    {
+        lock (_gate)
+        {
+            var count = 0;
+            foreach (var key in keys.Distinct())
+            {
+                if (_messages.TryGetValue(key, out var value) && change(value.Message) is { } changed)
+                {
+                    _messages[key] = (changed, value.Scope);
+                    count++;
+                }
+            }
+
+            return count;
+        }
     }
 
     public Task<IReadOnlyList<MessageKey>> MarkNotifiedAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken)
