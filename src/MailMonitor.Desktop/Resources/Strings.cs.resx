@@ -3991,4 +3991,225 @@ Kategorie: {1}</value>
   <data name="Tray_Unread_Many" xml:space="preserve">
     <value>{0} nepřečtených</value>
   </data>
+  <data name="Command_DeleteMarked" xml:space="preserve">
+    <value>Smazat označené ({0})</value>
+  </data>
+  <data name="Command_UnmarkAll" xml:space="preserve">
+    <value>Zrušit všechna označení</value>
+  </data>
+  <data name="Command_ToggleMarkForDeletion" xml:space="preserve">
+    <value>_Označit / odznačit ke smazání</value>
+  </data>
+  <data name="Tip_MarkForDeletion" xml:space="preserve">
+    <value>Označit vybrané zprávy ke smazání; dalším stisknutím se označení zruší (Delete)</value>
+  </data>
+  <data name="Tip_ShiftDeletesPermanently" xml:space="preserve">
+    <value>Shift: smazat trvale</value>
+  </data>
+  <data name="Tip_DeleteMarked" xml:space="preserve">
+    <value>Přesunout všechny zprávy označené ke smazání najednou do koše</value>
+  </data>
+  <data name="Status_Marked_One" xml:space="preserve">
+    <value>{0} zpráva ke smazání</value>
+  </data>
+  <data name="Status_Marked_Few" xml:space="preserve">
+    <value>{0} zprávy ke smazání</value>
+  </data>
+  <data name="Status_Marked_Many" xml:space="preserve">
+    <value>{0} zpráv ke smazání</value>
+  </data>
+  <data name="Status_MarkedNow_One" xml:space="preserve">
+    <value>{0} zpráva označena ke smazání.</value>
+  </data>
+  <data name="Status_MarkedNow_Few" xml:space="preserve">
+    <value>{0} zprávy označeny ke smazání.</value>
+  </data>
+  <data name="Status_MarkedNow_Many" xml:space="preserve">
+    <value>{0} zpráv označeno ke smazání.</value>
+  </data>
+  <data name="Status_UnmarkedNow_One" xml:space="preserve">
+    <value>Zrušeno označení ke smazání u {0} zprávy.</value>
+  </data>
+  <data name="Status_UnmarkedNow_Few" xml:space="preserve">
+    <value>Zrušeno označení ke smazání u {0} zpráv.</value>
+  </data>
+  <data name="Status_UnmarkedNow_Many" xml:space="preserve">
+    <value>Zrušeno označení ke smazání u {0} zpráv.</value>
+  </data>
+  <data name="Status_MarkFailed" xml:space="preserve">
+    <value>Změna označení ke smazání se nezdařila.</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Title" xml:space="preserve">
+    <value>Smazat označené zprávy</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Message_One" xml:space="preserve">
+    <value>Přesunout {0} označenou zprávu do koše?
+
+Účet: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Message_Few" xml:space="preserve">
+    <value>Přesunout {0} označené zprávy do koše?
+
+Účty: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Message_Many" xml:space="preserve">
+    <value>Přesunout {0} označených zpráv do koše?
+
+Účty: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Skipped_One" xml:space="preserve">
+    <value>{0} označená zpráva zůstane označená: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Skipped_Few" xml:space="preserve">
+    <value>{0} označené zprávy zůstanou označené: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Skipped_Many" xml:space="preserve">
+    <value>{0} označených zpráv zůstane označených: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_PermanentHint" xml:space="preserve">
+    <value>„Smazat označené“ zprávy jen přesouvá do koše. Účty bez koše (POP3, IMAP bez MOVE) si označení ponechají; kde server umožňuje trvalé smazání, vyberte tyto zprávy a stiskněte Shift+Delete – smažou se trvale.</value>
+  </data>
+  <data name="Row_MarkedForDeletion" xml:space="preserve">
+    <value>Označeno ke smazání</value>
+  </data>
+  <data name="Settings_Section_Deleting" xml:space="preserve">
+    <value>Mazání</value>
+  </data>
+  <data name="Settings_DeleteMode" xml:space="preserve">
+    <value>Klávesa Delete</value>
+  </data>
+  <data name="Settings_DeleteMode_Immediate" xml:space="preserve">
+    <value>Přesune zprávy hned do koše</value>
+  </data>
+  <data name="Settings_DeleteMode_Mark" xml:space="preserve">
+    <value>Označí zprávy, smažou se později najednou</value>
+  </data>
+  <data name="Settings_DeleteMode_Help" xml:space="preserve">
+    <value>V režimu označování klávesa Delete (i tlačítko na panelu nástrojů, pak s popiskem „Označit“) vybrané zprávy jen označí; dalším stisknutím se označení zruší. Příkaz „Smazat označené“ na panelu nástrojů, v nabídce Zpráva nebo v nabídce oznamovací oblasti pak přesune všechny označené zprávy najednou do koše. Shift+Delete nebo Shift s kliknutím na toto tlačítko vždy maže trvale, pokud to účet umožňuje.</value>
+  </data>
+  <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
+    <value>Ptát se před přesunem zpráv do koše</value>
+  </data>
+  <data name="Settings_ConfirmPermanentDelete" xml:space="preserve">
+    <value>Ptát se před trvalým smazáním zpráv</value>
+  </data>
+  <data name="RuleAction_MarkForDeletion" xml:space="preserve">
+    <value>Označit ke smazání</value>
+  </data>
+  <data name="RuleEditor_MarkForDeletion" xml:space="preserve">
+    <value>Označit ke smazání (v této aplikaci)</value>
+  </data>
+  <data name="RuleEditor_MarkForDeletionTip" xml:space="preserve">
+    <value>Označí zprávu ke smazání jen v této aplikaci. Na serveru se nic nezmění, dokud nepoužijete „Smazat označené“. Nepotřebuje povolení.</value>
+  </data>
+  <data name="Toolbar_MarkForDeletion" xml:space="preserve">
+    <value>Označit</value>
+  </data>
+  <data name="Settings_NavigationLayout" xml:space="preserve">
+    <value>Navigace účtů</value>
+  </data>
+  <data name="Settings_NavigationLayout_SidePanel" xml:space="preserve">
+    <value>Boční panel (strom účtů a složek)</value>
+  </data>
+  <data name="Settings_NavigationLayout_Tabs" xml:space="preserve">
+    <value>Účty jako karty nad seznamem zpráv</value>
+  </data>
+  <data name="Settings_NavigationLayout_Help" xml:space="preserve">
+    <value>Karty zobrazí Všechny účty a každý účet jako samostatnou kartu; složka účtu se vybírá v seznamu vedle karet. Mezi kartami přepínají klávesy Ctrl+Tab a Ctrl+Shift+Tab. Totéž lze zapnout v nabídce Zobrazit &gt; Účty jako karty.</value>
+  </data>
+  <data name="Command_AccountTabs" xml:space="preserve">
+    <value>Účty jako _karty</value>
+  </data>
+  <data name="Tabs_Name" xml:space="preserve">
+    <value>Karty účtů</value>
+  </data>
+  <data name="Tabs_ScrollLeft" xml:space="preserve">
+    <value>Posunout karty účtů doleva</value>
+  </data>
+  <data name="Tabs_ScrollRight" xml:space="preserve">
+    <value>Posunout karty účtů doprava</value>
+  </data>
+  <data name="Tabs_Folder" xml:space="preserve">
+    <value>Složka</value>
+  </data>
+  <data name="Tabs_AllFolders" xml:space="preserve">
+    <value>Všechny složky</value>
+  </data>
+  <data name="Menu_Help" xml:space="preserve">
+    <value>Nápo_věda</value>
+  </data>
+  <data name="Command_About" xml:space="preserve">
+    <value>_O aplikaci {0}</value>
+  </data>
+  <data name="Command_CheckForUpdates" xml:space="preserve">
+    <value>Zkontrolovat _aktualizace…</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>O aplikaci {0}</value>
+  </data>
+  <data name="About_Version" xml:space="preserve">
+    <value>Verze {0}</value>
+  </data>
+  <data name="About_VersionWithCommit" xml:space="preserve">
+    <value>Verze {0} (revize {1})</value>
+  </data>
+  <data name="About_Runtime" xml:space="preserve">
+    <value>Běhové prostředí: {0} ({1})</value>
+  </data>
+  <data name="About_OperatingSystem" xml:space="preserve">
+    <value>Operační systém: {0}</value>
+  </data>
+  <data name="About_DataFolder" xml:space="preserve">
+    <value>Složka s daty</value>
+  </data>
+  <data name="About_DataFolder_Portable" xml:space="preserve">
+    <value>přenosný režim (vedle aplikace)</value>
+  </data>
+  <data name="About_DataFolder_Standard" xml:space="preserve">
+    <value>standardní umístění pro aktuálního uživatele</value>
+  </data>
+  <data name="About_License" xml:space="preserve">
+    <value>Licence tohoto produktu zatím nebyla zvolena; do té doby se žádná licence neuděluje. Komponenty třetích stran mají vlastní licence.</value>
+  </data>
+  <data name="About_ThirdPartyNotices" xml:space="preserve">
+    <value>Licence komponent třetích stran</value>
+  </data>
+  <data name="About_NoticesUnavailable" xml:space="preserve">
+    <value>Licence komponent třetích stran nelze zobrazit.</value>
+  </data>
+  <data name="About_ProjectWebsite" xml:space="preserve">
+    <value>Web projektu</value>
+  </data>
+  <data name="About_LinkFailed" xml:space="preserve">
+    <value>Web projektu se nepodařilo otevřít.</value>
+  </data>
+  <data name="Settings_Section_Updates" xml:space="preserve">
+    <value>Aktualizace</value>
+  </data>
+  <data name="Settings_Updates_Source" xml:space="preserve">
+    <value>Zdroj</value>
+  </data>
+  <data name="Settings_Updates_CheckAutomatically" xml:space="preserve">
+    <value>Automaticky kontrolovat aktualizace</value>
+  </data>
+  <data name="Settings_Updates_IncludePrereleases" xml:space="preserve">
+    <value>Zahrnout předběžné verze</value>
+  </data>
+  <data name="Updates_Source_GitHubReleases" xml:space="preserve">
+    <value>Vydání na GitHubu</value>
+  </data>
+  <data name="Updates_NotAvailable" xml:space="preserve">
+    <value>Automatické aktualizace z vydání na GitHubu zatím v této verzi nejsou k dispozici.</value>
+  </data>
+  <data name="Updates_Title" xml:space="preserve">
+    <value>Kontrola aktualizací</value>
+  </data>
+  <data name="Updates_DialogText" xml:space="preserve">
+    <value>Automatické aktualizace z vydání na GitHubu zatím v této verzi nejsou k dispozici. Nic nebylo zkontrolováno ani staženo.
+
+Nainstalováno: {0} {1}</value>
+  </data>
+  <data name="Status_LayoutSaveFailed" xml:space="preserve">
+    <value>Rozložení navigace se nepodařilo uložit.</value>
+  </data>
 </root>

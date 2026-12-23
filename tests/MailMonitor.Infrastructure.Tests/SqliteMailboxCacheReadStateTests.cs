@@ -86,7 +86,7 @@ public sealed class SqliteMailboxCacheReadStateTests : IDisposable
 
         var cache = await CreateCacheAsync();
 
-        Assert.Equal(3, CacheSchema.CurrentVersion);
+        Assert.True(CacheSchema.CurrentVersion >= 3);
         Assert.Equal(CacheSchema.CurrentVersion, (await cache.GetStatisticsAsync(Ct)).SchemaVersion);
         var pop = (await cache.GetAsync(Key("pop"), Ct))!;
         Assert.Null(pop.Local.LocalRead);

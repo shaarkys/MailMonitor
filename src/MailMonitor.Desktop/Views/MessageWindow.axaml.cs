@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
@@ -25,6 +27,9 @@ internal sealed partial class MessageWindow : Window
     {
         InitializeComponent();
         CommandBar.SizeChanged += (_, _) => FitCommandLabels();
+
+        // Shift+click on the Delete button deletes permanently (same rule as the main window's Trash button).
+        DeleteButton.AddHandler(PointerReleasedEvent, OnDeletePointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         PositionChanged += (_, _) => RememberNormalBounds();
         PropertyChanged += (_, e) =>
         {
@@ -134,6 +139,21 @@ internal sealed partial class MessageWindow : Window
     }
 
     private void OnCloseRequested(object? sender, EventArgs e) => Close();
+
+    /// <summary>
+    /// Records whether Shift is held when the left button is released over the Delete button. The button runs the Delete
+    /// command during this same input event; the flag is reset right after it, so it never applies to a later click or key.
+    /// </summary>
+    private void OnDeletePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_viewModel is not { } viewModel || e.InitialPressMouseButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        viewModel.PermanentDeleteModifier = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => viewModel.PermanentDeleteModifier = false, Avalonia.Threading.DispatcherPriority.Input);
+    }
 
     private IEnumerable<TextBlock> CommandLabels() =>
         CommandBar.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("commandLabel"));

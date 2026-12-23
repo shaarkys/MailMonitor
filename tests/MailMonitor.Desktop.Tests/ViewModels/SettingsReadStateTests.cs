@@ -65,6 +65,47 @@ public sealed class SettingsReadStateTests
         Assert.False(vm.HasUnsavedChanges);
     }
 
+    [Fact]
+    public async Task Deleting_defaults_are_immediate_with_both_confirmations()
+    {
+        var vm = Create();
+        await vm.LoadAsync(Ct);
+
+        Assert.Equal(DeleteMode.Immediate, vm.SelectedDeleteMode.Value);
+        Assert.True(vm.ConfirmMoveToTrash);
+        Assert.True(vm.ConfirmPermanentDelete);
+        Assert.Equal(2, vm.DeleteModeOptions.Count);
+        Assert.All(vm.DeleteModeOptions, o => Assert.False(string.IsNullOrWhiteSpace(o.Label)));
+    }
+
+    [Fact]
+    public async Task Deleting_options_are_loaded_and_saved()
+    {
+        _store.Current = _store.Current with
+        {
+            General = _store.Current.General with { DeleteMode = DeleteMode.MarkForDeletion, ConfirmMoveToTrash = false },
+        };
+        GeneralSettings? applied = null;
+        var vm = Create(s => applied = s);
+        await vm.LoadAsync(Ct);
+        Assert.Equal(DeleteMode.MarkForDeletion, vm.SelectedDeleteMode.Value);
+        Assert.False(vm.ConfirmMoveToTrash);
+        Assert.True(vm.ConfirmPermanentDelete);
+        Assert.False(vm.HasUnsavedChanges);
+
+        vm.SelectedDeleteMode = vm.DeleteModeOptions.Single(o => o.Value == DeleteMode.Immediate);
+        vm.ConfirmMoveToTrash = true;
+        vm.ConfirmPermanentDelete = false;
+        Assert.True(vm.HasUnsavedChanges);
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(DeleteMode.Immediate, _store.Current.General.DeleteMode);
+        Assert.True(_store.Current.General.ConfirmMoveToTrash);
+        Assert.False(_store.Current.General.ConfirmPermanentDelete);
+        Assert.False(applied?.ConfirmPermanentDelete);
+        Assert.False(vm.HasUnsavedChanges);
+    }
+
     private SettingsViewModel Create(Action<GeneralSettings>? applyLive = null) => new(
         new ConfigurationUpdater(_store),
         Substitute.For<ISyncCoordinator>(),

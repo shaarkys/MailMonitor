@@ -310,7 +310,8 @@ internal sealed class InMemoryMailboxCache : IMailboxCache
         {
             if (_messages.TryGetValue(key, out var value))
             {
-                _messages[key] = (value.Message with { Local = state }, value.Scope);
+                // The mark for deletion is owned by SetMarkedForDeleteAsync (contract), so it is kept here.
+                _messages[key] = (value.Message with { Local = state with { MarkedForDelete = value.Message.Local.MarkedForDelete } }, value.Scope);
             }
         }
 
@@ -347,6 +348,23 @@ internal sealed class InMemoryMailboxCache : IMailboxCache
 
     public Task<int> ClearNewAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken) =>
         Task.FromResult(Update(keys, m => m.Local.IsNew ? m with { Local = m.Local with { IsNew = false } } : null));
+
+    public Task<int> SetMarkedForDeleteAsync(IReadOnlyList<MessageKey> keys, bool marked, CancellationToken cancellationToken) =>
+        Task.FromResult(Update(keys, m => m.Local.MarkedForDelete == marked ? null : m with { Local = m.Local with { MarkedForDelete = marked } }));
+
+    public Task<IReadOnlyList<MessageKey>> GetMarkedForDeleteAsync(CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            IReadOnlyList<MessageKey> keys = [.. _messages.Values
+                .Select(v => v.Message)
+                .Where(m => m.Local.MarkedForDelete)
+                .OrderBy(m => m.Summary.Key.AccountId.ToString(), StringComparer.Ordinal)
+                .ThenByDescending(m => m.Summary.ReceivedUtc)
+                .Select(m => m.Summary.Key)];
+            return Task.FromResult(keys);
+        }
+    }
 
     public Task<int> ClearAllNewAsync(CancellationToken cancellationToken)
     {

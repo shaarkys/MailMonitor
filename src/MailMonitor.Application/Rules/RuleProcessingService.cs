@@ -614,6 +614,9 @@ public sealed partial class RuleProcessingService : IRuleProcessingService, ISyn
                 Defer(accountId, deferred);
             }
 
+            // A rule's mark for deletion changes what the message list shows, like an annotation.
+            var annotated = changedKeys.ToHashSet();
+            changedKeys.AddRange(state.MarkedForDelete.Where(k => k.AccountId == accountId && annotated.Add(k)));
             if (raiseEvents && changedKeys.Count > 0)
             {
                 RaiseAnnotationsChanged(new RuleAnnotationsChangedEventArgs { AccountId = accountId, Keys = changedKeys });
@@ -741,7 +744,7 @@ public sealed partial class RuleProcessingService : IRuleProcessingService, ISyn
         {
             var rule = match.Rule;
             var kept = match.Actions.ToList();
-            foreach (var action in rule.Actions.Where(a => a is not null && Enum.IsDefined(a.Kind) && a.ChangesServerState))
+            foreach (var action in rule.Actions.Where(a => a is not null && Enum.IsDefined(a.Kind) && a.IsExecutedPerMessage))
             {
                 var index = kept.IndexOf(action);
                 string? reason = null;
@@ -791,7 +794,10 @@ public sealed partial class RuleProcessingService : IRuleProcessingService, ISyn
             // POP3 keeps no read state on the server: "Mark read" only sets the local read state, which never touches the
             // server, so it applies in read-only mode too.
             var localRead = action.Kind == RuleActionKind.MarkRead && account.Protocol == MailProtocol.Pop3;
-            if (account.AccessMode != AccessMode.Manage && !localRead)
+
+            // "Mark for deletion" only sets a local mark: it applies in read-only mode too and never contacts the server.
+            var localMark = action.Kind == RuleActionKind.MarkForDeletion;
+            if (account.AccessMode != AccessMode.Manage && !localRead && !localMark)
             {
                 await RecordSkipAsync(rule, message, action, RuleHistoryReasons.ReadOnlyAccount, state, cancellationToken).ConfigureAwait(false);
                 continue;
@@ -800,7 +806,9 @@ public sealed partial class RuleProcessingService : IRuleProcessingService, ISyn
             var attemptKey = LedgerKey(rule, key, action, RuleLedgerDisposition.Attempted, null, state);
             RuleLedgerKey? contentKey = identity is { } id ? LedgerKey(rule, id, action, RuleLedgerDisposition.Attempted, null, state) : null;
             if ((action.Kind == RuleActionKind.MarkRead && (localRead ? message.IsEffectivelyRead : message.Summary.IsRead == true))
-                || (action.Kind == RuleActionKind.Flag && message.Summary.IsFlagged == true))
+                || (action.Kind == RuleActionKind.Flag && message.Summary.IsFlagged == true)
+                // A mark this rule set itself is not reported again as "already applied" on the next cycle.
+                || (localMark && message.Local.MarkedForDelete && !await _ledger.ContainsAsync(attemptKey, cancellationToken).ConfigureAwait(false)))
             {
                 // Consumes the action: a later manual "unread"/"unflag" by the user is not overridden by this rule.
                 await RecordSkipAsync(rule, message, action, RuleHistoryReasons.AlreadyApplied, state, cancellationToken).ConfigureAwait(false);
@@ -870,6 +878,10 @@ public sealed partial class RuleProcessingService : IRuleProcessingService, ISyn
             {
                 await MarkReadLocallyAsync(account, rule, message, action, state).ConfigureAwait(false);
             }
+            else if (localMark)
+            {
+                await MarkForDeletionLocallyAsync(account, rule, message, action, state).ConfigureAwait(false);
+            }
             else
             {
                 await ExecuteAsync(account, rule, message, action, state).ConfigureAwait(false);
@@ -888,6 +900,30 @@ public sealed partial class RuleProcessingService : IRuleProcessingService, ISyn
             await _cache.SetLocalReadAsync([message.Summary.Key], read: true, CancellationToken.None).ConfigureAwait(false);
             (outcome, reason) = (RuleHistoryOutcome.Executed, RuleHistoryReasons.LocalOnly);
             state.ActionsExecuted++;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogExecutionFailed(_logger, account.Id, rule.Id, action.Kind, ex);
+            (outcome, reason) = (RuleHistoryOutcome.Failed, "Unexpected");
+            state.ActionsFailed++;
+        }
+
+        state.AddHistory(rule, message, action, outcome, reason, _time.GetUtcNow());
+        LogActionExecuted(_logger, account.Id, rule.Id, action.Kind, outcome, reason);
+    }
+
+    /// <summary>Rule "Mark for deletion": sets the local mark only; the user deletes marked messages later ("Delete marked").</summary>
+    private async Task MarkForDeletionLocallyAsync(AccountSettings account, MailRule rule, CachedMessage message, RuleAction action, RunState state)
+    {
+        RuleHistoryOutcome outcome;
+        string? reason;
+        try
+        {
+            // Not cancellable once claimed, like the other executed actions.
+            await _cache.SetMarkedForDeleteAsync([message.Summary.Key], marked: true, CancellationToken.None).ConfigureAwait(false);
+            (outcome, reason) = (RuleHistoryOutcome.Executed, RuleHistoryReasons.LocalOnly);
+            state.ActionsExecuted++;
+            state.MarkedForDelete.Add(message.Summary.Key);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -1344,6 +1380,9 @@ public sealed partial class RuleProcessingService : IRuleProcessingService, ISyn
         public int ActionsSkipped { get; set; }
 
         public int ActionsFailed { get; set; }
+
+        /// <summary>Messages a rule marked for deletion in this run (the message list shows the mark after the run).</summary>
+        public List<MessageKey> MarkedForDelete { get; } = [];
 
         public WarningCollector Warnings { get; } = new();
 

@@ -91,6 +91,31 @@ public enum TrayCountMode
     NewAndUnread = 3,
 }
 
+/// <summary>What the Delete command (Delete key, Trash button, context menu) does with the selected messages.</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<DeleteMode>))]
+public enum DeleteMode
+{
+    /// <summary>The messages are moved to the Trash right away (after the confirmation, if enabled). Default.</summary>
+    Immediate = 0,
+
+    /// <summary>
+    /// The messages are only marked for deletion in this application (pressing Delete again unmarks them); "Delete marked"
+    /// later moves every marked message to the Trash in one batch.
+    /// </summary>
+    MarkForDeletion = 1,
+}
+
+/// <summary>How the main window lets the user choose an account: a navigation tree on the left, or a row of tabs.</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<NavigationLayout>))]
+public enum NavigationLayout
+{
+    /// <summary>The account and folder tree on the left (default).</summary>
+    SidePanel = 0,
+
+    /// <summary>A horizontal strip of account tabs above the message list; folders are chosen in a combo box.</summary>
+    Tabs = 1,
+}
+
 /// <summary>Application-wide behaviour settings.</summary>
 public sealed record GeneralSettings
 {
@@ -150,6 +175,37 @@ public sealed record GeneralSettings
 
     /// <summary>The count shown as a number on the tray icon.</summary>
     public TrayCountMode TrayCountMode { get; init; } = TrayCountMode.New;
+
+    /// <summary>What the Delete command does (Settings > Deleting): move to the Trash now, or mark for a later batch.</summary>
+    public DeleteMode DeleteMode { get; init; } = DeleteMode.Immediate;
+
+    /// <summary>Ask before messages are moved to the Trash (single messages and the "Delete marked" batch).</summary>
+    public bool ConfirmMoveToTrash { get; init; } = true;
+
+    /// <summary>Ask before messages are deleted permanently (Shift+Delete, "Delete permanently").</summary>
+    public bool ConfirmPermanentDelete { get; init; } = true;
+
+    /// <summary>Account navigation of the main window (Settings > Appearance, View > Account tabs).</summary>
+    public NavigationLayout NavigationLayout { get; init; } = NavigationLayout.SidePanel;
+}
+
+/// <summary>
+/// Update preferences (Settings > Updates). Only stored for now: this version has no update check, performs no network
+/// access for updates and never downloads anything. See docs/backlog.md ("Update support from GitHub releases").
+/// </summary>
+public sealed record UpdateSettings
+{
+    /// <summary>The only update source that is planned: the project's GitHub releases.</summary>
+    public const string GitHubReleasesSource = "GitHubReleases";
+
+    /// <summary>Check for a new version automatically (stored only; no check exists yet).</summary>
+    public bool CheckAutomatically { get; init; }
+
+    /// <summary>Offer pre-release versions too (stored only).</summary>
+    public bool IncludePrereleases { get; init; }
+
+    /// <summary>Where updates would come from; always <see cref="GitHubReleasesSource"/> (shown read-only).</summary>
+    public string Source { get; init; } = GitHubReleasesSource;
 }
 
 /// <summary>Persisted window/layout preferences; purely cosmetic and safe to reset.</summary>
@@ -179,6 +235,23 @@ public sealed record UiPreferences
 
     /// <summary>Last normal-state bounds of a message window (shared by all message windows); null = default.</summary>
     public WindowPlacement? MessageWindow { get; init; }
+
+    /// <summary>The main window's global "Unread only" filter (overrides the accounts' read filters while on).</summary>
+    public bool UnreadOnly { get; init; }
+
+    /// <summary>The navigation node selected last in the main window; null = All accounts.</summary>
+    public NavigationSelection? SelectedNavigation { get; init; }
+}
+
+/// <summary>
+/// A navigation node of the main window: All accounts (no account), an account (no folder) or one of its folders (the
+/// folder's synchronization scope ID). A node that no longer exists falls back to its account, else to All accounts.
+/// </summary>
+public sealed record NavigationSelection
+{
+    public AccountId? AccountId { get; init; }
+
+    public string? FolderId { get; init; }
 }
 
 /// <summary>Position (physical pixels) and size (device-independent units) of a window in its normal state.</summary>
@@ -218,6 +291,9 @@ public sealed record AppConfiguration
 
     /// <summary>How rules are executed (body retrieval for body conditions). Missing in older files: defaults apply.</summary>
     public RuleExecutionSettings RuleExecution { get; init; } = new();
+
+    /// <summary>Update preferences (stored only, no update check yet). Missing in older files: defaults apply.</summary>
+    public UpdateSettings Updates { get; init; } = new();
 
     /// <summary>User-supplied OAuth registrations for advanced mode (public client data only).</summary>
     public IReadOnlyList<OAuthProviderRegistration> CustomOAuthRegistrations { get; init; } = [];

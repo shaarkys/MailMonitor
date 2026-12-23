@@ -68,6 +68,7 @@ internal static class RuleText
         RuleActionKind.MoveToFolder => Strings.RuleAction_MoveToFolder,
         RuleActionKind.ReportSpam => Strings.RuleAction_ReportSpam,
         RuleActionKind.Protect => Strings.RuleAction_Protect,
+        RuleActionKind.MarkForDeletion => Strings.RuleAction_MarkForDeletion,
         _ => Strings.State_Unknown,
     };
 

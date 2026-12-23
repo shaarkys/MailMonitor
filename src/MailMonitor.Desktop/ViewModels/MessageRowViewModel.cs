@@ -71,6 +71,7 @@ internal sealed partial class MessageRowViewModel : ObservableObject
 
         _isRead = message.IsEffectivelyRead;
         _isNew = message.Local.IsNew && !_isRead;
+        IsMarkedForDelete = message.Local.MarkedForDelete;
 
         FlagText = summary.IsFlagged switch { true => FlagGlyph, null => UnknownGlyph, _ => string.Empty };
         FlagIconKey = summary.IsFlagged switch { true => IconKeys.Flagged, null => IconKeys.Unknown, _ => null };
@@ -167,9 +168,14 @@ internal sealed partial class MessageRowViewModel : ObservableObject
             return;
         }
 
+        var themeChanged = appearance.IsDarkTheme != _appearance.IsDarkTheme;
         _appearance = appearance;
         _brushes = brushes;
         OnPropertyChanged(nameof(RowBackground));
+        if (themeChanged)
+        {
+            OnPropertyChanged(nameof(RowOpacity));
+        }
     }
 
     /// <summary>Provider identifier of the (first) folder that contains the message, if known.</summary>
@@ -194,6 +200,29 @@ internal sealed partial class MessageRowViewModel : ObservableObject
 
     private bool _isRead;
     private bool _isNew;
+
+    /// <summary>The message is marked for deletion in this application (shown dimmed and struck through until "Delete marked").</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowOpacity), nameof(MarkToolTip))]
+    public partial bool IsMarkedForDelete { get; set; }
+
+    /// <summary>Opacity of the whole row: a marked row is dimmed (less in the light theme, where dark text fades faster).</summary>
+    public double RowOpacity => IsMarkedForDelete ? MarkedOpacityFor(_appearance.IsDarkTheme) : 1.0;
+
+    /// <summary>Opacity of a row marked for deletion in the dark theme (keeps the text readable, see the screenshots).</summary>
+    public const double MarkedRowOpacity = 0.55;
+
+    /// <summary>
+    /// Opacity of a row marked for deletion in the light theme: the normal text stays above 4.5:1 against the row
+    /// background; the strike-through carries the "marked" signal.
+    /// </summary>
+    public const double MarkedRowOpacityLight = 0.8;
+
+    /// <summary>The marked-row opacity for the theme variant.</summary>
+    public static double MarkedOpacityFor(bool isDarkTheme) => isDarkTheme ? MarkedRowOpacity : MarkedRowOpacityLight;
+
+    /// <summary>Tooltip of a marked row's subject; null when not marked.</summary>
+    public string? MarkToolTip => IsMarkedForDelete ? Strings.Row_MarkedForDeletion : null;
 
     /// <summary>The effective read state shown (local override, else server; unknown counts as unread).</summary>
     public bool IsRead => _isRead;

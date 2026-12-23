@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Accounts;
+using MailMonitor.Core.Configuration;
 using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Services;
 using MailMonitor.Desktop.Tests.Support;
@@ -35,10 +36,18 @@ public sealed class LayoutTests
     [InlineData("cs", 1100)]
     [InlineData("en", 1400)]
     [InlineData("cs", 1400)]
-    public async Task Command_bar_never_overlaps_the_search_box(string language, int width)
+    [InlineData("cs", 800, true)]
+    [InlineData("cs", 1100, true)]
+    [InlineData("en", 1400, true)]
+    public async Task Command_bar_never_overlaps_the_search_box(string language, int width, bool markMode = false)
     {
         using var scope = new CultureScope(language);
-        var (window, viewModel) = await OpenMainWindowAsync(width);
+        var (window, viewModel) = await OpenMainWindowAsync(width, markMode);
+        if (markMode)
+        {
+            Assert.True(window.FindControl<Button>("DeleteMarkedButton")!.IsVisible);
+        }
+
         try
         {
             var search = window.FindControl<TextBox>("SearchBox")!;
@@ -376,11 +385,18 @@ public sealed class LayoutTests
         }
     }
 
-    private static async Task<(MainWindow Window, MainWindowViewModel ViewModel)> OpenMainWindowAsync(int width)
+    private static async Task<(MainWindow Window, MainWindowViewModel ViewModel)> OpenMainWindowAsync(int width, bool markMode = false)
     {
         var account = MainViewModelFixture.Account("Personal");
         var fixture = new MainViewModelFixture(account);
-        fixture.AddMessage(account, "Hello");
+        var message = fixture.AddMessage(account, "Hello");
+        if (markMode)
+        {
+            // Mark mode with one marked message shows the extra "Delete marked (1)" command.
+            fixture.Messages[0] = message with { Local = message.Local with { MarkedForDelete = true } };
+            fixture.ConfigurationStore.Current = new AppConfiguration { General = new GeneralSettings { DeleteMode = DeleteMode.MarkForDeletion } };
+        }
+
         var viewModel = fixture.Create();
         await viewModel.InitializeAsync(Ct);
         var window = new MainWindow { Width = width, Height = 700 };
@@ -392,7 +408,7 @@ public sealed class LayoutTests
     }
 
     private static IEnumerable<Control> CommandButtons(MainWindow window) =>
-        window.FindControl<StackPanel>("CommandPanel")!.Children.Where(c => c is Button or ToggleButton);
+        window.FindControl<StackPanel>("CommandPanel")!.Children.Where(c => c is Button or ToggleButton && c.IsVisible);
 
     private static Rect BoundsIn(Visual visual, Visual root)
     {

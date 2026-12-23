@@ -104,6 +104,18 @@ public sealed class RuleValidatorAndSafetyTests
     }
 
     [Fact]
+    public void Validate_MarkForDeletionIsValid_AndProtectCombinationIsANotice()
+    {
+        var mark = new RuleAction { Kind = RuleActionKind.MarkForDeletion };
+        Assert.Empty(RuleValidator.Validate(Rule(Valid, actions: [mark])));
+
+        var problems = RuleValidator.ValidateDetailed(Rule(Valid, actions: [mark, Protect()]));
+        var notice = Assert.Single(problems);
+        Assert.False(notice.IsError);
+        Assert.Contains("Protect and MarkForDeletion", notice.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Validate_DepthExceeded()
     {
         var options = new RuleEvaluatorOptions { MaxConditionDepth = 1 };

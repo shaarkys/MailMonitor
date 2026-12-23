@@ -21,6 +21,35 @@ Known gaps: tray badge legibility at 100/125/150 % DPI was not checked in a real
 count feeds the tray); a failed `MarkNewAsync` after a sync only loses the "new" flag (logged as a warning); no test
 against a real IMAP or POP3 server. A UIDVALIDITY reset re-lists the folder as an initial listing, so its messages are not new, but their local read overrides are lost.
 
+## Account tabs, Help menu and update option (2026-12-14, uncommitted)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Account tabs | Implemented (view-model and headless tests, screenshots) | `general.navigationLayout` (`SidePanel` default, `Tabs`), Settings > Appearance and View > Account tabs (saved at once, applied live). Tabs = the top level of the navigation tree (All accounts, accounts in order) with colour marker (hidden for the account colour style None), unread badge, read-only lock and status icon; the tab selection and `SelectedNode` mirror each other. Folder combo box ("All folders" + the monitored folders) for folder-tree accounts; selecting a folder-tree account tab loads its folders like expanding it in the tree. One scrollable row in narrow windows. Ctrl+Tab / Ctrl+Shift+Tab (window tunnel handler, tabs layout only). The saved folder selection is restored in the tabs layout. The tree's width is kept while hidden. |
+| Help > About | Implemented (view-model and headless tests, screenshots) | Product name from the build, version from `AssemblyInformationalVersion` with the commit (the SDK's `SourceRevisionId`, already embedded by the build), .NET runtime, OS, data folder and mode, licence status, THIRD-PARTY-NOTICES.md (copied next to the executable) in the text viewer, optional project link (MSBuild `ProjectUrl`, http/https only, opened through `IExternalLauncher`). No "Open folder" button: there is no safe launcher API for folders (`IExternalLauncher` opens only .eml files and web links), the path is selectable text instead. |
+| Updates | Option only (configuration and view-model tests) | `updates.checkAutomatically`, `updates.includePrereleases`, `updates.source` (`GitHubReleases`) stored from Settings > Updates; nothing reads them. Help > Check for updates shows a dialog saying updates are not available yet. No update code and no network access (tests check that the commands make no HTTP request and that no desktop type holds an HTTP client). Backlog 9.1. |
+
+Known gaps: not checked in the running app; the folder combo box lists only folders the account monitors (as the tree does).
+
+## Deleting and view state (2026-12-14, uncommitted)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| View state | Implemented (view-model and configuration tests) | `ui.unreadOnly` (All accounts toggle), `ui.selectedNavigation` (All accounts / account / folder scope ID) and the sort are restored in `InitializeAsync` before the first query and saved 1 s after a change (debounced, only when changed) and at exit. Search text is not stored. Removed account → All accounts; folder no longer listed or flat account → its account (the folder restore waits for the account's folder list). |
+| Mark for deletion | Implemented (SQLite, fakes, view-model and headless tests) | Cache schema v4 adds `messages.marked_for_delete`; cleared when a sync removes the message. `general.deleteMode = MarkForDeletion` makes Delete / the toolbar button ("Mark") / the delete menu items toggle marks. "Delete marked (N)" (toolbar, Message menu, context menu, tray) takes all marks of all accounts, runs one MoveToTrash request per account through `ExecuteOperationAsync` (planner checks), one confirmation with count and accounts; accounts that cannot move to the Trash are skipped with their reason and keep their marks. "Unmark all". |
+| Confirmations | Implemented (view-model tests) | `general.confirmMoveToTrash`, `general.confirmPermanentDelete` (both default on). |
+| Shift = delete permanently | Implemented (view-model tests; the Shift+click modifier path in the view is not covered by an automated test) | Shift+Delete key binding, and Shift held on pointer release over the Trash button / Message > delete / context delete item, call the permanent path (planner `DeletePermanently` check, refusal reason shown in a message box and the status bar). |
+| Rule action MarkForDeletion | Implemented (fakes) | Local per-message action, not destructive, also on read-only accounts, once only via the ledger, blocked by Protect, recorded only in simulation. PopMan `MarkForDelete` and a marks-only black list map to it. |
+
+The message window's Delete key and Delete button use the same logic (`IMessageWindowHost.DeleteRowsAsync`): mark mode
+marks or unmarks its message (shown as "Marked for deletion" in its header line), Shift+Delete and Shift+click delete
+permanently where allowed, otherwise Move to Trash with the configured confirmation (view-model tests).
+
+Known gaps: "Delete marked" moves to the Trash only, so marked messages of accounts without a Trash (POP3, IMAP without
+MOVE) stay marked; its dialog names the reason and, where the provider can delete permanently, tells the user to select
+them and press Shift+Delete. Shift+click on the buttons and menu items is not covered by an automated pointer test (the
+flag the view sets is). Not checked in the running app or against a real server.
+
 ## Phase 6: rules (2026-12-14, uncommitted)
 
 | Area | Status | Notes |

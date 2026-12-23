@@ -115,6 +115,31 @@ public sealed class PopManRulesTests
     }
 
     [Fact]
+    public void Mark_for_delete_alone_is_imported_as_a_local_mark()
+    {
+        var (drafts, _, _) = Map("""From equals "x@example.com" -> MarkForDelete, NotNew""");
+
+        var draft = Assert.Single(drafts);
+        Assert.Equal([RuleActionKind.MarkForDeletion, RuleActionKind.SuppressNotification], draft.Rule.Actions.Select(a => a.Kind));
+        Assert.All(draft.Rule.Actions, a => Assert.False(a.IsDestructive));
+        Assert.DoesNotContain(draft.Notices, n => n.Code == ImportNoticeCodes.RuleDeleteWasImmediate);
+        Assert.Equal(RuleExecutionMode.Simulation, draft.Rule.Mode);
+    }
+
+    [Theory]
+    [InlineData(true, RuleActionKind.MarkForDeletion)]
+    [InlineData(false, RuleActionKind.MoveToTrash)]
+    public void The_black_list_marks_only_when_PopMan_only_marked(bool marksOnly, RuleActionKind expected)
+    {
+        var draft = PopManRuleMapper.MapBlackList([new PopManListEntry("spam@example.com", IsAddress: true)], marksOnly);
+
+        Assert.NotNull(draft);
+        Assert.Equal(expected, Assert.Single(draft.Rule.Actions).Kind);
+        Assert.False(draft.Rule.DestructiveActionsAuthorized);
+        Assert.Equal(RuleExecutionMode.Simulation, draft.Rule.Mode);
+    }
+
+    [Fact]
     public void Open_and_print_actions_disable_the_rule_and_are_dropped()
     {
         var (drafts, _, _) = Map("""Subject contains "invoice" -> Open("C:\Windows\System32\calc.exe", "-x"), NotNew, Print""");

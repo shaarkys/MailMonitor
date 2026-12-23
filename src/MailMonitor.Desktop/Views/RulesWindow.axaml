@@ -478,6 +478,8 @@
                       </DockPanel>
                       <CheckBox x:Name="ProtectBox" IsChecked="{Binding Protect}" Content="{loc:Str RuleEditor_Protect}"
                                 ToolTip.Tip="{loc:Str RuleEditor_ProtectTip}" />
+                      <CheckBox x:Name="MarkForDeletionBox" IsChecked="{Binding MarkForDeletion}" Content="{loc:Str RuleEditor_MarkForDeletion}"
+                                ToolTip.Tip="{loc:Str RuleEditor_MarkForDeletionTip}" />
 
                       <TextBlock Classes="subheading" Margin="0,10,0,0" Text="{loc:Str RuleEditor_ServerActions}" />
                       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str RuleEditor_ServerActionsHelp}" />

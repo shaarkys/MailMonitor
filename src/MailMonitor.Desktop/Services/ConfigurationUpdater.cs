@@ -40,6 +40,25 @@ internal sealed class ConfigurationUpdater : IDisposable
     }
 
     /// <summary>
+    /// Saves the general settings and the update preferences in one write (the settings window edits both).
+    /// Raises <see cref="GeneralSettingsSaved"/> like <see cref="UpdateGeneralAsync"/>.
+    /// </summary>
+    public async Task<(GeneralSettings General, UpdateSettings Updates)> UpdateGeneralAndUpdatesAsync(
+        Func<GeneralSettings, GeneralSettings> changeGeneral,
+        Func<UpdateSettings, UpdateSettings> changeUpdates,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changeGeneral);
+        ArgumentNullException.ThrowIfNull(changeUpdates);
+        var saved = await UpdateAsync(
+                c => c with { General = changeGeneral(c.General), Updates = changeUpdates(c.Updates ?? new UpdateSettings()) },
+                cancellationToken)
+            .ConfigureAwait(false);
+        GeneralSettingsSaved?.Invoke(this, saved.General);
+        return (saved.General, saved.Updates);
+    }
+
+    /// <summary>
     /// Replaces the rule list. <paramref name="change"/> receives the freshly loaded configuration (so concurrent account or
     /// import changes are seen) and returns the complete new rule list; nothing else is modified.
     /// </summary>

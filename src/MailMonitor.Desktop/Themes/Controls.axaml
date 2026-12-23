@@ -338,6 +338,61 @@
     <Setter Property="Padding" Value="0" />
   </Style>
 
+  <!-- ===== Account tabs (navigation layout "Tabs") ===== -->
+  <Style Selector="Border.accountTabStrip">
+    <Setter Property="Background" Value="{DynamicResource PaneBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PaneBorderBrush}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <!-- The bottom padding keeps the overlay scroll bar of a narrow window off the tabs' underline. -->
+  <Style Selector="ListBox.accountTabs">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,0,4,4" />
+  </Style>
+  <Style Selector="ListBox.accountTabs ListBoxItem">
+    <Setter Property="Padding" Value="12,7,12,5" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="BorderThickness" Value="0,0,0,3" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBox.accountTabs ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <!-- The selected tab: an accent underline on the normal background (no list selection fill). -->
+  <Style Selector="ListBox.accountTabs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+  </Style>
+  <Style Selector="ListBox.accountTabs ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlHighlightAccentBrush}" />
+  </Style>
+  <Style Selector="ListBox.accountTabs ListBoxItem:selected TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+  </Style>
+  <Style Selector="ListBox.accountTabs ListBoxItem:selected Border.badge > TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource BadgeForegroundBrush}" />
+  </Style>
+  <Style Selector="ListBox.accountTabs Border.tabMarker">
+    <Setter Property="Width" Value="10" />
+    <Setter Property="Height" Value="10" />
+    <Setter Property="CornerRadius" Value="5" />
+  </Style>
+  <!-- Chevrons at the clipped edge of the account tab strip; clicking scrolls the strip. -->
+  <Style Selector="Button.tabScroll">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="MinWidth" Value="24" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="ListBox.accountTabs.noMarkers Border.tabMarker">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+
   <!-- ===== Message list ===== -->
   <Style Selector="DataGrid.messages, DataGrid.list">
     <Setter Property="Background" Value="{DynamicResource ContentBackgroundBrush}" />

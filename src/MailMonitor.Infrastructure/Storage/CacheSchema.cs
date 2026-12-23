@@ -7,7 +7,7 @@ namespace MailMonitor.Infrastructure.Storage;
 /// </summary>
 internal static class CacheSchema
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     public const string CreateVersionTable =
         "CREATE TABLE IF NOT EXISTS schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL);";
@@ -157,6 +157,14 @@ internal static class CacheSchema
             "ALTER TABLE messages ADD COLUMN local_read INTEGER NULL;",
             "ALTER TABLE messages ADD COLUMN is_new INTEGER NOT NULL DEFAULT 0;",
             "CREATE INDEX ix_messages_new ON messages (account_id) WHERE is_new = 1;",
+        ]),
+
+        // Version 4 (mark for deletion, additive): marked_for_delete is the local "marked for deletion" flag set by the user
+        // or a rule; "Delete marked" moves the marked messages to the Trash. Existing rows are not marked.
+        (4,
+        [
+            "ALTER TABLE messages ADD COLUMN marked_for_delete INTEGER NOT NULL DEFAULT 0;",
+            "CREATE INDEX ix_messages_marked ON messages (account_id) WHERE marked_for_delete = 1;",
         ]),
     ];
 }

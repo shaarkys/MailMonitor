@@ -52,6 +52,17 @@ internal readonly record struct ListFilter(ReadStateFilter Read, bool FlaggedOnl
 internal sealed record AccountMailCount(string Name, int New, int Unread);
 
 /// <summary>
+/// The main-window view state kept in settings.json (<see cref="UiPreferences"/>): the global "Unread only" filter, the
+/// selected navigation node and the sort column. The search text is deliberately not part of it.
+/// </summary>
+internal sealed record MainViewState(bool UnreadOnly, NavigationSelection? Navigation, string? SortColumn, bool SortDescending)
+{
+    /// <summary>The state as stored; without a sort column the direction is irrelevant (the newest-first default).</summary>
+    public static MainViewState Normalize(bool unreadOnly, NavigationSelection? navigation, string? sortColumn, bool sortDescending) =>
+        new(unreadOnly, navigation is { AccountId: null } ? null : navigation, sortColumn, sortColumn is null || sortDescending);
+}
+
+/// <summary>
 /// Main window state: navigation, message list (from the local cache), preview, commands and status
 /// bar. Background events (sync, status, account changes) are marshalled to the UI thread.
 /// </summary>
@@ -78,6 +89,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     internal static readonly TimeSpan CountsDebounce = TimeSpan.FromMilliseconds(150);
 
+    /// <summary>Changes of the view state (filter, selected node, sort) are written to settings.json after this quiet period.</summary>
+    internal static readonly TimeSpan ViewStateSaveDelay = TimeSpan.FromSeconds(1);
+
     private readonly AccountColorBrushes _accountBrushes = new();
 
     private readonly IAccountService _accounts;
@@ -103,6 +117,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly Debouncer _markReadDebouncer;
     private readonly Debouncer _acknowledgeDebouncer;
     private readonly Debouncer _countsDebouncer;
+    private readonly Debouncer _viewStateDebouncer;
     private readonly AllAccountsNodeViewModel _allAccountsNode = new();
     private readonly SemaphoreSlim _accountsReloadGate = new(1, 1);
     private readonly SafeMessageReader _messageReader;
@@ -127,6 +142,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private bool _countsLoaded;
     private bool _acknowledgeOnFirstCounts;
     private MessageKey? _markReadCandidate;
+    private string? _sortColumnId;
+    private bool _sortColumnDescending = true;
+    private volatile MainViewState? _savedViewState;
+    private volatile MainViewState? _pendingViewState;
+    private NavigationSelection? _pendingFolderRestore;
 
     public MainWindowViewModel(
         IAccountService accounts,
@@ -201,6 +221,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }, OnBackgroundFailure);
         _acknowledgeDebouncer = new Debouncer(timeProvider, AcknowledgeNewDelay, AcknowledgeNewAsync, OnBackgroundFailure);
         _countsDebouncer = new Debouncer(timeProvider, CountsDebounce, RefreshCountsAsync, OnBackgroundFailure);
+        _viewStateDebouncer = new Debouncer(timeProvider, ViewStateSaveDelay, SaveViewStateAsync, OnBackgroundFailure);
 
         Navigation.Add(_allAccountsNode);
         SelectedNode = _allAccountsNode;
@@ -245,7 +266,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     /// <summary>How the account colour marks message rows (Settings > Appearance); applied to every row.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowAccountStripe), nameof(ShowAccountEdge))]
+    [NotifyPropertyChangedFor(nameof(ShowAccountStripe), nameof(ShowAccountEdge), nameof(ShowTabColorMarkers))]
     public partial MessageListAccountColorStyle AccountColorStyle { get; set; }
 
     /// <summary>The effective theme is dark (set by the view; row tints differ per theme).</summary>
@@ -264,6 +285,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     partial void OnAccountColorStyleChanged(MessageListAccountColorStyle value) => ApplyAppearanceToRows();
 
     partial void OnIsDarkThemeChanged(bool value) => ApplyAppearanceToRows();
+
+    /// <summary>The message windows show the Delete command of the current mode (Trash or Mark).</summary>
+    partial void OnDeleteModeChanged(DeleteMode value)
+    {
+        foreach (var window in _messageWindows.Values.Distinct())
+        {
+            window.Refresh();
+        }
+    }
 
     private void ApplyAppearanceToRows()
     {
@@ -360,6 +390,60 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     /// <summary>Viewing also marks the message read on the server where possible (Settings > Reading).</summary>
     public bool MarkReadOnServerOnView { get; set; }
 
+    /// <summary>What the Delete command does (Settings > Deleting).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMarkMode), nameof(DeleteCommandText), nameof(DeleteButtonLabel), nameof(DeleteToolTip), nameof(ShowDeleteMarked))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    public partial DeleteMode DeleteMode { get; set; }
+
+    /// <summary>The Delete command marks messages for deletion instead of moving them to the Trash.</summary>
+    public bool IsMarkMode => DeleteMode == DeleteMode.MarkForDeletion;
+
+    /// <summary>Ask before moving messages to the Trash (Settings > Deleting).</summary>
+    public bool ConfirmMoveToTrash { get; set; } = true;
+
+    /// <summary>Ask before deleting messages permanently (Settings > Deleting).</summary>
+    public bool ConfirmPermanentDelete { get; set; } = true;
+
+    /// <summary>Messages marked for deletion in every account (cache, survives restarts).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DeleteMarkedText), nameof(MarkedCountText), nameof(HasMarked), nameof(ShowDeleteMarked))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteMarkedCommand), nameof(UnmarkAllCommand))]
+    public partial int MarkedCount { get; set; }
+
+    public bool HasMarked => MarkedCount > 0;
+
+    /// <summary>The "Delete marked" toolbar button is shown while messages are marked or the Delete command marks.</summary>
+    public bool ShowDeleteMarked => MarkedCount > 0 || IsMarkMode;
+
+    /// <summary>"Delete marked (3)": toolbar, Message menu and tray menu.</summary>
+    public string DeleteMarkedText => UiCulture.Format(Strings.Command_DeleteMarked, MarkedCount);
+
+    /// <summary>Status bar: "3 marked for deletion".</summary>
+    public string MarkedCountText => MarkedCount > 0 ? UiCulture.FormatCount(nameof(Strings.Status_Marked_One)[..^4], MarkedCount) : string.Empty;
+
+    /// <summary>Menu text of the Delete command in the current mode.</summary>
+    public string DeleteCommandText => IsMarkMode ? Strings.Command_ToggleMarkForDeletion : Strings.Command_MoveToTrash;
+
+    /// <summary>Short label of the toolbar Trash button: "Mark" in mark-for-deletion mode.</summary>
+    public string DeleteButtonLabel => IsMarkMode ? Strings.Toolbar_MarkForDeletion : Strings.Toolbar_Trash;
+
+    /// <summary>Tooltip of the toolbar Trash button: what a click does now, and that Shift deletes permanently.</summary>
+    public string DeleteToolTip
+    {
+        get
+        {
+            var tip = IsMarkMode ? Strings.Tip_MarkForDeletion : MoveToTrashToolTip;
+            return tip + Environment.NewLine + Strings.Tip_ShiftDeletesPermanently;
+        }
+    }
+
+    /// <summary>The last scheduled save of the view state (for tests).</summary>
+    internal Task PendingViewStateSave => _viewStateDebouncer.LastRun;
+
+    /// <summary>The last restore of a saved folder selection (for tests).</summary>
+    internal Task FolderRestore { get; private set; } = Task.CompletedTask;
+
     /// <summary>The last mark-read-on-view action (for tests).</summary>
     internal Task LastViewedMark { get; private set; } = Task.CompletedTask;
 
@@ -405,6 +489,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         OpenMode = NormalizeOpenMode(configuration.General.MessageOpenMode);
         AccountColorStyle = MessageListAppearance.Normalize(configuration.General.AccountColorStyle);
         ApplyReadingSettings(configuration.General);
+        ApplyDeleteSettings(configuration.General);
+        ApplyNavigationSettings(configuration.General);
         _messageWindowPlacement = configuration.Ui.MessageWindow;
 
         if (!_subscribed)
@@ -423,6 +509,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         await ReloadAccountsAsync(cancellationToken).ConfigureAwait(true);
         await CheckSecretStoreAsync(cancellationToken).ConfigureAwait(true);
+        RestoreViewState(configuration.Ui);
         _initialized = true;
         UpdateQuery();
         LastReload = ReloadMessagesAsync(cancellationToken);
@@ -468,9 +555,138 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     {
         ArgumentNullException.ThrowIfNull(preferences);
         var placement = _messageWindowPlacement;
+        var unreadOnly = UnreadOnly;
+        var navigation = CurrentNavigationSelection();
+
+        // The layout save includes the view state; a pending debounced save would only repeat it.
+        _viewStateDebouncer.Cancel();
         return _configuration.UpdateUiAsync(
-            current => preferences with { PreviewPaneVisible = IsPreviewVisible, MessageWindow = placement ?? current.MessageWindow },
+            current => preferences with
+            {
+                PreviewPaneVisible = IsPreviewVisible,
+                MessageWindow = placement ?? current.MessageWindow,
+                UnreadOnly = unreadOnly,
+                SelectedNavigation = navigation,
+            },
             cancellationToken);
+    }
+
+    // ----- View state (settings.json) -----------------------------------------------------------
+
+    /// <summary>The selected navigation node as stored (a folder restore that is still running counts as its target).</summary>
+    internal NavigationSelection? CurrentNavigationSelection() => _pendingFolderRestore ?? (SelectedNode switch
+    {
+        AccountNodeViewModel account => new NavigationSelection { AccountId = account.Settings.Id },
+        FolderNodeViewModel folder => new NavigationSelection { AccountId = folder.AccountId, FolderId = folder.FolderId },
+        _ => null,
+    });
+
+    private MainViewState CurrentViewState() =>
+        MainViewState.Normalize(UnreadOnly, CurrentNavigationSelection(), _sortColumnId, _sortColumnDescending);
+
+    /// <summary>
+    /// Applies the saved view state before the first query: the "Unread only" filter and the selected node. A node that no
+    /// longer exists falls back to All accounts (account removed) or to its account (folder no longer monitored or shown).
+    /// A folder needs the account's folder list, which is loaded in the background; the account is shown meanwhile.
+    /// </summary>
+    private void RestoreViewState(UiPreferences ui)
+    {
+        _savedViewState = MainViewState.Normalize(ui.UnreadOnly, ui.SelectedNavigation, ui.SortColumn, ui.SortDescending);
+        _sortColumnId = ui.SortColumn;
+        _sortColumnDescending = ui.SortDescending;
+        UnreadOnly = ui.UnreadOnly;
+        if (ui.SelectedNavigation is not { AccountId: { } accountId } selection
+            || Navigation.OfType<AccountNodeViewModel>().FirstOrDefault(n => n.Settings.Id == accountId) is not { } node)
+        {
+            SelectedNode = _allAccountsNode;
+            return;
+        }
+
+        SelectedNode = node;
+        if (selection.FolderId is { Length: > 0 } folderId && node.IsFolderTree)
+        {
+            _pendingFolderRestore = selection;
+            FolderRestore = RestoreFolderAsync(node, selection, folderId);
+        }
+    }
+
+    private async Task RestoreFolderAsync(AccountNodeViewModel node, NavigationSelection selection, string folderId)
+    {
+        try
+        {
+            node.IsExpanded = true;
+            await node.FolderLoad.ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // LoadFoldersAsync logs its own failures; the account stays selected.
+            MainLog.BackgroundFailure(_logger, ex.GetType().Name);
+        }
+
+        if (!ReferenceEquals(_pendingFolderRestore, selection) || _disposed)
+        {
+            return;
+        }
+
+        // The user did not choose another node meanwhile.
+        _pendingFolderRestore = null;
+        if (ReferenceEquals(SelectedNode, node)
+            && node.Children.OfType<FolderNodeViewModel>().FirstOrDefault(f => string.Equals(f.FolderId, folderId, StringComparison.Ordinal)) is { } folder)
+        {
+            SelectedNode = folder;
+        }
+        else
+        {
+            ScheduleViewStateSave();
+        }
+    }
+
+    /// <summary>Saves the view state after <see cref="ViewStateSaveDelay"/> when it differs from the stored one.</summary>
+    private void ScheduleViewStateSave()
+    {
+        if (!_initialized || _disposed || _pendingFolderRestore is not null)
+        {
+            return;
+        }
+
+        var state = CurrentViewState();
+        if (state == _savedViewState)
+        {
+            _pendingViewState = null;
+            _viewStateDebouncer.Cancel();
+            return;
+        }
+
+        _pendingViewState = state;
+        _viewStateDebouncer.Trigger();
+    }
+
+    private async Task SaveViewStateAsync(CancellationToken cancellationToken)
+    {
+        if (_pendingViewState is not { } state)
+        {
+            return;
+        }
+
+        try
+        {
+            await _configuration.UpdateUiAsync(
+                    ui => ui with
+                    {
+                        UnreadOnly = state.UnreadOnly,
+                        SelectedNavigation = state.Navigation,
+                        SortColumn = state.SortColumn,
+                        SortDescending = state.SortDescending,
+                    },
+                    cancellationToken)
+                .ConfigureAwait(false);
+            _savedViewState = state;
+            MainLog.ViewStateSaved(_logger);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            MainLog.ViewStateSaveFailed(_logger, ex.GetType().Name);
+        }
     }
 
     public AccountSettings? FindAccount(AccountId accountId) =>
@@ -532,12 +748,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
 
         _messageWindows.Clear();
+        DetachTabAccount();
         _searchDebouncer.Dispose();
         _reloadDebouncer.Dispose();
         _previewDebouncer.Dispose();
         _markReadDebouncer.Dispose();
         _acknowledgeDebouncer.Dispose();
         _countsDebouncer.Dispose();
+        _viewStateDebouncer.Dispose();
         Preview.Dispose();
     }
 
@@ -550,12 +768,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        // A node chosen by the user (or a fallback) replaces a folder selection that is still being restored.
+        _pendingFolderRestore = null;
+        SyncTabsToSelection();
         UpdateQuery();
         if (_initialized)
         {
             _reloadDebouncer.Cancel();
             LastReload = ReloadMessagesAsync(CancellationToken.None);
         }
+
+        ScheduleViewStateSave();
     }
 
     partial void OnSearchTextChanged(string value)
@@ -574,6 +797,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         {
             LastReload = ReloadMessagesAsync(CancellationToken.None);
         }
+
+        ScheduleViewStateSave();
     }
 
     partial void OnIsPreviewVisibleChanged(bool value)
@@ -711,6 +936,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             OpenMode = NormalizeOpenMode(saved.MessageOpenMode);
             AccountColorStyle = MessageListAppearance.Normalize(saved.AccountColorStyle);
             ApplyReadingSettings(saved);
+            ApplyDeleteSettings(saved);
+            ApplyNavigationSettings(saved);
         });
 
     private void ApplyReadingSettings(GeneralSettings general)
@@ -718,6 +945,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         MarkReadOnView = Enum.IsDefined(general.MarkReadOnView) ? general.MarkReadOnView : MarkReadOnViewMode.PreviewAndWindow;
         MarkReadOnServerOnView = general.MarkReadOnServerOnView;
         TrayCountMode = Enum.IsDefined(general.TrayCountMode) ? general.TrayCountMode : TrayCountMode.New;
+    }
+
+    private void ApplyDeleteSettings(GeneralSettings general)
+    {
+        DeleteMode = Enum.IsDefined(general.DeleteMode) ? general.DeleteMode : DeleteMode.Immediate;
+        ConfirmMoveToTrash = general.ConfirmMoveToTrash;
+        ConfirmPermanentDelete = general.ConfirmPermanentDelete;
     }
 
     /// <summary>
@@ -741,6 +975,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     /// </summary>
     public void SetSort(string? columnId, bool descending)
     {
+        _sortColumnId = columnId;
+        _sortColumnDescending = descending;
+        ScheduleViewStateSave();
         var field = SortFieldForColumn(columnId);
         var (sortField, sortDescending) = field is { } mapped ? (mapped, descending) : (MessageSortField.ReceivedUtc, true);
         if (sortField == _sortField && sortDescending == _sortDescending)
@@ -799,6 +1036,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         ToggleFlagCommand.NotifyCanExecuteChanged();
         MoveToTrashCommand.NotifyCanExecuteChanged();
         DeletePermanentlyCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+        DeletePermanentlyNowCommand.NotifyCanExecuteChanged();
         ViewHeadersCommand.NotifyCanExecuteChanged();
         SaveAsEmlCommand.NotifyCanExecuteChanged();
         CopySenderCommand.NotifyCanExecuteChanged();
@@ -809,6 +1048,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(nameof(MarkUnreadToolTip));
         OnPropertyChanged(nameof(FlagToolTip));
         OnPropertyChanged(nameof(MoveToTrashToolTip));
+        OnPropertyChanged(nameof(DeleteToolTip));
         OnPropertyChanged(nameof(IsDeletePermanentlyAvailable));
         OnPropertyChanged(nameof(SaveAsEmlToolTip));
         OnPropertyChanged(nameof(ViewHeadersToolTip));
@@ -1147,7 +1387,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                 new MessageQuery { Accounts = [accountId], NewOnly = true }, cancellationToken).ConfigureAwait(false);
         }
 
-        return new MailCounts(unread, fresh);
+        var marked = await _cache.GetMarkedForDeleteAsync(cancellationToken).ConfigureAwait(false);
+        return new MailCounts(unread, fresh, marked?.Count ?? 0);
     }
 
     /// <summary>Recomputes the unread and new counts without reloading the list (after marking messages read or seen).</summary>
@@ -1182,6 +1423,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _allAccountsNode.NewCount = totalNew;
         TotalUnread = totalUnread;
         TotalNew = totalNew;
+        MarkedCount = counts.Marked;
         AccountCounts = perAccount;
 
         _countsLoaded = true;
@@ -1246,7 +1488,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         MailCounts Counts,
         CacheStatistics? Statistics);
 
-    private sealed record MailCounts(IReadOnlyDictionary<AccountId, int> Unread, IReadOnlyDictionary<AccountId, int> New);
+    private sealed record MailCounts(IReadOnlyDictionary<AccountId, int> Unread, IReadOnlyDictionary<AccountId, int> New, int Marked);
 
     // ----- Background events -----------------------------------------------------------------
 
@@ -1405,10 +1647,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     private bool CanMoveToTrash() => GetAvailability(MessageOperationKind.MoveToTrash).IsAllowed;
 
-    /// <summary>Always asks for confirmation; the dialog names the affected accounts.</summary>
+    /// <summary>Moves the selection to the Trash; asks first unless Settings > Deleting turned the confirmation off.</summary>
     [RelayCommand(CanExecute = nameof(CanMoveToTrash))]
     private Task MoveToTrashAsync() => ConfirmAndMoveToTrashAsync(_selection);
 
+    /// <summary>Moves the messages to the Trash after the confirmation (if enabled); the dialog names the affected accounts.</summary>
     public async Task ConfirmAndMoveToTrashAsync(IReadOnlyList<MessageRowViewModel> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
@@ -1417,17 +1660,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        var keys = rows.Select(r => r.Key).ToList();
-        var message = UiCulture.FormatCount(
-            nameof(Strings.Confirm_Trash_Message_One)[..^4],
-            rows.Count,
-            OperationPlanner.DescribeAccounts(keys, FindAccount));
-        var confirmed = await _dialogs.ConfirmAsync(Strings.Confirm_Trash_Title, message, Strings.Confirm_Trash_Button, isDestructive: true)
-            .ConfigureAwait(true);
-        if (!confirmed)
+        if (ConfirmMoveToTrash)
         {
-            StatusMessage = Strings.Status_Cancelled;
-            return;
+            var keys = rows.Select(r => r.Key).ToList();
+            var message = UiCulture.FormatCount(
+                nameof(Strings.Confirm_Trash_Message_One)[..^4],
+                rows.Count,
+                OperationPlanner.DescribeAccounts(keys, FindAccount));
+            var confirmed = await _dialogs.ConfirmAsync(Strings.Confirm_Trash_Title, message, Strings.Confirm_Trash_Button, isDestructive: true)
+                .ConfigureAwait(true);
+            if (!confirmed)
+            {
+                StatusMessage = Strings.Status_Cancelled;
+                return;
+            }
         }
 
         await ExecuteOperationAsync(MessageOperationKind.MoveToTrash, rows).ConfigureAwait(true);
@@ -1436,43 +1682,334 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private bool CanDeletePermanently() => IsDeletePermanentlyAvailable;
 
     /// <summary>
-    /// Irreversible deletion. The confirmation is stronger than for Move to Trash: it names the accounts, says that the
-    /// messages cannot be restored, and Cancel is the default button.
+    /// Irreversible deletion ("Delete permanently" menu item, shown only where it is possible). The confirmation (unless
+    /// turned off in Settings > Deleting) is stronger than for Move to Trash: it names the accounts, says that the messages
+    /// cannot be restored, and Cancel is the default button.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanDeletePermanently))]
-    private async Task DeletePermanentlyAsync()
+    private Task DeletePermanentlyAsync() => DeletePermanentlyRowsAsync(_selection, showRefusal: false);
+
+    /// <summary>
+    /// Shift+Delete, Shift+click on the Trash button or Shift+click on the delete menu item: deletes the selection
+    /// permanently right away, bypassing the Trash and the mark mode, where every selected account allows it (enabled,
+    /// manage mode, provider with permanent deletion, e.g. IMAP only with UIDPLUS). Otherwise the reason is shown and
+    /// nothing is deleted.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private Task DeletePermanentlyNowAsync() => DeletePermanentlyRowsAsync(_selection, showRefusal: true);
+
+    private async Task DeletePermanentlyRowsAsync(IReadOnlyList<MessageRowViewModel> rows, bool showRefusal)
     {
-        var rows = _selection;
         if (rows.Count == 0)
         {
             return;
         }
 
         var keys = rows.Select(r => r.Key).ToList();
-        var message = UiCulture.FormatCount(
-            nameof(Strings.Confirm_DeletePermanently_Message_One)[..^4],
-            rows.Count,
-            OperationPlanner.DescribeAccounts(keys, FindAccount));
-        var confirmed = await _dialogs.ConfirmAsync(
-                Strings.Confirm_DeletePermanently_Title, message, Strings.Confirm_DeletePermanently_Button, isDestructive: true)
-            .ConfigureAwait(true);
-        if (!confirmed)
+        var availability = GetAvailability(MessageOperationKind.DeletePermanently, keys);
+        if (!availability.IsAllowed)
         {
-            StatusMessage = Strings.Status_Cancelled;
+            StatusMessage = availability.Reason ?? string.Empty;
+            if (showRefusal)
+            {
+                await _dialogs.ShowMessageAsync(Strings.Confirm_DeletePermanently_Title, StatusMessage).ConfigureAwait(true);
+            }
+
             return;
         }
 
+        if (ConfirmPermanentDelete)
+        {
+            var message = UiCulture.FormatCount(
+                nameof(Strings.Confirm_DeletePermanently_Message_One)[..^4],
+                rows.Count,
+                OperationPlanner.DescribeAccounts(keys, FindAccount));
+            var confirmed = await _dialogs.ConfirmAsync(
+                    Strings.Confirm_DeletePermanently_Title, message, Strings.Confirm_DeletePermanently_Button, isDestructive: true)
+                .ConfigureAwait(true);
+            if (!confirmed)
+            {
+                StatusMessage = Strings.Status_Cancelled;
+                return;
+            }
+        }
+
         await ExecuteOperationAsync(MessageOperationKind.DeletePermanently, rows).ConfigureAwait(true);
+    }
+
+    // ----- Delete command, marks for deletion -------------------------------------------------
+
+    /// <summary>
+    /// The Delete key, the toolbar Trash button and the Delete menu items are available for a selection in mark mode, and
+    /// otherwise where the selection can be moved to the Trash or (with Shift) deleted permanently.
+    /// </summary>
+    private bool CanDelete() =>
+        _selection.Count > 0
+        && (IsMarkMode || GetAvailability(MessageOperationKind.MoveToTrash).IsAllowed || IsDeletePermanentlyAvailable);
+
+    /// <summary>
+    /// Set by the view only while the click that runs <see cref="DeleteCommand"/> is processed: Shift was held on the Trash
+    /// button or a Delete menu item. Reset by the view right after that input event.
+    /// </summary>
+    internal bool PermanentDeleteModifier { get; set; }
+
+    /// <summary>Delete key, Trash button, Delete menu items; with <see cref="PermanentDeleteModifier"/> (Shift+click) permanently.</summary>
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private Task DeleteAsync() => DeleteSelectionAsync(permanent: PermanentDeleteModifier);
+
+    /// <summary>
+    /// Deletes the selection as configured: <paramref name="permanent"/> (Shift) deletes permanently at once; in
+    /// <see cref="DeleteMode.MarkForDeletion"/> the selection is marked (or unmarked, when every selected message is marked
+    /// already); otherwise it is moved to the Trash. A refused Move to Trash shows its reason.
+    /// </summary>
+    internal Task DeleteSelectionAsync(bool permanent) => DeleteRowsAsync(_selection, permanent);
+
+    /// <summary>
+    /// The Delete logic shared by the main window and the message windows: <paramref name="permanent"/> (Shift) deletes
+    /// permanently at once where every account allows it (otherwise the reason is shown); in
+    /// <see cref="DeleteMode.MarkForDeletion"/> the messages are marked (or unmarked when all are marked already); otherwise
+    /// they are moved to the Trash after the configured confirmation. A refused Move to Trash shows its reason.
+    /// </summary>
+    public async Task DeleteRowsAsync(IReadOnlyList<MessageRowViewModel> rows, bool permanent)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        if (permanent)
+        {
+            await DeletePermanentlyRowsAsync(rows, showRefusal: true).ConfigureAwait(true);
+            return;
+        }
+
+        if (IsMarkMode)
+        {
+            await ToggleMarksAsync(rows).ConfigureAwait(true);
+            return;
+        }
+
+        var keys = rows.Select(r => r.Key).ToList();
+        var availability = GetAvailability(MessageOperationKind.MoveToTrash, keys);
+        if (!availability.IsAllowed)
+        {
+            StatusMessage = GetAvailability(MessageOperationKind.DeletePermanently, keys).IsAllowed
+                ? (availability.Reason ?? string.Empty) + " " + Strings.Tip_ShiftDeletesPermanently
+                : availability.Reason ?? string.Empty;
+            return;
+        }
+
+        await ConfirmAndMoveToTrashAsync(rows).ConfigureAwait(true);
+    }
+
+    /// <summary>Marks the messages for deletion, or unmarks them when every one of them is marked already.</summary>
+    internal async Task ToggleMarksAsync(IReadOnlyList<MessageRowViewModel> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        var keys = rows.Select(r => r.Key).Distinct().ToList();
+        if (keys.Count == 0)
+        {
+            return;
+        }
+
+        var mark = !rows.All(r => r.IsMarkedForDelete);
+        if (!await SetMarksAsync(keys, mark).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        StatusMessage = UiCulture.FormatCount(
+            mark ? nameof(Strings.Status_MarkedNow_One)[..^4] : nameof(Strings.Status_UnmarkedNow_One)[..^4], keys.Count);
+    }
+
+    /// <summary>Stores the marks off the UI thread and updates the shown rows and the count; false when the cache write failed.</summary>
+    private async Task<bool> SetMarksAsync(List<MessageKey> keys, bool mark)
+    {
+        try
+        {
+            await Task.Run(() => _cache.SetMarkedForDeleteAsync(keys, mark, CancellationToken.None)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.MarkFailed(_logger, keys.Count, ex.GetType().Name);
+            StatusMessage = Strings.Status_MarkFailed;
+            return false;
+        }
+
+        var set = keys.ToHashSet();
+        foreach (var row in Messages.Where(r => set.Contains(r.Key)))
+        {
+            row.IsMarkedForDelete = mark;
+        }
+
+        foreach (var window in _messageWindows.Values.Distinct().Where(w => set.Contains(w.Key)))
+        {
+            window.Row.IsMarkedForDelete = mark;
+        }
+
+        _countsDebouncer.Trigger();
+        return true;
+    }
+
+    private bool CanDeleteMarked() => MarkedCount > 0;
+
+    /// <summary>
+    /// A message moved or deleted with a confirmed outcome loses its mark at once (the next sync would remove it anyway), so
+    /// the count drops and a second "Delete marked" before that sync does not send it again. A failure is only logged.
+    /// </summary>
+    private async Task ClearMarksAfterDeleteAsync(List<MessageKey> keys)
+    {
+        var set = keys.ToHashSet();
+        if (!Messages.Any(r => r.IsMarkedForDelete && set.Contains(r.Key)) && MarkedCount == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await Task.Run(() => _cache.SetMarkedForDeleteAsync(keys, false, CancellationToken.None)).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.MarkFailed(_logger, keys.Count, ex.GetType().Name);
+            return;
+        }
+
+        foreach (var row in Messages.Where(r => set.Contains(r.Key)))
+        {
+            row.IsMarkedForDelete = false;
+        }
+
+        _countsDebouncer.Trigger();
+    }
+
+    /// <summary>
+    /// "Delete marked (N)": moves every message marked for deletion, in every account (also those not shown in the current
+    /// list), to the Trash as one batch: one request per account through the operation service, after a single confirmation
+    /// (unless turned off) that names the count and the accounts. Accounts that cannot move to the Trash (read-only,
+    /// disabled, POP3 or an IMAP server without MOVE) are skipped and keep their marks; the confirmation says so. Marks of
+    /// messages that were not moved stay; moved messages disappear with the next synchronization.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDeleteMarked))]
+    private async Task DeleteMarkedAsync()
+    {
+        IReadOnlyList<MessageKey> marked;
+        try
+        {
+            marked = await Task.Run(() => _cache.GetMarkedForDeleteAsync(CancellationToken.None)).ConfigureAwait(true) ?? [];
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.MarkFailed(_logger, 0, ex.GetType().Name);
+            StatusMessage = Strings.Status_MarkFailed;
+            return;
+        }
+
+        if (marked.Count == 0)
+        {
+            MarkedCount = 0;
+            return;
+        }
+
+        var allowed = new List<MessageKey>();
+        var skipped = 0;
+        var skippedCanDeletePermanently = false;
+        string? refusal = null;
+        foreach (var group in marked.GroupBy(k => k.AccountId))
+        {
+            var keys = group.ToList();
+            var availability = OperationPlanner.Evaluate(keys, MessageOperationKind.MoveToTrash, FindAccount, CapabilitiesOf);
+            if (availability.IsAllowed)
+            {
+                allowed.AddRange(keys);
+            }
+            else
+            {
+                skipped += keys.Count;
+                refusal ??= availability.Reason;
+                skippedCanDeletePermanently |=
+                    OperationPlanner.Evaluate(keys, MessageOperationKind.DeletePermanently, FindAccount, CapabilitiesOf).IsAllowed;
+            }
+        }
+
+        // "Delete marked" never deletes permanently; where that would be possible (POP3 DELE, IMAP UIDPLUS) the user is told
+        // how to do it explicitly (Shift+Delete on the selected messages, with its own confirmation).
+        var hint = skippedCanDeletePermanently ? Environment.NewLine + Environment.NewLine + Strings.Confirm_DeleteMarked_PermanentHint : string.Empty;
+        if (allowed.Count == 0)
+        {
+            StatusMessage = refusal ?? string.Empty;
+            await _dialogs.ShowMessageAsync(Strings.Confirm_DeleteMarked_Title, StatusMessage + hint).ConfigureAwait(true);
+            return;
+        }
+
+        if (ConfirmMoveToTrash || skipped > 0)
+        {
+            var message = UiCulture.FormatCount(
+                nameof(Strings.Confirm_DeleteMarked_Message_One)[..^4],
+                allowed.Count,
+                OperationPlanner.DescribeAccounts(allowed, FindAccount));
+            if (skipped > 0)
+            {
+                message += Environment.NewLine + Environment.NewLine
+                    + UiCulture.FormatCount(nameof(Strings.Confirm_DeleteMarked_Skipped_One)[..^4], skipped, refusal ?? string.Empty)
+                    + hint;
+            }
+
+            var confirmed = await _dialogs.ConfirmAsync(Strings.Confirm_DeleteMarked_Title, message, Strings.Confirm_Trash_Button, isDestructive: true)
+                .ConfigureAwait(true);
+            if (!confirmed)
+            {
+                StatusMessage = Strings.Status_Cancelled;
+                return;
+            }
+        }
+
+        var allowedSet = allowed.ToHashSet();
+        await ExecuteOperationAsync(MessageOperationKind.MoveToTrash, allowed, [.. Messages.Where(r => allowedSet.Contains(r.Key))])
+            .ConfigureAwait(true);
+        _countsDebouncer.Trigger();
+    }
+
+    /// <summary>Removes every mark for deletion (Message menu, toolbar flyout).</summary>
+    [RelayCommand(CanExecute = nameof(CanDeleteMarked))]
+    private async Task UnmarkAllAsync()
+    {
+        IReadOnlyList<MessageKey> marked;
+        try
+        {
+            marked = await Task.Run(() => _cache.GetMarkedForDeleteAsync(CancellationToken.None)).ConfigureAwait(true) ?? [];
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.MarkFailed(_logger, 0, ex.GetType().Name);
+            StatusMessage = Strings.Status_MarkFailed;
+            return;
+        }
+
+        if (marked.Count > 0 && await SetMarksAsync([.. marked], mark: false).ConfigureAwait(true))
+        {
+            StatusMessage = UiCulture.FormatCount(nameof(Strings.Status_UnmarkedNow_One)[..^4], marked.Count);
+        }
     }
 
     /// <summary>
     /// Runs the operation with one request per account. Rows show pending immediately and the final
     /// outcome afterwards; nothing is removed from the list until a synchronization confirms it.
     /// </summary>
-    public async Task ExecuteOperationAsync(MessageOperationKind kind, IReadOnlyList<MessageRowViewModel> rows)
+    public Task ExecuteOperationAsync(MessageOperationKind kind, IReadOnlyList<MessageRowViewModel> rows)
     {
         ArgumentNullException.ThrowIfNull(rows);
-        var keys = rows.Select(r => r.Key).ToList();
+        return ExecuteOperationAsync(kind, [.. rows.Select(r => r.Key)], rows);
+    }
+
+    /// <summary>
+    /// Runs the operation on <paramref name="keys"/> (one request per account); <paramref name="rows"/> are the shown rows of
+    /// those keys, which display the pending and final state. Keys without a shown row (for example marked messages of
+    /// another account in "Delete marked") are processed all the same.
+    /// </summary>
+    private async Task ExecuteOperationAsync(MessageOperationKind kind, List<MessageKey> keys, IReadOnlyList<MessageRowViewModel> rows)
+    {
         var availability = OperationPlanner.Evaluate(keys, kind, FindAccount, CapabilitiesOf);
         if (!availability.IsAllowed)
         {
@@ -1482,16 +2019,18 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         var confirmed = 0;
         var failed = 0;
+        IReadOnlyList<MessageKey> serverKeys = keys;
         IReadOnlyList<MessageRowViewModel> serverRows = rows;
         var isReadState = kind is MessageOperationKind.MarkRead or MessageOperationKind.MarkUnread;
         if (isReadState)
         {
             // Accounts without a server read state (POP3), read-only or disabled accounts: the read state is kept locally.
-            var localRows = rows.Where(r => !UsesServerReadState(r.Key.AccountId)).ToList();
-            serverRows = [.. rows.Except(localRows)];
-            if (localRows.Count > 0)
+            var localKeys = keys.Where(k => !UsesServerReadState(k.AccountId)).Distinct().ToList();
+            var localSet = localKeys.ToHashSet();
+            serverKeys = [.. keys.Where(k => !localSet.Contains(k))];
+            serverRows = [.. rows.Where(r => !localSet.Contains(r.Key))];
+            if (localKeys.Count > 0)
             {
-                var localKeys = localRows.Select(r => r.Key).Distinct().ToList();
                 if (await SetLocalReadAsync(localKeys, kind == MessageOperationKind.MarkRead).ConfigureAwait(true))
                 {
                     confirmed += localKeys.Count;
@@ -1510,7 +2049,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
 
         var affectedAccounts = new HashSet<AccountId>();
-        foreach (var request in OperationPlanner.BuildRequests(serverRows.Select(r => r.Key), kind, Guid.NewGuid))
+        var confirmedKeys = new List<MessageKey>();
+        foreach (var request in OperationPlanner.BuildRequests(serverKeys, kind, Guid.NewGuid))
         {
             var pending = request.Messages.ToHashSet();
             try
@@ -1527,6 +2067,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                     if (outcome.State == OperationState.Confirmed)
                     {
                         confirmed++;
+                        confirmedKeys.Add(outcome.Key);
                         affectedAccounts.Add(request.AccountId);
                         if (isReadState)
                         {
@@ -1568,6 +2109,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         {
             StatusMessage = UiCulture.Format(Strings.Status_OperationFailed, operation, failed, keys.Count);
             _notifier.ShowError(Strings.Notify_OperationFailedTitle, StatusMessage);
+        }
+
+        if (kind.IsDestructive() && confirmedKeys.Count > 0)
+        {
+            await ClearMarksAfterDeleteAsync(confirmedKeys).ConfigureAwait(true);
         }
 
         RefreshMessageWindows();
@@ -2259,4 +2805,13 @@ internal static partial class MainLog
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "{Count} new message(s) marked as seen")]
     public static partial void NewAcknowledged(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Main window view state saved")]
+    public static partial void ViewStateSaved(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the main window view state failed ({ErrorType})")]
+    public static partial void ViewStateSaveFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Changing the mark for deletion of {Count} message(s) failed ({ErrorType})")]
+    public static partial void MarkFailed(ILogger logger, int count, string errorType);
 }

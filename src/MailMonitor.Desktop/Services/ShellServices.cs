@@ -53,6 +53,9 @@ internal interface IWindowNavigator
 
     Task ShowDiagnosticsAsync();
 
+    /// <summary>Opens Help > About (product, version, environment, notices).</summary>
+    Task ShowAboutAsync();
+
     /// <summary>
     /// Opens the rules window (Tools > Rules, Settings). With <paramref name="seed"/> a new rule prefilled from a message is
     /// started ("Create rule from message…"), after the usual question about unsaved edits.

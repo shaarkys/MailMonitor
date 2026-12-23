@@ -17,7 +17,8 @@
     <KeyBinding Gesture="Ctrl+Q" Command="{Binding MarkReadCommand}" />
     <KeyBinding Gesture="Ctrl+U" Command="{Binding MarkUnreadCommand}" />
     <KeyBinding Gesture="Insert" Command="{Binding ToggleFlagCommand}" />
-    <KeyBinding Gesture="Delete" Command="{Binding MoveToTrashCommand}" />
+    <KeyBinding Gesture="Delete" Command="{Binding DeleteCommand}" />
+    <KeyBinding Gesture="Shift+Delete" Command="{Binding DeletePermanentlyNowCommand}" />
     <KeyBinding Gesture="Ctrl+H" Command="{Binding ViewHeadersCommand}" />
     <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveAsEmlCommand}" />
   </Window.KeyBindings>
@@ -75,11 +76,11 @@
               <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_Flag}" />
             </StackPanel>
           </Button>
-          <Button Classes="command" Command="{Binding MoveToTrashCommand}" ToolTip.Tip="{Binding MoveToTrashToolTip}"
-                  AutomationProperties.Name="{loc:Str Toolbar_Trash}" AutomationProperties.HelpText="{Binding MoveToTrashToolTip}">
+          <Button x:Name="DeleteButton" Classes="command" Command="{Binding DeleteCommand}" ToolTip.Tip="{Binding DeleteToolTip}"
+                  AutomationProperties.Name="{Binding DeleteButtonLabel}" AutomationProperties.HelpText="{Binding DeleteToolTip}">
             <StackPanel Classes="iconText">
               <PathIcon Data="{StaticResource Icon.Delete}" />
-              <TextBlock Classes="commandLabel" Tag="3" Text="{loc:Str Toolbar_Trash}" />
+              <TextBlock Classes="commandLabel" Tag="3" Text="{Binding DeleteButtonLabel}" />
             </StackPanel>
           </Button>
 
@@ -110,6 +111,9 @@
         <TextBlock x:Name="AccountText" Classes="muted" VerticalAlignment="Center" Text="{Binding Row.AccountName}" />
         <TextBlock Classes="muted" VerticalAlignment="Center" Text="·" IsVisible="{Binding Row.FolderName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding Row.FolderName}" />
+        <TextBlock Classes="muted" VerticalAlignment="Center" Text="·" IsVisible="{Binding Row.IsMarkedForDelete}" />
+        <TextBlock x:Name="MarkedText" Classes="muted" VerticalAlignment="Center" Text="{Binding Row.MarkToolTip}"
+                   IsVisible="{Binding Row.IsMarkedForDelete}" />
         <TextBlock Classes="muted" VerticalAlignment="Center" Text="·" IsVisible="{Binding Row.StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <TextBlock VerticalAlignment="Center" Text="{Binding Row.StatusText}" Classes.error="{Binding Row.IsOperationFailed}"
                    Classes.muted="{Binding !Row.IsOperationFailed}" ToolTip.Tip="{Binding Row.StatusToolTip}" />

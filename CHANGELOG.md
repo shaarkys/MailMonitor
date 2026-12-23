@@ -74,6 +74,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A rule's "mark as read" on a POP3 account marks the message read in this app instead of failing, also in read-only mode (it never changes the server).
 - Cache schema v3 (additive migration): `local_read` and `is_new` columns on `messages`.
 
+#### Deleting and view state (2026-12-14)
+
+- The main window remembers the selected account or folder, the "Unread only" toggle of All accounts and the sort across restarts (`ui.selectedNavigation`, `ui.unreadOnly`; saved 1 s after a change and at exit; the search text is not stored). A removed account falls back to All accounts, a folder that is gone to its account.
+- Settings > Deleting: "Delete key" can mark messages for deletion instead of moving them to the Trash (`general.deleteMode`). Marked messages are struck through and dimmed, counted in the status bar, and survive a restart. "Delete marked (N)" in the toolbar, the Message menu, the context menu and the tray menu moves all of them to the Trash at once with one confirmation; "Unmark all" clears the marks. The message window's Delete key and button follow the same setting (and Shift deletes permanently there too). Accounts without a Trash (POP3) keep their marks; the dialog explains that Shift+Delete deletes them permanently.
+- Settings > Deleting: the confirmations before moving to the Trash and before deleting permanently can be turned off (`general.confirmMoveToTrash`, `general.confirmPermanentDelete`).
+- Shift+Delete, and Shift with a click on the Trash button or the delete menu item, delete permanently right away (bypassing the Trash and mark mode) where the account allows permanent deletion; otherwise the reason is shown.
+- Rule action "Mark for deletion" (local, not destructive, no authorization needed). The PopMan importer and the PopMan rule text converter map `MarkForDelete`, and a black list that PopMan only marked, to it instead of Move to Trash.
+- Cache schema v4 (additive migration): `marked_for_delete` column on `messages`.
+
+#### Account tabs, Help menu and update option (2026-12-14)
+
+- Account tabs: Settings > Appearance > Account navigation, or View > Account tabs, replaces the navigation tree with a row of tabs above the message list (All accounts, then every account with its colour, unread count and read-only lock). A folder of a folder-tree account is chosen in the list next to the tabs. The tabs scroll horizontally in a narrow window (mouse wheel, or the arrows shown at a clipped edge); Ctrl+Tab and Ctrl+Shift+Tab switch tabs. The tabs and the tree share the selection, so switching keeps the selected account or folder, and the saved selection is restored in both layouts (`general.navigationLayout`).
+- Help menu: "About <product>" shows the version (with the commit the build was made from), the .NET runtime, the operating system, the data folder (portable or standard), the licence status and the third-party notices (now copied next to the executable). An optional project link appears when the build sets the MSBuild property `ProjectUrl`.
+- Settings > Updates and Help > Check for updates: the preferences "Check for updates automatically" and "Include pre-release versions" are stored (`updates` section) but nothing checks yet; both places say that updates from GitHub releases are not available in this version. No network request is made.
+
 ### Security
 
 - Transport security has no plaintext option: IMAP and POP3 accounts can only use implicit TLS or mandatory STARTTLS.

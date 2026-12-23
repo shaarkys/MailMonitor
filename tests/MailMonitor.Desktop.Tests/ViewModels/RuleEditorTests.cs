@@ -13,6 +13,20 @@ public sealed class RuleEditorTests
     private static readonly AccountSettings Personal = MainViewModelFixture.Account("Personal");
     private static readonly AccountSettings Work = MainViewModelFixture.Account("Work");
 
+    [Fact]
+    public void Mark_for_deletion_is_loaded_built_and_described()
+    {
+        var editor = new RuleEditorViewModel(SavedRule(new RuleAction { Kind = RuleActionKind.MarkForDeletion }), Context(), isNew: false);
+        Assert.True(editor.MarkForDeletion);
+        Assert.Contains(editor.BuildRule().Actions, a => a.Kind == RuleActionKind.MarkForDeletion);
+        // Not destructive: the rule needs no authorization for it.
+        Assert.False(editor.BuildRule().DestructiveActionsAuthorized);
+
+        editor.MarkForDeletion = false;
+        Assert.DoesNotContain(editor.BuildRule().Actions, a => a.Kind == RuleActionKind.MarkForDeletion);
+        Assert.Equal(Strings.RuleAction_MarkForDeletion, RuleText.Action(RuleActionKind.MarkForDeletion));
+    }
+
     private static RuleEditorContext Context(int cap = 25, bool reportSpam = false) =>
         new([Personal, Work], cap, reportSpam, new RuleEvaluatorOptions());
 

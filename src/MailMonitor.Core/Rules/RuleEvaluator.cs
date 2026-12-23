@@ -167,6 +167,13 @@ public sealed class RuleEvaluator : IRuleEvaluator
                 continue;
             }
 
+            if (action.Kind == RuleActionKind.MarkForDeletion && isProtected)
+            {
+                // Not destructive, but a message the user protected is never put up for deletion either.
+                scope.Warn(RuleWarningKind.DestructiveActionProtected, "MarkForDeletion was not applied: the message is protected.");
+                continue;
+            }
+
             if (action.IsDestructive)
             {
                 if (!rule.DestructiveActionsAuthorized)

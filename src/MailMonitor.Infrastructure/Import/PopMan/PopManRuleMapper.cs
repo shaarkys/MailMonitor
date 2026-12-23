@@ -106,7 +106,10 @@ internal static class PopManRuleMapper
         }
     }
 
-    /// <summary>The black list becomes one move-to-Trash rule in simulation mode (PopMan deleted or marked).</summary>
+    /// <summary>
+    /// The black list becomes one rule in simulation mode: "Mark for deletion" when PopMan only marked black-listed mail,
+    /// otherwise "Move to Trash" (PopMan deleted it).
+    /// </summary>
     public static ImportedRuleDraft? MapBlackList(IReadOnlyList<PopManListEntry> entries, bool popManMarkedOnly)
     {
         if (entries.Count == 0)
@@ -131,7 +134,7 @@ internal static class PopManRuleMapper
                 Mode = RuleExecutionMode.Simulation,
                 DestructiveActionsAuthorized = false,
                 Conditions = SenderListConditions(entries),
-                Actions = [new RuleAction { Kind = RuleActionKind.MoveToTrash }],
+                Actions = [new RuleAction { Kind = popManMarkedOnly ? RuleActionKind.MarkForDeletion : RuleActionKind.MoveToTrash }],
             },
             OriginalText = Truncate(string.Join('\n', entries.Select(e => e.Text))),
             ContentHash = Hash("popman-blacklist", string.Join('\n', entries.Select(e => e.Text))),
@@ -218,6 +221,12 @@ internal static class PopManRuleMapper
             enabled &= MapAction(call, context, actions);
         }
 
+        // "MarkForDelete, Delete": the message is deleted anyway, so the mark adds nothing.
+        if (actions.Any(a => a.Kind == RuleActionKind.MoveToTrash))
+        {
+            actions.RemoveAll(a => a.Kind == RuleActionKind.MarkForDeletion);
+        }
+
         if (actions.Count == 0)
         {
             context.Notices.Add(ImportNotice.Error(ImportNoticeCodes.RuleNoSupportedActions, line: rule.Line));
@@ -282,7 +291,8 @@ internal static class PopManRuleMapper
         switch (name)
         {
             case "MARKFORDELETE":
-                AddOnce(actions, RuleActionKind.MoveToTrash);
+                // PopMan only marked the message; the user deleted marked mail later. Local mark, no server change.
+                AddOnce(actions, RuleActionKind.MarkForDeletion);
                 return true;
             case "DELETE":
                 AddOnce(actions, RuleActionKind.MoveToTrash);

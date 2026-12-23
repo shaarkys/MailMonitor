@@ -195,7 +195,8 @@ public sealed class RuleTransferTests : IDisposable
         Assert.Equal("#FF8800", boss.Actions[0].Argument, ignoreCase: true);
 
         var junk = result.Rules.Single(d => d.Rule.Name == "Junk").Rule;
-        Assert.Contains(junk.Actions, a => a.Kind == RuleActionKind.MoveToTrash);
+        // PopMan's MarkForDelete only marks the message; nothing is moved or deleted on the server.
+        Assert.Equal(RuleActionKind.MarkForDeletion, Assert.Single(junk.Actions).Kind);
         Assert.True(RuleRequirements.NeedsBody(junk));
         Assert.All(result.Rules, d =>
         {

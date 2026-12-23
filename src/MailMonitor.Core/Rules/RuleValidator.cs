@@ -177,6 +177,11 @@ public static class RuleValidator
             }
         }
 
+        if (actions.Any(action => action.Kind == RuleActionKind.MarkForDeletion) && actions.Any(action => action.Kind == RuleActionKind.Protect))
+        {
+            problems.AddNotice("Rule contains both Protect and MarkForDeletion; the message is never marked for deletion.");
+        }
+
         var destructive = actions.Where(action => action.IsDestructive).ToList();
         if (destructive.Count == 0)
         {

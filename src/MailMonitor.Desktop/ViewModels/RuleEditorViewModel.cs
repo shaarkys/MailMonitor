@@ -147,6 +147,7 @@ internal sealed partial class RuleEditorViewModel : ObservableObject
         Flag = actions.Any(a => a.Kind == RuleActionKind.Flag);
         MarkRead = actions.Any(a => a.Kind == RuleActionKind.MarkRead);
         Protect = actions.Any(a => a.Kind == RuleActionKind.Protect);
+        MarkForDeletion = actions.Any(a => a.Kind == RuleActionKind.MarkForDeletion);
 
         var destructive = actions.FirstOrDefault(a => a.IsDestructive);
         DestructiveOptions =
@@ -356,6 +357,10 @@ internal sealed partial class RuleEditorViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool Protect { get; set; }
+
+    /// <summary>Local action: mark the message for deletion in this app (not destructive, no authorization needed).</summary>
+    [ObservableProperty]
+    public partial bool MarkForDeletion { get; set; }
 
     public IReadOnlyList<Option<RuleActionKind?>> DestructiveOptions { get; }
 
@@ -783,6 +788,7 @@ internal sealed partial class RuleEditorViewModel : ObservableObject
             Flag = fresh.Flag;
             MarkRead = fresh.MarkRead;
             Protect = fresh.Protect;
+            MarkForDeletion = fresh.MarkForDeletion;
             SelectedDestructive = DestructiveOptions.FirstOrDefault(o => o.Value == fresh.SelectedDestructive.Value) ?? DestructiveOptions[0];
             MoveFolder = fresh.MoveFolder;
             DestructiveAuthorized = fresh.DestructiveAuthorized;
@@ -861,6 +867,11 @@ internal sealed partial class RuleEditorViewModel : ObservableObject
         if (MarkRead)
         {
             actions.Add(new RuleAction { Kind = RuleActionKind.MarkRead });
+        }
+
+        if (MarkForDeletion)
+        {
+            actions.Add(new RuleAction { Kind = RuleActionKind.MarkForDeletion });
         }
 
         if (_selectedDestructive.Value is { } destructive)

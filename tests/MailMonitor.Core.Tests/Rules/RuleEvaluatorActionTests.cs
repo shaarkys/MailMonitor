@@ -96,6 +96,32 @@ public sealed class RuleEvaluatorActionTests
     }
 
     [Fact]
+    public void MarkForDeletion_IsLocal_AndNeedsNoAuthorization()
+    {
+        var mark = new RuleAction { Kind = RuleActionKind.MarkForDeletion };
+        Assert.False(mark.IsDestructive);
+        Assert.False(mark.ChangesServerState);
+        Assert.True(mark.IsExecutedPerMessage);
+
+        var result = Evaluate(Rule(True, authorized: false, actions: [mark]));
+
+        Assert.Equal(RuleActionKind.MarkForDeletion, Assert.Single(result.EffectiveActions).Kind);
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void MarkForDeletion_IsDroppedForAProtectedMessage()
+    {
+        var protect = Rule(True, order: 1, actions: [Protect()]);
+        var mark = Rule(True, order: 2, actions: [new RuleAction { Kind = RuleActionKind.MarkForDeletion }, Highlight()]);
+
+        var result = Evaluate(mark, protect);
+
+        Assert.Equal([RuleActionKind.Protect, RuleActionKind.Highlight], result.EffectiveActions.Select(a => a.Kind));
+        Assert.Contains(result.Warnings, w => w.Kind == RuleWarningKind.DestructiveActionProtected && w.RuleId == mark.Id);
+    }
+
+    [Fact]
     public void Protect_InLaterRuleDoesNotRetractEarlierDestructiveAction()
     {
         var trash = Rule(True, order: 1, authorized: true, actions: [Trash()]);

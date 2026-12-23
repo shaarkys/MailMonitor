@@ -107,6 +107,13 @@ public enum RuleActionKind
 
     /// <summary>Exempts the message from destructive actions of later rules (PopMan "Protect" / white list).</summary>
     Protect = 9,
+
+    /// <summary>
+    /// Marks the message for deletion in this application only (PopMan "MarkForDelete"); the user later deletes the marked
+    /// messages with "Delete marked". Not destructive and no server change: it needs neither the destructive authorization
+    /// nor an account in manage mode. A protected message is not marked.
+    /// </summary>
+    MarkForDeletion = 10,
 }
 
 public sealed record RuleAction
@@ -121,6 +128,12 @@ public sealed record RuleAction
 
     /// <summary>True for actions that change server state at all.</summary>
     public bool ChangesServerState => IsDestructive || Kind is RuleActionKind.Flag or RuleActionKind.MarkRead;
+
+    /// <summary>
+    /// True for actions executed once per message with a rule history entry and a ledger record: the server-changing actions
+    /// and the local <see cref="RuleActionKind.MarkForDeletion"/>.
+    /// </summary>
+    public bool IsExecutedPerMessage => ChangesServerState || Kind == RuleActionKind.MarkForDeletion;
 }
 
 public enum RuleExecutionMode

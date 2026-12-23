@@ -26,6 +26,15 @@ internal interface IMessageWindowHost
     /// <summary>Move to Trash with the usual confirmation.</summary>
     Task ConfirmAndMoveToTrashAsync(IReadOnlyList<MessageRowViewModel> rows);
 
+    /// <summary>The Delete command marks messages for deletion instead of moving them to the Trash (Settings > Deleting).</summary>
+    bool IsMarkMode { get; }
+
+    /// <summary>
+    /// The main window's Delete logic: <paramref name="permanent"/> (Shift) deletes permanently where allowed (or shows the
+    /// reason), mark mode toggles the marks, otherwise Move to Trash with the configured confirmation.
+    /// </summary>
+    Task DeleteRowsAsync(IReadOnlyList<MessageRowViewModel> rows, bool permanent);
+
     Task ShowHeadersAsync(MessageRowViewModel row);
 
     Task SaveMessageAsEmlAsync(MessageRowViewModel row);
@@ -87,6 +96,19 @@ internal sealed partial class MessageWindowViewModel : ObservableObject, IDispos
 
     public string MoveToTrashToolTip => Describe(MessageOperationKind.MoveToTrash, Strings.Tip_MoveToTrash);
 
+    /// <summary>Label of the Delete button: "Mark" in mark-for-deletion mode, otherwise "Trash" (same as the main window).</summary>
+    public string DeleteButtonLabel => _host.IsMarkMode ? Strings.Toolbar_MarkForDeletion : Strings.Toolbar_Trash;
+
+    /// <summary>Tooltip of the Delete button: what a click does now, and that Shift deletes permanently.</summary>
+    public string DeleteToolTip =>
+        (_host.IsMarkMode ? Strings.Tip_MarkForDeletion : MoveToTrashToolTip) + Environment.NewLine + Strings.Tip_ShiftDeletesPermanently;
+
+    /// <summary>
+    /// Set by the view only while the click that runs <see cref="DeleteCommand"/> is processed: Shift was held on the
+    /// Delete button. Reset by the view right after that input event.
+    /// </summary>
+    internal bool PermanentDeleteModifier { get; set; }
+
     public string ViewHeadersToolTip => _host.SingleMessageReason(Key, requireRawMime: false) ?? Strings.Tip_ViewHeaders;
 
     public string SaveAsEmlToolTip => _host.SingleMessageReason(Key, requireRawMime: true) ?? Strings.Tip_SaveAsEml;
@@ -137,6 +159,7 @@ internal sealed partial class MessageWindowViewModel : ObservableObject, IDispos
         MarkUnreadCommand.NotifyCanExecuteChanged();
         ToggleFlagCommand.NotifyCanExecuteChanged();
         MoveToTrashCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
         ViewHeadersCommand.NotifyCanExecuteChanged();
         SaveAsEmlCommand.NotifyCanExecuteChanged();
         PreviousCommand.NotifyCanExecuteChanged();
@@ -145,6 +168,8 @@ internal sealed partial class MessageWindowViewModel : ObservableObject, IDispos
         OnPropertyChanged(nameof(MarkUnreadToolTip));
         OnPropertyChanged(nameof(FlagToolTip));
         OnPropertyChanged(nameof(MoveToTrashToolTip));
+        OnPropertyChanged(nameof(DeleteButtonLabel));
+        OnPropertyChanged(nameof(DeleteToolTip));
         OnPropertyChanged(nameof(ViewHeadersToolTip));
         OnPropertyChanged(nameof(SaveAsEmlToolTip));
     }
@@ -206,6 +231,21 @@ internal sealed partial class MessageWindowViewModel : ObservableObject, IDispos
 
     [RelayCommand(CanExecute = nameof(CanMoveToTrash))]
     private Task MoveToTrashAsync() => _host.ConfirmAndMoveToTrashAsync([Row]);
+
+    /// <summary>Same availability as the main window's Delete: mark mode, Move to Trash or (with Shift) permanent deletion.</summary>
+    private bool CanDelete() =>
+        _host.IsMarkMode || Can(MessageOperationKind.MoveToTrash) || Can(MessageOperationKind.DeletePermanently);
+
+    /// <summary>
+    /// Delete key and Delete button: the main window's Delete logic for this message, so mark mode marks (or unmarks) it
+    /// instead of deleting, and Shift+click deletes permanently.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private Task DeleteAsync() => _host.DeleteRowsAsync([Row], permanent: PermanentDeleteModifier);
+
+    /// <summary>Shift+Delete: permanently right away where allowed (bypassing the Trash and mark mode), otherwise the reason.</summary>
+    [RelayCommand]
+    private Task DeletePermanentlyNowAsync() => _host.DeleteRowsAsync([Row], permanent: true);
 
     private bool CanViewHeaders() => _host.SingleMessageReason(Key, requireRawMime: false) is null;
 

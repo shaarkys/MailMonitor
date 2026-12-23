@@ -178,6 +178,12 @@ State 2026-12-13: 5.1 to 5.3 and 5.5 are implemented in Infrastructure; 5.4 is i
 
 ## Phase 6: background operation and rules
 
+Done 2026-12-14 (uncommitted, see [implementation-status.md](implementation-status.md)): persistent main-window view state,
+deletion settings (mark for deletion, "Delete marked", confirmations, Shift = delete permanently) and the rule action
+"Mark for deletion". Open follow-up: "Delete marked" for accounts without a Trash (POP3,
+IMAP without MOVE) only via Shift+Delete today (the dialog says so); a per-account "Delete marked permanently" variant
+through the same pipeline and one confirmation is a possible later design decision.
+
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |
 | 6.1 | System tray (counter, status, menu, pause and resume) | P0 | Graceful degradation where unsupported | 1.9 |
@@ -209,5 +215,9 @@ State 2026-12-13: 5.1 to 5.3 and 5.5 are implemented in Infrastructure; 5.4 is i
 | 8.3 | Native packaging (AppImage or distro packages, macOS app bundle and DMG) | P1 | See [deployment/linux.md](deployment/linux.md), [deployment/macos.md](deployment/macos.md) | 8.1, 8.2 |
 
 ## Phase 9: optional enhancements (Deferred)
+
+| # | Item | Pri | Acceptance criteria | Depends on |
+| --- | --- | --- | --- | --- |
+| 9.1 | Update support from GitHub releases (Velopack) | P2 | Implements [ADR 0013](adr/0013-packaging-and-updates.md) §4: signed Velopack packages published as GitHub releases, HTTPS only, signature and downgrade checks, recovery from a failed update, no download-and-execute. Honours the stored `updates.checkAutomatically` / `updates.includePrereleases` ([configuration.md](architecture/configuration.md) §3.5.1). Until then Settings > Updates and Help > Check for updates only state that updates are not available (option stored, no network access). | D7, 7.5, 7.7 |
 
 Signed automatic updates (Velopack, signature and downgrade protection), shared Microsoft 365 mailboxes, additional providers, isolated sanitized HTML preview, advanced rule management, optional encrypted metadata database (D17), headless monitor or CLI, integration with external automation. None of these may delay the first working release.

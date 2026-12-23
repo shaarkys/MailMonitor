@@ -88,6 +88,18 @@ internal sealed class MainViewModelFixture
                     return updated.IsEffectivelyRead ? updated with { Local = local with { IsNew = false } } : updated;
                 }));
             });
+        // Marks for deletion behave like the real cache: only present messages, the count is the number of marked keys.
+        Cache.SetMarkedForDeleteAsync(Arg.Any<IReadOnlyList<MessageKey>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var keys = call.Arg<IReadOnlyList<MessageKey>>().ToHashSet();
+                var marked = call.Arg<bool>();
+                return Task.FromResult(UpdateMessages(
+                    m => keys.Contains(m.Summary.Key) && m.Local.MarkedForDelete != marked,
+                    m => m with { Local = m.Local with { MarkedForDelete = marked } }));
+            });
+        Cache.GetMarkedForDeleteAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<IReadOnlyList<MessageKey>>([.. Messages.Where(m => m.Local.MarkedForDelete).Select(m => m.Summary.Key)]));
         Cache.ClearAllNewAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult(UpdateMessages(m => m.Local.IsNew, m => m with { Local = m.Local with { IsNew = false } })));
         Cache.GetStatisticsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new CacheStatistics(Messages.Count, 4096, 1, "3.0")));

@@ -57,6 +57,9 @@ internal sealed partial class MainWindow : Window
     private bool _folderColumnAutoShown;
     private bool _hasBeenShown;
     private double _previewHeight = 220;
+
+    /// <summary>Width of the navigation tree while it is hidden by the account tabs (restored when the tree comes back).</summary>
+    private double _navigationWidth = 220;
     private PixelRect? _normalBounds;
     private WindowState _lastVisibleState = WindowState.Normal;
 
@@ -74,6 +77,21 @@ internal sealed partial class MainWindow : Window
         MessageGrid.AddHandler(KeyDownEvent, OnGridKeyDown, RoutingStrategies.Tunnel);
         MessageGrid.DoubleTapped += OnGridDoubleTapped;
         SearchBox.KeyDown += OnSearchKeyDown;
+
+        // Account tab strip: the mouse wheel scrolls it sideways, chevrons show (and scroll) the hidden side.
+        AccountTabList.AddHandler(PointerWheelChangedEvent, OnTabStripWheel, RoutingStrategies.Tunnel);
+        AccountTabList.TemplateApplied += (_, _) => AttachTabScrollViewer();
+        TabScrollLeftButton.Click += (_, _) => ScrollTabs(-1);
+        TabScrollRightButton.Click += (_, _) => ScrollTabs(1);
+
+        // Tunnel: Ctrl+Tab must reach the account tabs before keyboard navigation (Tab) or the message grid handle it.
+        AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+
+        // Shift+click on the Trash button or a Delete menu item deletes permanently (see OnDeletePointerReleased).
+        foreach (var deleteControl in new Control[] { TrashButton, DeleteMenuItem, ContextDeleteMenuItem })
+        {
+            deleteControl.AddHandler(PointerReleasedEvent, OnDeletePointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
+        }
         CommandBarGrid.SizeChanged += (_, _) => UpdateCommandBarMode();
         MessageGrid.SizeChanged += (_, _) => FitColumnsToWidth();
         PositionChanged += (_, _) => RememberNormalBounds();
@@ -234,6 +252,7 @@ internal sealed partial class MainWindow : Window
         viewModel.DisplayOrderProvider = () => _view is { } view ? [.. view.OfType<MessageRowViewModel>()] : viewModel.Messages;
 
         ApplyUiPreferences(viewModel.InitialUiPreferences);
+        ApplyNavigationLayout(viewModel.IsTabsLayout);
         BuildColumnMenu();
         ApplyPreviewVisibility(viewModel.IsPreviewVisible);
         ApplyFolderColumn(viewModel.ShowFolderColumn);
@@ -315,7 +334,8 @@ internal sealed partial class MainWindow : Window
             .Where(c => c.Id is not null)
             .GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
-        var navigationWidth = BodyGrid.ColumnDefinitions[0].ActualWidth;
+        // The tree is hidden (width 0) while account tabs are shown: store the width it comes back with.
+        var navigationWidth = _viewModel?.IsTabsLayout == true ? _navigationWidth : BodyGrid.ColumnDefinitions[0].ActualWidth;
         var previewHeight = _viewModel?.IsPreviewVisible == true ? ContentGrid.RowDefinitions[2].ActualHeight : _previewHeight;
 
         return sorting with
@@ -452,6 +472,7 @@ internal sealed partial class MainWindow : Window
         if (preferences.NavigationPaneWidth is { } navigation && navigation is >= 80 and <= 1200)
         {
             BodyGrid.ColumnDefinitions[0].Width = new GridLength(navigation);
+            _navigationWidth = navigation;
         }
 
         if (preferences.PreviewPaneHeight is { } preview && preview is >= 60 and <= 2000)
@@ -751,6 +772,145 @@ internal sealed partial class MainWindow : Window
         {
             ApplyFolderColumn(_viewModel.ShowFolderColumn);
         }
+        else if (e.PropertyName == nameof(MainWindowViewModel.IsTabsLayout) && _viewModel is not null)
+        {
+            ApplyNavigationLayout(_viewModel.IsTabsLayout);
+        }
+    }
+
+    /// <summary>
+    /// Account tabs replace the navigation tree: its column (and the splitter) collapse to zero width and come back with the
+    /// width they had. The selection is shared, so switching keeps the selected account or folder.
+    /// </summary>
+    private void ApplyNavigationLayout(bool tabs)
+    {
+        var navigation = BodyGrid.ColumnDefinitions[0];
+        var splitter = BodyGrid.ColumnDefinitions[1];
+        if (tabs)
+        {
+            if (navigation.ActualWidth >= 80)
+            {
+                _navigationWidth = navigation.ActualWidth;
+            }
+
+            navigation.MinWidth = 0;
+            navigation.Width = new GridLength(0);
+            splitter.Width = new GridLength(0);
+            if (AccountTabList.SelectedItem is { } selected)
+            {
+                AccountTabList.ScrollIntoView(selected);
+            }
+        }
+        else
+        {
+            navigation.Width = new GridLength(_navigationWidth);
+            splitter.Width = new GridLength(1);
+        }
+    }
+
+    private ScrollViewer? _tabScrollViewer;
+
+    /// <summary>The scroll viewer of the account tab strip (from the list box template), or null before it is applied.</summary>
+    internal ScrollViewer? TabScrollViewer =>
+        _tabScrollViewer ??= AccountTabList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
+
+    private void AttachTabScrollViewer()
+    {
+        if (_tabScrollViewer is { } previous)
+        {
+            previous.ScrollChanged -= OnTabScrollChanged;
+        }
+
+        _tabScrollViewer = null;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (TabScrollViewer is { } viewer)
+            {
+                viewer.ScrollChanged -= OnTabScrollChanged;
+                viewer.ScrollChanged += OnTabScrollChanged;
+                UpdateTabScrollButtons();
+            }
+        });
+    }
+
+    private void OnTabScrollChanged(object? sender, ScrollChangedEventArgs e) => UpdateTabScrollButtons();
+
+    /// <summary>Shows a chevron on each side where tabs are hidden, so a narrow window makes the scrolling visible.</summary>
+    internal void UpdateTabScrollButtons()
+    {
+        if (TabScrollViewer is not { } viewer)
+        {
+            return;
+        }
+
+        var hidden = viewer.Extent.Width - viewer.Viewport.Width;
+        TabScrollLeftButton.IsVisible = hidden > 0.5 && viewer.Offset.X > 0.5;
+        TabScrollRightButton.IsVisible = hidden > 0.5 && viewer.Offset.X < hidden - 0.5;
+    }
+
+    /// <summary>Scrolls the strip by most of its visible width (chevron click).</summary>
+    private void ScrollTabs(int direction)
+    {
+        if (TabScrollViewer is not { } viewer)
+        {
+            return;
+        }
+
+        var step = Math.Max(80, viewer.Viewport.Width * 0.8) * direction;
+        var max = Math.Max(0, viewer.Extent.Width - viewer.Viewport.Width);
+        viewer.Offset = viewer.Offset.WithX(Math.Clamp(viewer.Offset.X + step, 0, max));
+    }
+
+    /// <summary>A plain (vertical) mouse wheel over the account tabs scrolls them sideways when they do not fit.</summary>
+    private void OnTabStripWheel(object? sender, PointerWheelEventArgs e)
+    {
+        if (TabScrollViewer is not { } viewer)
+        {
+            return;
+        }
+
+        var max = viewer.Extent.Width - viewer.Viewport.Width;
+        if (max <= 0.5)
+        {
+            return;
+        }
+
+        var delta = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? e.Delta.X : e.Delta.Y;
+        if (delta == 0)
+        {
+            return;
+        }
+
+        viewer.Offset = viewer.Offset.WithX(Math.Clamp(viewer.Offset.X - (delta * 48), 0, max));
+        e.Handled = true;
+    }
+
+    /// <summary>Ctrl+Tab / Ctrl+Shift+Tab switch the account tabs (tabs layout only; otherwise the keys keep their usual meaning).</summary>
+    private void OnWindowKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_viewModel is not { IsTabsLayout: true } viewModel || e.Key != Key.Tab)
+        {
+            return;
+        }
+
+        var command = e.KeyModifiers switch
+        {
+            KeyModifiers.Control => viewModel.NextAccountTabCommand,
+            KeyModifiers.Control | KeyModifiers.Shift => viewModel.PreviousAccountTabCommand,
+            _ => null,
+        };
+        if (command is null || !command.CanExecute(null))
+        {
+            return;
+        }
+
+        command.Execute(null);
+        if (AccountTabList.SelectedItem is { } selected)
+        {
+            AccountTabList.ScrollIntoView(selected);
+        }
+
+        e.Handled = true;
     }
 
     /// <summary>
@@ -820,6 +980,22 @@ internal sealed partial class MainWindow : Window
         {
             e.Handled = true;
         }
+    }
+
+    /// <summary>
+    /// Records whether Shift is held when the left button is released over the Trash button or a Delete menu item. The
+    /// control raises its click (and runs the Delete command, which reads the flag) during this same input event; the flag
+    /// is reset right after it, so it can never apply to a later click or key press.
+    /// </summary>
+    private void OnDeletePointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_viewModel is not { } viewModel || e.InitialPressMouseButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        viewModel.PermanentDeleteModifier = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => viewModel.PermanentDeleteModifier = false, Avalonia.Threading.DispatcherPriority.Input);
     }
 
     private void ApplyPreviewVisibility(bool visible)

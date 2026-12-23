@@ -30,6 +30,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [
         nameof(HasUnsavedChanges), nameof(ErrorText), nameof(HasError), nameof(IsRestartRequired), nameof(IsDarkTheme),
         nameof(PreviewRows), nameof(PreviewShowsStripe), nameof(PreviewShowsEdge), nameof(CanMarkReadOnServer),
+        nameof(UpdateSourceText),
     ];
 
     public const int MinConcurrentSyncs = 1;
@@ -47,6 +48,14 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly AccountColorBrushes _previewBrushes = new();
     private GeneralSettings _loaded = new();
     private GeneralSettings? _baseline;
+    private UpdateSettings _loadedUpdates = new();
+    private UpdateSettings? _updatesBaseline;
+
+    /// <summary>
+    /// The navigation layout last loaded or saved (or changed by View > Account tabs while the window is open). The layout
+    /// is written back only when the user picked another one here, so a stale value never reverts the View menu's choice.
+    /// </summary>
+    private NavigationLayout _loadedNavigationLayout;
 
     public SettingsViewModel(
         ConfigurationUpdater configuration,
@@ -107,6 +116,20 @@ internal sealed partial class SettingsViewModel : ObservableObject
             new Option<TrayCountMode>(TrayCountMode.NewAndUnread, Strings.Settings_TrayCount_NewAndUnread),
             new Option<TrayCountMode>(TrayCountMode.None, Strings.Settings_TrayCount_None),
         ];
+        DeleteModeOptions =
+        [
+            new Option<DeleteMode>(DeleteMode.Immediate, Strings.Settings_DeleteMode_Immediate),
+            new Option<DeleteMode>(DeleteMode.MarkForDeletion, Strings.Settings_DeleteMode_Mark),
+        ];
+        NavigationLayoutOptions =
+        [
+            new Option<NavigationLayout>(NavigationLayout.SidePanel, Strings.Settings_NavigationLayout_SidePanel),
+            new Option<NavigationLayout>(NavigationLayout.Tabs, Strings.Settings_NavigationLayout_Tabs),
+        ];
+        SelectedNavigationLayout = NavigationLayoutOptions[0];
+        SelectedDeleteMode = DeleteModeOptions[0];
+        ConfirmMoveToTrash = true;
+        ConfirmPermanentDelete = true;
         SelectedLanguage = LanguageOptions[0];
         SelectedMarkReadOnView = MarkReadOnViewOptions[0];
         SelectedTrayCountMode = TrayCountModeOptions[0];
@@ -131,6 +154,37 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<Option<MarkReadOnViewMode>> MarkReadOnViewOptions { get; }
 
     public IReadOnlyList<Option<TrayCountMode>> TrayCountModeOptions { get; }
+
+    public IReadOnlyList<Option<DeleteMode>> DeleteModeOptions { get; }
+
+    public IReadOnlyList<Option<NavigationLayout>> NavigationLayoutOptions { get; }
+
+    /// <summary>Appearance: account navigation of the main window (side panel tree or account tabs).</summary>
+    [ObservableProperty]
+    public partial Option<NavigationLayout> SelectedNavigationLayout { get; set; }
+
+    /// <summary>Updates: check for a new version automatically (stored only; this version never checks).</summary>
+    [ObservableProperty]
+    public partial bool CheckUpdatesAutomatically { get; set; }
+
+    /// <summary>Updates: include pre-release versions (stored only).</summary>
+    [ObservableProperty]
+    public partial bool IncludePrereleaseUpdates { get; set; }
+
+    /// <summary>Updates: the (fixed) update source, shown read-only.</summary>
+    public string UpdateSourceText { get; } = Strings.Updates_Source_GitHubReleases;
+
+    /// <summary>Deleting: what the Delete key and the Trash button do (move to the Trash now, or mark for deletion).</summary>
+    [ObservableProperty]
+    public partial Option<DeleteMode> SelectedDeleteMode { get; set; }
+
+    /// <summary>Deleting: ask before moving messages to the Trash (also for "Delete marked").</summary>
+    [ObservableProperty]
+    public partial bool ConfirmMoveToTrash { get; set; }
+
+    /// <summary>Deleting: ask before deleting messages permanently.</summary>
+    [ObservableProperty]
+    public partial bool ConfirmPermanentDelete { get; set; }
 
     /// <summary>Reading: when viewing a message marks it read in this application.</summary>
     [ObservableProperty]
@@ -187,7 +241,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>Some setting differs from the loaded configuration.</summary>
-    public bool HasUnsavedChanges => _baseline is { } baseline && !Equals(ApplyTo(_loaded), baseline);
+    public bool HasUnsavedChanges =>
+        (_baseline is { } baseline && !Equals(ApplyTo(_loaded), baseline))
+        || (_updatesBaseline is { } updates && !Equals(ApplyUpdatesTo(_loadedUpdates), updates));
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -345,9 +401,18 @@ internal sealed partial class SettingsViewModel : ObservableObject
         SelectedMarkReadOnView = MarkReadOnViewOptions.FirstOrDefault(o => o.Value == general.MarkReadOnView) ?? MarkReadOnViewOptions[0];
         MarkReadOnServerOnView = general.MarkReadOnServerOnView;
         SelectedTrayCountMode = TrayCountModeOptions.FirstOrDefault(o => o.Value == general.TrayCountMode) ?? TrayCountModeOptions[0];
+        SelectedDeleteMode = DeleteModeOptions.FirstOrDefault(o => o.Value == general.DeleteMode) ?? DeleteModeOptions[0];
+        ConfirmMoveToTrash = general.ConfirmMoveToTrash;
+        ConfirmPermanentDelete = general.ConfirmPermanentDelete;
+        SelectedNavigationLayout = NavigationLayoutOptions.FirstOrDefault(o => o.Value == general.NavigationLayout) ?? NavigationLayoutOptions[0];
+        _loadedNavigationLayout = SelectedNavigationLayout.Value;
+        _loadedUpdates = configuration.Updates ?? new UpdateSettings();
+        CheckUpdatesAutomatically = _loadedUpdates.CheckAutomatically;
+        IncludePrereleaseUpdates = _loadedUpdates.IncludePrereleases;
 
         // What the controls show right after loading; edits are compared against it.
         _baseline = ApplyTo(_loaded);
+        _updatesBaseline = ApplyUpdatesTo(_loadedUpdates);
         OnPropertyChanged(nameof(IsRestartRequired));
         OnPropertyChanged(nameof(HasUnsavedChanges));
     }
@@ -404,6 +469,51 @@ internal sealed partial class SettingsViewModel : ObservableObject
             MarkReadOnView = SelectedMarkReadOnView?.Value ?? MarkReadOnViewMode.PreviewAndWindow,
             MarkReadOnServerOnView = MarkReadOnServerOnView,
             TrayCountMode = SelectedTrayCountMode?.Value ?? TrayCountMode.New,
+            DeleteMode = SelectedDeleteMode?.Value ?? DeleteMode.Immediate,
+            ConfirmMoveToTrash = ConfirmMoveToTrash,
+            ConfirmPermanentDelete = ConfirmPermanentDelete,
+            NavigationLayout = SelectedNavigationLayout?.Value is { } layout && layout != _loadedNavigationLayout
+                ? layout
+                : current.NavigationLayout,
+        };
+    }
+
+    /// <summary>
+    /// General settings were saved elsewhere while this window is open (View > Account tabs). Unless the user changed the
+    /// layout here, the layout control and its baseline follow the saved value; other edits in the window stay as they are.
+    /// </summary>
+    internal void OnGeneralSettingsSavedElsewhere(GeneralSettings saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        if (SelectedNavigationLayout?.Value is { } shown && shown != _loadedNavigationLayout)
+        {
+            return;
+        }
+
+        if (NavigationLayoutOptions.FirstOrDefault(o => o.Value == saved.NavigationLayout) is not { } option)
+        {
+            return;
+        }
+
+        _loadedNavigationLayout = option.Value;
+        _loaded = _loaded with { NavigationLayout = option.Value };
+        if (_baseline is { } baseline)
+        {
+            _baseline = baseline with { NavigationLayout = option.Value };
+        }
+
+        SelectedNavigationLayout = option;
+    }
+
+    /// <summary>The update preferences as edited; the source is always GitHub releases.</summary>
+    internal UpdateSettings ApplyUpdatesTo(UpdateSettings current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        return current with
+        {
+            CheckAutomatically = CheckUpdatesAutomatically,
+            IncludePrereleases = IncludePrereleaseUpdates,
+            Source = UpdateSettings.GitHubReleasesSource,
         };
     }
 
@@ -421,9 +531,10 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
         ErrorText = string.Empty;
         GeneralSettings saved;
+        UpdateSettings savedUpdates;
         try
         {
-            saved = await _configuration.UpdateGeneralAsync(ApplyTo, CancellationToken.None).ConfigureAwait(true);
+            (saved, savedUpdates) = await _configuration.UpdateGeneralAndUpdatesAsync(ApplyTo, ApplyUpdatesTo, CancellationToken.None).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -433,7 +544,10 @@ internal sealed partial class SettingsViewModel : ObservableObject
         }
 
         _loaded = saved;
+        _loadedNavigationLayout = saved.NavigationLayout;
         _baseline = ApplyTo(saved);
+        _loadedUpdates = savedUpdates;
+        _updatesBaseline = ApplyUpdatesTo(savedUpdates);
         OnPropertyChanged(nameof(HasUnsavedChanges));
         _applyLive(saved);
         try

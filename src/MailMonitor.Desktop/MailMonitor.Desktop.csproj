@@ -42,6 +42,11 @@
     </EmbeddedResource>
   </ItemGroup>
   <ItemGroup>
+    <!-- Help > About: the optional project link (Directory.Build.props) and the third-party notices shipped with the app. -->
+    <AssemblyMetadata Include="ProjectUrl" Value="$(ProjectUrl)" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="MailMonitor.Desktop.Tests" />
     <!-- NSubstitute (Castle DynamicProxy) needs this to substitute internal interfaces in tests. -->
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />

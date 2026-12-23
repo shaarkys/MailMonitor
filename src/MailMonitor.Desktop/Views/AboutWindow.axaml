@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MailMonitor.Desktop.ViewModels"
+        xmlns:loc="using:MailMonitor.Desktop.Localization"
+        x:Class="MailMonitor.Desktop.Views.AboutWindow"
+        x:ClassModifier="internal"
+        x:DataType="vm:AboutViewModel"
+        Title="{Binding Title}"
+        Width="560" SizeToContent="Height" MinWidth="420" MinHeight="300"
+        CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <DockPanel>
+    <!-- Button row: Close (Enter, Esc). -->
+    <Border DockPanel.Dock="Bottom" Classes="buttonRow">
+      <DockPanel>
+        <Button x:Name="CloseButton" DockPanel.Dock="Right" Classes="accent" IsDefault="True" IsCancel="True"
+                Content="{loc:Str Common_Close}" AutomationProperties.Name="{loc:Str Common_Close}" />
+        <TextBlock Classes="error" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}" VerticalAlignment="Center"
+                   TextWrapping="Wrap" Margin="0,0,16,0" />
+      </DockPanel>
+    </Border>
+
+    <StackPanel Margin="20,16" Spacing="12">
+      <DockPanel>
+        <Image x:Name="ProductIcon" DockPanel.Dock="Left" Width="48" Height="48" Margin="0,0,14,0" VerticalAlignment="Top" />
+        <StackPanel Spacing="2" VerticalAlignment="Center">
+          <TextBlock x:Name="ProductNameText" Classes="title" Text="{Binding ProductName}" />
+          <SelectableTextBlock x:Name="VersionText" Text="{Binding VersionText}" ToolTip.Tip="{Binding SourceRevision}" />
+        </StackPanel>
+      </DockPanel>
+
+      <Border Classes="card">
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+          <PathIcon Grid.Row="0" Classes="small muted" Data="{StaticResource Icon.Code}" VerticalAlignment="Top" Margin="0,2,0,0" />
+          <SelectableTextBlock Grid.Row="0" Grid.Column="1" Text="{Binding RuntimeText}" TextWrapping="Wrap" />
+          <PathIcon Grid.Row="1" Classes="small muted" Data="{StaticResource Icon.Desktop}" VerticalAlignment="Top" Margin="0,2,0,0" />
+          <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OperatingSystemText}" TextWrapping="Wrap" />
+          <PathIcon Grid.Row="2" Classes="small muted" Data="{StaticResource Icon.Folder}" VerticalAlignment="Top" Margin="0,2,0,0" />
+          <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
+            <TextBlock>
+              <Run Text="{loc:Str About_DataFolder}" />
+              <Run Text=" · " />
+              <Run Text="{Binding DataFolderModeText}" />
+            </TextBlock>
+            <SelectableTextBlock x:Name="DataFolderText" Classes="muted" Text="{Binding DataFolder}" TextWrapping="Wrap"
+                                 AutomationProperties.Name="{loc:Str About_DataFolder}" />
+          </StackPanel>
+          <PathIcon Grid.Row="3" Classes="small muted" Data="{StaticResource Icon.Shield}" VerticalAlignment="Top" Margin="0,2,0,0" />
+          <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding LicenseText}" TextWrapping="Wrap" />
+        </Grid>
+      </Border>
+
+      <WrapPanel Orientation="Horizontal">
+        <Button x:Name="NoticesButton" Margin="0,0,8,0" Command="{Binding ShowThirdPartyNoticesCommand}" IsVisible="{Binding HasThirdPartyNotices}"
+                AutomationProperties.Name="{loc:Str About_ThirdPartyNotices}">
+          <StackPanel Classes="iconText">
+            <PathIcon Data="{StaticResource Icon.Info}" />
+            <TextBlock Text="{loc:Str About_ThirdPartyNotices}" />
+          </StackPanel>
+        </Button>
+        <Button x:Name="ProjectLinkButton" Command="{Binding OpenProjectUrlCommand}" IsVisible="{Binding HasProjectUrl}"
+                ToolTip.Tip="{Binding ProjectUrlText}" AutomationProperties.Name="{loc:Str About_ProjectWebsite}"
+                AutomationProperties.HelpText="{Binding ProjectUrlText}">
+          <StackPanel Classes="iconText">
+            <PathIcon Data="{StaticResource Icon.Link}" />
+            <TextBlock Text="{loc:Str About_ProjectWebsite}" />
+          </StackPanel>
+        </Button>
+      </WrapPanel>
+    </StackPanel>
+  </DockPanel>
+</Window>

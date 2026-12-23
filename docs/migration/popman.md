@@ -338,7 +338,7 @@ Defaults are from `Z1:PopManDoc.cpp` (`CPopManDoc` constructor) and `Z1:PopMan.c
 
 - **`MarkBlackListedMail`** (bool, default 0)
   - Meaning: 0 = black-listed mail is **deleted**; 1 = marked for deletion.
-  - Mapping: black-list action. **Always import as "mark / move to Trash, simulation"** (section 7.2).
+  - Mapping: black-list action, always imported in simulation (section 7.2): 1 → the local action **Mark for deletion**, 0 → **Move to Trash** with a warning that PopMan deleted.
 
 **Rules**
 
@@ -510,8 +510,8 @@ Map each element to the MailMonitor rule model (spec 8.5). Anything without an e
 **Actions**
 
 - `MarkForDelete`
-  - MailMonitor: Move to Trash. On POP3, use staged local "marked for deletion".
-  - Notes: **destructive. Import as disabled or simulation** (spec 12).
+  - MailMonitor: **Mark for deletion** (`RuleActionKind.MarkForDeletion`): a local mark only, like PopMan; the user deletes marked messages later with "Delete marked". Not destructive, never contacts the server.
+  - Notes: imported in simulation like every rule. If the same rule also has `Delete`, only Move to Trash is kept.
 - `Delete`
   - MailMonitor: Move to Trash, or POP3 deletion.
   - Notes: **destructive. Disabled or simulation**, with an explicit warning that PopMan deleted immediately.
@@ -551,7 +551,7 @@ Map each element to the MailMonitor rule model (spec 8.5). Anything without an e
 
 Mapping:
 
-- Black list: MailMonitor "blocked senders" rule(s) with action **Move to Trash, simulation or disabled**. Show that PopMan used to delete them.
+- Black list: MailMonitor "blocked senders" rule(s) in simulation, with **Mark for deletion** when PopMan only marked (`MarkBlackListedMail=1`), otherwise **Move to Trash** with a notice that PopMan used to delete them.
 - White list: a "trusted senders" list with **protection from destructive and suppressing rule actions**, the same immunity semantics as PopMan.
 - Domain entries become a domain-or-subdomain condition. Reject entries with whitespace, control characters or wildcards, and report them.
 

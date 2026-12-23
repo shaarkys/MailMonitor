@@ -34,7 +34,7 @@
               <PathIcon Data="{StaticResource Icon.Color}" />
               <TextBlock Text="{loc:Str Settings_Section_Appearance}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -86,6 +86,12 @@
                   </StackPanel>
                 </Border>
               </StackPanel>
+
+              <!-- Account navigation of the main window: tree on the left or account tabs (also View > Account tabs). -->
+              <Label Grid.Row="5" Classes="field" Content="{loc:Str Settings_NavigationLayout}" Target="NavigationLayoutBox" />
+              <ComboBox x:Name="NavigationLayoutBox" Grid.Row="5" Grid.Column="1" MinWidth="220" ItemsSource="{Binding NavigationLayoutOptions}"
+                        SelectedItem="{Binding SelectedNavigationLayout}" AutomationProperties.Name="{loc:Str Settings_NavigationLayout}" />
+              <TextBlock Grid.Row="6" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_NavigationLayout_Help}" />
             </Grid>
           </StackPanel>
         </Border>
@@ -114,6 +120,30 @@
               <CheckBox Grid.Row="3" Grid.Column="1" Content="{loc:Str Settings_MarkReadOnServerOnView}"
                         IsChecked="{Binding MarkReadOnServerOnView}" IsEnabled="{Binding CanMarkReadOnServer}" />
               <TextBlock Grid.Row="4" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_MarkReadOnView_Help}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+
+        <!-- Deleting -->
+        <Border x:Name="DeletingCard" Classes="card">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.Delete}" />
+              <TextBlock Text="{loc:Str Settings_Section_Deleting}" />
+            </StackPanel>
+            <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Label Grid.Row="0" Classes="field" Content="{loc:Str Settings_DeleteMode}" Target="DeleteModeBox" />
+              <ComboBox x:Name="DeleteModeBox" Grid.Row="0" Grid.Column="1" MinWidth="220" ItemsSource="{Binding DeleteModeOptions}"
+                        SelectedItem="{Binding SelectedDeleteMode}" AutomationProperties.Name="{loc:Str Settings_DeleteMode}" />
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_DeleteMode_Help}" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
+                <CheckBox x:Name="ConfirmMoveToTrashBox" Content="{loc:Str Settings_ConfirmMoveToTrash}" IsChecked="{Binding ConfirmMoveToTrash}" />
+                <CheckBox x:Name="ConfirmPermanentDeleteBox" Content="{loc:Str Settings_ConfirmPermanentDelete}" IsChecked="{Binding ConfirmPermanentDelete}" />
+              </StackPanel>
             </Grid>
           </StackPanel>
         </Border>
@@ -197,6 +227,31 @@
               <NumericUpDown x:Name="RetentionBox" Grid.Row="1" Grid.Column="1" Width="140" HorizontalAlignment="Left"
                              Minimum="1" Maximum="3650" Increment="1" FormatString="0" Value="{Binding CacheRetentionDays}"
                              AutomationProperties.Name="{loc:Str Settings_Retention}" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <!-- Updates: preferences only; this version has no update check and makes no network request for updates. -->
+        <Border x:Name="UpdatesCard" Classes="card">
+          <StackPanel Spacing="8">
+            <StackPanel Classes="sectionHeader">
+              <PathIcon Data="{StaticResource Icon.ArrowDown}" />
+              <TextBlock Text="{loc:Str Settings_Section_Updates}" />
+            </StackPanel>
+            <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Label Grid.Row="0" Classes="field" Content="{loc:Str Settings_Updates_Source}" />
+              <TextBlock x:Name="UpdateSourceText" Grid.Row="0" Grid.Column="1" VerticalAlignment="Center" Text="{Binding UpdateSourceText}" />
+              <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+                <CheckBox x:Name="CheckUpdatesBox" Content="{loc:Str Settings_Updates_CheckAutomatically}" IsChecked="{Binding CheckUpdatesAutomatically}" />
+                <CheckBox x:Name="IncludePrereleasesBox" Content="{loc:Str Settings_Updates_IncludePrereleases}" IsChecked="{Binding IncludePrereleaseUpdates}" />
+              </StackPanel>
+              <DockPanel Grid.Row="2" Grid.Column="1">
+                <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+                <TextBlock x:Name="UpdatesNotAvailableText" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Updates_NotAvailable}" />
+              </DockPanel>
             </Grid>
           </StackPanel>
         </Border>

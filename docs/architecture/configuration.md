@@ -98,6 +98,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `accounts` | array of account | `[]` | Section 3.3. Order in the array is not significant; display order is `sortOrder`. |
 | `rules` | array of rule | `[]` | Section 3.7. |
 | `ruleExecution` | object | defaults | Section 3.7.1. Added without a schema version bump: absent in older files = defaults. |
+| `updates` | object | defaults | Section 3.5.1. Update preferences only (no update check exists yet). Added additively: absent in older files = defaults. |
 | `customOAuthRegistrations` | array of registration | `[]` | Advanced-mode OAuth registrations (section 3.8). |
 
 ### 3.3 Account (`AccountSettings`)
@@ -156,10 +157,29 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `markReadOnView` | `"PreviewAndWindow"` \| `"MessageWindow"` \| `"Never"` | `"PreviewAndWindow"` | Settings > Reading. When viewing marks a message read **in this app** (local read state in the cache, kept across restarts): `PreviewAndWindow` = after the message stayed the only selected message in the preview pane for 1.5 s, or when it is opened in a message window; `MessageWindow` = only when opened in a window; `Never` = only with the Mark as read command. Added additively: older files load with `"PreviewAndWindow"`. |
 | `markReadOnServerOnView` | bool | `false` | Settings > Reading. When `true`, viewing (as selected by `markReadOnView`) also sends Mark read to the server, for enabled accounts in Manage mode whose provider keeps a read state (IMAP, Graph, Gmail; never POP3). A server failure is only logged. Off by default: viewing never changes the server unless the user enables this. |
 | `trayCountMode` | `"New"` \| `"Unread"` \| `"NewAndUnread"` \| `"None"` | `"New"` | Settings > Notifications. The number badge on the tray icon (PopMan-like): `New` = messages discovered after an account's initial synchronization and not yet seen (red badge); `Unread` = all unread messages (orange badge); `NewAndUnread` = the new count, or the unread count when nothing is new; `None` = no number. 1–99, "99+" above (1–9, "9+" in the 16 and 20 px icon images). The tooltip always lists the new and unread totals and up to five accounts. Added additively: older files load with `"New"`. |
+| `deleteMode` | `"Immediate"` \| `"MarkForDeletion"` | `"Immediate"` | Settings > Deleting. What the Delete key, the toolbar Trash button and the Message/context menu delete item do: `Immediate` = move the selection to the Trash (as before); `MarkForDeletion` = mark or unmark the selection for deletion (PopMan-like, a local mark kept in the cache, `messages.marked_for_delete`); the toolbar button is then labelled "Mark". "Delete marked (N)" (toolbar, Message menu, context menu, tray menu) moves every marked message of every account to the Trash as one batch (one request per account, through the normal operation pipeline and capability checks) after one confirmation listing the count and the accounts; accounts that cannot move to the Trash (POP3, IMAP without MOVE, read-only) are skipped with their reason and keep their marks; where such an account can delete permanently, the dialog tells the user to select those messages and press Shift+Delete ("Delete marked" itself never deletes permanently). "Unmark all" clears every mark. Shift+Delete and Shift+click delete permanently in both modes (see `confirmPermanentDelete`). The message window's Delete key and button follow the same mode. Added additively: older files load with `"Immediate"`. |
+| `confirmMoveToTrash` | bool | `true` | Settings > Deleting. Ask before moving messages to the Trash (Delete, Trash button, "Delete marked"). When `false` the move runs without a dialog; "Delete marked" still asks when some marked messages would be skipped. Added additively. |
+| `navigationLayout` | `"SidePanel"` \| `"Tabs"` | `"SidePanel"` | Settings > Appearance > Account navigation, also View > Account tabs (saved immediately). `SidePanel` = the account and folder tree on the left; `Tabs` = the tree is hidden and a horizontal strip of tabs (All accounts, then every account in `sortOrder`) sits above the message list, with a folder combo box for folder-tree accounts; Ctrl+Tab / Ctrl+Shift+Tab switch tabs. Both layouts share the selection and `ui.selectedNavigation`; the tree keeps its stored width (`ui.navigationPaneWidth`) while hidden. Added additively: older files load with `"SidePanel"`; names only (an integer or unknown name makes the file invalid, section 4). |
+| `confirmPermanentDelete` | bool | `true` | Settings > Deleting. Ask before deleting permanently (Message > Delete permanently, Shift+Delete, Shift+click on the Trash button or the delete menu item). Permanent deletion is only offered where the provider declares `PermanentDelete` (for IMAP only with UIDPLUS) and the account is enabled in Manage mode; otherwise the refusal reason is shown and nothing is sent. Added additively. |
+
+#### 3.5.1 Update preferences (`UpdateSettings`, root property `updates`)
+
+Settings > Updates. **Stored only:** this version has no update check, makes no network request for updates and never
+downloads anything; the settings card and Help > Check for updates say so. The planned implementation (signed
+Velopack packages from the project's GitHub releases) is backlog item 9.1, see
+[ADR 0013](../adr/0013-packaging-and-updates.md).
+
+| Property | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `checkAutomatically` | bool | `false` | "Check for updates automatically". |
+| `includePrereleases` | bool | `false` | "Include pre-release versions". |
+| `source` | string | `"GitHubReleases"` | The only planned source; shown read-only and always written as `"GitHubReleases"`. |
 
 ### 3.6 UI preferences
 
-`ui` (`UiPreferences`) is purely cosmetic and safe to reset:
+`ui` (`UiPreferences`) is purely cosmetic and safe to reset. The main window also keeps its view state here so it survives a
+restart: the selected navigation node, the "Unread only" toggle of All accounts and the sort. They are written 1 s after the
+last change (debounced, only when the state actually changed) and again at exit; the search text is never stored.
 
 | Property | Type | Default |
 | --- | --- | --- |
@@ -170,6 +190,8 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `columns` | array of `{ "id": string, "displayIndex": int, "width": number, "isVisible": bool }` | `[]` (built-in layout) |
 | `sortColumn` | string \| null | `null` |
 | `sortDescending` | bool | `true` |
+| `unreadOnly` | bool | `false` |
+| `selectedNavigation` | `{ "accountId": string \| null, "folderId": string \| null }` \| null | `null` (All accounts) |
 | `messageWindow` | `{ "x": number \| null, "y": number \| null, "width": number \| null, "height": number \| null, "maximized": bool }` \| null | `null` (default size, centred) |
 
 `messageWindow` is the last normal-state placement of a message window, shared by all message windows (position in physical
@@ -182,6 +204,12 @@ unknown IDs are ignored. The `Folder` column is hidden by default and shown auto
 while a flat account is selected. Sorting by `Received`, `Subject`, `SenderAddress` or `Size` is executed by the cache over all matching
 messages; the other columns sort only the loaded rows (at most 5000)
 ([ADR 0009](../adr/0009-message-list-control.md)).
+
+`unreadOnly` is the toolbar "Unread only" toggle as set while All accounts is selected (accounts have their own read filter in
+`accounts[].view`). `selectedNavigation` is the last selected node: `null` = All accounts; an `accountId` alone = the account;
+with a `folderId` (the folder's scope ID) = that folder of the account's folder tree. It is restored before the first list
+query; a removed account falls back to All accounts, and a folder that is no longer listed (or a flat account) falls back to
+its account. Both are added additively: older files load with All accounts and the toggle off.
 
 ### 3.7 Rules (`MailRule`)
 
@@ -249,7 +277,11 @@ Synthetic values only.
     "messageOpenMode": "DoubleClickOpensWindow",
     "markReadOnView": "PreviewAndWindow",
     "markReadOnServerOnView": false,
-    "trayCountMode": "New"
+    "trayCountMode": "New",
+    "deleteMode": "Immediate",
+    "confirmMoveToTrash": true,
+    "confirmPermanentDelete": true,
+    "navigationLayout": "SidePanel"
   },
   "ui": {
     "windowWidth": 1100,
@@ -265,7 +297,9 @@ Synthetic values only.
       { "id": "Subject", "displayIndex": 1, "width": 420, "isVisible": true }
     ],
     "sortColumn": "Received",
-    "sortDescending": true
+    "sortDescending": true,
+    "unreadOnly": false,
+    "selectedNavigation": null
   },
   "accounts": [
     {
@@ -334,6 +368,11 @@ Synthetic values only.
       "actions": [ { "kind": "Highlight", "argument": "#FFF59D" } ]
     }
   ],
+  "updates": {
+    "checkAutomatically": false,
+    "includePrereleases": false,
+    "source": "GitHubReleases"
+  },
   "customOAuthRegistrations": []
 }
 ```
@@ -451,3 +490,17 @@ Compatibility of later changes (no schema change, no migration): `rule_annotatio
 rule-set hash alone. Annotations written before simply count as outdated and are recomputed once by the background
 recompute after the first start. Content-identity ledger rows use the existing columns; older ledgers without them keep
 working (such messages are protected by their provider key only).
+
+### 8.5 Schema version 4 (marks for deletion)
+
+Migration 4 is additive: `ALTER TABLE messages ADD COLUMN marked_for_delete INTEGER NOT NULL DEFAULT 0` and a partial index
+`ix_messages_marked` on marked rows. A version 3 `cache.db` opens with nothing marked. (Version 3 added
+`messages.local_read` and `messages.is_new`, see [implementation-status.md](../implementation-status.md).)
+
+- `SetMarkedForDeleteAsync(keys, marked)` changes only present (not removed) messages and returns how many changed;
+  `GetMarkedForDeleteAsync` returns the present marked keys, grouped by account and newest first. `LocalMessageState.MarkedForDelete`
+  is read from the column; `SetLocalStateAsync` ignores it.
+- A mark is local only and never sent to a server. It is cleared when the message is removed by a sync (soft delete), so a
+  message deleted elsewhere takes its mark with it, and a message that reappears is not marked.
+- Marks are set by the user (Delete in mark mode) or by the rule action `MarkForDeletion` ([rules.md](rules.md)); they are
+  executed only by the user's "Delete marked" command.

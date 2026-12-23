@@ -40,7 +40,7 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         "m.account_id, m.provider_id, m.subject, m.from_name, m.from_address, m.to_json, m.received_utc, m.size_bytes, " +
         "m.size_approx, m.is_read, m.is_flagged, m.has_attachments, m.internet_message_id, m.headers_json, " +
         "m.folder_ids_json, m.first_seen_utc, m.local_json, m.last_op_kind, m.last_op_state, " +
-        "ra.rule_set_hash, ra.highlight_color, ra.categories_json, ra.matched_rule_names_json, m.local_read, m.is_new";
+        "ra.rule_set_hash, ra.highlight_color, ra.categories_json, ra.matched_rule_names_json, m.local_read, m.is_new, m.marked_for_delete";
 
     // The read state the user sees (schema v3): the local override, else the server state; unknown counts as unread.
     private const string EffectiveRead = "COALESCE(m.local_read, m.is_read, 0)";
@@ -413,6 +413,43 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
             null,
             cancellationToken);
 
+    public Task<int> SetMarkedForDeleteAsync(IReadOnlyList<MessageKey> keys, bool marked, CancellationToken cancellationToken) =>
+        UpdateMessagesAsync(
+            keys,
+            "UPDATE messages SET marked_for_delete = $marked WHERE account_id = $account AND provider_id = $provider " +
+            "AND removed_utc IS NULL AND marked_for_delete <> $marked;",
+            parameters => parameters.AddWithValue("$marked", marked ? 1 : 0),
+            cancellationToken);
+
+    public async Task<IReadOnlyList<MessageKey>> GetMarkedForDeleteAsync(CancellationToken cancellationToken)
+    {
+        var keys = new List<MessageKey>();
+        var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
+        await using (connection.ConfigureAwait(false))
+        {
+            await using var command = CreateCommand(connection, null,
+                "SELECT account_id, provider_id FROM messages WHERE marked_for_delete = 1 AND removed_utc IS NULL " +
+                "ORDER BY account_id, received_utc DESC, provider_id;");
+            var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    if (AccountId.TryParse(reader.GetString(0), out var accountId))
+                    {
+                        keys.Add(new MessageKey(accountId, reader.GetString(1)));
+                    }
+                    else
+                    {
+                        LogInvalidRow(_logger, "account_id");
+                    }
+                }
+            }
+        }
+
+        return keys;
+    }
+
     public async Task<int> ClearAllNewAsync(CancellationToken cancellationToken)
     {
         var connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
@@ -607,7 +644,7 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
 
             int removed;
             await using (var softRemove = CreateCommand(connection, transaction,
-                "UPDATE messages SET removed_utc = $now WHERE account_id = $account AND removed_utc IS NULL " +
+                "UPDATE messages SET removed_utc = $now, marked_for_delete = 0 WHERE account_id = $account AND removed_utc IS NULL " +
                 "AND NOT EXISTS (SELECT 1 FROM message_scopes s WHERE s.account_id = messages.account_id AND s.provider_id = messages.provider_id);"))
             {
                 softRemove.Parameters.AddWithValue("$now", NowMilliseconds());
@@ -851,7 +888,7 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
         }
 
         await using var softRemove = CreateCommand(connection, transaction,
-            "UPDATE messages SET removed_utc = $now WHERE account_id = $account AND provider_id = $provider AND removed_utc IS NULL " +
+            "UPDATE messages SET removed_utc = $now, marked_for_delete = 0 WHERE account_id = $account AND provider_id = $provider AND removed_utc IS NULL " +
             "AND NOT EXISTS (SELECT 1 FROM message_scopes s WHERE s.account_id = messages.account_id AND s.provider_id = messages.provider_id);");
         softRemove.Parameters.AddWithValue("$now", now);
         softRemove.Parameters.AddWithValue("$account", account);
@@ -1042,6 +1079,7 @@ public sealed partial class SqliteMailboxCache : IMailboxCache, IDisposable
             LastOperationState = reader.IsDBNull(18) ? null : ToDefinedEnum<OperationState>(reader.GetInt32(18)),
             LocalRead = ReadBoolean(reader, 23),
             IsNew = reader.GetInt64(24) != 0,
+            MarkedForDelete = reader.GetInt64(25) != 0,
         };
 
         return new CachedMessage(summary, local);

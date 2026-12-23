@@ -51,10 +51,12 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
     private TrayIcon? _trayIcon;
     private (string Text, TrayBadgeKind Kind, bool Paused)? _trayIconState;
     private NativeMenuItem? _trayPauseItem;
+    private NativeMenuItem? _trayDeleteMarkedItem;
     private SettingsWindow? _settingsWindow;
     private AccountsWindow? _accountsWindow;
     private RulesWindow? _rulesWindow;
     private DiagnosticsWindow? _diagnosticsWindow;
+    private AboutWindow? _aboutWindow;
     private readonly List<MessageWindow> _messageWindows = [];
     private GeneralSettings _general = new();
     private bool _shuttingDown;
@@ -232,7 +234,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             return active;
         }
 
-        Window?[] candidates = [_settingsWindow, _accountsWindow, _rulesWindow, _diagnosticsWindow, .. _messageWindows];
+        Window?[] candidates = [_settingsWindow, _accountsWindow, _rulesWindow, _diagnosticsWindow, _aboutWindow, .. _messageWindows];
         return candidates.FirstOrDefault(w => w is { IsActive: true, IsVisible: true })
             ?? (_mainWindow is { IsVisible: true } ? _mainWindow : candidates.FirstOrDefault(w => w is { IsVisible: true }));
     }
@@ -297,6 +299,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             open.Click += (_, _) => ShowMainWindow();
             var refresh = new NativeMenuItem(Strings.Tray_RefreshAll) { Command = viewModel.RefreshAllCommand };
             var markSeen = new NativeMenuItem(Strings.Tray_MarkAllSeen) { Command = viewModel.MarkAllSeenCommand };
+
+            // Enabled while messages are marked for deletion; the text carries the count.
+            _trayDeleteMarkedItem = new NativeMenuItem(viewModel.DeleteMarkedText) { Command = viewModel.DeleteMarkedCommand };
             _trayPauseItem = new NativeMenuItem(viewModel.PauseMenuText) { Command = viewModel.TogglePauseCommand };
             var exit = new NativeMenuItem(Strings.Tray_Exit);
             exit.Click += (_, _) => RequestExit();
@@ -305,6 +310,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             menu.Items.Add(open);
             menu.Items.Add(refresh);
             menu.Items.Add(markSeen);
+            menu.Items.Add(_trayDeleteMarkedItem);
             menu.Items.Add(_trayPauseItem);
             menu.Items.Add(new NativeMenuItemSeparator());
             menu.Items.Add(exit);
@@ -341,6 +347,11 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         {
             _trayIcon.ToolTipText = TrayToolTip(viewModel);
             UpdateTrayIcon(viewModel);
+        }
+
+        if (e.PropertyName == nameof(MainWindowViewModel.DeleteMarkedText) && _trayDeleteMarkedItem is not null)
+        {
+            _trayDeleteMarkedItem.Header = viewModel.DeleteMarkedText;
         }
 
         if (e.PropertyName == nameof(MainWindowViewModel.IsPaused))
@@ -391,8 +402,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
 
         var services = RequireServices();
         var oauthRegistrations = services.GetRequiredService<IOAuthRegistrationsLauncher>();
+        var updater = services.GetRequiredService<ConfigurationUpdater>();
         var viewModel = new SettingsViewModel(
-            services.GetRequiredService<ConfigurationUpdater>(),
+            updater,
             services.GetRequiredService<ISyncCoordinator>(),
             _theme.Apply,
             services.GetRequiredService<ILogger<SettingsViewModel>>(),
@@ -404,7 +416,16 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             await viewModel.LoadAsync(CancellationToken.None).ConfigureAwait(true);
             var window = new SettingsWindow { Icon = _mainWindow?.Icon };
             window.Attach(viewModel);
-            window.Closed += (_, _) => _settingsWindow = null;
+
+            // View > Account tabs saves the layout while this non-modal window may be open; keep the window in step so its
+            // Save does not write a stale layout back.
+            EventHandler<GeneralSettings> onSaved = (_, saved) => Dispatcher.UIThread.Post(() => viewModel.OnGeneralSettingsSavedElsewhere(saved));
+            updater.GeneralSettingsSaved += onSaved;
+            window.Closed += (_, _) =>
+            {
+                updater.GeneralSettingsSaved -= onSaved;
+                _settingsWindow = null;
+            };
             _settingsWindow = window;
             ShowOwned(window);
         }).ConfigureAwait(true);
@@ -477,6 +498,26 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             window.Closed += (_, _) => _diagnosticsWindow = null;
             _diagnosticsWindow = window;
             ShowOwned(window);
+        }).ConfigureAwait(true);
+    }
+
+    public async Task ShowAboutAsync()
+    {
+        if (_aboutWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+
+        var viewModel = RequireServices().GetRequiredService<AboutViewModel>();
+        await RunWindowActionAsync(() =>
+        {
+            var window = new AboutWindow { Icon = _mainWindow?.Icon };
+            window.Attach(viewModel);
+            window.Closed += (_, _) => _aboutWindow = null;
+            _aboutWindow = window;
+            ShowOwned(window);
+            return Task.CompletedTask;
         }).ConfigureAwait(true);
     }
 
@@ -602,6 +643,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             _accountsWindow?.Close();
             _rulesWindow?.Close();
             _diagnosticsWindow?.Close();
+            _aboutWindow?.Close();
             _mainWindow?.CloseForExit();
             DisposeTrayIcon();
 

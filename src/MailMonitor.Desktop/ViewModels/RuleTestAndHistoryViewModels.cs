@@ -197,7 +197,7 @@ internal sealed partial class RuleTestViewModel : ObservableObject
         foreach (var action in rule.Actions.Where(a => a is not null))
         {
             var text = RuleText.ActionWithArgument(action);
-            if (!action.ChangesServerState)
+            if (!action.IsExecutedPerMessage)
             {
                 parts.Add(match.IsSimulation && action.Kind is RuleActionKind.SuppressNotification or RuleActionKind.PlaySound
                     ? UiCulture.Format(Strings.RuleTest_ActionState, text, Strings.RuleTest_SimulationOnly)
@@ -218,7 +218,8 @@ internal sealed partial class RuleTestViewModel : ObservableObject
             {
                 state = Strings.RuleTest_SimulationOnly;
             }
-            else if (action.Kind == RuleActionKind.MarkRead && account?.Protocol == MailProtocol.Pop3)
+            else if (action.Kind == RuleActionKind.MarkForDeletion
+                || (action.Kind == RuleActionKind.MarkRead && account?.Protocol == MailProtocol.Pop3))
             {
                 // POP3 has no server read state: the rule marks the message read in this application, in any access mode.
                 state = Strings.RuleHistory_Reason_LocalOnly;

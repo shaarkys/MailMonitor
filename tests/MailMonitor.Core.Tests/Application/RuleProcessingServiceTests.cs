@@ -989,6 +989,90 @@ public sealed class RuleProcessingServiceTests : IDisposable
         return key;
     }
 
+    [Fact]
+    public async Task MarkForDeletion_OnReadOnlyAccount_WithoutAuthorization_MarksLocally_Once()
+    {
+        _store.Current = _store.Current with { Accounts = [_account with { AccessMode = AccessMode.ReadOnly }] };
+        SetRules(Rule("Junk", SubjectContains("win"), [Act(RuleActionKind.MarkForDeletion)]));
+        var key = AddMessage("m1", subject: "You win");
+        var other = AddMessage("m2", subject: "Lunch");
+
+        await Service.ProcessCycleAsync(Cycle(newKeys: [key, other]), Ct);
+        await Service.ProcessCycleAsync(Cycle(changed: [key]), Ct);
+
+        Assert.Empty(Provider.ExecuteRequests);
+        Assert.True((await _cache.GetAsync(key, Ct))!.Local.MarkedForDelete);
+        Assert.False((await _cache.GetAsync(other, Ct))!.Local.MarkedForDelete);
+        Assert.Equal([key], await _cache.GetMarkedForDeleteAsync(Ct));
+        var entry = Assert.Single(_ruleStore.History);
+        Assert.Equal(RuleActionKind.MarkForDeletion, entry.Action);
+        Assert.Equal(RuleHistoryOutcome.Executed, entry.Outcome);
+        Assert.Equal(RuleHistoryReasons.LocalOnly, entry.Reason);
+        // The list is told to refresh so the row appears struck through.
+        Assert.Contains(_changes, c => c.Keys.Contains(key));
+    }
+
+    [Fact]
+    public async Task MarkForDeletion_IsNotRepeated_AfterTheUserUnmarked()
+    {
+        SetRules(Rule("Junk", SubjectContains("win"), [Act(RuleActionKind.MarkForDeletion)]));
+        var key = AddMessage("m1", subject: "You win");
+        await Service.ProcessCycleAsync(Cycle(newKeys: [key]), Ct);
+
+        await _cache.SetMarkedForDeleteAsync([key], marked: false, Ct);
+        await Service.ProcessCycleAsync(Cycle(changed: [key]), Ct);
+        await Service.RunAsync(new RuleRunRequest { AccountId = _account.Id, ExecuteServerActions = true }, Ct);
+
+        Assert.False((await _cache.GetAsync(key, Ct))!.Local.MarkedForDelete);
+        Assert.Single(_ruleStore.History, e => e.Outcome == RuleHistoryOutcome.Executed);
+    }
+
+    [Fact]
+    public async Task MarkForDeletion_OnAMessageTheUserAlreadyMarked_IsAlreadyApplied()
+    {
+        SetRules(Rule("Junk", SubjectContains("win"), [Act(RuleActionKind.MarkForDeletion)]));
+        var key = AddMessage("m1", subject: "You win");
+        await _cache.SetMarkedForDeleteAsync([key], marked: true, Ct);
+
+        await Service.ProcessCycleAsync(Cycle(newKeys: [key]), Ct);
+        await Service.ProcessCycleAsync(Cycle(changed: [key]), Ct);
+
+        var entry = Assert.Single(_ruleStore.History);
+        Assert.Equal(RuleHistoryOutcome.Skipped, entry.Outcome);
+        Assert.Equal(RuleHistoryReasons.AlreadyApplied, entry.Reason);
+        Assert.True((await _cache.GetAsync(key, Ct))!.Local.MarkedForDelete);
+    }
+
+    [Fact]
+    public async Task MarkForDeletion_InSimulation_IsOnlyRecorded()
+    {
+        SetRules(Rule("Junk", SubjectContains("win"), [Act(RuleActionKind.MarkForDeletion)], mode: RuleExecutionMode.Simulation));
+        var key = AddMessage("m1", subject: "You win");
+
+        await Service.ProcessCycleAsync(Cycle(newKeys: [key]), Ct);
+
+        Assert.False((await _cache.GetAsync(key, Ct))!.Local.MarkedForDelete);
+        var entry = Assert.Single(_ruleStore.History);
+        Assert.Equal(RuleHistoryOutcome.Simulated, entry.Outcome);
+        Assert.Null(entry.Reason);
+    }
+
+    [Fact]
+    public async Task MarkForDeletion_IsBlockedByProtect()
+    {
+        SetRules(
+            Rule("White list", SenderIs("friend@example.com"), [Protect()], order: 1),
+            Rule("Junk", SubjectContains("offer"), [Act(RuleActionKind.MarkForDeletion)], order: 2));
+        var key = AddMessage("m1", subject: "offer", from: "friend@example.com");
+        var other = AddMessage("m2", subject: "offer", from: "shop@example.net");
+
+        await Service.ProcessCycleAsync(Cycle(newKeys: [key, other]), Ct);
+
+        Assert.False((await _cache.GetAsync(key, Ct))!.Local.MarkedForDelete);
+        Assert.True((await _cache.GetAsync(other, Ct))!.Local.MarkedForDelete);
+        Assert.Contains(_ruleStore.History, e => e.Message == key && e.Reason == RuleHistoryReasons.Protected);
+    }
+
     private static Func<MessageKey, Stream, long, CancellationToken, Task> WriteRaw(string body) =>
         async (_, destination, max, ct) =>
         {

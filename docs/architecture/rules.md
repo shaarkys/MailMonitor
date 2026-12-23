@@ -63,6 +63,15 @@ permanently drop notifications, because suppressed messages are written to the n
 | `SuppressNotification` | `SuppressNotification = true`: no toast, sound or count increase for this message; it is still listed. The message is written to the notification ledger, so it is not announced later either. |
 | `PlaySound` | `SoundRequested` and `SoundName` (a name, never a path): used by the notification for that message instead of the default sound. |
 
+`MarkForDeletion` (PopMan `MarkForDelete`) is a local per-message action, not an annotation: in an **active** rule it sets the
+message's mark for deletion in the cache (`messages.marked_for_delete`), exactly like the user marking it in mark mode. It
+never contacts the server, is not destructive (no `DestructiveActionsAuthorized`, no Manage access needed, not counted by the
+destructive cap) and runs once only through the ledger (`Executed: LocalOnly`); a message already marked is
+`Skipped: AlreadyApplied`, and when the user unmarks it the rule does not mark it again. A `Protect` of an earlier matching
+rule blocks it (`Protected`), and the validator notes a rule that contains both. In simulation it is only recorded. The
+marked messages are deleted only by the user's "Delete marked" command (one confirmation, Move to Trash through
+`IMessageOperationService`).
+
 Every annotation also records the matched rule IDs and names (at most 32) and the rule-set hash. Annotations are stored per
 account and message key; `CachedMessage.Local` (highlight colour, categories, matched rules) is read from them by
 `IMailboxCache.QueryAsync`/`GetAsync`, so the existing message list shows them without further changes. Annotations are
@@ -167,5 +176,5 @@ days. Both are removed with the account's cache data.
 - **PopMan text** (`IRuleTextConverter.ConvertPopManRules`): the same parser and mapping as the PopMan import, at most
   `ImportLimits.MaxRulesBytes` characters, `Account="..."` matched against account display names, all rules in
   simulation without destructive authorization. Mapping: Read → MarkRead, NotNew → SuppressNotification,
-  MarkForDelete/Delete → MoveToTrash, Color → Highlight, PrependSubject → AssignCategory, PlaySound → PlaySound (no path);
+  MarkForDelete → MarkForDeletion, Delete → MoveToTrash (a rule with both keeps only MoveToTrash), Color → Highlight, PrependSubject → AssignCategory, PlaySound → PlaySound (no path);
   Open/Print are unsupported.

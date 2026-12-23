@@ -34,6 +34,14 @@ public sealed record LocalMessageState
     /// the user. Filled by the cache; <see cref="IMailboxCache.SetLocalStateAsync"/> ignores it.
     /// </summary>
     public bool IsNew { get; init; }
+
+    /// <summary>
+    /// The user (or a rule) marked the message for deletion in this application; "Delete marked" later moves the marked
+    /// messages to the Trash. Purely local: nothing is sent to the server when a message is marked. The mark disappears with
+    /// the message (removed on the server, or no longer synchronized). Filled by the cache;
+    /// <see cref="IMailboxCache.SetLocalStateAsync"/> ignores it (use <see cref="IMailboxCache.SetMarkedForDeleteAsync"/>).
+    /// </summary>
+    public bool MarkedForDelete { get; init; }
 }
 
 /// <summary>A cached message with its local annotations.</summary>
@@ -139,6 +147,19 @@ public interface IMailboxCache
 
     /// <summary>Clears the new flag of every message (the user acknowledged all new mail). Returns the number cleared.</summary>
     Task<int> ClearAllNewAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sets or clears the local mark for deletion of the messages (<see cref="LocalMessageState.MarkedForDelete"/>). Only
+    /// cached messages that are still present are changed; unknown or removed keys are ignored. Returns the number of
+    /// messages whose mark changed.
+    /// </summary>
+    Task<int> SetMarkedForDeleteAsync(IReadOnlyList<MessageKey> keys, bool marked, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The keys of every present (not removed) message marked for deletion, grouped by account and newest first within an
+    /// account. Its count is the number of marked messages.
+    /// </summary>
+    Task<IReadOnlyList<MessageKey>> GetMarkedForDeleteAsync(CancellationToken cancellationToken);
 
     /// <summary>Records operation state for messages (pending/confirmed/failed/ambiguous) without removing them.</summary>
     Task RecordOperationStateAsync(IReadOnlyList<MessageKey> keys, MessageOperationKind kind, OperationState state, CancellationToken cancellationToken);

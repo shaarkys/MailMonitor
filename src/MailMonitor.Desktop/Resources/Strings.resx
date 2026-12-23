@@ -3991,4 +3991,225 @@ Categories: {1}</value>
   <data name="Tray_Unread_Many" xml:space="preserve">
     <value>{0} unread</value>
   </data>
+  <data name="Command_DeleteMarked" xml:space="preserve">
+    <value>Delete marked ({0})</value>
+  </data>
+  <data name="Command_UnmarkAll" xml:space="preserve">
+    <value>Unmark all</value>
+  </data>
+  <data name="Command_ToggleMarkForDeletion" xml:space="preserve">
+    <value>_Mark / unmark for deletion</value>
+  </data>
+  <data name="Tip_MarkForDeletion" xml:space="preserve">
+    <value>Mark the selected messages for deletion; press again to unmark them (Delete)</value>
+  </data>
+  <data name="Tip_ShiftDeletesPermanently" xml:space="preserve">
+    <value>Shift: delete permanently</value>
+  </data>
+  <data name="Tip_DeleteMarked" xml:space="preserve">
+    <value>Move every message marked for deletion to the Trash at once</value>
+  </data>
+  <data name="Status_Marked_One" xml:space="preserve">
+    <value>{0} message marked for deletion</value>
+  </data>
+  <data name="Status_Marked_Few" xml:space="preserve">
+    <value>{0} messages marked for deletion</value>
+  </data>
+  <data name="Status_Marked_Many" xml:space="preserve">
+    <value>{0} messages marked for deletion</value>
+  </data>
+  <data name="Status_MarkedNow_One" xml:space="preserve">
+    <value>{0} message marked for deletion.</value>
+  </data>
+  <data name="Status_MarkedNow_Few" xml:space="preserve">
+    <value>{0} messages marked for deletion.</value>
+  </data>
+  <data name="Status_MarkedNow_Many" xml:space="preserve">
+    <value>{0} messages marked for deletion.</value>
+  </data>
+  <data name="Status_UnmarkedNow_One" xml:space="preserve">
+    <value>Mark for deletion removed from {0} message.</value>
+  </data>
+  <data name="Status_UnmarkedNow_Few" xml:space="preserve">
+    <value>Mark for deletion removed from {0} messages.</value>
+  </data>
+  <data name="Status_UnmarkedNow_Many" xml:space="preserve">
+    <value>Mark for deletion removed from {0} messages.</value>
+  </data>
+  <data name="Status_MarkFailed" xml:space="preserve">
+    <value>Changing the mark for deletion failed.</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Title" xml:space="preserve">
+    <value>Delete marked messages</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Message_One" xml:space="preserve">
+    <value>Move {0} marked message to the Trash?
+
+Account: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Message_Few" xml:space="preserve">
+    <value>Move {0} marked messages to the Trash?
+
+Accounts: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Message_Many" xml:space="preserve">
+    <value>Move {0} marked messages to the Trash?
+
+Accounts: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Skipped_One" xml:space="preserve">
+    <value>{0} marked message stays marked: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Skipped_Few" xml:space="preserve">
+    <value>{0} marked messages stay marked: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_Skipped_Many" xml:space="preserve">
+    <value>{0} marked messages stay marked: {1}</value>
+  </data>
+  <data name="Confirm_DeleteMarked_PermanentHint" xml:space="preserve">
+    <value>"Delete marked" only moves messages to the Trash. Accounts without a Trash (POP3, IMAP without MOVE) keep their marks; where the server allows permanent deletion, select those messages and press Shift+Delete to delete them permanently.</value>
+  </data>
+  <data name="Row_MarkedForDeletion" xml:space="preserve">
+    <value>Marked for deletion</value>
+  </data>
+  <data name="Settings_Section_Deleting" xml:space="preserve">
+    <value>Deleting</value>
+  </data>
+  <data name="Settings_DeleteMode" xml:space="preserve">
+    <value>Delete key</value>
+  </data>
+  <data name="Settings_DeleteMode_Immediate" xml:space="preserve">
+    <value>Moves messages to the Trash right away</value>
+  </data>
+  <data name="Settings_DeleteMode_Mark" xml:space="preserve">
+    <value>Marks messages, delete them later at once</value>
+  </data>
+  <data name="Settings_DeleteMode_Help" xml:space="preserve">
+    <value>In mark mode, Delete (and the toolbar button, then labelled "Mark") only marks the selected messages; pressing it again unmarks them. "Delete marked" in the toolbar, the Message menu or the tray menu then moves every marked message to the Trash at once. Shift+Delete, or Shift with a click on that button, always deletes permanently where the account allows it.</value>
+  </data>
+  <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
+    <value>Ask before moving messages to the Trash</value>
+  </data>
+  <data name="Settings_ConfirmPermanentDelete" xml:space="preserve">
+    <value>Ask before deleting messages permanently</value>
+  </data>
+  <data name="RuleAction_MarkForDeletion" xml:space="preserve">
+    <value>Mark for deletion</value>
+  </data>
+  <data name="RuleEditor_MarkForDeletion" xml:space="preserve">
+    <value>Mark for deletion (in this app)</value>
+  </data>
+  <data name="RuleEditor_MarkForDeletionTip" xml:space="preserve">
+    <value>Marks the message for deletion in this app only. Nothing changes on the server until you use "Delete marked". Needs no authorization.</value>
+  </data>
+  <data name="Toolbar_MarkForDeletion" xml:space="preserve">
+    <value>Mark</value>
+  </data>
+  <data name="Settings_NavigationLayout" xml:space="preserve">
+    <value>Account navigation</value>
+  </data>
+  <data name="Settings_NavigationLayout_SidePanel" xml:space="preserve">
+    <value>Side panel (account and folder tree)</value>
+  </data>
+  <data name="Settings_NavigationLayout_Tabs" xml:space="preserve">
+    <value>Account tabs above the message list</value>
+  </data>
+  <data name="Settings_NavigationLayout_Help" xml:space="preserve">
+    <value>Account tabs show All accounts and every account as tabs; the folder of an account is chosen in the list next to the tabs. Ctrl+Tab and Ctrl+Shift+Tab switch between the tabs. Also available in View &gt; Account tabs.</value>
+  </data>
+  <data name="Command_AccountTabs" xml:space="preserve">
+    <value>Account _tabs</value>
+  </data>
+  <data name="Tabs_Name" xml:space="preserve">
+    <value>Account tabs</value>
+  </data>
+  <data name="Tabs_ScrollLeft" xml:space="preserve">
+    <value>Scroll account tabs left</value>
+  </data>
+  <data name="Tabs_ScrollRight" xml:space="preserve">
+    <value>Scroll account tabs right</value>
+  </data>
+  <data name="Tabs_Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Tabs_AllFolders" xml:space="preserve">
+    <value>All folders</value>
+  </data>
+  <data name="Menu_Help" xml:space="preserve">
+    <value>_Help</value>
+  </data>
+  <data name="Command_About" xml:space="preserve">
+    <value>_About {0}</value>
+  </data>
+  <data name="Command_CheckForUpdates" xml:space="preserve">
+    <value>Check for _updates…</value>
+  </data>
+  <data name="About_Title" xml:space="preserve">
+    <value>About {0}</value>
+  </data>
+  <data name="About_Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="About_VersionWithCommit" xml:space="preserve">
+    <value>Version {0} (commit {1})</value>
+  </data>
+  <data name="About_Runtime" xml:space="preserve">
+    <value>Runtime: {0} ({1})</value>
+  </data>
+  <data name="About_OperatingSystem" xml:space="preserve">
+    <value>Operating system: {0}</value>
+  </data>
+  <data name="About_DataFolder" xml:space="preserve">
+    <value>Data folder</value>
+  </data>
+  <data name="About_DataFolder_Portable" xml:space="preserve">
+    <value>portable mode (next to the application)</value>
+  </data>
+  <data name="About_DataFolder_Standard" xml:space="preserve">
+    <value>standard location for the current user</value>
+  </data>
+  <data name="About_License" xml:space="preserve">
+    <value>The licence of this product has not been chosen yet; until then no licence is granted. Third-party components keep their own licences.</value>
+  </data>
+  <data name="About_ThirdPartyNotices" xml:space="preserve">
+    <value>Third-party notices</value>
+  </data>
+  <data name="About_NoticesUnavailable" xml:space="preserve">
+    <value>The third-party notices cannot be shown.</value>
+  </data>
+  <data name="About_ProjectWebsite" xml:space="preserve">
+    <value>Project website</value>
+  </data>
+  <data name="About_LinkFailed" xml:space="preserve">
+    <value>The project website could not be opened.</value>
+  </data>
+  <data name="Settings_Section_Updates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Settings_Updates_Source" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="Settings_Updates_CheckAutomatically" xml:space="preserve">
+    <value>Check for updates automatically</value>
+  </data>
+  <data name="Settings_Updates_IncludePrereleases" xml:space="preserve">
+    <value>Include pre-release versions</value>
+  </data>
+  <data name="Updates_Source_GitHubReleases" xml:space="preserve">
+    <value>GitHub releases</value>
+  </data>
+  <data name="Updates_NotAvailable" xml:space="preserve">
+    <value>Automatic updates from GitHub releases are not available yet in this version.</value>
+  </data>
+  <data name="Updates_Title" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Updates_DialogText" xml:space="preserve">
+    <value>Automatic updates from GitHub releases are not available yet in this version. Nothing was checked or downloaded.
+
+Installed: {0} {1}</value>
+  </data>
+  <data name="Status_LayoutSaveFailed" xml:space="preserve">
+    <value>The navigation layout could not be saved.</value>
+  </data>
 </root>

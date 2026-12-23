@@ -18,6 +18,8 @@
     <Product>$(ProductName)</Product>
     <Company>$(ProductName) contributors</Company>
     <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <!-- Project website shown in Help > About (http/https). Empty: no link is shown. Set with -p:ProjectUrl=https://... -->
+    <ProjectUrl Condition="'$(ProjectUrl)' == ''"></ProjectUrl>
 
     <!-- Supply-chain hygiene: audit direct and transitive packages. -->
     <NuGetAudit>true</NuGetAudit>
