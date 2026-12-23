@@ -31,7 +31,11 @@ function Get-Section([string]$Name) {
 }
 
 $notes = Get-Section $Version
-if ($null -eq $notes -and $FallbackToUnreleased) { $notes = Get-Section 'Unreleased' }
+if ($null -eq $notes -and $FallbackToUnreleased) {
+    $notes = Get-Section 'Unreleased'
+    # Right after a release that section is empty; a dry run must still work then.
+    if ($notes -ceq '') { $notes = '_No unreleased changes._' }
+}
 if ($null -eq $notes) { throw "CHANGELOG.md has no section for version $Version. Run build/Prepare-Release.ps1 first." }
 if (-not $notes) { throw "The CHANGELOG.md section for version $Version is empty." }
 if ($LinkBase) {
