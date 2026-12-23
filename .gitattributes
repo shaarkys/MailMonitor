@@ -9,6 +9,9 @@
 *.ps1 text eol=crlf
 *.sh text eol=lf
 
+# C# sources are LF everywhere: multi-line string literals take the line endings of the file.
+*.cs text eol=lf
+
 # Binary assets
 *.png binary
 *.ico binary
