@@ -12,7 +12,7 @@ namespace MailMonitor.Desktop.ViewModels;
 
 /// <summary>
 /// Help > About: product name, version (with the source revision the build embedded), .NET runtime, operating system, the
-/// data folder, the licence status, the third-party notices shipped next to the executable and the optional project link
+/// data folder, the licence, the third-party notices shipped next to the executable and the optional project link
 /// (MSBuild property <c>ProjectUrl</c>). Nothing here accesses the network; the project link opens only on a click, through
 /// the safe <see cref="IExternalLauncher"/>.
 /// </summary>
@@ -97,7 +97,7 @@ internal sealed partial class AboutViewModel : ObservableObject
     /// <summary>The source revision (commit hash) the build embedded, or null.</summary>
     public string? SourceRevision { get; }
 
-    /// <summary>"Version 0.1.0 (commit 3d829e33ce3a)".</summary>
+    /// <summary>"Version 0.1.0 (commit 1bad59aab691)".</summary>
     public string VersionText { get; }
 
     public string RuntimeText { get; }

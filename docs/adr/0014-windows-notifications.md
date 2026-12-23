@@ -1,6 +1,6 @@
 # ADR 0014: Windows notifications
 
-- **Status:** Proposed — decision deferred to Phase 6 (decision D5); options recorded here
+- **Status:** Accepted (2026-12-23): own popup window for now; native OS notifications (decision D5) remain a later option
 - **Date:** 2026-12-09
 - **Related spec sections:** `Instructions.MD` §8.4 (OS notifications, aggregation, lock-screen privacy, no duplicates), §3 (platform isolation)
 - **Related decisions:** D5 in [dependencies.md §5](../architecture/dependencies.md#5-decisions-required); [ADR 0013](0013-packaging-and-updates.md)
@@ -33,9 +33,25 @@ Verified facts ([dependencies.md §2.8](../architecture/dependencies.md#28-notif
 | B. Raw WinRT toast via platform TFM + installer-created AUMID shortcut | No extra runtime | Needs the shortcut/AUMID from the installer; portable mode needs its own registration path |
 | C. Tray balloon / in-app notification only | No dependency | Not a real OS notification; weaker UX |
 
-## Decision (deferred)
+| D. Own popup window (Avalonia, borderless, topmost, not activated) | No dependency, same behaviour installed and portable and on every platform, commands and account colours as PopMan had | Not in the Windows notification centre; full-screen handling is the application's own task |
 
-Prototype A and B in Phase 6. Preference: **B** if the installer (ADR 0013) creates the shortcut/AUMID reliably,
+## Decision
+
+**Option D.** `NewMailNotificationService` (Desktop) implements `INotificationService` and delivers each announcement of
+`NotificationCoordinator` as `general.notificationPopup` says: desktop popup (default), toast in the main window, or none.
+
+- `NotificationContent.NewMail` (`NewMailDetails`) carries the announcement in structured form; with hidden details it
+  holds only the account and the count. Sender and subject are cleaned by the coordinator and again by the popup, and are
+  shown as plain text.
+- There is one popup at most. Further mail updates it and restarts its display time, which stands still under the pointer.
+- The window is shown without activation and, on Windows, is a no-activate tool window (not in the taskbar or Alt+Tab).
+- While `SHQueryUserNotificationState` reports a full-screen application or a presentation, nothing is shown. The
+  messages stay "new" and count on the tray icon.
+- Application errors stay toasts in the main window.
+
+## Later option: native OS notifications
+
+Prototype A and B when native notifications are wanted. Preference: **B** if the installer (ADR 0013) creates the shortcut/AUMID reliably,
 because it adds no runtime; otherwise **A**. In all options:
 
 - The platform TFM or package is confined to a Windows-specific project implementing `INotificationService`.
@@ -46,8 +62,9 @@ because it adds no runtime; otherwise **A**. In all options:
 
 ## Consequences
 
-- Phase 1–5 builds use the degraded path only; no Windows-specific notification dependency is added before Phase 6.
-- The final choice affects installer and portable-mode packaging.
+- No notification dependency, AUMID or installer support is needed.
+- Announcements missed while away are not kept in the Windows notification centre; the tray count shows them.
+- Changing to native notifications later affects installer and portable-mode packaging.
 
 ## References
 

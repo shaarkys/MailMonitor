@@ -18,8 +18,11 @@
     <Product>$(ProductName)</Product>
     <Company>$(ProductName) contributors</Company>
     <Version Condition="'$(Version)' == ''">0.1.0</Version>
-    <!-- Project website shown in Help > About (http/https). Empty: no link is shown. Set with -p:ProjectUrl=https://... -->
-    <ProjectUrl Condition="'$(ProjectUrl)' == ''"></ProjectUrl>
+    <!-- Code signing requires the same product version in every file of a build, so the commit is kept out of it
+         (docs/code-signing-policy.md). Help > About gets it from assembly metadata (Desktop project). -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Project website shown in Help > About (http/https). Another value: -p:ProjectUrl=https://... -->
+    <ProjectUrl Condition="'$(ProjectUrl)' == ''">https://github.com/shaarkys/MailMonitor</ProjectUrl>
 
     <!-- Supply-chain hygiene: audit direct and transitive packages. -->
     <NuGetAudit>true</NuGetAudit>

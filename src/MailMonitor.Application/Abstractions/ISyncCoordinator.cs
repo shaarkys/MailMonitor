@@ -23,6 +23,13 @@ public sealed class SyncCompletedEventArgs : EventArgs
     /// <summary>True when at least one scope of the account was in its initial listing during this cycle.</summary>
     public bool WasInitialSync { get; init; }
 
+    /// <summary>
+    /// The account was switched to another server or user name and its mailbox is being listed again. The user knows about
+    /// that, so <see cref="DiscoveredByInitialSync"/> is not announced even when initial synchronizations are. Kept in memory
+    /// until a cycle listed the mailbox completely; a restart before that ends it.
+    /// </summary>
+    public bool IsListingAfterReset { get; init; }
+
     /// <summary>Sanitized error of a failed cycle; null on success and for a cancelled cycle.</summary>
     public string? Error { get; init; }
 }

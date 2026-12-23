@@ -11,12 +11,14 @@ internal sealed class AccountSyncWorker : IDisposable
     private readonly Lock _gate = new();
     private AccountSettings _settings;
     private AccountRuntimeStatus _status;
+    private AccountSyncVersion _version;
     private TaskCompletionSource _wake = NewWakeSource();
 
-    public AccountSyncWorker(AccountSettings settings, AccountRuntimeStatus status, CancellationToken lifetimeToken)
+    public AccountSyncWorker(AccountSettings settings, AccountRuntimeStatus status, AccountSyncVersion version, CancellationToken lifetimeToken)
     {
         _settings = settings;
         _status = status;
+        _version = version;
         Cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken);
     }
 
@@ -25,7 +27,57 @@ internal sealed class AccountSyncWorker : IDisposable
     public AccountSettings Settings
     {
         get { lock (_gate) { return _settings; } }
-        set { lock (_gate) { _settings = value; } }
+    }
+
+    /// <summary>The <see cref="AccountSyncGate"/> version <see cref="Settings"/> belong to.</summary>
+    public AccountSyncVersion Version
+    {
+        get { lock (_gate) { return _version; } }
+    }
+
+    /// <summary>
+    /// Replaces the settings by ones read at <paramref name="version"/> or later. Returns false, without changing anything,
+    /// when the worker already has settings of a newer version.
+    /// </summary>
+    public bool TryUpdateSettings(AccountSettings settings, AccountSyncVersion version)
+    {
+        lock (_gate)
+        {
+            if (version.Connection < _version.Connection)
+            {
+                return false;
+            }
+
+            _settings = settings;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Takes over the settings of a newer connection and schedules a cycle now. After a mailbox reset the previous status
+    /// belongs to another mailbox and is dropped. Call only while no cycle runs. Returns false when nothing was newer.
+    /// </summary>
+    public bool AdoptConnection(AccountSettings settings, AccountSyncVersion version, bool paused, DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (version.Connection <= _version.Connection)
+            {
+                return false;
+            }
+
+            _status = version.Mailbox != _version.Mailbox
+                ? new AccountRuntimeStatus
+                {
+                    AccountId = settings.Id,
+                    State = paused ? AccountConnectionState.Paused : AccountConnectionState.Idle,
+                    NextScheduledUtc = now,
+                }
+                : _status with { NextScheduledUtc = now, ConsecutiveFailures = 0 };
+            _settings = settings;
+            _version = version;
+            return true;
+        }
     }
 
     public AccountRuntimeStatus Status

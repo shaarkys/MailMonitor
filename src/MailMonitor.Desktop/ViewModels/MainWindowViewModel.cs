@@ -6,6 +6,7 @@ using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Accounts;
 using MailMonitor.Application.Rules;
 using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
@@ -237,6 +238,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     /// <summary>Raised on the UI thread after the message list content was replaced.</summary>
     public event EventHandler<MessagesReplacedEventArgs>? MessagesReplaced;
+
+    /// <summary>An account was removed or switched to another mailbox: nothing may keep showing its messages. Raised on the UI thread.</summary>
+    public event EventHandler<AccountId>? AccountContentRemoved;
 
     public ObservableCollection<NavigationNodeViewModel> Navigation { get; } = [];
 
@@ -1083,6 +1087,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             ? new Dictionary<AccountId, AccountRuntimeStatus?>()
             : await Task.Run(() => LoadStatusesAsync(added, cancellationToken), cancellationToken).ConfigureAwait(true);
 
+        var switched = accounts
+            .Where(a => _accountSnapshot.TryGetValue(a.Id, out var previous) && AccountConnectionPolicy.IsDifferentMailbox(previous, a))
+            .Select(a => a.Id)
+            .ToHashSet();
+        foreach (var accountId in switched)
+        {
+            _folderLabels.TryRemove(accountId, out _);
+            _folderLabelRequests.Remove(accountId);
+        }
+
+        var gone = _accountSnapshot.Keys.Except(accounts.Select(a => a.Id)).Concat(switched).ToList();
         _accountSnapshot = accounts.ToFrozenDictionary(a => a.Id);
         HasNoAccounts = accounts.Count == 0;
 
@@ -1130,14 +1145,23 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         UpdateAccountSummary();
         NotifySelectionDependents();
-        CloseMessageWindowsOfRemovedAccounts();
+        CloseMessageWindowsOfRemovedAccounts(switched);
+        foreach (var accountId in gone)
+        {
+            AccountContentRemoved?.Invoke(this, accountId);
+        }
+
         RefreshMessageWindows();
     }
 
-    /// <summary>Message windows of a removed account close: they must not keep showing its downloaded content.</summary>
-    private void CloseMessageWindowsOfRemovedAccounts()
+    /// <summary>
+    /// Message windows of a removed account, or of one switched to another mailbox, close: they must not keep showing its
+    /// downloaded content or act on a message of the new mailbox.
+    /// </summary>
+    private void CloseMessageWindowsOfRemovedAccounts(HashSet<AccountId> switched)
     {
-        foreach (var window in _messageWindows.Values.Distinct().Where(w => !_accountSnapshot.ContainsKey(w.Key.AccountId)).ToList())
+        foreach (var window in _messageWindows.Values.Distinct()
+            .Where(w => !_accountSnapshot.ContainsKey(w.Key.AccountId) || switched.Contains(w.Key.AccountId)).ToList())
         {
             window.CloseForRemovedAccount();
         }
@@ -1356,22 +1380,31 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         var rows = new List<MessageRowViewModel>(messages.Count);
         foreach (var message in messages)
         {
-            var accountId = message.Summary.Key.AccountId;
-            accounts.TryGetValue(accountId, out var account);
-            var color = account is null ? null : AccountColorBrushes.Parse(colors.GetValueOrDefault(accountId));
-            var brush = color is { } solid ? _accountBrushes.Solid(solid) : AccountColorBrushes.Neutral;
-
-            var name = account is null ? Strings.Common_UnknownAccount : DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100);
-            string? folderName = null;
-            if (message.Summary.FolderIds.Count > 0 && _folderLabels.TryGetValue(accountId, out var labels))
-            {
-                labels.TryGetValue(message.Summary.FolderIds[0], out folderName);
-            }
-
-            rows.Add(new MessageRowViewModel(message, name, brush, timeZone, folderName, color));
+            rows.Add(CreateRow(message, accounts, colors, timeZone));
         }
 
         return new LoadResult(rows, total, counts, statistics);
+    }
+
+    private MessageRowViewModel CreateRow(
+        CachedMessage message,
+        FrozenDictionary<AccountId, AccountSettings> accounts,
+        IReadOnlyDictionary<AccountId, string> colors,
+        TimeZoneInfo timeZone)
+    {
+        var accountId = message.Summary.Key.AccountId;
+        accounts.TryGetValue(accountId, out var account);
+        var color = account is null ? null : AccountColorBrushes.Parse(colors.GetValueOrDefault(accountId));
+        var brush = color is { } solid ? _accountBrushes.Solid(solid) : AccountColorBrushes.Neutral;
+
+        var name = account is null ? Strings.Common_UnknownAccount : DisplayTextSanitizer.CleanSingleLine(account.DisplayName, 100);
+        string? folderName = null;
+        if (message.Summary.FolderIds.Count > 0 && _folderLabels.TryGetValue(accountId, out var labels))
+        {
+            labels.TryGetValue(message.Summary.FolderIds[0], out folderName);
+        }
+
+        return new MessageRowViewModel(message, name, brush, timeZone, folderName, color);
     }
 
     /// <summary>Unread (effective read state) and new messages per account.</summary>
@@ -2552,6 +2585,28 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _ = window.LoadAsync();
         MarkOpenedInWindow(row);
         return true;
+    }
+
+    /// <summary>
+    /// Opens a message that need not be in the current list (new-mail popup) in a message window, in every open mode.
+    /// False when it is no longer cached or no window could be opened.
+    /// </summary>
+    internal async Task<bool> OpenMessageByKeyAsync(MessageKey key, CancellationToken cancellationToken)
+    {
+        if (Messages.FirstOrDefault(r => r.Key == key) is { } shown)
+        {
+            return OpenMessageWindow(shown, reuseReadingWindow: false, activate: true);
+        }
+
+        var cached = await Task.Run(() => _cache.GetAsync(key, cancellationToken), cancellationToken).ConfigureAwait(true);
+        if (cached is null || _disposed)
+        {
+            return false;
+        }
+
+        var accounts = _accountSnapshot;
+        var row = CreateRow(cached, accounts, AccountColorPalette.ResolveAccounts([.. accounts.Values]), _time.LocalTimeZone);
+        return OpenMessageWindow(row, reuseReadingWindow: false, activate: true);
     }
 
     public MessageRowViewModel? FindAdjacent(MessageKey key, int offset)

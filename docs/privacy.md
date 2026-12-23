@@ -1,6 +1,6 @@
 # Privacy
 
-Status: design baseline, 2026-12-09. Phase 1 builds use only synthetic data from the mock provider and contact no mail server or identity provider. This document describes the privacy design that real provider integrations (Phase 2 onward) must follow. Update it whenever data handling changes.
+Status: design baseline, 2026-12-09. IMAP, POP3 and OAuth sign-in are implemented since; Microsoft Graph and the Gmail API are not. This document describes the privacy design that all provider integrations must follow. Update it whenever data handling changes.
 
 ## 1. Principles
 
@@ -34,7 +34,7 @@ MailMonitor (provisional name) is **local-first** (spec §19):
 | Log files | `logs` folder in the app data directory, rolling | File-system permissions | Never contain passwords, tokens, authorization codes or headers, or message bodies. Real email addresses are not logged unless an explicit diagnostic option allows it. See [security/data-retention.md](security/data-retention.md). |
 | Configuration backups (previous version kept on each save; manual exports you create) | App data directory; exports wherever you save them | File-system permissions | Same content class as the configuration: no secrets. |
 
-App data directory: the per-user application data folder of the operating system (on Windows under `%LOCALAPPDATA%`), named after the configured product name. In portable mode (a `portable.flag` file next to the executable) the data lives in the application folder instead. The exact paths of each build are shown in the diagnostics screen once it exists and are recorded in [implementation-status.md](implementation-status.md).
+App data directory: the per-user application data folder of the operating system (on Windows under `%LOCALAPPDATA%`), named after the configured product name. In portable mode (the portable ZIP: a `portable.flag` file next to the executable) the data lives in the application folder instead. The exact paths of each build are shown in the diagnostics screen once it exists and are recorded in [implementation-status.md](implementation-status.md).
 
 ### Metadata is sensitive
 
@@ -65,6 +65,8 @@ MailMonitor connects only to the following destinations. Every connection uses T
 | Account autoconfiguration (planned, Phase 2): your mail domain's autoconfig/autodiscover hosts and DNS SRV records | Only when you run "find settings" in the account wizard | Your email **domain**. The full address is sent only if you opt in. |
 | Mozilla ISPDB (`live.thunderbird.net`) (planned) | Only if you enable the opt-in setting | Your email domain |
 | Update server (not implemented; Phase 9) | Only if signed automatic updates are added and enabled | Version and platform information needed to find an update |
+
+The installer and the application contain the Velopack library, but it is used only for the uninstall step and makes no connection. An installed copy keeps a small technical log of it in `%LOCALAPPDATA%\velopack` (program paths and versions, no mail data); a portable copy does not.
 
 The app makes no other network connections: no analytics, no crash reporting, no font or image downloads, and no remote content from email messages (tracking pixels are never fetched). Links in messages are opened in your browser only after you click them and confirm the shown destination.
 

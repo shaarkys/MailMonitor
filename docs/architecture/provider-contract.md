@@ -131,7 +131,8 @@ for this round. If a multi-page round was resumed after a restart, the final pag
   `MonitoredFolders` later. Providers without cursors (`NextCursor = null`) are initial only once.
 - `SyncCompletedEventArgs.DiscoveredByInitialSync` lists the newly discovered messages that came from an initial
   listing; `WasInitialSync` is true when any scope was in its initial listing during the cycle. Notifications suppress
-  only `DiscoveredByInitialSync` unless `GeneralSettings.NotifyOnInitialSync` is set; other new messages of the same
+  only `DiscoveredByInitialSync` unless `GeneralSettings.NotifyOnInitialSync` is set (after a change of server or user
+  name, `IsListingAfterReset`, always); other new messages of the same
   cycle are announced. `SyncCompleted` is also raised for a failed or cancelled cycle when messages were already
   committed, so they are not lost for notification.
 - **Resynchronizations:** a full resync after `CursorInvalid` may re-key messages (an IMAP UIDVALIDITY change changes

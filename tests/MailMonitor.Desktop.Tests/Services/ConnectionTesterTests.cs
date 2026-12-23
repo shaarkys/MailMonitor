@@ -1,4 +1,5 @@
 using System.Text;
+using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Authentication;
 using MailMonitor.Core.Messages;
@@ -89,6 +90,37 @@ public sealed class ConnectionTesterTests
 
         Assert.True(outcome.Success, outcome.Detail);
         Assert.Empty(outcome.Folders);
+    }
+
+    [Theory]
+    [InlineData(AuthenticationKind.Password)]
+    [InlineData(AuthenticationKind.OAuth2)]
+    public async Task Stored_credentials_are_never_sent_to_another_host(AuthenticationKind kind)
+    {
+        await using var server = new FakeImapServer();
+        var tokens = Substitute.For<IAccessTokenProvider>();
+        var stored = ImapAccount(server.Port) with
+        {
+            Id = AccountId.New(),
+            Server = new ServerEndpoint("imap.example.com", 993, TransportSecurity.ImplicitTls),
+            Authentication = kind == AuthenticationKind.Password
+                ? new AuthenticationSettings { Kind = kind, PasswordReference = SecretReference.New() }
+                : new AuthenticationSettings { Kind = kind, OAuth = new OAuthAccountSettings { RegistrationId = "example" } },
+        };
+        var accounts = Substitute.For<IAccountService>();
+        accounts.GetAccountsAsync(Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<AccountSettings>>([stored]));
+        var factory = Substitute.For<IMailProviderFactory>();
+        factory.Supports(default).ReturnsForAnyArgs(true);
+        var tester = new ConnectionTester(new MailKitProviderOptions(), [factory], [], [tokens], TimeProvider.System, NullLoggerFactory.Instance, accounts);
+
+        var outcome = await tester.TestAsync(
+            stored with { Server = new ServerEndpoint("127.0.0.1", server.Port, TransportSecurity.ImplicitTls) }, password: null, listFolders: false, Ct);
+
+        Assert.False(outcome.Success);
+        Assert.Equal(ProviderErrorCategory.Configuration, outcome.ErrorCategory);
+        factory.DidNotReceiveWithAnyArgs().Create(default!);
+        Assert.Empty(tokens.ReceivedCalls());
+        Assert.Empty(server.Transcript);
     }
 
     [Fact]

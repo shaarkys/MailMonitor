@@ -21,6 +21,7 @@ using MailMonitor.Providers.Mock;
 using MailMonitor.Security;
 using MailMonitor.Security.Secrets;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace MailMonitor.Desktop.Composition;
 
@@ -44,7 +45,12 @@ internal static class DesktopServiceCollectionExtensions
 
         services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.AddSingleton<InAppNotificationService>();
-        services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<InAppNotificationService>());
+        services.AddSingleton<IFullScreenDetector, FullScreenDetector>();
+        services.AddSingleton<NewMailPopupController>();
+        services.AddSingleton<NewMailNotificationService>();
+        services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<NewMailNotificationService>());
+        services.AddSingleton<INotificationTester>(sp => sp.GetRequiredService<NewMailNotificationService>());
+        services.AddSingleton(sp => WindowsAutoStartService.Create(paths.ProductName, sp.GetRequiredService<ILogger<WindowsAutoStartService>>()));
         services.AddSingleton<IUserNotifier>(sp => sp.GetRequiredService<InAppNotificationService>());
         services.AddSingleton<IExternalLauncher, ExternalLauncher>();
         services.AddSingleton<IPlatformInfo, DesktopPlatformInfo>();

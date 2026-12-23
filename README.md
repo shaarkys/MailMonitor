@@ -23,23 +23,53 @@ It is **not**:
 
 ## Status
 
-**Pre-alpha. Phase 2 (IMAP and POP3) is implemented; OAuth sign-in and settings import are integrated but not yet committed. Not production ready. IMAP and POP3 support has only been tested against in-process fake servers, never against a real mail server: do not use it with mailboxes you care about.**
+**Pre-alpha. IMAP and POP3, OAuth sign-in, rules and settings import are implemented. Not production ready. IMAP and POP3 support has only been tested against in-process fake servers, never against a real mail server: do not use it with mailboxes you care about.**
 
 | Area | State |
 | --- | --- |
 | Phase 0: research and architecture (PopMan analysis, parity matrix, provider and auth research, threat model, dependency assessment) | Done (see [docs](#documentation-map)) |
 | Phase 1: .NET solution, Avalonia shell, MVVM, DI, settings, SQLite cache, localization (English, Czech), logging, credential-store interfaces, mock provider, unit tests | Done (accepted 2026-12-10). The macOS/Linux credential stores and some main-window items remain partial; see [docs/implementation-status.md](docs/implementation-status.md) |
-| Phase 2: IMAP and POP3 providers (MailKit), account wizard with presets and autoconfiguration, connection test, capability-driven commands | Done (implemented, not yet committed): tested against fake servers only; **not validated against real servers** |
+| Phase 2: IMAP and POP3 providers (MailKit), account wizard with presets and autoconfiguration, connection test, capability-driven commands | Done: tested against fake servers only; **not validated against real servers** |
 | Microsoft Graph and Gmail API providers | Not started (Phases 3 and 4). |
 | OAuth sign-in (Microsoft, Google) for IMAP/POP3 | Implemented and wired into the wizard, the Accounts window and Settings; tested with fakes only, **never against a real Microsoft or Google account**. Needs an app registration (client ID), see below. |
 | PopMan and Thunderbird settings import | Implemented (File > Import); tested with synthetic files only ([docs/migration/popman.md](docs/migration/popman.md), [docs/migration/thunderbird.md](docs/migration/thunderbird.md)) |
-| System tray and notifications | Partial: tray icon with menu, close/minimize to tray and start minimized; in-app notifications (no OS toasts, no sound playback) |
-| Rules | Implemented (not yet committed): rules run after every synchronization and before notifications; Rules window (Tools > Rules, Ctrl+R) with editor, dry-run test, history, JSON import/export and PopMan rule paste; rule colours and categories in the message list and preview. Tested with the mock provider and fakes only; server actions **never run against a real server** |
-| Auto-start | Not started (contract exists) |
-| Installer, portable ZIP, code signing, auto-update | Not started |
+| System tray and notifications | Partial: tray icon with menu, close/minimize to tray and start minimized; new-mail popup on the desktop, start with Windows (no native OS toasts, no sound playback) |
+| Rules | Implemented: rules run after every synchronization and before notifications; Rules window (Tools > Rules, Ctrl+R) with editor, dry-run test, history, JSON import/export and PopMan rule paste; rule colours and categories in the message list and preview. Tested with the mock provider and fakes only; server actions **never run against a real server** |
+| Auto-start | Implemented for Windows (Settings > Window) |
+| Installer and portable ZIP | Implemented for Windows x64 and ARM64; the finished installer has not been run on a real computer yet |
+| Code signing | Prepared for SignPath Foundation, not active yet: see the [code signing policy](docs/code-signing-policy.md) |
+| Automatic updates | Not started; there is no update check |
 | Linux and macOS | **Not supported.** They compile because the code is cross-platform, but they have not been run or tested. |
 
 [docs/implementation-status.md](docs/implementation-status.md) has the detailed, current status. [docs/backlog.md](docs/backlog.md) has the prioritized plan.
+
+## Download
+
+Download from the [releases page](https://github.com/shaarkys/MailMonitor/releases); early versions are prereleases. Windows 11 or
+Windows 10, no administrator rights and no .NET installation needed.
+
+| File | Use |
+| --- | --- |
+| `MailMonitor-<version>-win-x64-Setup.exe` | Installer for the current user, for most computers |
+| `MailMonitor-<version>-win-arm64-Setup.exe` | The same for Windows on ARM |
+| `MailMonitor-<version>-win-x64-Portable.zip`, `…-win-arm64-Portable.zip` | Unpack and start; settings and data stay in the folder |
+| `MailMonitor-<version>-SHA256SUMS.txt` | Checksums |
+
+The installer adds the program, a Start menu entry and an entry in Settings > Apps; starting with Windows is an option in the settings. Uninstall in Windows
+Settings > Apps: your accounts and settings are kept. Previews marked **UNSIGNED PREVIEW** have no code signature, so Windows
+SmartScreen may warn about them. More: [docs/deployment/windows.md](docs/deployment/windows.md).
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+This applies from the first signed release; the project has not been accepted yet.
+
+- Committers, reviewers and approvers: [shaarkys](https://github.com/shaarkys)
+- Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [privacy](docs/privacy.md).
+
+Details: [docs/code-signing-policy.md](docs/code-signing-policy.md).
+
+## What works
 
 ### What you can do now
 
@@ -55,7 +85,7 @@ It is **not**:
   capped per run. Test a rule against cached messages before saving it, see what rules did in the history, export and
   import rules as JSON, or paste the text of a PopMan `Rules.txt`. `--demo` on an empty configuration also adds three example rules.
 - Sign in with Microsoft (Outlook.com, Microsoft 365) for IMAP/POP3 once a client ID is configured (see below).
-- Use the tray icon and in-app notifications.
+- Use the tray icon and the new-mail popup, and start the application with Windows.
 - Run the unit tests.
 
 ### Enabling Microsoft sign-in for development
@@ -75,10 +105,10 @@ Google works the same way with a Desktop OAuth client from your own Google Cloud
 - Verified operation with real mail servers (IMAP/POP3 code exists but is untested against them).
 - Verified sign-in with Microsoft or Google: the code exists but this build ships no app-owned client ID, and no real sign-in has been tried.
 - Gmail through the Gmail API. Gmail OAuth over IMAP/POP is offered only in Advanced mode with your own registration, because it needs full mailbox access.
-- OS (toast) notifications and auto-start. The tray icon and in-app notifications work.
+- Native OS (toast) notifications; the application shows its own popup window. Auto-start exists on Windows only.
 - Rule sounds: the "Play sound" action is stored and selects the notification sound, but no sound is played until native notifications exist.
 - Rule server actions (flag, mark as read, move) have only been exercised against the mock provider.
-- Installers and packages.
+- Signed releases and automatic updates.
 
 ## Planned features
 
@@ -92,6 +122,11 @@ Google works the same way with a Desktop OAuth client from your own Google Cloud
 - Local rule engine with simulation (dry-run), guarded destructive actions and regex time limits.
 - One-way, settings-only import of PopMan 1.3.x configurations (no passwords).
 - English and Czech UI. Light, dark and system themes. Keyboard and screen-reader accessibility.
+
+## Privacy
+
+MailMonitor talks only to the mail servers and sign-in services of the accounts you set up. There is no telemetry, no advertising, no
+cloud service of the project and no update check. What is stored on your computer, and where: [docs/privacy.md](docs/privacy.md).
 
 ## Security principles
 
@@ -111,7 +146,7 @@ See [SECURITY.md](SECURITY.md), the [threat model](docs/security/threat-model.md
 
 - **.NET SDK 10.0.405 or a later 10.0 feature band.** [`global.json`](global.json) pins `10.0.405` with `rollForward: latestFeature`. See [docs/development.md](docs/development.md) for installation, including a user-local install without administrator rights.
 - Windows 11 or Windows 10 (x64 or ARM64) for running the desktop app. Building on Linux or macOS may work but is untested.
-- No OAuth registrations, mail accounts or network access to mail servers are needed for Phase 1.
+- No OAuth registrations, mail accounts or network access to mail servers are needed to build it and to run it with the mock provider.
 
 ### Commands
 
@@ -132,7 +167,7 @@ Notes:
 
 ### Portable mode
 
-If a file named `portable.flag` is next to the application executable, the app keeps its configuration, cache and logs in the application folder instead of the per-user profile. Portable mode does **not** make stored credentials portable or more secure. Secrets still need an OS vault or, later, an explicitly unlocked encrypted vault. See [docs/security/credential-storage.md](docs/security/credential-storage.md).
+The portable ZIP contains a file named `portable.flag` next to the application executable. With it, the app keeps its configuration, cache and logs in the application folder instead of the per-user profile. The file is only for the portable ZIP and for developer builds: a copy installed by the setup program ignores it, because uninstalling or upgrading deletes the program folder. Portable mode does **not** make stored credentials portable or more secure. Secrets still need an OS vault or, later, an explicitly unlocked encrypted vault. See [docs/security/credential-storage.md](docs/security/credential-storage.md).
 
 ## Repository layout
 
@@ -144,15 +179,20 @@ Directory.Packages.props    Central package versions
 src/
   MailMonitor.Core/            Domain model and contracts. No UI, database, network or platform dependencies.
   MailMonitor.Application/     Use cases and background orchestration (sync coordination, operations)
+  MailMonitor.Authentication*/ OAuth registry, sign-in and tokens (Microsoft, Google)
   MailMonitor.Security/        Secret storage, log redaction, safe text and link handling
   MailMonitor.Infrastructure/  Versioned JSON configuration, SQLite cache, logging, app paths
+  MailMonitor.Providers.MailKit/ IMAP and POP3 provider
   MailMonitor.Providers.Mock/  Deterministic synthetic provider (no network)
   MailMonitor.Desktop/         Avalonia UI and composition root
 tests/
   MailMonitor.Core.Tests/            Core, Application and mock-provider tests
   MailMonitor.Infrastructure.Tests/  Configuration, SQLite and logging tests
+  MailMonitor.Provider.Tests/, MailMonitor.Authentication*.Tests/  Mail provider and sign-in tests
   MailMonitor.Security.Tests/        Secret store, redaction and safe-content tests
   MailMonitor.Desktop.Tests/         View-model and headless UI tests
+build/                       Installer, portable ZIP and release scripts (PowerShell 7)
+.github/workflows/           Continuous integration and releases
 docs/                        Research, architecture, security, providers, migration, deployment
 ```
 
@@ -172,22 +212,32 @@ docs/                        Research, architecture, security, providers, migrat
 | Providers (IMAP/POP3, Graph, Gmail, presets, autoconfiguration) | [docs/providers/](docs/providers/) |
 | PopMan analysis, parity matrix, migration | [docs/research/](docs/research/), [docs/migration/](docs/migration/) |
 | Deployment per OS | [Windows](docs/deployment/windows.md), [Linux](docs/deployment/linux.md), [macOS](docs/deployment/macos.md) |
+| Releasing and code signing | [docs/deployment/releasing.md](docs/deployment/releasing.md), [docs/code-signing-policy.md](docs/code-signing-policy.md) |
 | Version history | [CHANGELOG.md](CHANGELOG.md) |
 
 ## Version control
 
-The project is a Git repository (Phase 1 is committed; Phase 2 and the integration work are not committed yet). Commit work in reviewable increments. The [`.gitignore`](.gitignore) already excludes build output, local OAuth configuration, databases, logs and `PopMan.ini` files. Never commit real PopMan configurations, account data, tokens or OAuth client secrets.
+Commit work in reviewable increments. The [`.gitignore`](.gitignore) already excludes build output, local OAuth configuration, databases, logs and `PopMan.ini` files. Never commit real PopMan configurations, account data, tokens or OAuth client secrets.
 
 ## License
 
-**The final license has not been chosen.** It needs the project owner's explicit approval. Until then, no license is granted, and the code must not be redistributed.
-
-Facts relevant to that decision:
+MailMonitor is free and open-source software under the [MIT License](LICENSE). Third-party components keep their own licenses, see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 - MailMonitor is an **independent, clean-room implementation**. It contains no PopMan source code, resources, help text, translations, icons or other assets. See [docs/research/popman-analysis.md](docs/research/popman-analysis.md) §7.
-- PopMan is licensed under the GNU GPL version 2 or (at your option) any later version. Because no PopMan code is used, PopMan's license does not constrain MailMonitor's license choice. Reading PopMan configuration files for import relies only on interoperability facts. A legal review is still recommended before release.
+- PopMan is licensed under the GNU GPL version 2 or (at your option) any later version. Because no PopMan code is used, PopMan's license does not apply to MailMonitor. Reading PopMan configuration files for import relies only on interoperability facts.
 - PopMan's name, logos and icons are not used as branding. Its OAuth client registrations are never reused.
 - Third-party dependencies and their licenses are listed in [docs/architecture/dependencies.md](docs/architecture/dependencies.md).
+
+## Support development
+
+If this app is useful to you, you can optionally support my ongoing development and maintenance:
+
+- [GitHub Sponsors](https://github.com/sponsors/shaarkys)
+- [Ko-fi](https://ko-fi.com/bretislavkubesa)
+- [PayPal](https://www.paypal.com/paypalme/bkubesa)
+
+Contributions are appreciated, never required, and do not affect features or support.
 
 ## Acknowledgement
 

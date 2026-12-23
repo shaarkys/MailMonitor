@@ -91,6 +91,20 @@ public enum TrayCountMode
     NewAndUnread = 3,
 }
 
+/// <summary>How new mail is announced (Settings > Notifications).</summary>
+[JsonConverter(typeof(StrictStringEnumConverter<NotificationPopupMode>))]
+public enum NotificationPopupMode
+{
+    /// <summary>No popup; only the tray icon and the message list show new mail.</summary>
+    None = 0,
+
+    /// <summary>A small popup window in the corner of the desktop, also while the main window is hidden (default).</summary>
+    Desktop = 1,
+
+    /// <summary>A toast inside the main window (visible only while that window is).</summary>
+    InWindow = 2,
+}
+
 /// <summary>What the Delete command (Delete key, Trash button, context menu) does with the selected messages.</summary>
 [JsonConverter(typeof(StrictStringEnumConverter<DeleteMode>))]
 public enum DeleteMode
@@ -135,9 +149,19 @@ public sealed record GeneralSettings
 
     public bool CloseToTray { get; init; } = true;
 
+    /// <summary>
+    /// The user turned autostart on in Settings. The real state is always read from the operating system
+    /// (<see cref="Platform.IAutoStartService"/>); this value only allows a broken entry to be repaired at startup.
+    /// </summary>
     public bool StartWithOperatingSystem { get; init; }
 
     public bool NotificationsEnabled { get; init; } = true;
+
+    /// <summary>How new mail is announced while <see cref="NotificationsEnabled"/> is on.</summary>
+    public NotificationPopupMode NotificationPopup { get; init; } = NotificationPopupMode.Desktop;
+
+    /// <summary>Seconds until the desktop popup hides itself; 0 = it stays until it is closed.</summary>
+    public int NotificationPopupSeconds { get; init; } = 10;
 
     /// <summary>Hide subject and sender in OS notifications (lock-screen privacy).</summary>
     public bool HideNotificationDetails { get; init; }

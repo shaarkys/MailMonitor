@@ -213,10 +213,36 @@ public sealed partial class NotificationCoordinator : IHostedService
             text.Body,
             SoundName: (ruleSoundRequested ? ruleSound : null) ?? account.Notifications.SoundName ?? general.DefaultSoundName,
             ContainsSensitiveContent: !general.HideNotificationDetails,
-            ActivationArgument: "account:" + account.Id);
+            ActivationArgument: "account:" + account.Id,
+            NewMail: CreateDetails(account, messages, configuration.Accounts, general.HideNotificationDetails));
 
         await notificationService.ShowAsync(content, cancellationToken).ConfigureAwait(false);
         LogNotificationShown(_logger, account.Id, messages.Count);
+    }
+
+    /// <summary>The announcement in structured form; without any message data when details are hidden.</summary>
+    private static NewMailDetails CreateDetails(
+        AccountSettings account,
+        List<MessageSummary> messages,
+        IReadOnlyList<AccountSettings> accounts,
+        bool hideDetails) => new(
+            account.Id,
+            NotificationTextSanitizer.Clean(account.DisplayName, 60),
+            AccountColorPalette.ResolveAccounts(accounts).GetValueOrDefault(account.Id),
+            messages.Count,
+            hideDetails
+                ? []
+                : [.. messages.Take(NewMailDetails.MaxListedMessages).Select(m => new NewMailMessage(
+                    m.Key,
+                    CleanSender(m.From),
+                    NotificationTextSanitizer.Clean(m.Subject, 200),
+                    m.ReceivedUtc))],
+            hideDetails);
+
+    private static string CleanSender(MailAddress? from)
+    {
+        var name = NotificationTextSanitizer.Clean(from?.DisplayName, 80);
+        return name.Length > 0 ? name : NotificationTextSanitizer.Clean(from?.Address, 80);
     }
 
     private bool ShouldNotify(SyncCompletedEventArgs args, GeneralSettings general, AccountSettings? account)
@@ -243,11 +269,11 @@ public sealed partial class NotificationCoordinator : IHostedService
 
     /// <summary>
     /// Newly discovered messages, without those of an initial listing (existing mailbox content)
-    /// unless the user asked to be notified about them.
+    /// unless the user asked to be notified about them. The new listing after a change of server or user name is never announced.
     /// </summary>
     private List<MessageKey> AnnounceableKeys(SyncCompletedEventArgs args, GeneralSettings general)
     {
-        if (general.NotifyOnInitialSync || args.DiscoveredByInitialSync.Count == 0)
+        if ((general.NotifyOnInitialSync && !args.IsListingAfterReset) || args.DiscoveredByInitialSync.Count == 0)
         {
             return [.. args.NewlyDiscovered];
         }

@@ -1,0 +1,329 @@
+# Builds, signs and publishes a release. Guide: docs/deployment/releasing.md. Policy: docs/code-signing-policy.md.
+#   Tag v1.2.3         stable release; fails unless every own binary and installer is signed.
+#   Tag v1.2.3-beta.1  prerelease; published as "UNSIGNED PREVIEW" while code signing is not configured.
+#   Run manually       dry run: the same steps, but only workflow artifacts, never a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version for the dry run (nothing is published)
+        required: true
+        default: 0.0.0-dryrun.1
+      sign:
+        description: Submit to SignPath (needs two manual approvals)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_CLI_UI_LANGUAGE: en
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  plan:
+    name: Check version and signing
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      sign: ${{ steps.plan.outputs.sign }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The tag must be on main
+        if: github.event_name == 'push'
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'The tagged commit is not on the main branch.' }
+      - id: plan
+        name: Decide
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_SIGN: ${{ inputs.sign }}
+          SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_PROJECT_SLUG: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          SIGNPATH_SIGNING_POLICY_SLUG: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          SIGNPATH_APP_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION_SLUG }}
+          SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION_SLUG: ${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION_SLUG }}
+        run: ./build/Get-ReleasePlan.ps1
+      - name: The changelog must have this version
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: ./build/Get-ReleaseNotes.ps1 -Version $env:VERSION | Out-Null
+
+  build:
+    name: Build and test
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    outputs:
+      unsigned-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Restore
+        run: dotnet restore MailMonitor.slnx
+      - name: Build
+        run: dotnet build MailMonitor.slnx --configuration Release --no-restore
+      - name: Test
+        run: dotnet test --solution MailMonitor.slnx --configuration Release --no-build
+      - name: Publish the application
+        env:
+          # Optional application-owned OAuth registrations (docs/authentication/overview.md, section 4).
+          OAUTH_MICROSOFT_CLIENT_ID: ${{ vars.OAUTH_MICROSOFT_CLIENT_ID }}
+          OAUTH_GOOGLE_CLIENT_ID: ${{ vars.OAUTH_GOOGLE_CLIENT_ID }}
+          OAUTH_GOOGLE_CLIENT_SECRET: ${{ secrets.OAUTH_GOOGLE_CLIENT_SECRET }}
+        run: |
+          ./build/Build-Installer.ps1 -Step Publish -Version $env:VERSION -Runtime win-x64 -OutputDirectory out
+          ./build/Build-Installer.ps1 -Step Publish -Version $env:VERSION -Runtime win-arm64 -OutputDirectory out
+          ./build/Copy-OwnBinary.ps1 -Mode Collect -PublishRoot out/publish -Directory out/unsigned
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: published
+          path: out/publish
+          if-no-files-found: error
+          retention-days: 7
+      - id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-binaries
+          path: out/unsigned
+          if-no-files-found: error
+          retention-days: 7
+
+  sign-binaries:
+    name: Sign the application (needs approval in SignPath)
+    needs: [plan, build]
+    if: needs.plan.outputs.sign == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_APP_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ needs.build.outputs.unsigned-artifact-id }}
+          parameters: |
+            version: ${{ toJSON(needs.plan.outputs.version) }}
+          wait-for-completion: true
+          # 5 hours 30 minutes for the approval; a job may run for at most 6 hours.
+          wait-for-completion-timeout-in-seconds: 19800
+          output-artifact-directory: signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-binaries
+          path: signed
+          if-no-files-found: error
+          retention-days: 7
+
+  package:
+    name: Build installers and portable ZIPs
+    needs: [plan, build, sign-binaries]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' &&
+      (needs.sign-binaries.result == 'success' || needs.plan.outputs.sign == 'false')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+    outputs:
+      unsigned-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: published
+          path: out/publish
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.sign == 'true'
+        with:
+          name: signed-binaries
+          path: out/signed
+      - name: Check the signatures and use the signed files
+        if: needs.plan.outputs.sign == 'true'
+        run: ./build/Copy-OwnBinary.ps1 -Mode Apply -PublishRoot out/publish -Directory out/signed
+      - name: Pack
+        run: |
+          $dryRun = $env:PUBLISH -cne 'true'
+          ./build/Build-Installer.ps1 -Step Pack -Version $env:VERSION -Runtime win-x64 -OutputDirectory out -UnreleasedNotes:$dryRun
+          ./build/Build-Installer.ps1 -Step Pack -Version $env:VERSION -Runtime win-arm64 -OutputDirectory out -UnreleasedNotes:$dryRun
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: out/assets
+          if-no-files-found: error
+          retention-days: 7
+      - id: unsigned
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-installers
+          path: out/assets/*-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  sign-installers:
+    name: Sign the installers (needs approval in SignPath)
+    needs: [plan, package]
+    if: "!cancelled() && needs.package.result == 'success' && needs.plan.outputs.sign == 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ needs.package.outputs.unsigned-artifact-id }}
+          parameters: |
+            version: ${{ toJSON(needs.plan.outputs.version) }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 19800
+          output-artifact-directory: signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-installers
+          path: signed
+          if-no-files-found: error
+          retention-days: 7
+
+  verify:
+    name: Verify and smoke test
+    needs: [plan, package, sign-installers]
+    if: >-
+      !cancelled() && needs.package.result == 'success' &&
+      (needs.sign-installers.result == 'success' || needs.plan.outputs.sign == 'false')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      SIGN: ${{ needs.plan.outputs.sign }}
+      PUBLISH: ${{ needs.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: out/assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.sign == 'true'
+        with:
+          name: signed-installers
+          path: out/assets
+      - name: Check the assets and every signature
+        run: ./build/Test-ReleaseAsset.ps1 -AssetDirectory out/assets -Version $env:VERSION -RequireSigned:($env:SIGN -ceq 'true')
+      - name: Install, start and uninstall (x64)
+        run: |
+          $setup = @(Get-ChildItem out/assets -Filter '*-win-x64-Setup.exe')
+          if ($setup.Count -ne 1) { throw 'Expected exactly one x64 setup program.' }
+          ./build/Test-Installer.ps1 -SetupPath $setup[0].FullName -Version $env:VERSION -RequireSigned:($env:SIGN -ceq 'true')
+      - name: Checksums and release text
+        run: |
+          ./build/New-Checksums.ps1 -AssetDirectory out/assets -Version $env:VERSION
+          $body = ./build/New-ReleaseBody.ps1 -Version $env:VERSION -Signed:($env:SIGN -ceq 'true') -UnreleasedNotes:($env:PUBLISH -cne 'true')
+          New-Item -ItemType Directory -Path out/body | Out-Null
+          $body | Set-Content -LiteralPath out/body/release.md -Encoding utf8NoBOM
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: out/assets
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-body
+          path: out/body
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Create the GitHub release
+    needs: [plan, verify]
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.event_name == 'push' && github.ref_type == 'tag' && needs.plan.outputs.publish == 'true' &&
+      (needs.plan.outputs.sign == 'true' || needs.plan.outputs.prerelease == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The only job that may write. It runs no code from the repository.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-body
+          path: body
+      - name: Check the checksums
+        shell: bash
+        working-directory: assets
+        run: sha256sum --check --strict ./*-SHA256SUMS.txt
+      - name: Create the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+          SIGN: ${{ needs.plan.outputs.sign }}
+        run: |
+          title="$VERSION"
+          options=(--verify-tag --notes-file body/release.md)
+          if [ "$PRERELEASE" = "true" ]; then options+=(--prerelease); fi
+          if [ "$SIGN" != "true" ]; then title="$VERSION (unsigned preview)"; fi
+          gh release create "$TAG" "${options[@]}" --title "$title" assets/*

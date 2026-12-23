@@ -1,3 +1,5 @@
+using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Accounts;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Authentication;
 using MailMonitor.Core.Messages;
@@ -36,7 +38,8 @@ internal interface IConnectionTester
     /// Connects, secures, signs in and reads the capabilities of <paramref name="account"/>, then disconnects.
     /// When <paramref name="password"/> is given it is used for this test only: it is held in memory for the
     /// duration of the call and nothing is written to the secret store or the configuration. Without a password,
-    /// the account's stored credentials are used. Provider failures are returned, not thrown;
+    /// the account's stored credentials are used, but only for the server they are stored for: a test that would send them
+    /// to another host is refused (<see cref="AccountConnectionPolicy"/>). Provider failures are returned, not thrown;
     /// <see cref="OperationCanceledException"/> is thrown when <paramref name="cancellationToken"/> is cancelled.
     /// </summary>
     Task<ConnectionTestOutcome> TestAsync(AccountSettings account, ReadOnlyMemory<byte>? password, bool listFolders, CancellationToken cancellationToken);
@@ -52,6 +55,7 @@ internal sealed partial class ConnectionTester : IConnectionTester
     private readonly TimeProvider _time;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
+    private readonly IAccountService? _accounts;
 
     public ConnectionTester(
         MailKitProviderOptions mailKitOptions,
@@ -59,7 +63,8 @@ internal sealed partial class ConnectionTester : IConnectionTester
         IEnumerable<IOAuthProviderRegistry> oauthRegistries,
         IEnumerable<IAccessTokenProvider> tokenProviders,
         TimeProvider timeProvider,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IAccountService? accounts = null)
     {
         ArgumentNullException.ThrowIfNull(mailKitOptions);
         ArgumentNullException.ThrowIfNull(factories);
@@ -74,6 +79,7 @@ internal sealed partial class ConnectionTester : IConnectionTester
         _time = timeProvider;
         _loggerFactory = loggerFactory;
         _logger = loggerFactory.CreateLogger<ConnectionTester>();
+        _accounts = accounts;
     }
 
     public async Task<ConnectionTestOutcome> TestAsync(
@@ -94,6 +100,12 @@ internal sealed partial class ConnectionTester : IConnectionTester
         bool listFolders,
         CancellationToken cancellationToken)
     {
+        if (await WouldExposeStoredCredentialsAsync(account, password is not null, cancellationToken).ConfigureAwait(false))
+        {
+            LogTestRefused(_logger, account.Id);
+            return ConnectionTestOutcome.Failed(ProviderErrorCategory.Configuration, "The stored credentials belong to another server.");
+        }
+
         using var transientSecret = password is { } bytes ? new TransientSecretStore(bytes) : null;
         IMailProvider provider;
         try
@@ -148,6 +160,23 @@ internal sealed partial class ConnectionTester : IConnectionTester
         }
     }
 
+    /// <summary>
+    /// Compares the account to test with the stored one: a stored password or an OAuth token must never reach another host.
+    /// Accounts that are not stored yet (wizard) have no stored credentials.
+    /// </summary>
+    private async Task<bool> WouldExposeStoredCredentialsAsync(AccountSettings account, bool hasTypedPassword, CancellationToken cancellationToken)
+    {
+        if (_accounts is null || account.Id.IsEmpty)
+        {
+            return false;
+        }
+
+        var accounts = await _accounts.GetAccountsAsync(cancellationToken).ConfigureAwait(false);
+        return accounts.FirstOrDefault(a => a.Id == account.Id) is { } stored
+            && (AccountConnectionPolicy.ChangesOAuthServer(stored, account)
+                || (!hasTypedPassword && AccountConnectionPolicy.RequiresNewPassword(stored, account)));
+    }
+
     private IMailProvider CreateProvider(AccountSettings account, TransientSecretStore? transientSecret)
     {
         if (transientSecret is null)
@@ -188,6 +217,9 @@ internal sealed partial class ConnectionTester : IConnectionTester
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Connection test of account {AccountId} ({Protocol}) succeeded: capabilities {Capabilities}, {FolderCount} folder(s)")]
     private static partial void LogTestSucceeded(ILogger logger, AccountId accountId, MailProtocol protocol, ProviderCapabilities capabilities, int folderCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Connection test of account {AccountId} refused: the stored credentials belong to another server")]
+    private static partial void LogTestRefused(ILogger logger, AccountId accountId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Connection test of account {AccountId} ({Protocol}) failed ({Category})")]
     private static partial void LogTestFailed(ILogger logger, AccountId accountId, MailProtocol protocol, ProviderErrorCategory category);

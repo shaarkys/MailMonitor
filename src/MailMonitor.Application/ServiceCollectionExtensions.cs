@@ -29,6 +29,7 @@ public static class ServiceCollectionExtensions
 
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<ConfigurationWriteGate>();
+        services.TryAddSingleton<AccountSyncGate>();
         services.TryAddSingleton<IMailProviderRegistry, MailProviderRegistry>();
         services.TryAddSingleton<IAccountService, AccountService>();
         services.TryAddSingleton<IMessageOperationService, MessageOperationService>();

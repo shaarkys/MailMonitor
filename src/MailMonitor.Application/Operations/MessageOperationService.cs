@@ -1,5 +1,6 @@
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Application.Internal;
+using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Messages;
 using MailMonitor.Core.Providers;
@@ -30,6 +31,9 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
         public const string CapabilityMissing = "CapabilityMissing";
         public const string TargetFolderRequired = "TargetFolderRequired";
         public const string ProviderUnavailable = "ProviderUnavailable";
+
+        /// <summary>The account was switched to another mailbox and the message belongs to the previous one.</summary>
+        public const string MailboxChanged = "MailboxChanged";
     }
 
     /// <summary>Error codes of operations that reached the provider but did not complete.</summary>
@@ -48,14 +52,17 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
     private readonly IMailboxCache _cache;
     private readonly ILogger<MessageOperationService> _logger;
     private readonly PendingDeletionVerifier _pendingDeletions;
+    private readonly AccountSyncGate? _syncGate;
 
     /// <param name="syncCoordinator">Source of the synchronization cycles that resolve pending deletions.</param>
+    /// <param name="syncGate">Reports accounts that were switched to another mailbox (shared with the account service).</param>
     public MessageOperationService(
         IAccountService accountService,
         IMailProviderRegistry providers,
         IMailboxCache cache,
         ISyncCoordinator syncCoordinator,
-        ILogger<MessageOperationService> logger)
+        ILogger<MessageOperationService> logger,
+        AccountSyncGate? syncGate = null)
     {
         ArgumentNullException.ThrowIfNull(accountService);
         ArgumentNullException.ThrowIfNull(providers);
@@ -68,6 +75,11 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
         _logger = logger;
         _pendingDeletions = new PendingDeletionVerifier(syncCoordinator, accountService, cache, logger,
             args => SafeEventInvoker.Raise(PendingOperationResolved, this, args, _logger, nameof(PendingOperationResolved)));
+        _syncGate = syncGate;
+        if (_syncGate is not null)
+        {
+            _syncGate.MailboxReset += _pendingDeletions.Forget;
+        }
     }
 
     /// <summary>
@@ -83,7 +95,15 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
 
     internal int PendingVerificationCount => _pendingDeletions.TrackedCount;
 
-    public void Dispose() => _pendingDeletions.Dispose();
+    public void Dispose()
+    {
+        if (_syncGate is not null)
+        {
+            _syncGate.MailboxReset -= _pendingDeletions.Forget;
+        }
+
+        _pendingDeletions.Dispose();
+    }
 
     public async Task<MessageOperationResult> ExecuteAsync(MessageOperationRequest request, CancellationToken cancellationToken)
     {
@@ -129,6 +149,13 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
             return Reject(request, keys, RejectionCodes.TargetFolderRequired, "A target folder is required.");
         }
 
+        if (_syncGate is not null && _syncGate.GetVersion(request.AccountId).Mailbox > 0
+            && await ContainsUnknownMessageAsync(keys, cancellationToken).ConfigureAwait(false))
+        {
+            // A request prepared before the account was switched to another mailbox must not act on the new one.
+            return Reject(request, keys, RejectionCodes.MailboxChanged, "The account was switched to another mailbox.");
+        }
+
         MailProviderLease lease;
         try
         {
@@ -149,6 +176,19 @@ public sealed partial class MessageOperationService : IMessageOperationService, 
 
             return await ExecuteOnProviderAsync(lease.Provider, request with { Messages = keys }, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private async Task<bool> ContainsUnknownMessageAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken)
+    {
+        foreach (var key in keys)
+        {
+            if (await _cache.GetAsync(key, cancellationToken).ConfigureAwait(false) is null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

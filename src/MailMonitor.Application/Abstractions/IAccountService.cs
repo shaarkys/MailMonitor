@@ -13,7 +13,22 @@ public interface IAccountService
     /// <summary>Validates and persists a new account. Assigns <see cref="AccountSettings.SortOrder"/> at the end.</summary>
     Task<AccountSettings> AddAsync(AccountSettings account, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Validates and saves an edited account; the stored password is kept. Rejected with
+    /// <see cref="AccountValidationException"/>: another protocol, another server host on a password account
+    /// (<see cref="AccountValidationError.PasswordRequiredForHostChange"/>, use <see cref="UpdateWithPasswordAsync"/>) and
+    /// another server on an OAuth account. When the host or login name changes, the cached messages, cursors and local
+    /// message state of the account are deleted, because they may belong to another mailbox; the next synchronization is an
+    /// initial one.
+    /// </summary>
     Task<AccountSettings> UpdateAsync(AccountSettings account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Like <see cref="UpdateAsync"/>, and replaces the stored password in the same step: when the password cannot be
+    /// stored or the settings cannot be saved, neither changes. Required when the server host changes, so that a stored
+    /// password is never sent to a host it was not entered for.
+    /// </summary>
+    Task<AccountSettings> UpdateWithPasswordAsync(AccountSettings account, ReadOnlyMemory<byte> utf8Password, CancellationToken cancellationToken);
 
     /// <summary>Removes the account, its stored credentials (secret store / token cache) and cached data.</summary>
     Task RemoveAsync(AccountId accountId, CancellationToken cancellationToken);
@@ -58,6 +73,13 @@ public enum AccountValidationError
     DuplicateAccountId,
     PasswordEmpty,
     PasswordNotApplicable,
+
+    /// <summary>The server host of a password account changed without a new password.</summary>
+    PasswordRequiredForHostChange,
+
+    /// <summary>The server of an OAuth account is bound to its sign-in provider.</summary>
+    OAuthServerChangeNotAllowed,
+    ProtocolChangeNotSupported,
 }
 
 /// <summary>Validation problem of an account definition (no secrets).</summary>

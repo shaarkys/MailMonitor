@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MailMonitor.Application.Accounts;
 using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Messages;
@@ -238,7 +239,8 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
             || previous.MonitorAllFolders != settings.MonitorAllFolders
             || previous.AllFolders != settings.AllFolders
             || !previous.MonitoredFolders.SequenceEqual(settings.MonitoredFolders, StringComparer.Ordinal)
-            || previous.Protocol != settings.Protocol)
+            || previous.Protocol != settings.Protocol
+            || AccountConnectionPolicy.IsDifferentMailbox(previous, settings))
         {
             ResetChildren();
             if (IsExpanded && IsFolderTree)

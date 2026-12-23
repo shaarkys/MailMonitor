@@ -1831,7 +1831,7 @@ Settings, the message cache and stored credentials would be readable by other us
     <value>Guessed server name: it is used only after a successful connection test.</value>
   </data>
   <data name="Accounts_TestConnectionTip" xml:space="preserve">
-    <value>Connects to the server with the stored password and shows what it supports. Nothing in the mailbox changes.</value>
+    <value>Connects with the settings shown here and shows what the server supports. Nothing is saved and nothing in the mailbox changes.</value>
   </data>
   <data name="Accounts_Password" xml:space="preserve">
     <value>Password</value>
@@ -4169,7 +4169,7 @@ Accounts: {1}</value>
     <value>standard location for the current user</value>
   </data>
   <data name="About_License" xml:space="preserve">
-    <value>The licence of this product has not been chosen yet; until then no licence is granted. Third-party components keep their own licences.</value>
+    <value>Free and open-source software under the MIT licence. Third-party components keep their own licences.</value>
   </data>
   <data name="About_ThirdPartyNotices" xml:space="preserve">
     <value>Third-party notices</value>
@@ -4211,5 +4211,122 @@ Installed: {0} {1}</value>
   </data>
   <data name="Status_LayoutSaveFailed" xml:space="preserve">
     <value>The navigation layout could not be saved.</value>
+  </data>
+  <data name="AccountValidation_PasswordRequiredForHostChange" xml:space="preserve">
+    <value>The server changed. Enter the password again: a stored password is never sent to a different server.</value>
+  </data>
+  <data name="AccountValidation_OAuthServerChangeNotAllowed" xml:space="preserve">
+    <value>The server of an account with modern sign-in is set by its provider and cannot be changed.</value>
+  </data>
+  <data name="AccountValidation_ProtocolChangeNotSupported" xml:space="preserve">
+    <value>The type of an existing account cannot be changed. Add a new account instead.</value>
+  </data>
+  <data name="Accounts_ProtocolHint" xml:space="preserve">
+    <value>The type cannot be changed. To use another one, add a new account.</value>
+  </data>
+  <data name="Accounts_ServerBoundHint" xml:space="preserve">
+    <value>The server is set by the sign-in provider and cannot be changed, so your sign-in never reaches another server.</value>
+  </data>
+  <data name="Accounts_ResetNote" xml:space="preserve">
+    <value>The server or user name changed, so this may be a different mailbox. After saving, messages are loaded again and this account's local marks (read, new, marked for deletion) are reset. Nothing changes on the server.</value>
+  </data>
+  <data name="Accounts_ResetConfirm_Title" xml:space="preserve">
+    <value>Reset local message state?</value>
+  </data>
+  <data name="Accounts_ResetConfirm_Message" xml:space="preserve">
+    <value>The server or user name of “{0}” changed, so it may be a different mailbox. Its messages will be loaded again and the local marks (read, new, marked for deletion) will be lost. Nothing changes on the server.</value>
+  </data>
+  <data name="Accounts_ResetConfirm_Button" xml:space="preserve">
+    <value>Save and reload</value>
+  </data>
+  <data name="Accounts_NotSaved" xml:space="preserve">
+    <value>The changes were not saved.</value>
+  </data>
+  <data name="Accounts_ConnectionNotTested" xml:space="preserve">
+    <value>The changed connection has not been tested. You can save it anyway.</value>
+  </data>
+  <data name="Accounts_ConnectionTestFailed" xml:space="preserve">
+    <value>The test of the changed connection failed. You can save it anyway, but checking mail will probably not work.</value>
+  </data>
+  <data name="Accounts_SavedNotTested" xml:space="preserve">
+    <value>Changes saved. The new connection was not tested.</value>
+  </data>
+  <data name="Accounts_SavedTestFailed" xml:space="preserve">
+    <value>Changes saved, but the test of the new connection failed.</value>
+  </data>
+  <data name="Popup_WindowTitle" xml:space="preserve">
+    <value>New mail</value>
+  </data>
+  <data name="Popup_Title_One" xml:space="preserve">
+    <value>{0} new message</value>
+  </data>
+  <data name="Popup_Title_Few" xml:space="preserve">
+    <value>{0} new messages</value>
+  </data>
+  <data name="Popup_Title_Many" xml:space="preserve">
+    <value>{0} new messages</value>
+  </data>
+  <data name="Popup_OpenMainWindow" xml:space="preserve">
+    <value>Open the main window</value>
+  </data>
+  <data name="Popup_Test_Sender" xml:space="preserve">
+    <value>Sample sender</value>
+  </data>
+  <data name="Settings_NotificationPopup" xml:space="preserve">
+    <value>New-mail popup</value>
+  </data>
+  <data name="Settings_NotificationPopup_Desktop" xml:space="preserve">
+    <value>In the corner of the desktop</value>
+  </data>
+  <data name="Settings_NotificationPopup_InWindow" xml:space="preserve">
+    <value>Inside the main window only</value>
+  </data>
+  <data name="Settings_NotificationPopup_None" xml:space="preserve">
+    <value>None (tray icon only)</value>
+  </data>
+  <data name="Settings_NotificationPopup_Help" xml:space="preserve">
+    <value>The desktop popup also appears while the main window is hidden and does not take the keyboard focus. It is not shown while a full-screen application or presentation is running; those messages still count on the tray icon.</value>
+  </data>
+  <data name="Settings_PopupSeconds" xml:space="preserve">
+    <value>Show popup for</value>
+  </data>
+  <data name="Settings_PopupSeconds_One" xml:space="preserve">
+    <value>{0} second</value>
+  </data>
+  <data name="Settings_PopupSeconds_Few" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="Settings_PopupSeconds_Many" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="Settings_PopupSeconds_UntilClosed" xml:space="preserve">
+    <value>Until closed</value>
+  </data>
+  <data name="Settings_TestNotification" xml:space="preserve">
+    <value>Show test notification</value>
+  </data>
+  <data name="Settings_AutoStart" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="Settings_AutoStart_Minimized" xml:space="preserve">
+    <value>Start minimized to the tray in that case</value>
+  </data>
+  <data name="Settings_AutoStart_DisabledBySystem" xml:space="preserve">
+    <value>Windows has this entry turned off (Task Manager &gt; Startup apps), so the application does not start automatically. Turn it on there; this choice is not overridden here.</value>
+  </data>
+  <data name="Settings_AutoStart_OtherCopy" xml:space="preserve">
+    <value>Windows is set to start another copy of this application: {0}. Turn this option on to start this copy instead.</value>
+  </data>
+  <data name="Settings_AutoStart_ReadFailed" xml:space="preserve">
+    <value>The autostart state could not be read. See the log for details.</value>
+  </data>
+  <data name="Settings_AutoStart_ChangeFailed" xml:space="preserve">
+    <value>Autostart could not be changed, and the other settings were not saved. See the log for details.</value>
+  </data>
+  <data name="Settings_AutoStart_MinimizedAlways" xml:space="preserve">
+    <value>“Start minimized” below applies to every start, including this one.</value>
+  </data>
+  <data name="Accounts_SavedIncomplete" xml:space="preserve">
+    <value>However, not everything was cleaned up: {0}.</value>
   </data>
 </root>

@@ -11,7 +11,6 @@ Thank you for your interest in MailMonitor (provisional name). The project is pr
 
 ## Workflow
 
-The project has no Git repository yet. Once one exists, the intended workflow is:
 
 1. Create a topic branch from the default branch.
 2. Make small, focused commits. One logical change per commit, with a message that explains *why*.
@@ -20,7 +19,7 @@ The project has no Git repository yet. Once one exists, the intended workflow is
 5. Open a pull request that describes the change, how it was tested, and any security impact.
 6. At least one maintainer review is required. Changes to authentication, secret storage, transport security, parsing of untrusted input or destructive mail operations need a security-focused review against the [threat model](docs/security/threat-model.md).
 
-Until Git is set up, coordinate changes with the project owner directly. If you create the repository, initialize it with the current tree as the first commit and keep the existing [.gitignore](.gitignore).
+CI builds the solution and runs all tests for every pull request. Only the maintainer publishes releases ([docs/deployment/releasing.md](docs/deployment/releasing.md)).
 
 ## Coding standards
 
@@ -75,4 +74,4 @@ Do not report vulnerabilities in public issues. Follow [SECURITY.md](SECURITY.md
 
 ## Licensing of contributions
 
-The project license is **not chosen yet** (see the README). Whether contributions will require a Developer Certificate of Origin (DCO) sign-off or a Contributor License Agreement (CLA) is also **undecided** and needs the project owner's approval. Until then, contribute only code you wrote yourself and have the right to contribute, and never copy code from PopMan or from projects with incompatible or unknown licenses.
+The project is licensed under the [MIT License](LICENSE). By submitting a contribution you agree that it is distributed under the same license. Contribute only code you wrote yourself and have the right to contribute, and never copy code from PopMan or from projects with incompatible or unknown licenses.

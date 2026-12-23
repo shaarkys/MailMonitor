@@ -17,6 +17,9 @@ internal sealed class InMemoryConfigurationStore : IConfigurationStore
 
     public int SaveCount { get; private set; }
 
+    /// <summary>When set, <see cref="SaveAsync"/> throws it and saves nothing.</summary>
+    public Exception? SaveFailure { get; set; }
+
     public AppConfiguration Current
     {
         get { lock (_gate) { return _configuration; } }
@@ -35,6 +38,11 @@ internal sealed class InMemoryConfigurationStore : IConfigurationStore
 
         // Yield so concurrent load-modify-save sequences would interleave without serialization.
         await Task.Yield();
+        if (SaveFailure is { } failure)
+        {
+            throw failure;
+        }
+
         lock (_gate)
         {
             _configuration = configuration;
@@ -50,6 +58,8 @@ internal sealed class InMemorySecretStore : ISecretStore
     private readonly Dictionary<SecretReference, byte[]> _secrets = [];
 
     public bool FailDeletes { get; set; }
+
+    public bool FailCreates { get; set; }
 
     public int Count
     {
@@ -69,6 +79,11 @@ internal sealed class InMemorySecretStore : ISecretStore
 
     public Task<SecretReference> CreateAsync(ReadOnlyMemory<byte> secret, CancellationToken cancellationToken)
     {
+        if (FailCreates)
+        {
+            throw new SecretStoreException("The vault is locked (simulated).");
+        }
+
         var reference = SecretReference.New();
         lock (_gate)
         {

@@ -1,12 +1,46 @@
 # Implementation status
 
-Status date: 2026-12-14. This document records what is actually implemented and tested. It is authoritative over
+Status date: 2026-12-23. This document records what is actually implemented and tested. It is authoritative over
 [backlog.md](backlog.md), which lists planned work. Update it after every change that alters what works.
 
 Legend: **Implemented** = code complete for the listed scope and covered by automated tests. **Partial** = works for the
 listed scope, with the listed gaps. **Not started** = only contracts or design documents exist.
 "Tested" always means automated unit or headless UI tests on Windows; nothing here has been tested against a real mail
 server, on Linux or on macOS.
+
+## Installer and releases (2026-12-24, uncommitted)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Installer and portable ZIP | Implemented (built locally for `win-x64` and `win-arm64`; **never installed**) | `build/Build-Installer.ps1`: self-contained publish, Velopack 1.2.161 `Setup.exe`, portable ZIP with `portable.flag`, licence texts, SHA-256 checksums. Package ID `MailMonitor.App`, separate from the data folder `MailMonitor`; the build fails if they are equal. |
+| Installer hooks | Implemented (unit tests with a substituted service) | First statement in `Main`, only for an installed copy (which also ignores `portable.flag`). Uninstalling removes the autostart entry of that copy. No update check, no update is applied. |
+| CI and release workflows | Written, linted with actionlint, **never run** | `ci.yml`, `release.yml`: staged signing, signature checks, silent install and uninstall on the runner, GitHub release with the changelog section ([deployment/releasing.md](deployment/releasing.md)). |
+| Code signing | Prepared, **not active** | SignPath Foundation; the owner must apply. Stable versions cannot be published unsigned. The SignPath configuration files have not been validated by SignPath. |
+| Licence and About | Implemented (tests) | MIT licence; Help > About names it and links to the GitHub project. The commit is no longer part of the product version, because all signed files need the same version; About still shows it. |
+
+## Editing account connections (2026-12-23, uncommitted)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Connection form | Implemented (view-model and headless tests, screenshots) | Accounts window > Connection: host, port, security, user name and address of IMAP/POP3 accounts, with the wizard's validation; protocol fixed; host, port and security read-only for OAuth accounts. Part of the unsaved-changes prompt. A test result is void after any later edit. |
+| Credential binding | Implemented (unit tests) | `AccountConnectionPolicy`, enforced by `AccountService` (`UpdateAsync`, `UpdateWithPasswordAsync`) and `ConnectionTester`: another host needs a newly typed password, an OAuth account never changes its server. Password and settings are saved together or not at all. |
+| Mailbox reset | Implemented (fakes) | Another host or login name deletes the account's cached data. `AccountSyncGate` cancels a running cycle and waits for it before the reset, so an old cycle never writes into the new cache; the next cycle is an initial listing. Operations on messages of the previous mailbox are rejected, its message windows close and its lines leave an open new-mail popup. The new listing is never announced, also with "notify on initial synchronization". |
+
+Known gaps: not checked in the running app or against a real server. Saving waits until a running synchronization has
+reacted to its cancellation. Monitored folders of the old mailbox stay configured unless the folders of the new one are
+loaded by a test and saved. If the application is restarted before the new listing is complete, the rest of it follows
+"notify on initial synchronization" again.
+
+## New-mail popup and autostart (2026-12-23, uncommitted)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| New-mail popup | Implemented (view-model and headless tests, screenshots; window checked on Windows 11) | One borderless topmost window in the corner of the primary working area: up to five newest messages of all accounts, "and N more", open message / main window, mark all as seen, close. `general.notificationPopup` and `notificationPopupSeconds`, test button in Settings. Fed by `NotificationCoordinator`, so ledger, rules, do-not-disturb and hidden details apply. A scratch host on Windows 11 at 100 % scaling confirmed position, tool-window and no-activate styles, an unchanged foreground window and the automatic close. |
+| Autostart | Implemented for Windows (fake registry, throw-away registry key) | `WindowsAutoStartService`: per-user Run entry, real state shown, failures reported, Task Manager choice respected, repair of an entry with a missing executable. Hidden on other systems and when the process is not the application's own executable. |
+
+Known gaps: not checked in the running application; clicking the popup, other DPI scalings, several monitors and a real
+full-screen application were not tried; no real sign-in with the Run entry was made. A popup not shown because of a
+full-screen application is not shown later. The format of the `StartupApproved` value is undocumented.
 
 ## Read state, new mail and tray count (2026-12-14, uncommitted)
 
@@ -112,7 +146,7 @@ MailMonitor.slnx` 0 warnings, 0 errors; `dotnet test --solution MailMonitor.slnx
 renders inspected. Portable `--demo` launch: 25 s, 30 log lines, no WRN/ERR/FTL, demo rules written to `settings.json`.
 Not run: real mail servers, clicking through the running app.
 
-## Phase 3 to 5 integration (2026-12-13, committed in c2e634e)
+## Phase 3 to 5 integration (2026-12-13, committed in c032cb2)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -224,7 +258,7 @@ window construction, layout persistence and view-model behaviour.
 | --- | --- | --- | --- |
 | 2.1 | IMAP provider (MailKit) | Partial | Implemented and tested against the fake IMAP server: implicit TLS or mandatory STARTTLS, UID + UIDVALIDITY keys, CONDSTORE/QRESYNC, IDLE on a separate connection with polling fallback, special-use folders, MOVE/UIDPLUS-based Trash and `UID EXPUNGE` only. Not validated against Gmail, Outlook/Exchange, Dovecot or other real servers. `PolicyBlocked` detection relies on known `[ALERT]` texts. |
 | 2.2 | POP3 provider (MailKit) | Partial | UIDL keys (header-hash keys without UIDL), TOP for headers with a byte limit, deletion confirmed only after QUIT and a verifying session; `Pending` deletions after LOGIN-DELAY are re-verified on the next successful syncs. Fake-server tests only. |
-| 2.3 | Password / app-password authentication via `ISecretStore` | Implemented | Credentials only after TLS is established. The wizard and the accounts window store passwords only through `IAccountService.SetPasswordAsync`, and both fail closed (nothing is saved) when the secret store is unavailable or locked. |
+| 2.3 | Password / app-password authentication via `ISecretStore` | Implemented | Credentials only after TLS is established. The wizard and the accounts window store passwords only through `IAccountService` (`SetPasswordAsync`, `UpdateWithPasswordAsync`), and both fail closed (nothing is saved) when the secret store is unavailable or locked. |
 | 2.4 | Account wizard with presets and autoconfiguration | Implemented (runtime-unverified) | `AccountWizardWindow`: address and privacy note (ISPDB opt-in, off by default), discovery with progress and cancel, results with the recognized provider, alternatives, recommended/unverified badges, Microsoft/Google OAuth sign-in (see the Phase 3 to 5 section; disabled with an explanation when no client ID is configured), app-password route and confirmed help link, manual settings (TLS/STARTTLS only), in-memory connection test, IMAP folder choice, finish with rollback. Reachable from File > Add account (Ctrl+N), the empty state and the Accounts window. Discovery has not contacted real autoconfig servers or DNS; no SRV lookup and no TLS probing ([autoconfig.md §8](providers/autoconfig.md)). |
 | 2.5 | Connection test and account diagnostics | Implemented (runtime-unverified) | `IConnectionTester` runs the test on a throw-away provider; a typed password lives only in a single-secret in-memory store for the duration of the test. Results show capabilities and derived limitations or a localized category; a TLS failure shows subject, issuer, validity and SHA-256 fingerprint and offers no override. The Accounts window offers Test connection, Change password and (IMAP) monitored-folder editing; switching Read-only to Manage needs a confirmation. Diagnostics shows live capabilities and the rejected certificate of the last TLS failure when the stored (length-limited) detail still contains it. |
 | 2.6 | Background polling per account | Implemented | Sync coordinator from Phase 1; IMAP IDLE push is used while the account has no failures. Fake-server tests only. |
@@ -241,7 +275,7 @@ accounts window with a tested IMAP account and the new confirmations are rendere
 | Feature | Status | Notes |
 | --- | --- | --- |
 | System tray | Partial | Tray icon with Open, Refresh all, Pause/Resume and Exit; close-to-tray, minimize-to-tray and start minimized. Windows only verified through code review and headless tests, not by manual testing. |
-| Notifications | Partial | In-app notifications through `NotificationCoordinator` (de-duplication ledger, do-not-disturb, initial-sync suppression, detail hiding). **No OS toast notifications** yet. |
+| Notifications | Partial | Desktop popup or in-window toast through `NotificationCoordinator` (de-duplication ledger, do-not-disturb, initial-sync suppression, detail hiding). **No native OS notifications** and no sound yet. |
 | Rules engine | Implemented (mock provider and fakes only) | `RuleProcessingService` runs rules after every sync cycle before notifications: persisted highlight/category/suppression/sound annotations, background recompute on rule changes, server actions with simulation, Manage/authorization checks, per-run destructive cap, Protect, executed-once ledger and history (SQLite cache schema v2), bounded read-only body fetch for body conditions, JSON rule export/import and PopMan rule text conversion. The desktop UI is described in "Phase 6: rules" above. See [architecture/rules.md](architecture/rules.md). |
 | Diagnostics window | Implemented | Account status with localized error category and sanitized detail; copied report is redacted and replaces user-profile paths with `%APPDATA%`-style placeholders. |
 
@@ -249,9 +283,9 @@ accounts window with a tested IMAP account and the new confirmations are rendere
 
 - Microsoft Graph and Gmail API providers (Phases 3 and 4). OAuth sign-in for IMAP/POP3 exists (see above); Graph is hidden in the wizard.
 - Validation of the IMAP/POP3 providers and of account discovery against real servers, DNS and autoconfig hosts.
-- Auto-start (`IAutoStartService` has no implementation).
-- OS-level notifications (Windows toast).
-- Installer, portable ZIP, signing, auto-update.
+- Auto-start on Linux and macOS.
+- Native OS notifications (Windows toast).
+- Signed releases (the workflow is prepared), auto-update.
 - Runtime verification on Linux and macOS.
 
 ## Known limitations and risks

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Configuration;
+using MailMonitor.Core.Platform;
 using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
@@ -30,8 +31,12 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [
         nameof(HasUnsavedChanges), nameof(ErrorText), nameof(HasError), nameof(IsRestartRequired), nameof(IsDarkTheme),
         nameof(PreviewRows), nameof(PreviewShowsStripe), nameof(PreviewShowsEdge), nameof(CanMarkReadOnServer),
-        nameof(UpdateSourceText),
+        nameof(UpdateSourceText), nameof(PopupSecondsOptions), nameof(CanChoosePopupSeconds), nameof(CanTestNotification),
+        nameof(CanChangeAutoStart), nameof(AutoStartNote), nameof(HasAutoStartNote),
+        nameof(AutoStartsMinimized), nameof(CanChooseAutoStartMinimized), nameof(ShowAutoStartMinimizedNote),
     ];
+
+    private static readonly int[] PopupSecondsChoices = [5, 10, 20, 30];
 
     public const int MinConcurrentSyncs = 1;
     public const int MaxConcurrentSyncs = 16;
@@ -45,7 +50,15 @@ internal sealed partial class SettingsViewModel : ObservableObject
     private readonly Func<Task>? _openOAuthRegistrations;
     private readonly Func<Task>? _openRules;
     private readonly IDialogService? _dialogs;
+    private readonly IAutoStartService? _autoStart;
+    private readonly INotificationTester? _notificationTester;
     private readonly AccountColorBrushes _previewBrushes = new();
+
+    /// <summary>The autostart options as read from the operating system (what the controls showed before any edit).</summary>
+    private (bool Enabled, bool Minimized) _autoStartBaseline;
+
+    /// <summary>The user's autostart choice after it was applied, until the configuration is saved; null = keep the stored value.</summary>
+    private bool? _autoStartToStore;
     private GeneralSettings _loaded = new();
     private GeneralSettings? _baseline;
     private UpdateSettings _loadedUpdates = new();
@@ -64,7 +77,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
         ILogger<SettingsViewModel> logger,
         Func<Task>? openOAuthRegistrations = null,
         IDialogService? dialogs = null,
-        Func<Task>? openRules = null)
+        Func<Task>? openRules = null,
+        IAutoStartService? autoStart = null,
+        INotificationTester? notificationTester = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(sync);
@@ -77,6 +92,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
         _openOAuthRegistrations = openOAuthRegistrations;
         _dialogs = dialogs;
         _openRules = openRules;
+        _autoStart = autoStart;
+        _notificationTester = notificationTester;
 
         LanguageOptions =
         [
@@ -126,6 +143,16 @@ internal sealed partial class SettingsViewModel : ObservableObject
             new Option<NavigationLayout>(NavigationLayout.SidePanel, Strings.Settings_NavigationLayout_SidePanel),
             new Option<NavigationLayout>(NavigationLayout.Tabs, Strings.Settings_NavigationLayout_Tabs),
         ];
+        NotificationPopupOptions =
+        [
+            new Option<NotificationPopupMode>(NotificationPopupMode.Desktop, Strings.Settings_NotificationPopup_Desktop),
+            new Option<NotificationPopupMode>(NotificationPopupMode.InWindow, Strings.Settings_NotificationPopup_InWindow),
+            new Option<NotificationPopupMode>(NotificationPopupMode.None, Strings.Settings_NotificationPopup_None),
+        ];
+        SelectedNotificationPopup = NotificationPopupOptions[0];
+        PopupSecondsOptions = BuildPopupSecondsOptions(PopupSecondsChoices[1]);
+        SelectedPopupSeconds = PopupSecondsOptions[1];
+        AutoStartNote = string.Empty;
         SelectedNavigationLayout = NavigationLayoutOptions[0];
         SelectedDeleteMode = DeleteModeOptions[0];
         ConfirmMoveToTrash = true;
@@ -158,6 +185,155 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public IReadOnlyList<Option<DeleteMode>> DeleteModeOptions { get; }
 
     public IReadOnlyList<Option<NavigationLayout>> NavigationLayoutOptions { get; }
+
+    public IReadOnlyList<Option<NotificationPopupMode>> NotificationPopupOptions { get; }
+
+    /// <summary>Notifications: where new mail is announced.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChoosePopupSeconds), nameof(CanTestNotification))]
+    [NotifyCanExecuteChangedFor(nameof(TestNotificationCommand))]
+    public partial Option<NotificationPopupMode> SelectedNotificationPopup { get; set; }
+
+    /// <summary>The display times; a different value from the configuration file is listed too.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<Option<int>> PopupSecondsOptions { get; private set; }
+
+    /// <summary>Notifications: how long the desktop popup stays; 0 = until closed.</summary>
+    [ObservableProperty]
+    public partial Option<int> SelectedPopupSeconds { get; set; }
+
+    public bool CanChoosePopupSeconds => NotificationsEnabled && SelectedNotificationPopup?.Value == NotificationPopupMode.Desktop;
+
+    public bool CanTestNotification =>
+        _notificationTester is not null && NotificationsEnabled && SelectedNotificationPopup?.Value is not (null or NotificationPopupMode.None);
+
+    /// <summary>Shows a sample with the values chosen here, saved or not.</summary>
+    [RelayCommand(CanExecute = nameof(CanTestNotification))]
+    private void TestNotification() =>
+        _notificationTester?.ShowTest(SelectedNotificationPopup.Value, SelectedPopupSeconds?.Value ?? PopupSecondsChoices[1], HideNotificationDetails);
+
+    private static Option<int>[] BuildPopupSecondsOptions(int current) =>
+    [
+        .. PopupSecondsChoices.Append(current).Where(s => s > 0).Distinct().Order()
+            .Select(s => new Option<int>(s, UiCulture.FormatCount(nameof(Strings.Settings_PopupSeconds_One)[..^4], s))),
+        new Option<int>(0, Strings.Settings_PopupSeconds_UntilClosed),
+    ];
+
+    // ----- Autostart ------------------------------------------------------------------------
+
+    /// <summary>False hides the autostart options.</summary>
+    public bool IsAutoStartSupported => _autoStart is { IsSupported: true };
+
+    /// <summary>False while the real state is unknown (it could not be read).</summary>
+    [ObservableProperty]
+    public partial bool CanChangeAutoStart { get; private set; }
+
+    /// <summary>Start when the user signs in. Shows the real registration, not a remembered setting; applied by Save.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChooseAutoStartMinimized), nameof(ShowAutoStartMinimizedNote))]
+    public partial bool StartWithSystem { get; set; }
+
+    /// <summary>The autostart command starts the application in the tray.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoStartsMinimized))]
+    public partial bool StartWithSystemMinimized { get; set; }
+
+    /// <summary>
+    /// How an automatic start really behaves: "Start minimized" applies to every start, so it overrides the autostart
+    /// option, which is then shown checked and locked. The own choice is kept and used again when the general one is off.
+    /// </summary>
+    public bool AutoStartsMinimized
+    {
+        get => StartMinimized || StartWithSystemMinimized;
+        set
+        {
+            if (!StartMinimized)
+            {
+                StartWithSystemMinimized = value;
+            }
+        }
+    }
+
+    public bool CanChooseAutoStartMinimized => StartWithSystem && !StartMinimized;
+
+    public bool ShowAutoStartMinimizedNote => StartWithSystem && StartMinimized;
+
+    /// <summary>Why autostart does not work as the checkbox suggests, or empty.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAutoStartNote))]
+    public partial string AutoStartNote { get; private set; }
+
+    public bool HasAutoStartNote => AutoStartNote.Length > 0;
+
+    private bool AutoStartEdited =>
+        CanChangeAutoStart
+        && (StartWithSystem != _autoStartBaseline.Enabled || (StartWithSystem && StartWithSystemMinimized != _autoStartBaseline.Minimized));
+
+    private async Task ReadAutoStartAsync(CancellationToken cancellationToken)
+    {
+        if (_autoStart is not { IsSupported: true } autoStart)
+        {
+            return;
+        }
+
+        try
+        {
+            ShowAutoStart(await autoStart.GetStatusAsync(cancellationToken).ConfigureAwait(true));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            SettingsLog.AutoStartReadFailed(_logger, ex.GetType().Name);
+            CanChangeAutoStart = false;
+            AutoStartNote = Strings.Settings_AutoStart_ReadFailed;
+        }
+    }
+
+    private void ShowAutoStart(AutoStartStatus status)
+    {
+        var registered = status.State is AutoStartState.On or AutoStartState.DisabledBySystem;
+        CanChangeAutoStart = true;
+        StartWithSystem = registered;
+        StartWithSystemMinimized = !registered || status.StartsMinimized;
+        _autoStartBaseline = (StartWithSystem, StartWithSystemMinimized);
+        AutoStartNote = status.State switch
+        {
+            AutoStartState.DisabledBySystem => Strings.Settings_AutoStart_DisabledBySystem,
+            AutoStartState.OtherExecutable => UiCulture.Format(Strings.Settings_AutoStart_OtherCopy, status.RegisteredExecutable),
+            _ => string.Empty,
+        };
+        OnPropertyChanged(nameof(HasUnsavedChanges));
+    }
+
+    /// <summary>Applies an edited autostart option. False (with an error text, controls showing the real state) when it failed.</summary>
+    private async Task<bool> ApplyAutoStartAsync()
+    {
+        if (_autoStart is not { IsSupported: true } autoStart || !AutoStartEdited)
+        {
+            return true;
+        }
+
+        var enable = StartWithSystem;
+        try
+        {
+            var status = await autoStart.SetEnabledAsync(enable, StartWithSystemMinimized, CancellationToken.None).ConfigureAwait(true);
+            ShowAutoStart(status);
+            if (StartWithSystem == enable)
+            {
+                _autoStartToStore = enable;
+                return true;
+            }
+
+            SettingsLog.AutoStartFailed(_logger, status.State.ToString());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            SettingsLog.AutoStartFailed(_logger, ex.GetType().Name);
+            await ReadAutoStartAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+
+        ErrorText = Strings.Settings_AutoStart_ChangeFailed;
+        return false;
+    }
 
     /// <summary>Appearance: account navigation of the main window (side panel tree or account tabs).</summary>
     [ObservableProperty]
@@ -243,7 +419,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Some setting differs from the loaded configuration.</summary>
     public bool HasUnsavedChanges =>
         (_baseline is { } baseline && !Equals(ApplyTo(_loaded), baseline))
-        || (_updatesBaseline is { } updates && !Equals(ApplyUpdatesTo(_loadedUpdates), updates));
+        || (_updatesBaseline is { } updates && !Equals(ApplyUpdatesTo(_loadedUpdates), updates))
+        || AutoStartEdited;
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -292,6 +469,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial bool CompactMode { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutoStartsMinimized), nameof(CanChooseAutoStartMinimized), nameof(ShowAutoStartMinimizedNote))]
     public partial bool StartMinimized { get; set; }
 
     [ObservableProperty]
@@ -301,6 +479,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial bool CloseToTray { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChoosePopupSeconds), nameof(CanTestNotification))]
+    [NotifyCanExecuteChangedFor(nameof(TestNotificationCommand))]
     public partial bool NotificationsEnabled { get; set; }
 
     [ObservableProperty]
@@ -390,6 +570,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
         MinimizeToTray = general.MinimizeToTray;
         CloseToTray = general.CloseToTray;
         NotificationsEnabled = general.NotificationsEnabled;
+        SelectedNotificationPopup = NotificationPopupOptions.FirstOrDefault(o => o.Value == general.NotificationPopup) ?? NotificationPopupOptions[0];
+        PopupSecondsOptions = BuildPopupSecondsOptions(general.NotificationPopupSeconds);
+        SelectedPopupSeconds = PopupSecondsOptions.First(o => o.Value == Math.Max(0, general.NotificationPopupSeconds));
         HideNotificationDetails = general.HideNotificationDetails;
         NotifyOnInitialSync = general.NotifyOnInitialSync;
         DoNotDisturbEnabled = general.DoNotDisturbFrom is not null && general.DoNotDisturbUntil is not null;
@@ -409,6 +592,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
         _loadedUpdates = configuration.Updates ?? new UpdateSettings();
         CheckUpdatesAutomatically = _loadedUpdates.CheckAutomatically;
         IncludePrereleaseUpdates = _loadedUpdates.IncludePrereleases;
+
+        await ReadAutoStartAsync(cancellationToken).ConfigureAwait(true);
 
         // What the controls show right after loading; edits are compared against it.
         _baseline = ApplyTo(_loaded);
@@ -457,7 +642,10 @@ internal sealed partial class SettingsViewModel : ObservableObject
             StartMinimized = StartMinimized,
             MinimizeToTray = MinimizeToTray,
             CloseToTray = CloseToTray,
+            StartWithOperatingSystem = _autoStartToStore ?? current.StartWithOperatingSystem,
             NotificationsEnabled = NotificationsEnabled,
+            NotificationPopup = SelectedNotificationPopup?.Value ?? NotificationPopupMode.Desktop,
+            NotificationPopupSeconds = SelectedPopupSeconds?.Value ?? current.NotificationPopupSeconds,
             HideNotificationDetails = HideNotificationDetails,
             NotifyOnInitialSync = NotifyOnInitialSync,
             DoNotDisturbFrom = DoNotDisturbEnabled && DoNotDisturbFrom is { } from ? TimeOnly.FromTimeSpan(Normalize(from)) : null,
@@ -530,6 +718,12 @@ internal sealed partial class SettingsViewModel : ObservableObject
         }
 
         ErrorText = string.Empty;
+        var autoStartChanged = AutoStartEdited;
+        if (!await ApplyAutoStartAsync().ConfigureAwait(true))
+        {
+            return false;
+        }
+
         GeneralSettings saved;
         UpdateSettings savedUpdates;
         try
@@ -543,6 +737,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             return false;
         }
 
+        _autoStartToStore = null;
         _loaded = saved;
         _loadedNavigationLayout = saved.NavigationLayout;
         _baseline = ApplyTo(saved);
@@ -561,6 +756,13 @@ internal sealed partial class SettingsViewModel : ObservableObject
         }
 
         SettingsLog.Saved(_logger);
+        if (autoStartChanged && StartWithSystem && HasAutoStartNote)
+        {
+            // Everything is saved, but Windows keeps the entry turned off: the window stays open and says so.
+            ErrorText = AutoStartNote;
+            return false;
+        }
+
         if (raiseSaved)
         {
             Saved?.Invoke(this, EventArgs.Empty);
@@ -610,6 +812,12 @@ internal static partial class SettingsLog
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "General settings saved")]
     public static partial void Saved(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the autostart state failed ({ErrorType})")]
+    public static partial void AutoStartReadFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Changing autostart failed ({Reason})")]
+    public static partial void AutoStartFailed(ILogger logger, string reason);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Saving settings failed ({ErrorType})")]
     public static partial void SaveFailed(ILogger logger, string errorType);

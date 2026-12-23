@@ -49,6 +49,25 @@ public sealed class NotificationCoordinatorTests
         Assert.Contains("Bob: Ahoj", content.Body, StringComparison.Ordinal);
         Assert.True(content.ContainsSensitiveContent);
         Assert.Equal("account:" + _account.Id, content.ActivationArgument);
+
+        var details = content.NewMail!;
+        Assert.Equal((_account.Id, "Work mail", 3, false), (details.AccountId, details.AccountName, details.MessageCount, details.DetailsHidden));
+        Assert.NotNull(details.AccountColor);
+        Assert.Equal(keys, details.Messages.Select(m => m.Key));
+        Assert.Equal(("Alice", "Hello"), (details.Messages[0].Sender, details.Messages[0].Subject));
+    }
+
+    [Fact]
+    public async Task StructuredDetails_AreCleanedAndCapped_ButCountEveryMessage()
+    {
+        var keys = AddMessages([.. Enumerable.Range(0, 25).Select(i => ("m" + i, (bool?)false, "Ali\u202Ece", "Line\r\ntwo\u0007"))]);
+
+        await Create().HandleSyncCompletedAsync(Completed(keys), TestContext.Current.CancellationToken);
+
+        var details = Assert.Single(_shown).NewMail!;
+        Assert.Equal(25, details.MessageCount);
+        Assert.Equal(NewMailDetails.MaxListedMessages, details.Messages.Count);
+        Assert.All(details.Messages, m => Assert.Equal(("Alice", "Line two"), (m.Sender, m.Subject)));
     }
 
     [Fact]
@@ -134,6 +153,26 @@ public sealed class NotificationCoordinatorTests
     }
 
     [Fact]
+    public async Task TheListingAfterAMailboxReset_IsNeverAnnounced_ButNewMailInTheSameCycleIs()
+    {
+        _store.Current = _store.Current with { General = new GeneralSettings { NotifyOnInitialSync = true } };
+        var keys = AddMessages(("new", false, "Alice", "Fresh"), ("old", false, "Bob", "Existing"));
+        var args = new SyncCompletedEventArgs
+        {
+            AccountId = _account.Id,
+            Success = true,
+            NewlyDiscovered = keys,
+            DiscoveredByInitialSync = [keys[1]],
+            WasInitialSync = true,
+            IsListingAfterReset = true,
+        };
+
+        await Create().HandleSyncCompletedAsync(args, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Alice: Fresh", Assert.Single(_shown).Body);
+    }
+
+    [Fact]
     public async Task HiddenDetails_OmitSenderAndSubject()
     {
         _store.Current = _store.Current with { General = new GeneralSettings { HideNotificationDetails = true } };
@@ -145,6 +184,9 @@ public sealed class NotificationCoordinatorTests
         Assert.DoesNotContain("Alice", content.Title + content.Body, StringComparison.Ordinal);
         Assert.DoesNotContain("Confidential", content.Title + content.Body, StringComparison.Ordinal);
         Assert.False(content.ContainsSensitiveContent);
+        Assert.True(content.NewMail!.DetailsHidden);
+        Assert.Empty(content.NewMail.Messages);
+        Assert.Equal(1, content.NewMail.MessageCount);
     }
 
     [Theory]

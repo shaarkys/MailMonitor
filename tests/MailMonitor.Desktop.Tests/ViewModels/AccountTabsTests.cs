@@ -273,7 +273,8 @@ public sealed class AccountTabsTests
 
         fixture.AccountList = [.. fixture.AccountList.Where(a => a.Id != work.Id)];
         fixture.Accounts.AccountsChanged += Raise.Event();
-        await WaitUntilAsync(() => vm.AccountTabs.Count == 2);
+        // The tabs are replaced before the selection falls back.
+        await WaitUntilAsync(() => vm.AccountTabs.Count == 2 && vm.SelectedTab is AllAccountsNodeViewModel);
 
         Assert.IsType<AllAccountsNodeViewModel>(vm.SelectedTab);
         Assert.Equal(2, vm.AccountTabs.Count);

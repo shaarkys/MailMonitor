@@ -8,26 +8,39 @@ using MailMonitor.Infrastructure.Logging;
 using MailMonitor.Infrastructure.Paths;
 using Microsoft.Extensions.Logging;
 using Serilog.Extensions.Logging;
+using Velopack;
 
 namespace MailMonitor.Desktop;
 
 internal static partial class Program
 {
     /// <summary>
-    /// Entry point. Resolves paths and file logging first, enforces one instance per user, then runs
+    /// Entry point. Handles the calls of the setup program, resolves paths and file logging, enforces one instance per user, then runs
     /// Avalonia. Exit codes: 0 normal (also when another instance was activated), 1 startup failure,
     /// 2 data directories unavailable or (portable mode) not protectable, 3 configuration not loadable.
     /// </summary>
     [STAThread]
     public static int Main(string[] args)
     {
+        // Must stay first (before logging and the single-instance guard): the setup program starts the application with
+        // hook arguments, and Velopack then ends the process. Updates are never looked for or applied.
+        var isInstalled = InstallerHooks.IsInstalled(AppContext.BaseDirectory);
+        if (OperatingSystem.IsWindows() && isInstalled)
+        {
+            VelopackApp.Build()
+                .SetArgs(args)
+                .SetAutoApplyOnStartup(false)
+                .OnBeforeUninstallFastCallback(_ => InstallerHooks.OnUninstall())
+                .Run();
+        }
+
         var options = StartupOptions.Parse(args);
         var productName = ProductInfo.ProductName;
 
         AppPaths paths;
         try
         {
-            paths = AppPaths.Resolve(productName, AppContext.BaseDirectory);
+            paths = AppPaths.Resolve(productName, AppContext.BaseDirectory, allowPortable: !isInstalled);
             paths.EnsureCreated();
         }
         catch (PortableDataProtectionException ex)
@@ -52,6 +65,11 @@ internal static partial class Program
         using var fileLogger = LoggingSetup.CreateFileLogger(paths, options.LogLevel);
         using var loggerFactory = new SerilogLoggerFactory(fileLogger, dispose: false);
         var logger = loggerFactory.CreateLogger(typeof(Program).FullName!);
+
+        if (isInstalled && File.Exists(Path.Combine(AppContext.BaseDirectory, AppPaths.PortableFlagFileName)))
+        {
+            LogPortableFlagIgnored(logger, AppPaths.PortableFlagFileName);
+        }
 
         using var instanceGuard = SingleInstanceGuard.Acquire(productName, loggerFactory.CreateLogger<SingleInstanceGuard>());
         if (!instanceGuard.IsFirstInstance)
@@ -107,6 +125,9 @@ internal static partial class Program
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Another instance is already running (activated: {Activated}); exiting")]
     private static partial void LogSecondInstance(Microsoft.Extensions.Logging.ILogger logger, bool activated);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{FileName} is ignored in an installed copy: uninstalling or upgrading would delete the data in the program folder")]
+    private static partial void LogPortableFlagIgnored(Microsoft.Extensions.Logging.ILogger logger, string fileName);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Unhandled exception in the UI loop")]
     private static partial void LogFatal(Microsoft.Extensions.Logging.ILogger logger, Exception exception);

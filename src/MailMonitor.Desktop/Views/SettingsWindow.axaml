@@ -149,7 +149,7 @@
         </Border>
 
         <!-- Window -->
-        <Border Classes="card">
+        <Border x:Name="WindowCard" Classes="card">
           <StackPanel Spacing="8">
             <StackPanel Classes="sectionHeader">
               <PathIcon Data="{StaticResource Icon.Desktop}" />
@@ -161,6 +161,19 @@
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
               <StackPanel Grid.Column="1" Spacing="2">
+                <!-- Autostart shows the real state of the operating system; hidden where it is not supported. -->
+                <StackPanel IsVisible="{Binding IsAutoStartSupported}" Spacing="2">
+                  <CheckBox x:Name="AutoStartBox" Content="{loc:Str Settings_AutoStart}" IsChecked="{Binding StartWithSystem}"
+                            IsEnabled="{Binding CanChangeAutoStart}" />
+                  <CheckBox x:Name="AutoStartMinimizedBox" Margin="24,0,0,0" Content="{loc:Str Settings_AutoStart_Minimized}"
+                            IsChecked="{Binding AutoStartsMinimized}" IsEnabled="{Binding CanChooseAutoStartMinimized}" />
+                  <TextBlock x:Name="AutoStartMinimizedNote" Classes="caption" Margin="24,0,0,4" TextWrapping="Wrap"
+                             IsVisible="{Binding ShowAutoStartMinimizedNote}" Text="{loc:Str Settings_AutoStart_MinimizedAlways}" />
+                  <DockPanel x:Name="AutoStartNotePanel" IsVisible="{Binding HasAutoStartNote}" Margin="24,2,0,4">
+                    <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding AutoStartNote}" />
+                  </DockPanel>
+                </StackPanel>
                 <CheckBox Content="{loc:Str Settings_StartMinimized}" IsChecked="{Binding StartMinimized}" />
                 <CheckBox Content="{loc:Str Settings_MinimizeToTray}" IsChecked="{Binding MinimizeToTray}" />
                 <CheckBox Content="{loc:Str Settings_CloseToTray}" IsChecked="{Binding CloseToTray}" />
@@ -176,7 +189,7 @@
               <PathIcon Data="{StaticResource Icon.Alert}" />
               <TextBlock Text="{loc:Str Settings_Section_Notifications}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -185,24 +198,40 @@
                 <CheckBox Content="{loc:Str Settings_NotificationsEnabled}" IsChecked="{Binding NotificationsEnabled}" />
                 <CheckBox Content="{loc:Str Settings_HideDetails}" IsChecked="{Binding HideNotificationDetails}" IsEnabled="{Binding NotificationsEnabled}" />
                 <CheckBox Content="{loc:Str Settings_NotifyInitial}" IsChecked="{Binding NotifyOnInitialSync}" IsEnabled="{Binding NotificationsEnabled}" />
-                <CheckBox Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}" IsEnabled="{Binding NotificationsEnabled}" />
               </StackPanel>
 
-              <Label Grid.Row="1" Classes="field" Content="{loc:Str Settings_DndFrom}" Target="DndFrom" IsEnabled="{Binding DoNotDisturbEnabled}" />
-              <TimePicker x:Name="DndFrom" Grid.Row="1" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
+              <!-- New-mail popup: where, how long, and a sample with the chosen (also unsaved) values. -->
+              <Label Grid.Row="1" Classes="field" Content="{loc:Str Settings_NotificationPopup}" Target="PopupModeBox" IsEnabled="{Binding NotificationsEnabled}" />
+              <ComboBox x:Name="PopupModeBox" Grid.Row="1" Grid.Column="1" MinWidth="220" ItemsSource="{Binding NotificationPopupOptions}"
+                        SelectedItem="{Binding SelectedNotificationPopup}" IsEnabled="{Binding NotificationsEnabled}"
+                        AutomationProperties.Name="{loc:Str Settings_NotificationPopup}" />
+              <Label Grid.Row="2" Classes="field" Content="{loc:Str Settings_PopupSeconds}" Target="PopupSecondsBox" IsEnabled="{Binding CanChoosePopupSeconds}" />
+              <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="PopupSecondsBox" MinWidth="140" ItemsSource="{Binding PopupSecondsOptions}"
+                          SelectedItem="{Binding SelectedPopupSeconds}" IsEnabled="{Binding CanChoosePopupSeconds}"
+                          AutomationProperties.Name="{loc:Str Settings_PopupSeconds}" />
+                <Button x:Name="TestNotificationButton" Command="{Binding TestNotificationCommand}" Content="{loc:Str Settings_TestNotification}"
+                        AutomationProperties.Name="{loc:Str Settings_TestNotification}" />
+              </StackPanel>
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_NotificationPopup_Help}" />
+
+              <CheckBox Grid.Row="4" Grid.Column="1" Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}"
+                        IsEnabled="{Binding NotificationsEnabled}" />
+              <Label Grid.Row="5" Classes="field" Content="{loc:Str Settings_DndFrom}" Target="DndFrom" IsEnabled="{Binding DoNotDisturbEnabled}" />
+              <TimePicker x:Name="DndFrom" Grid.Row="5" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
                           SelectedTime="{Binding DoNotDisturbFrom}" IsEnabled="{Binding DoNotDisturbEnabled}"
                           AutomationProperties.Name="{loc:Str Settings_DndFrom}" />
-              <Label Grid.Row="2" Classes="field" Content="{loc:Str Settings_DndUntilLabel}" Target="DndUntil" IsEnabled="{Binding DoNotDisturbEnabled}" />
-              <TimePicker x:Name="DndUntil" Grid.Row="2" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
+              <Label Grid.Row="6" Classes="field" Content="{loc:Str Settings_DndUntilLabel}" Target="DndUntil" IsEnabled="{Binding DoNotDisturbEnabled}" />
+              <TimePicker x:Name="DndUntil" Grid.Row="6" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
                           SelectedTime="{Binding DoNotDisturbUntil}" IsEnabled="{Binding DoNotDisturbEnabled}"
                           AutomationProperties.Name="{loc:Str Settings_DndUntilLabel}" />
-              <TextBlock Grid.Row="3" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_DndHelp}" />
+              <TextBlock Grid.Row="7" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_DndHelp}" />
 
               <!-- The number on the tray icon (PopMan-like); independent of the OS notifications above. -->
-              <Label Grid.Row="4" Classes="field" Content="{loc:Str Settings_TrayCount}" Target="TrayCountBox" />
-              <ComboBox x:Name="TrayCountBox" Grid.Row="4" Grid.Column="1" MinWidth="220" ItemsSource="{Binding TrayCountModeOptions}"
+              <Label Grid.Row="8" Classes="field" Content="{loc:Str Settings_TrayCount}" Target="TrayCountBox" />
+              <ComboBox x:Name="TrayCountBox" Grid.Row="8" Grid.Column="1" MinWidth="220" ItemsSource="{Binding TrayCountModeOptions}"
                         SelectedItem="{Binding SelectedTrayCountMode}" AutomationProperties.Name="{loc:Str Settings_TrayCount}" />
-              <TextBlock Grid.Row="5" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_TrayCount_Help}" />
+              <TextBlock Grid.Row="9" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_TrayCount_Help}" />
             </Grid>
           </StackPanel>
         </Border>

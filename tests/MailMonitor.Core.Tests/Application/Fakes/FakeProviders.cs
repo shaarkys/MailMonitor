@@ -218,6 +218,9 @@ internal sealed class FakeAccountService(InMemoryConfigurationStore store) : IAc
 
     public Task<AccountSettings> UpdateAsync(AccountSettings account, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public Task<AccountSettings> UpdateWithPasswordAsync(AccountSettings account, ReadOnlyMemory<byte> utf8Password, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task RemoveAsync(AccountId accountId, CancellationToken cancellationToken) => throw new NotSupportedException();
 
     public Task<AccountSettings> DuplicateAsync(AccountId accountId, CancellationToken cancellationToken) => throw new NotSupportedException();

@@ -1831,7 +1831,7 @@ Nastavení, mezipaměť zpráv a uložené přihlašovací údaje by mohli čís
     <value>Odhadnutý název serveru: použije se jen po úspěšném testu připojení.</value>
   </data>
   <data name="Accounts_TestConnectionTip" xml:space="preserve">
-    <value>Připojí se k serveru s uloženým heslem a ukáže, co podporuje. Ve schránce se nic nezmění.</value>
+    <value>Připojí se s nastavením, které je zde zobrazené, a ukáže, co server podporuje. Nic se neuloží a ve schránce se nic nezmění.</value>
   </data>
   <data name="Accounts_Password" xml:space="preserve">
     <value>Heslo</value>
@@ -4169,7 +4169,7 @@ Kategorie: {1}</value>
     <value>standardní umístění pro aktuálního uživatele</value>
   </data>
   <data name="About_License" xml:space="preserve">
-    <value>Licence tohoto produktu zatím nebyla zvolena; do té doby se žádná licence neuděluje. Komponenty třetích stran mají vlastní licence.</value>
+    <value>Svobodný software s otevřeným zdrojovým kódem pod licencí MIT. Komponenty třetích stran mají vlastní licence.</value>
   </data>
   <data name="About_ThirdPartyNotices" xml:space="preserve">
     <value>Licence komponent třetích stran</value>
@@ -4211,5 +4211,122 @@ Nainstalováno: {0} {1}</value>
   </data>
   <data name="Status_LayoutSaveFailed" xml:space="preserve">
     <value>Rozložení navigace se nepodařilo uložit.</value>
+  </data>
+  <data name="AccountValidation_PasswordRequiredForHostChange" xml:space="preserve">
+    <value>Server se změnil. Zadejte heslo znovu: uložené heslo se nikdy neodesílá na jiný server.</value>
+  </data>
+  <data name="AccountValidation_OAuthServerChangeNotAllowed" xml:space="preserve">
+    <value>Server účtu s moderním přihlášením určuje jeho poskytovatel a nelze ho změnit.</value>
+  </data>
+  <data name="AccountValidation_ProtocolChangeNotSupported" xml:space="preserve">
+    <value>Typ existujícího účtu nelze změnit. Přidejte místo něj nový účet.</value>
+  </data>
+  <data name="Accounts_ProtocolHint" xml:space="preserve">
+    <value>Typ nelze změnit. Pokud chcete jiný, přidejte nový účet.</value>
+  </data>
+  <data name="Accounts_ServerBoundHint" xml:space="preserve">
+    <value>Server určuje poskytovatel přihlášení a nelze ho změnit, aby se vaše přihlášení nikdy nedostalo na jiný server.</value>
+  </data>
+  <data name="Accounts_ResetNote" xml:space="preserve">
+    <value>Změnil se server nebo uživatelské jméno, takže může jít o jinou schránku. Po uložení se zprávy načtou znovu a místní označení zpráv tohoto účtu (přečtené, nové, ke smazání) se zruší. Na serveru se nic nezmění.</value>
+  </data>
+  <data name="Accounts_ResetConfirm_Title" xml:space="preserve">
+    <value>Zrušit místní stav zpráv?</value>
+  </data>
+  <data name="Accounts_ResetConfirm_Message" xml:space="preserve">
+    <value>U účtu „{0}“ se změnil server nebo uživatelské jméno, takže může jít o jinou schránku. Zprávy se načtou znovu a místní označení (přečtené, nové, ke smazání) se ztratí. Na serveru se nic nezmění.</value>
+  </data>
+  <data name="Accounts_ResetConfirm_Button" xml:space="preserve">
+    <value>Uložit a načíst znovu</value>
+  </data>
+  <data name="Accounts_NotSaved" xml:space="preserve">
+    <value>Změny nebyly uloženy.</value>
+  </data>
+  <data name="Accounts_ConnectionNotTested" xml:space="preserve">
+    <value>Změněné připojení nebylo otestováno. Uložit ho můžete i tak.</value>
+  </data>
+  <data name="Accounts_ConnectionTestFailed" xml:space="preserve">
+    <value>Test změněného připojení se nezdařil. Uložit ho můžete i tak, kontrola pošty ale pravděpodobně nebude fungovat.</value>
+  </data>
+  <data name="Accounts_SavedNotTested" xml:space="preserve">
+    <value>Změny byly uloženy. Nové připojení nebylo otestováno.</value>
+  </data>
+  <data name="Accounts_SavedTestFailed" xml:space="preserve">
+    <value>Změny byly uloženy, ale test nového připojení se nezdařil.</value>
+  </data>
+  <data name="Popup_WindowTitle" xml:space="preserve">
+    <value>Nová pošta</value>
+  </data>
+  <data name="Popup_Title_One" xml:space="preserve">
+    <value>{0} nová zpráva</value>
+  </data>
+  <data name="Popup_Title_Few" xml:space="preserve">
+    <value>{0} nové zprávy</value>
+  </data>
+  <data name="Popup_Title_Many" xml:space="preserve">
+    <value>{0} nových zpráv</value>
+  </data>
+  <data name="Popup_OpenMainWindow" xml:space="preserve">
+    <value>Otevřít hlavní okno</value>
+  </data>
+  <data name="Popup_Test_Sender" xml:space="preserve">
+    <value>Ukázkový odesílatel</value>
+  </data>
+  <data name="Settings_NotificationPopup" xml:space="preserve">
+    <value>Oznámení nové pošty</value>
+  </data>
+  <data name="Settings_NotificationPopup_Desktop" xml:space="preserve">
+    <value>V rohu plochy</value>
+  </data>
+  <data name="Settings_NotificationPopup_InWindow" xml:space="preserve">
+    <value>Jen v hlavním okně</value>
+  </data>
+  <data name="Settings_NotificationPopup_None" xml:space="preserve">
+    <value>Žádné (jen ikona v oznamovací oblasti)</value>
+  </data>
+  <data name="Settings_NotificationPopup_Help" xml:space="preserve">
+    <value>Oznámení v rohu plochy se zobrazí i při skrytém hlavním okně a nepřeruší psaní v jiné aplikaci. Když běží aplikace nebo prezentace na celé obrazovce, nezobrazí se; zprávy se přesto započítají na ikoně v oznamovací oblasti.</value>
+  </data>
+  <data name="Settings_PopupSeconds" xml:space="preserve">
+    <value>Doba zobrazení</value>
+  </data>
+  <data name="Settings_PopupSeconds_One" xml:space="preserve">
+    <value>{0} sekunda</value>
+  </data>
+  <data name="Settings_PopupSeconds_Few" xml:space="preserve">
+    <value>{0} sekundy</value>
+  </data>
+  <data name="Settings_PopupSeconds_Many" xml:space="preserve">
+    <value>{0} sekund</value>
+  </data>
+  <data name="Settings_PopupSeconds_UntilClosed" xml:space="preserve">
+    <value>Do zavření</value>
+  </data>
+  <data name="Settings_TestNotification" xml:space="preserve">
+    <value>Zobrazit zkušební oznámení</value>
+  </data>
+  <data name="Settings_AutoStart" xml:space="preserve">
+    <value>Spouštět při startu Windows</value>
+  </data>
+  <data name="Settings_AutoStart_Minimized" xml:space="preserve">
+    <value>Při automatickém spuštění minimalizovat do oznamovací oblasti</value>
+  </data>
+  <data name="Settings_AutoStart_DisabledBySystem" xml:space="preserve">
+    <value>Systém Windows má tuto položku vypnutou (Správce úloh &gt; Aplikace po spuštění), takže se aplikace sama nespustí. Zapněte ji tam, odtud se tato volba nepřepisuje.</value>
+  </data>
+  <data name="Settings_AutoStart_OtherCopy" xml:space="preserve">
+    <value>Systém Windows má nastaveno spouštění jiné kopie této aplikace: {0}. Zapnutím této volby se místo ní bude spouštět tato kopie.</value>
+  </data>
+  <data name="Settings_AutoStart_ReadFailed" xml:space="preserve">
+    <value>Stav automatického spouštění se nepodařilo zjistit. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Settings_AutoStart_ChangeFailed" xml:space="preserve">
+    <value>Automatické spouštění se nepodařilo změnit a ostatní nastavení nebylo uloženo. Podrobnosti najdete v protokolu.</value>
+  </data>
+  <data name="Settings_AutoStart_MinimizedAlways" xml:space="preserve">
+    <value>Volba „Spouštět minimalizovaně“ níže platí pro každé spuštění, tedy i pro toto.</value>
+  </data>
+  <data name="Accounts_SavedIncomplete" xml:space="preserve">
+    <value>Úklid se však nedokončil: {0}.</value>
   </data>
 </root>

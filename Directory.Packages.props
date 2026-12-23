@@ -62,6 +62,11 @@
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
   </ItemGroup>
 
+  <!-- Installer hooks. Keep equal to the vpk version in .config/dotnet-tools.json (checked by build/Build-Installer.ps1). -->
+  <ItemGroup>
+    <PackageVersion Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
   <!-- Tests -->
   <ItemGroup>
     <PackageVersion Include="xunit.v3" Version="4.0.4" />

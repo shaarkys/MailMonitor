@@ -34,7 +34,7 @@ internal sealed record AppStartupContext(
 /// the cache, starts background monitoring, owns the windows and the tray icon, and shuts everything
 /// down in order (layout saved, host stopped with a timeout, providers disposed).
 /// </summary>
-internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
+internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActions, IDisposable
 {
     internal static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(10);
 
@@ -48,6 +48,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
     private bool _hostStarted;
     private MainWindow? _mainWindow;
     private MainWindowViewModel? _mainViewModel;
+    private NewMailPopupController? _newMailPopup;
     private TrayIcon? _trayIcon;
     private (string Text, TrayBadgeKind Kind, bool Paused)? _trayIconState;
     private NativeMenuItem? _trayPauseItem;
@@ -152,7 +153,11 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         _ = CleanupCacheAsync(cache, _general.CacheRetentionDays);
 
         var configurationUpdater = services.GetRequiredService<ConfigurationUpdater>();
-        configurationUpdater.GeneralSettingsSaved += (_, saved) => Dispatcher.UIThread.Post(() => _general = saved);
+        configurationUpdater.GeneralSettingsSaved += (_, saved) => Dispatcher.UIThread.Post(() =>
+        {
+            _general = saved;
+            _newMailPopup?.ApplySettings(saved);
+        });
 
         var viewModel = services.GetRequiredService<MainWindowViewModel>();
         await viewModel.InitializeAsync(CancellationToken.None).ConfigureAwait(true);
@@ -169,6 +174,14 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         _lifetime.MainWindow = window;
 
         SetupTray(viewModel, services.GetRequiredService<IPlatformInfo>());
+        _newMailPopup = services.GetRequiredService<NewMailPopupController>();
+        _newMailPopup.Attach(this);
+        viewModel.AccountContentRemoved += (_, accountId) => _newMailPopup.RemoveAccount(accountId);
+        if (_general.StartWithOperatingSystem)
+        {
+            _ = RepairAutoStartAsync(services.GetRequiredService<IAutoStartService>());
+        }
+
         _context.InstanceGuard.ActivationRequested += (_, _) => Dispatcher.UIThread.Post(ShowMainWindow);
         _lifetime.ShutdownRequested += OnShutdownRequested;
 
@@ -228,8 +241,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
 
     private Window? ActiveOwnerWindow()
     {
-        // Any active window first (the account wizard, the import and OAuth registration windows are modal dialogs).
-        if (_lifetime.Windows.FirstOrDefault(w => w is { IsActive: true, IsVisible: true }) is { } active)
+        // Any active window first (the account wizard, the import and OAuth registration windows are modal dialogs). The
+        // new-mail popup closes itself, so it never owns a dialog.
+        if (_lifetime.Windows.FirstOrDefault(w => w is { IsActive: true, IsVisible: true } and not NewMailPopupWindow) is { } active)
         {
             return active;
         }
@@ -282,6 +296,49 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             LogCacheCleanupFailed(_logger, ex.GetType().Name);
         }
     }
+
+    /// <summary>Repairs an autostart entry whose executable is gone (application moved). A failure only costs the repair.</summary>
+    private async Task RepairAutoStartAsync(IAutoStartService autoStart)
+    {
+        try
+        {
+            await autoStart.RepairAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogAutoStartRepairFailed(_logger, ex.GetType().Name);
+        }
+    }
+
+    // ----- INewMailPopupActions ----------------------------------------------------------------
+
+    async Task INewMailPopupActions.OpenMessageAsync(Core.Messages.MessageKey key)
+    {
+        if (_mainViewModel is not { } viewModel)
+        {
+            return;
+        }
+
+        var opened = false;
+        try
+        {
+            opened = await viewModel.OpenMessageByKeyAsync(key, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogWindowFailed(_logger, ex.GetType().Name);
+        }
+
+        if (!opened)
+        {
+            // Deleted or moved meanwhile: the list shows what is there now.
+            ShowMainWindow();
+        }
+    }
+
+    void INewMailPopupActions.OpenMainWindow() => ShowMainWindow();
+
+    Task INewMailPopupActions.MarkAllSeenAsync() => _mainViewModel?.MarkAllSeenCommand.ExecuteAsync(null) ?? Task.CompletedTask;
 
     // ----- Tray ------------------------------------------------------------------------------
 
@@ -410,7 +467,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
             services.GetRequiredService<ILogger<SettingsViewModel>>(),
             () => oauthRegistrations.ShowAsync(CancellationToken.None),
             services.GetRequiredService<IDialogService>(),
-            () => ShowRulesAsync());
+            () => ShowRulesAsync(),
+            services.GetRequiredService<IAutoStartService>(),
+            services.GetRequiredService<INotificationTester>());
         await RunWindowActionAsync(async () =>
         {
             await viewModel.LoadAsync(CancellationToken.None).ConfigureAwait(true);
@@ -620,6 +679,8 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
         LogShutdownStarted(_logger);
         try
         {
+            _newMailPopup?.Shutdown();
+
             // Message windows first: closing them records their placement, which the layout save below includes.
             foreach (var messageWindow in _messageWindows.ToList())
             {
@@ -775,6 +836,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, IDisposable
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Opening a window failed ({ErrorType})")]
     private static partial void LogWindowFailed(Microsoft.Extensions.Logging.ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Repairing the autostart entry failed ({ErrorType})")]
+    private static partial void LogAutoStartRepairFailed(Microsoft.Extensions.Logging.ILogger logger, string errorType);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Shutdown started")]
     private static partial void LogShutdownStarted(Microsoft.Extensions.Logging.ILogger logger);

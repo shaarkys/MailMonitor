@@ -51,7 +51,7 @@ public sealed class AboutAndUpdatesTests : IDisposable
         Assert.Contains(System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription, vm.RuntimeText, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(_directory, "data"), vm.DataFolder);
         Assert.False(string.IsNullOrWhiteSpace(vm.DataFolderModeText));
-        Assert.False(string.IsNullOrWhiteSpace(vm.LicenseText));
+        Assert.Contains("MIT", vm.LicenseText, StringComparison.Ordinal);
         using var main = new MainViewModelFixture().Create();
         Assert.Contains(vm.ProductName, main.AboutMenuText, StringComparison.Ordinal);
     }
@@ -61,7 +61,7 @@ public sealed class AboutAndUpdatesTests : IDisposable
     {
         var vm = CreateAbout();
 
-        // This build runs inside the Git work tree, so the SDK appended the commit (SourceRevisionId).
+        // This build runs inside the Git work tree, so the Desktop project embedded the commit (SourceRevisionId).
         if (vm.SourceRevision is { } revision)
         {
             Assert.Contains(AboutViewModel.ShortRevision(revision), vm.VersionText, StringComparison.Ordinal);
@@ -111,7 +111,26 @@ public sealed class AboutAndUpdatesTests : IDisposable
     {
         // The Desktop project copies THIRD-PARTY-NOTICES.md to its output; the test project's output contains the app.
         Assert.True(File.Exists(Path.Combine(AppContext.BaseDirectory, AboutViewModel.ThirdPartyNoticesFileName)));
+        Assert.StartsWith("MIT License", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "LICENSE.txt")), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void The_build_names_the_project_website_and_keeps_the_commit_out_of_the_product_version()
+    {
+        Assert.NotNull(AboutViewModel.ParseProjectUrl(ProductInfo.ProjectUrl));
+        var file = FileVersionInfo.GetVersionInfo(typeof(ProductInfo).Assembly.Location);
+        Assert.Equal(ProductInfo.Version, file.ProductVersion);
+        Assert.Equal(ProductInfo.ProductName, file.ProductName);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("cs")]
+    public void The_licence_is_named_in_every_language(string culture) =>
+        Assert.Contains(
+            "MIT",
+            MailMonitor.Desktop.Resources.Strings.ResourceManager.GetString("About_License", System.Globalization.CultureInfo.GetCultureInfo(culture)),
+            StringComparison.Ordinal);
 
     [Theory]
     [InlineData(null, false)]

@@ -9,6 +9,7 @@ using MailMonitor.Application.Accounts;
 using MailMonitor.Application.Sync;
 using System.Text;
 using MailMonitor.Core.Accounts;
+using MailMonitor.Core.AccountSetup;
 using MailMonitor.Core.Authentication;
 using MailMonitor.Core.Messages;
 using MailMonitor.Core.Providers;
@@ -38,7 +39,7 @@ internal sealed record ColorOption(string Hex)
 }
 
 /// <summary>
-/// Account management (master-detail): rename, access mode, poll interval, colour, monitored folders, enable/disable,
+/// Account management (master-detail): rename, connection details (IMAP, POP3), access mode, poll interval, colour, monitored folders, enable/disable,
 /// duplicate, remove, connection test and password change. "Add account" delegates to <see cref="IAccountWizardLauncher"/>
 /// (the account wizard). Switching an account from read-only to manage needs an explicit confirmation.
 /// <para>
@@ -59,6 +60,7 @@ internal sealed partial class AccountsViewModel : ObservableObject
     private readonly IConnectionTester _tester;
     private readonly ISecretStore _secretStore;
     private readonly IOAuthSignInService? _oauth;
+    private readonly IProviderPresetCatalog? _presets;
     private readonly ILogger _logger;
     private bool _navigating;
 
@@ -72,7 +74,8 @@ internal sealed partial class AccountsViewModel : ObservableObject
         IConnectionTester tester,
         ISecretStore secretStore,
         ILogger<AccountsViewModel> logger,
-        IOAuthSignInService? oauth = null)
+        IOAuthSignInService? oauth = null,
+        IProviderPresetCatalog? presets = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(dialogs);
@@ -86,6 +89,7 @@ internal sealed partial class AccountsViewModel : ObservableObject
         _tester = tester;
         _secretStore = secretStore;
         _oauth = oauth;
+        _presets = presets;
         _logger = logger;
         Items.CollectionChanged += (_, _) =>
         {
@@ -186,6 +190,13 @@ internal sealed partial class AccountsViewModel : ObservableObject
         {
             OnPropertyChanged(nameof(HasUnsavedChanges));
             SaveCommand.NotifyCanExecuteChanged();
+        }
+        else if (e.PropertyName == nameof(AccountEditorViewModel.HasTestResult)
+            && sender is AccountEditorViewModel { HasTestResult: false }
+            && (StatusText == Strings.Wizard_Test_SuccessTitle || StatusText == Strings.Wizard_Test_FailedTitle))
+        {
+            // The connection was edited after the test: its result no longer applies.
+            Report(string.Empty, isError: false);
         }
     }
 
@@ -326,9 +337,15 @@ internal sealed partial class AccountsViewModel : ObservableObject
     /// <summary>Validates and saves one editor; true when everything pending was saved.</summary>
     private async Task<bool> SaveEditorAsync(AccountEditorViewModel item)
     {
-        if (item.Validate() is { } error)
+        if ((item.Validate() ?? item.ValidateConnection(_presets)) is { } error)
         {
             Report(error, isError: true);
+            return false;
+        }
+
+        if (item is { IsPasswordRequired: true, HasPendingPassword: false })
+        {
+            Report(DisplayFormat.ValidationError(AccountValidationError.PasswordRequiredForHostChange), isError: true);
             return false;
         }
 
@@ -357,18 +374,35 @@ internal sealed partial class AccountsViewModel : ObservableObject
             }
         }
 
+        // Another host or user name may be another mailbox: its local message state is dropped, so the user is told first.
+        if (item.ResetsMailbox
+            && !await _dialogs.ConfirmAsync(
+                    Strings.Accounts_ResetConfirm_Title,
+                    UiCulture.Format(Strings.Accounts_ResetConfirm_Message, item.OriginalName),
+                    Strings.Accounts_ResetConfirm_Button,
+                    isDestructive: true)
+                .ConfigureAwait(true))
+        {
+            Report(Strings.Accounts_NotSaved, isError: false);
+            return false;
+        }
+
         var accountId = item.Id;
+        if (item.HasSettingsChanges && item.HasPendingPassword)
+        {
+            return await SaveWithPasswordAsync(item).ConfigureAwait(true);
+        }
+
         if (item.HasSettingsChanges)
         {
             var saved = await RunAsync(
                 async () =>
                 {
                     var updated = await _accounts.UpdateAsync(item.BuildSettings(), CancellationToken.None).ConfigureAwait(true);
-                    _savedAccountId = updated.Id; // also when the reload follows the password below
+                    _savedAccountId = updated.Id;
                     AccountsLog.Updated(_logger, updated.Id);
-                    Report(Strings.Accounts_Saved, isError: false);
-                },
-                reload: !item.HasPendingPassword).ConfigureAwait(true);
+                    Report(item.SavedText, isError: false);
+                }).ConfigureAwait(true);
             if (!saved)
             {
                 return false;
@@ -382,6 +416,60 @@ internal sealed partial class AccountsViewModel : ObservableObject
 
         // The reload replaced the editor; the new one starts from the saved settings.
         return Items.FirstOrDefault(i => i.Id == accountId) is not { IsDirty: true };
+    }
+
+    /// <summary>
+    /// Saves changed settings and the typed password in one step (<see cref="IAccountService.UpdateWithPasswordAsync"/>):
+    /// when the password cannot be stored, the settings are not changed either and all edits stay in the editor.
+    /// </summary>
+    private async Task<bool> SaveWithPasswordAsync(AccountEditorViewModel item)
+    {
+        if (!await CheckSecretStoreAsync().ConfigureAwait(true))
+        {
+            return false;
+        }
+
+        var password = Encoding.UTF8.GetBytes(item.NewPassword);
+        var savedText = item.SavedText; // before the password is cleared, which voids the test result
+        var stored = false;
+        try
+        {
+            await RunAsync(async () =>
+            {
+                try
+                {
+                    var updated = await _accounts.UpdateWithPasswordAsync(item.BuildSettings(), password, CancellationToken.None).ConfigureAwait(true);
+                    _savedAccountId = updated.Id;
+                    item.NewPassword = string.Empty;
+                    AccountsLog.Updated(_logger, updated.Id);
+                    AccountsLog.PasswordChanged(_logger, updated.Id);
+                    Report(savedText, isError: false);
+                    stored = true;
+                }
+                catch (AccountCleanupException ex)
+                {
+                    // Settings and password are saved and active; only the previous password is still in the store.
+                    _savedAccountId = ex.AccountId;
+                    item.NewPassword = string.Empty;
+                    AccountsLog.CleanupIncompleteAfterUpdate(_logger, ex.AccountId, ex.FailedSteps.Count);
+                    Report(
+                        savedText + " " + UiCulture.Format(Strings.Accounts_SavedIncomplete, string.Join("; ", ex.Steps.Select(DisplayFormat.CleanupStep))),
+                        isError: true);
+                    stored = true;
+                }
+                catch (SecretStoreException ex)
+                {
+                    AccountsLog.Failed(_logger, ex.GetType().Name);
+                    Report(Strings.Accounts_PasswordStoreUnavailable, isError: true);
+                }
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            Array.Clear(password);
+        }
+
+        return stored;
     }
 
     [RelayCommand(CanExecute = nameof(CanEdit))]
@@ -485,8 +573,9 @@ internal sealed partial class AccountsViewModel : ObservableObject
     private bool CanTestConnection() => SelectedItem is { CanTestConnection: true };
 
     /// <summary>
-    /// Tests the selected account with its stored credentials on a separate, short-lived connection. For IMAP the folder
-    /// list is loaded as well, so the monitored folders can be edited.
+    /// Tests the shown (possibly edited) connection details on a separate, short-lived connection; nothing is saved. A typed
+    /// password is used for the test only, otherwise the stored credentials are, unless the host changed: then a typed
+    /// password is required. For IMAP the folder list is loaded as well, so the monitored folders can be edited.
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanTestConnection))]
     private async Task TestConnectionAsync()
@@ -496,19 +585,43 @@ internal sealed partial class AccountsViewModel : ObservableObject
             return;
         }
 
+        var problem = item.ValidateConnection(_presets)
+            ?? (item.HasPendingPassword ? ValidatePassword(item)
+                : item.IsPasswordRequired ? DisplayFormat.ValidationError(AccountValidationError.PasswordRequiredForHostChange)
+                : null);
+        if (problem is not null)
+        {
+            Report(problem, isError: true);
+            return;
+        }
+
+        var settings = item.BuildConnection();
+        var password = item.HasPendingPassword ? Encoding.UTF8.GetBytes(item.NewPassword) : null;
         item.BeginTest();
         ConnectionTestOutcome outcome;
         try
         {
-            outcome = await _tester.TestAsync(item.Settings, password: null, listFolders: item.IsImap, CancellationToken.None).ConfigureAwait(true);
+            // Explicit: a null array would convert to an empty password instead of "use the stored one".
+            var typed = password is null ? (ReadOnlyMemory<byte>?)null : new ReadOnlyMemory<byte>(password);
+            outcome = await _tester.TestAsync(settings, typed, listFolders: item.IsImap, CancellationToken.None).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             AccountsLog.Failed(_logger, ex.GetType().Name);
             outcome = ConnectionTestOutcome.Failed(ProviderErrorCategory.Unknown, null);
         }
+        finally
+        {
+            Array.Clear(password ?? []);
+        }
 
-        item.ApplyTest(outcome);
+        if (!item.ApplyTest(outcome, settings))
+        {
+            // Edited while the test ran: the result is not about the settings shown now.
+            Report(Strings.Accounts_ConnectionNotTested, isError: false);
+            return;
+        }
+
         Report(outcome.Success ? Strings.Wizard_Test_SuccessTitle : Strings.Wizard_Test_FailedTitle, isError: !outcome.Success);
     }
 
@@ -546,6 +659,13 @@ internal sealed partial class AccountsViewModel : ObservableObject
             return;
         }
 
+        if (item.HasConnectionChanges)
+        {
+            // The typed password is meant for the edited connection: storing it alone would send it to the old server.
+            await SaveEditorAsync(item).ConfigureAwait(true);
+            return;
+        }
+
         if (ValidatePassword(item) is { } error)
         {
             Report(error, isError: true);
@@ -560,11 +680,8 @@ internal sealed partial class AccountsViewModel : ObservableObject
         : item.NewPassword.Length > AccountWizardViewModel.MaxPasswordLength ? Strings.Wizard_Error_PasswordTooLong
         : null;
 
-    /// <summary>
-    /// Stores the typed password; true when it was saved. When the store is unavailable the typed text is kept (nothing
-    /// was attempted); otherwise it is cleared, whatever the outcome.
-    /// </summary>
-    private async Task<bool> SavePasswordCoreAsync(AccountEditorViewModel item)
+    /// <summary>Reports a missing or locked secret store; true when a password can be stored.</summary>
+    private async Task<bool> CheckSecretStoreAsync()
     {
         SecretStoreStatus status;
         try
@@ -577,9 +694,23 @@ internal sealed partial class AccountsViewModel : ObservableObject
             status = new SecretStoreStatus(SecretStoreAvailability.Unavailable, string.Empty, null);
         }
 
-        if (status.Availability != SecretStoreAvailability.Available)
+        if (status.Availability == SecretStoreAvailability.Available)
         {
-            Report(status.Availability == SecretStoreAvailability.Locked ? Strings.Accounts_PasswordStoreLocked : Strings.Accounts_PasswordStoreUnavailable, isError: true);
+            return true;
+        }
+
+        Report(status.Availability == SecretStoreAvailability.Locked ? Strings.Accounts_PasswordStoreLocked : Strings.Accounts_PasswordStoreUnavailable, isError: true);
+        return false;
+    }
+
+    /// <summary>
+    /// Stores the typed password; true when it was saved. When the store is unavailable the typed text is kept (nothing
+    /// was attempted); otherwise it is cleared, whatever the outcome.
+    /// </summary>
+    private async Task<bool> SavePasswordCoreAsync(AccountEditorViewModel item)
+    {
+        if (!await CheckSecretStoreAsync().ConfigureAwait(true))
+        {
             return false;
         }
 
@@ -598,7 +729,7 @@ internal sealed partial class AccountsViewModel : ObservableObject
                 {
                     await _accounts.SetPasswordAsync(accountId, password, CancellationToken.None).ConfigureAwait(true);
                     AccountsLog.PasswordChanged(_logger, accountId);
-                    Report(Strings.Accounts_PasswordSaved, isError: false);
+                    Report(UiCulture.Format(Strings.Accounts_PasswordSaved, item.OriginalName), isError: false);
                     stored = true;
                 }
                 catch (SecretStoreException ex)
@@ -804,6 +935,13 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         nameof(SelectedFolderDisplay), nameof(SelectedReadFilter), nameof(FlaggedOnly), nameof(MonitorAllFolders),
         nameof(IncludeTrash), nameof(IncludeJunk), nameof(IncludeDrafts), nameof(IncludeSent),
         nameof(NewPassword), nameof(IsChangingPassword), nameof(HasLoadedFolders),
+        nameof(Host), nameof(Port), nameof(SelectedSecurity), nameof(UserName), nameof(EmailAddress),
+    ];
+
+    /// <summary>Properties that decide what a connection test tests.</summary>
+    private static readonly HashSet<string> ConnectionProperties =
+    [
+        nameof(Host), nameof(Port), nameof(SelectedSecurity), nameof(UserName), nameof(EmailAddress), nameof(NewPassword), nameof(IsChangingPassword),
     ];
 
     private readonly AccountSettings _settings;
@@ -811,6 +949,11 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     private readonly IBrush? _fallbackBrush;
     private readonly Dictionary<string, bool> _loadedFolderSelection = new(StringComparer.Ordinal);
     private bool _tracking;
+
+    /// <summary>The connection the shown folder list was loaded from; null without a list.</summary>
+    private AccountSettings? _foldersSource;
+    private int _connectionRevision;
+    private int _testedRevision;
 
     /// <param name="settings">The stored account.</param>
     /// <param name="accessModes">The access mode options of the window (shared instances).</param>
@@ -844,6 +987,12 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
             new Option<ReadStateFilter>(ReadStateFilter.UnreadOnly, Strings.View_ReadFilter_Unread),
             new Option<ReadStateFilter>(ReadStateFilter.ReadOnly, Strings.View_ReadFilter_Read),
         ];
+        SecurityOptions =
+        [
+            new Option<TransportSecurity>(TransportSecurity.ImplicitTls, Strings.Security_ImplicitTls),
+            new Option<TransportSecurity>(TransportSecurity.StartTlsRequired, Strings.Security_StartTls),
+        ];
+        SelectedSecurity = SecurityOptions[0];
         DisplayName = settings.DisplayName;
         SelectedAccessMode = accessModes.First(o => o.Value == settings.AccessMode);
         SelectedFolderDisplay = FolderDisplayOptions[0];
@@ -862,6 +1011,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     public bool HasSettingsChanges =>
         !string.Equals(DisplayName, _settings.DisplayName, StringComparison.Ordinal)
         || SelectedAccessMode.Value != _settings.AccessMode
+        || HasConnectionEdits
         || PollIntervalMinutes != InitialPollMinutes
         || !Equals(SelectedColor, InitialColor())
         || SelectedFolderDisplay.Value != StoredView.FolderDisplay
@@ -875,7 +1025,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         || Folders.Any(f => _loadedFolderSelection.TryGetValue(f.Id, out var loaded) && loaded != f.IsSelected);
 
     /// <summary>A new password was typed in the password box but not saved yet.</summary>
-    public bool HasPendingPassword => IsChangingPassword && NewPassword.Length > 0;
+    public bool HasPendingPassword => ShowPasswordEditor && NewPassword.Length > 0;
 
     private AccountViewSettings StoredView => AccountNodeViewModel.Normalize(_settings.View);
 
@@ -889,7 +1039,17 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(e);
         base.OnPropertyChanged(e);
-        if (_tracking && e.PropertyName is { } name && TrackedProperties.Contains(name))
+        if (!_tracking || e.PropertyName is not { } name)
+        {
+            return;
+        }
+
+        if (ConnectionProperties.Contains(name))
+        {
+            OnConnectionEdited();
+        }
+
+        if (TrackedProperties.Contains(name))
         {
             UpdateDirty();
         }
@@ -928,6 +1088,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         finally
         {
             _tracking = true;
+            OnConnectionEdited();
             UpdateDirty();
         }
     }
@@ -945,6 +1106,16 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         }
 
         DisplayName = previous.DisplayName;
+        if (previous.HasConnectionEdits)
+        {
+            // Security before port: a security change may adjust the port.
+            Host = previous.Host;
+            SelectedSecurity = SecurityOptions.FirstOrDefault(o => o.Value == previous.SelectedSecurity?.Value) ?? SelectedSecurity;
+            Port = previous.Port;
+            UserName = previous.UserName;
+            EmailAddress = previous.EmailAddress;
+        }
+
         SelectedAccessMode = _accessModes.FirstOrDefault(o => o.Value == previous.SelectedAccessMode.Value) ?? SelectedAccessMode;
         PollIntervalMinutes = previous.PollIntervalMinutes;
         SelectedColor = previous.SelectedColor;
@@ -956,9 +1127,9 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         IncludeJunk = previous.IncludeJunk;
         IncludeDrafts = previous.IncludeDrafts;
         IncludeSent = previous.IncludeSent;
-        if (previous.HasLoadedFolders)
+        if (previous is { HasLoadedFolders: true, _foldersSource: { } source } && !AccountConnectionPolicy.IsDifferentMailbox(source, BuildConnection()))
         {
-            ReplaceFolders(previous.Folders.Select(f => (f.Folder, f.IsSelected)));
+            ReplaceFolders(previous.Folders.Select(f => (f.Folder, f.IsSelected)), source);
         }
 
         IsChangingPassword = previous.IsChangingPassword;
@@ -967,6 +1138,11 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
 
     private void ResetEditableFields()
     {
+        Host = InitialHost;
+        SelectedSecurity = SecurityOptions.First(o => o.Value == InitialSecurity);
+        Port = InitialPort;
+        UserName = InitialUserName;
+        EmailAddress = _settings.EmailAddress ?? string.Empty;
         PollIntervalMinutes = InitialPollMinutes;
         SelectedColor = InitialColor();
         var view = StoredView;
@@ -978,6 +1154,185 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         IncludeJunk = _settings.AllFolders.IncludeJunk;
         IncludeDrafts = _settings.AllFolders.IncludeDrafts;
         IncludeSent = _settings.AllFolders.IncludeSent;
+    }
+
+    // ----- Connection details (IMAP, POP3) ----------------------------------------------------------
+
+    public IReadOnlyList<Option<TransportSecurity>> SecurityOptions { get; }
+
+    /// <summary>User name and e-mail address can be edited (accounts with a mail server; not API and demo accounts).</summary>
+    public bool CanEditSignInDetails => IsImap || IsPop3;
+
+    /// <summary>Host, port and security can be edited. The server of an OAuth account is bound to its provider.</summary>
+    public bool CanEditServer => CanEditSignInDetails && !IsOAuthAccount;
+
+    public bool IsServerBoundToProvider => CanEditSignInDetails && IsOAuthAccount;
+
+    [ObservableProperty]
+    public partial string Host { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial decimal? Port { get; set; }
+
+    [ObservableProperty]
+    public partial Option<TransportSecurity> SelectedSecurity { get; set; }
+
+    [ObservableProperty]
+    public partial string UserName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string EmailAddress { get; set; } = string.Empty;
+
+    private string InitialHost => _settings.Server?.Host ?? string.Empty;
+
+    private TransportSecurity InitialSecurity => _settings.Server?.Security ?? TransportSecurity.ImplicitTls;
+
+    private decimal InitialPort => _settings.Server?.Port ?? AccountWizardViewModel.PortFor(_settings.Protocol, InitialSecurity);
+
+    private string InitialUserName => AccountConnectionPolicy.LoginName(_settings);
+
+    private bool HasServerEdits => CanEditServer
+        && (!string.Equals(Host, InitialHost, StringComparison.Ordinal) || Port != InitialPort || (SelectedSecurity?.Value ?? InitialSecurity) != InitialSecurity);
+
+    private bool HasSignInEdits => CanEditSignInDetails
+        && (!string.Equals(UserName, InitialUserName, StringComparison.Ordinal)
+            || !string.Equals(EmailAddress, _settings.EmailAddress ?? string.Empty, StringComparison.Ordinal));
+
+    /// <summary>Any connection field differs from the stored account.</summary>
+    private bool HasConnectionEdits => HasServerEdits || HasSignInEdits;
+
+    /// <summary>The edited account would connect or sign in differently (not only a changed e-mail address).</summary>
+    public bool HasConnectionChanges => HasConnectionEdits && AccountConnectionPolicy.IsDifferentConnection(_settings, BuildConnection());
+
+    /// <summary>The host changed: the stored password must not be sent there, so a new one has to be typed.</summary>
+    public bool IsPasswordRequired => HasServerEdits && AccountConnectionPolicy.RequiresNewPassword(_settings, BuildConnection());
+
+    /// <summary>Saving switches the account to what may be another mailbox and resets its local message state.</summary>
+    public bool ResetsMailbox => HasConnectionEdits && AccountConnectionPolicy.IsDifferentMailbox(_settings, BuildConnection());
+
+    public bool ShowPasswordEditor => IsPasswordAccount && (IsChangingPassword || IsPasswordRequired);
+
+    /// <summary>"Save password" stores only the password; with a changed connection both are saved together.</summary>
+    public bool ShowSavePassword => IsChangingPassword && !HasConnectionChanges;
+
+    public bool ShowCancelPassword => IsChangingPassword && !IsPasswordRequired;
+
+    /// <summary>"Not tested, can be saved anyway"; not while the required password is missing (saving is refused then).</summary>
+    public bool ShowConnectionNotTested => HasConnectionChanges && !HasTestResult && !IsTesting && (!IsPasswordRequired || NewPassword.Length > 0);
+
+    public bool ShowConnectionTestFailed => HasConnectionChanges && TestFailed;
+
+    /// <summary>Status after saving; says so when a changed connection was not tested successfully.</summary>
+    internal string SavedText => !HasConnectionChanges || (HasTestResult && TestSucceeded) ? Strings.Accounts_Saved
+        : HasTestResult ? Strings.Accounts_SavedTestFailed
+        : Strings.Accounts_SavedNotTested;
+
+    /// <summary>Suggests the default port of the chosen security unless the user (or the server) uses another port.</summary>
+    partial void OnSelectedSecurityChanged(Option<TransportSecurity> oldValue, Option<TransportSecurity> newValue)
+    {
+        if (_tracking && oldValue is not null && newValue is not null
+            && (Port is null || Port == AccountWizardViewModel.PortFor(_settings.Protocol, oldValue.Value)))
+        {
+            Port = AccountWizardViewModel.PortFor(_settings.Protocol, newValue.Value);
+        }
+    }
+
+    partial void OnIsTestingChanged(bool value) => OnPropertyChanged(nameof(ShowConnectionNotTested));
+
+    /// <summary>A test result is about exactly the values that were tested; any later edit makes it void.</summary>
+    private void OnConnectionEdited()
+    {
+        if (NewPassword.Length > 0 && !ShowPasswordEditor)
+        {
+            // Typed for another host that was changed back: it is not a password change of the stored account.
+            NewPassword = string.Empty;
+        }
+
+        _connectionRevision++;
+        if (HasTestResult)
+        {
+            HasTestResult = false;
+            Certificate = null;
+            CapabilityItems.Clear();
+        }
+
+        if (_foldersSource is { } source && AccountConnectionPolicy.IsDifferentMailbox(source, BuildConnection()))
+        {
+            // The list belongs to another mailbox: saving it would replace the monitored folders of this one.
+            ReplaceFolders([], null);
+        }
+
+        OnPropertyChanged(nameof(HasConnectionChanges));
+        OnPropertyChanged(nameof(IsPasswordRequired));
+        OnPropertyChanged(nameof(ResetsMailbox));
+        OnPropertyChanged(nameof(ShowPasswordEditor));
+        OnPropertyChanged(nameof(ShowSavePassword));
+        OnPropertyChanged(nameof(ShowCancelPassword));
+        OnPropertyChanged(nameof(ShowConnectionNotTested));
+        OnPropertyChanged(nameof(ShowConnectionTestFailed));
+    }
+
+    /// <summary>Checks the edited connection details like the account wizard does; the localized problem or null.</summary>
+    internal string? ValidateConnection(IProviderPresetCatalog? presets)
+    {
+        if (HasServerEdits)
+        {
+            if (string.IsNullOrWhiteSpace(Host))
+            {
+                return DisplayFormat.ValidationError(AccountValidationError.HostRequired);
+            }
+
+            if (AccountWizardViewModel.NormalizeHost(Host) is not { } host)
+            {
+                return Strings.Wizard_Error_InvalidHost;
+            }
+
+            if (IsPasswordRequired && presets?.IsOAuthOnlyHost(host) == true)
+            {
+                return Strings.Wizard_Error_OAuthOnlyHost;
+            }
+
+            if (Port is not { } port || port != decimal.Truncate(port) || port is < ServerEndpoint.MinPort or > ServerEndpoint.MaxPort)
+            {
+                return DisplayFormat.ValidationError(AccountValidationError.PortOutOfRange);
+            }
+        }
+
+        if (HasConnectionEdits && (string.IsNullOrWhiteSpace(UserName) || UserName.Trim().Any(char.IsControl)))
+        {
+            return Strings.Wizard_Error_UserNameRequired;
+        }
+
+        return HasSignInEdits && !string.IsNullOrWhiteSpace(EmailAddress) && !EmailAddressNormalizer.TryNormalize(EmailAddress, out _)
+            ? Strings.Wizard_Error_InvalidAddress
+            : null;
+    }
+
+    /// <summary>The stored account with the edited connection details; everything else as stored.</summary>
+    internal AccountSettings BuildConnection()
+    {
+        var result = _settings;
+        if (HasServerEdits)
+        {
+            var port = Port is { } value and >= ServerEndpoint.MinPort and <= ServerEndpoint.MaxPort ? (int)value : 0;
+            result = result with
+            {
+                Server = new ServerEndpoint(AccountWizardViewModel.NormalizeHost(Host) ?? Host.Trim(), port, SelectedSecurity?.Value ?? InitialSecurity),
+            };
+        }
+
+        if (HasSignInEdits)
+        {
+            // An account without a user name signs in with its address: once edited, the shown name is stored.
+            result = result with
+            {
+                UserName = UserName.Trim(),
+                EmailAddress = EmailAddressNormalizer.TryNormalize(EmailAddress, out var address) ? address.Address
+                    : string.IsNullOrWhiteSpace(EmailAddress) ? null : EmailAddress.Trim(),
+            };
+        }
+
+        return result;
     }
 
     // ----- View (main window) ---------------------------------------------------------------------
@@ -1092,11 +1447,11 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     public partial bool IsTesting { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TestFailed))]
+    [NotifyPropertyChangedFor(nameof(TestFailed), nameof(ShowConnectionNotTested), nameof(ShowConnectionTestFailed))]
     public partial bool HasTestResult { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(TestFailed))]
+    [NotifyPropertyChangedFor(nameof(TestFailed), nameof(ShowConnectionTestFailed))]
     public partial bool TestSucceeded { get; set; }
 
     public bool TestFailed => HasTestResult && !TestSucceeded;
@@ -1134,6 +1489,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
 
     internal void BeginTest()
     {
+        _testedRevision = _connectionRevision;
         IsTesting = true;
         HasTestResult = false;
         TestMessage = TestHint = string.Empty;
@@ -1141,16 +1497,23 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         CapabilityItems.Clear();
     }
 
-    internal void ApplyTest(ConnectionTestOutcome outcome)
+    /// <summary>Shows the result of testing <paramref name="tested"/>; false (nothing shown) when the connection was edited meanwhile.</summary>
+    internal bool ApplyTest(ConnectionTestOutcome outcome, AccountSettings tested)
     {
         ArgumentNullException.ThrowIfNull(outcome);
+        ArgumentNullException.ThrowIfNull(tested);
         IsTesting = false;
+        if (_testedRevision != _connectionRevision)
+        {
+            return false;
+        }
+
         HasTestResult = true;
         TestSucceeded = outcome.Success;
         CapabilityItems.Clear();
         if (outcome.Success)
         {
-            TestMessage = UiCulture.Format(Strings.Wizard_Test_SuccessText, DisplayTextSanitizer.CleanSingleLine(_settings.Server?.Host ?? OriginalName, 255));
+            TestMessage = UiCulture.Format(Strings.Wizard_Test_SuccessText, DisplayTextSanitizer.CleanSingleLine(tested.Server?.Host ?? OriginalName, 255));
             TestHint = string.Empty;
             Certificate = null;
             foreach (var item in CapabilityItem.Describe(_settings.Protocol, outcome.Capabilities))
@@ -1160,23 +1523,24 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
 
             if (IsImap && outcome.Capabilities.HasFlag(ProviderCapabilities.Folders))
             {
-                SetFolders(outcome.Folders, outcome.FolderListFailed);
+                SetFolders(outcome.Folders, outcome.FolderListFailed, tested);
             }
 
-            return;
+            return true;
         }
 
         var category = outcome.ErrorCategory ?? ProviderErrorCategory.Unknown;
         TestMessage = DisplayFormat.ErrorCategory(category);
         TestHint = ConnectionTestTexts.Hint(category, hasHelpLink: false);
         Certificate = category == ProviderErrorCategory.TlsFailure && TlsFailureDetails.TryParse(outcome.Detail, out var details) ? details : null;
+        return true;
     }
 
-    private void SetFolders(IReadOnlyList<MailFolder> folders, bool listFailed)
+    private void SetFolders(IReadOnlyList<MailFolder> folders, bool listFailed, AccountSettings source)
     {
         if (listFailed)
         {
-            ReplaceFolders([]);
+            ReplaceFolders([], null);
             return;
         }
 
@@ -1186,14 +1550,14 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         ReplaceFolders(folders
             .OrderBy(f => f.Role == FolderRole.Inbox ? 0 : 1)
             .ThenBy(f => f.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-            .Select(f => (f, current.TryGetValue(f.Id, out var chosen) ? chosen : StoredSelection(f, monitored))));
+            .Select(f => (f, current.TryGetValue(f.Id, out var chosen) ? chosen : StoredSelection(f, monitored))), source);
     }
 
     private static bool StoredSelection(MailFolder folder, HashSet<string> monitored) =>
         monitored.Count == 0 ? folder.Role == FolderRole.Inbox : monitored.Contains(folder.Id);
 
-    /// <summary>Shows a folder list; the stored selection is the baseline for <see cref="IsDirty"/>.</summary>
-    private void ReplaceFolders(IEnumerable<(MailFolder Folder, bool IsSelected)> folders)
+    /// <summary>Shows the folder list of <paramref name="source"/>; the stored selection is the baseline for <see cref="IsDirty"/>.</summary>
+    private void ReplaceFolders(IEnumerable<(MailFolder Folder, bool IsSelected)> folders, AccountSettings? source)
     {
         foreach (var folder in Folders)
         {
@@ -1212,6 +1576,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         }
 
         HasLoadedFolders = Folders.Count > 0;
+        _foldersSource = HasLoadedFolders ? source : null;
         UpdateDirty();
     }
 
@@ -1302,7 +1667,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         return null;
     }
 
-    internal AccountSettings BuildSettings() => _settings with
+    internal AccountSettings BuildSettings() => BuildConnection() with
     {
         DisplayName = DisplayName.Trim(),
         AccessMode = SelectedAccessMode.Value,
@@ -1335,6 +1700,9 @@ internal static partial class AccountsLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId} removed with {Count} incomplete cleanup step(s)")]
     public static partial void CleanupIncomplete(ILogger logger, AccountId accountId, int count);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId} updated from the accounts dialog with {Count} incomplete cleanup step(s)")]
+    public static partial void CleanupIncompleteAfterUpdate(ILogger logger, AccountId accountId, int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Account action failed ({ErrorType})")]
     public static partial void Failed(ILogger logger, string errorType);

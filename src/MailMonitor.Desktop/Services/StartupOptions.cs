@@ -9,6 +9,9 @@ namespace MailMonitor.Desktop.Services;
 /// </summary>
 internal sealed record StartupOptions
 {
+    /// <summary>Starts hidden in the tray; also part of the autostart command.</summary>
+    public const string MinimizedArgument = "--minimized";
+
     public bool Demo { get; init; }
 
     public bool StartMinimized { get; init; }
@@ -29,7 +32,7 @@ internal sealed record StartupOptions
             {
                 options = options with { Demo = true };
             }
-            else if (string.Equals(arg, "--minimized", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(arg, MinimizedArgument, StringComparison.OrdinalIgnoreCase))
             {
                 options = options with { StartMinimized = true };
             }

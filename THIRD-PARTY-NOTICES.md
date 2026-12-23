@@ -4,11 +4,10 @@ This product includes third-party material. The full dependency inventory (versi
 advisories and the reason for each package) is maintained in
 [docs/architecture/dependencies.md](docs/architecture/dependencies.md). This file reproduces the
 license texts of the bundled font, of the copied icon data and of the Apache-2.0 packages, and lists
-every shipped component with its license. The MIT notices of the individual NuGet packages (each with
-its own copyright line) are not reproduced here yet: the release pipeline must generate the complete
-per-package notice set and the SBOM from the published output (backlog item 7.3, procedure in
-[dependencies.md](docs/architecture/dependencies.md) §8). Until then this file is not the complete
-release notice.
+every shipped component with its license. In the installer and the portable ZIP, the folder `licenses`
+completes it: `licenses/PACKAGES.txt` lists every package of that build with its version, license and
+copyright line, and the subfolders hold the license and notice files the packages contain (among them
+those of the .NET runtime). The build generates it from the published output (`build/New-LicenseBundle.ps1`).
 
 The application icon (envelope with a monitoring badge) is an original design drawn in code
 (`src/MailMonitor.Desktop/Platform/AppIconFactory.cs`). No PopMan or other proprietary artwork is used.
@@ -161,6 +160,7 @@ Summary only; versions and details are in [dependencies.md](docs/architecture/de
 | SQLitePCLRaw.bundle_e_sqlite3 | Apache-2.0 |
 | Serilog, Serilog.Extensions.Logging, Serilog.Sinks.File | Apache-2.0 |
 | DnsClient | Apache-2.0 |
+| Velopack (library; the installer also contains its setup, update and launcher programs) | MIT, Copyright © Velopack Ltd. All rights reserved. |
 
 Transitive components that ship in the published output:
 
@@ -173,6 +173,8 @@ Transitive components that ship in the published output:
 | System.Security.Cryptography.ProtectedData | Microsoft.Identity.Client.Extensions.Msal, secret store | MIT |
 | Microsoft.Identity.Client.NativeInterop 0.20.8 (managed and native WAM runtime `msalruntime`) | Microsoft.Identity.Client.Broker (pinned centrally to 0.20.8) | MIT (see below) |
 | System.Formats.Asn1 | MailKit | MIT |
+| .NET runtime (self-contained builds) | .NET SDK | MIT; on Windows `coreclr.dll` and `Microsoft.DiaSymReader.Native.*.dll`: [.NET Library License](https://dotnet.microsoft.com/dotnet_library_license.htm) ([source](https://github.com/dotnet/core/blob/main/license-information-windows.md), read 2026-12-23) |
+| ANGLE (native `av_libglesv2`) | Avalonia.Angle.Windows.Natives | BSD-3-Clause style, text in `licenses` |
 
 The native-library licenses in parentheses (Skia, HarfBuzz) are taken from the upstream projects and
 are **UNVERIFIED** against the exact native builds shipped; the release notice generation must confirm them.

@@ -66,6 +66,10 @@ USB sticks) are rejected up front because they cannot store ACLs; the user can m
 or delete `portable.flag` to use the per-user folders. Behaviour on a real FAT/exFAT stick and on network shares is
 **UNVERIFIED** (tested only with an injected failing ACL step and on NTFS).
 
+**Not for installed copies.** A copy installed by the setup program ignores `portable.flag` (with a warning in the log) and
+uses the per-user folders: the installer deletes the program folder on uninstall and upgrade, and the data with it. An
+installed copy is recognized by Velopack's `Update.exe` in the parent folder and `sq.version` next to the executable.
+
 ## 3. `settings.json` schema version 1
 
 ### 3.1 Serialization conventions
@@ -144,10 +148,12 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `startMinimized` | bool | `false` | |
 | `minimizeToTray` | bool | `true` | |
 | `closeToTray` | bool | `true` | |
-| `startWithOperatingSystem` | bool | `false` | Applied through `IAutoStartService`. |
+| `startWithOperatingSystem` | bool | `false` | Settings > Window. The user turned autostart on. The real state is the per-user Windows entry `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value name = product name, `"<executable>" [--minimized]`; the settings window always shows that entry, not this value, and "start minimized" for autostart exists only as the argument of the entry. The value only lets the application repair, at startup, an entry whose executable no longer exists (never in a developer build). An entry turned off in Task Manager (`StartupApproved\Run`) is reported and never changed. Editing this value by hand registers nothing. |
 | `notificationsEnabled` | bool | `true` | |
-| `hideNotificationDetails` | bool | `false` | Lock-screen privacy: no subject/sender in OS notifications. |
-| `notifyOnInitialSync` | bool | `false` | |
+| `notificationPopup` | `"Desktop"` \| `"InWindow"` \| `"None"` | `"Desktop"` | Settings > Notifications. Where new mail is announced: `Desktop` = popup in the bottom-right corner of the primary screen, also while the main window is hidden (not over full-screen applications on Windows); `InWindow` = toast in the main window; `None` = tray icon only. Application errors are always toasts in the main window. Added additively: older files load with `"Desktop"`. |
+| `notificationPopupSeconds` | integer | `10` | Display time of the desktop popup; `0` or less = until closed, at most 3600. The settings window offers 5, 10, 20, 30 and until closed, plus a different value found in the file. Added additively. |
+| `hideNotificationDetails` | bool | `false` | Privacy: notifications show only accounts and counts, no subject or sender. |
+| `notifyOnInitialSync` | bool | `false` | Also announce the messages found by the first synchronization of an account or folder. Never applies to the new listing after a change of server or user name. |
 | `defaultSoundName` | string \| null | `null` | |
 | `doNotDisturbFrom`, `doNotDisturbUntil` | TimeOnly \| null | `null` | Local time; both null = disabled; the window may span midnight. |
 | `maxConcurrentSyncs` | integer | `4` | Bounded global sync concurrency. |
@@ -266,6 +272,8 @@ Synthetic values only.
     "closeToTray": true,
     "startWithOperatingSystem": false,
     "notificationsEnabled": true,
+    "notificationPopup": "Desktop",
+    "notificationPopupSeconds": 10,
     "hideNotificationDetails": true,
     "notifyOnInitialSync": false,
     "defaultSoundName": null,

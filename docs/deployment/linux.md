@@ -25,7 +25,7 @@ Microsoft sign-in on Linux uses the system browser. The optional Linux Microsoft
 
 | Format | Notes |
 | --- | --- |
-| AppImage via Velopack (proposed, D7) | Per-user, no root needed. Velopack also supports updates on Linux, which stay disabled until Phase 9. |
+| AppImage via Velopack (ADR 0013) | Per-user, no root needed. Velopack also supports updates on Linux, which stay disabled until Phase 9. |
 | `tar.gz` of the self-contained build | Portable layout, can be used with `portable.flag`. |
 | Distribution packages (`.deb`, `.rpm`) | Optional, evaluate in Phase 8. |
 | Flatpak / Snap | Deferred. The sandbox normally blocks `org.freedesktop.secrets`; secrets would need the Secret portal backend, which must be tested before any claim (credential-storage §6.3). |

@@ -113,6 +113,9 @@ public static class AccountValidator
         AccountValidationError.DuplicateAccountId => "An account with the same identifier already exists.",
         AccountValidationError.PasswordEmpty => "The password must not be empty.",
         AccountValidationError.PasswordNotApplicable => "This account does not use password authentication.",
+        AccountValidationError.PasswordRequiredForHostChange => "A new password is required because the server host changed.",
+        AccountValidationError.OAuthServerChangeNotAllowed => "The server of an OAuth account cannot be changed.",
+        AccountValidationError.ProtocolChangeNotSupported => "The protocol of an existing account cannot be changed.",
         _ => "The account settings are invalid.",
     };
 

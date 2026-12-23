@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace MailMonitor.Desktop.Platform;
 
 /// <summary>
-/// Phase 1 notification delivery: in-window toasts through Avalonia's <see cref="WindowNotificationManager"/>.
-/// Operating-system notifications (toast / libnotify / UserNotifications) arrive in Phase 6. While the
+/// In-window toasts through Avalonia's <see cref="WindowNotificationManager"/>: application messages and errors, and new
+/// mail when Settings > Notifications says "inside the main window" (<see cref="NewMailNotificationService"/>). While the
 /// main window is hidden in the tray, toasts are not visible; the tray tooltip still shows the unread count.
 /// </summary>
 internal sealed partial class InAppNotificationService : INotificationService, IUserNotifier

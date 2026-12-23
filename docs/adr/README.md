@@ -18,8 +18,8 @@ phase), **Superseded**.
 | [0010](0010-testing-strategy.md) | Testing strategy | Accepted |
 | [0011](0011-logging-and-redaction.md) | Logging and redaction | Accepted |
 | [0012](0012-popman-migration-policy.md) | PopMan migration policy | Accepted; password migration Proposed — owner approval required |
-| [0013](0013-packaging-and-updates.md) | Packaging and updates | Proposed — owner approval required |
-| [0014](0014-windows-notifications.md) | Windows notifications | Proposed — deferred to Phase 6 |
+| [0013](0013-packaging-and-updates.md) | Packaging and updates | Accepted: installer, portable ZIP, SignPath signing; updater deferred |
+| [0014](0014-windows-notifications.md) | Windows notifications | Accepted: own popup window; native OS notifications later |
 | [0015](0015-account-autoconfiguration.md) | Account autoconfiguration | Proposed — owner approval required |
 | [0016](0016-no-plaintext-protocols.md) | Plaintext mail protocols are not supported | Accepted |
 
@@ -29,5 +29,5 @@ Open owner decisions collected from the ADRs:
 2. ADR 0006 item 8 — macOS and Linux MSAL brokers off in v1.
 3. ADR 0007 — Gmail IMAP/POP OAuth only in advanced mode (spec §7.2 vs amendment).
 4. ADR 0012 item 8 — PopMan password migration (also needs legal review and fixture verification).
-5. ADR 0013 — Velopack installer and later updater; code-signing certificate is an external blocker.
+5. ADR 0013 — decided; the application to SignPath Foundation is still to be made by the owner.
 6. ADR 0015 — autoconfiguration pipeline, ISPDB opt-in, `emailaddress=` parameter, probing default.

@@ -112,6 +112,20 @@ public sealed class AppPathsTests : IDisposable
         Assert.ThrowsAny<ArgumentException>(() => AppPaths.Resolve(productName, _temp.Path, new Dictionary<string, string?> { ["HOME"] = "/h" }, PathPlatform.Linux));
 
     [Fact]
+    public void Resolve_InstalledCopy_IgnoresPortableFlag()
+    {
+        File.WriteAllText(_temp.Combine(AppPaths.PortableFlagFileName), string.Empty);
+
+        var paths = AppPaths.Resolve(AppPaths.DefaultProductName, _temp.Path, allowPortable: false);
+
+        Assert.False(paths.IsPortable);
+        foreach (var directory in new[] { paths.ConfigDirectory, paths.DataDirectory, paths.LogDirectory, paths.SecretsDirectory })
+        {
+            Assert.False(directory.StartsWith(_temp.Path, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
     public void Resolve_with_process_environment_produces_absolute_paths()
     {
         var paths = AppPaths.Resolve(AppPaths.DefaultProductName, _temp.Path);

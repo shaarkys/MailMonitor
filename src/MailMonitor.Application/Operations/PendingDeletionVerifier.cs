@@ -118,6 +118,18 @@ internal sealed partial class PendingDeletionVerifier : IDisposable
         }
     }
 
+    /// <summary>
+    /// Forgets the deletions of an account whose cached mailbox was reset: they belong to another mailbox, and their absence
+    /// from the new one says nothing about whether the old server deleted them.
+    /// </summary>
+    public void Forget(AccountId accountId)
+    {
+        lock (_gate)
+        {
+            _tracked.Remove(accountId);
+        }
+    }
+
     /// <summary>Completes when every verification queued so far has finished (tests).</summary>
     internal Task WhenIdleAsync()
     {

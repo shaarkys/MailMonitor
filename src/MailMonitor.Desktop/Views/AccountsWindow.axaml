@@ -147,7 +147,7 @@
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
                 <!-- Not the default button while a new password is typed: Enter there saves the password (see NewPasswordBox). -->
                 <Button x:Name="SaveButton" Classes="accent" Command="{Binding SaveCommand}"
-                        IsDefault="{Binding !SelectedItem.IsChangingPassword, FallbackValue=True}"
+                        IsDefault="{Binding !SelectedItem.ShowPasswordEditor, FallbackValue=True}"
                         ToolTip.Tip="{loc:Str Accounts_SaveChanges}" AutomationProperties.Name="{loc:Str Accounts_SaveChanges}">
                   <StackPanel Classes="iconText">
                     <PathIcon Data="{StaticResource Icon.Save}" />
@@ -276,35 +276,60 @@
                 </StackPanel>
               </Border>
 
-              <!-- Connection: summary, password and connection test -->
-              <Border Classes="card">
+              <!-- Connection: server and sign-in details, password and connection test -->
+              <Border x:Name="ConnectionCard" Classes="card">
                 <StackPanel Spacing="8">
                   <StackPanel Classes="sectionHeader">
                     <PathIcon Data="{StaticResource Icon.Server}" />
                     <TextBlock Text="{loc:Str Accounts_Section_Connection}" />
                   </StackPanel>
-                  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+                  <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="6">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                       <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Row="0" Classes="label muted" Text="{loc:Str Accounts_Protocol}" />
-                    <SelectableTextBlock x:Name="ProtocolText" Grid.Row="0" Grid.Column="1" Text="{Binding ProtocolText}" TextWrapping="Wrap" />
+                    <TextBlock Grid.Row="0" Classes="label muted" VerticalAlignment="Top" Text="{loc:Str Accounts_Protocol}" />
+                    <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2">
+                      <SelectableTextBlock x:Name="ProtocolText" Text="{Binding ProtocolText}" TextWrapping="Wrap" />
+                      <TextBlock x:Name="ProtocolHint" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Accounts_ProtocolHint}"
+                                 IsVisible="{Binding CanEditSignInDetails}" />
+                    </StackPanel>
+
+                    <!-- Server: editable for password accounts; the server of an OAuth account is bound to its provider. -->
                     <TextBlock Grid.Row="1" Classes="label muted" Text="{loc:Str Accounts_Server}" />
-                    <SelectableTextBlock x:Name="ServerText" Grid.Row="1" Grid.Column="1" Text="{Binding ServerText}" TextWrapping="Wrap" />
+                    <SelectableTextBlock x:Name="ServerText" Grid.Row="1" Grid.Column="1" Text="{Binding ServerText}" TextWrapping="Wrap"
+                                         IsVisible="{Binding !CanEditServer}" />
+                    <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding CanEditServer}">
+                      <TextBox x:Name="HostBox" MaxLength="253" Text="{Binding Host}" AutomationProperties.Name="{loc:Str Accounts_Server}" />
+                      <TextBlock Grid.Column="1" Classes="muted" VerticalAlignment="Center" Text="{loc:Str Wizard_Port}" />
+                      <NumericUpDown x:Name="PortBox" Grid.Column="2" Width="120" Minimum="1" Maximum="65535" Increment="1" FormatString="0"
+                                     Value="{Binding Port}" AutomationProperties.Name="{loc:Str Wizard_Port}" />
+                    </Grid>
                     <TextBlock Grid.Row="2" Classes="label muted" Text="{loc:Str Accounts_Security}" />
-                    <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SecurityText}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="3" Classes="label muted" Text="{loc:Str Accounts_UserName}" />
-                    <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="{Binding UserNameText}" TextWrapping="Wrap" />
-                    <TextBlock Grid.Row="4" Classes="label muted" Text="{loc:Str Accounts_Authentication}" />
-                    <SelectableTextBlock Grid.Row="4" Grid.Column="1" Text="{Binding AuthenticationText}" TextWrapping="Wrap" />
+                    <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SecurityText}" TextWrapping="Wrap" IsVisible="{Binding !CanEditServer}" />
+                    <ComboBox x:Name="SecurityBox" Grid.Row="2" Grid.Column="1" MinWidth="220" IsVisible="{Binding CanEditServer}"
+                              ItemsSource="{Binding SecurityOptions}" SelectedItem="{Binding SelectedSecurity}"
+                              AutomationProperties.Name="{loc:Str Accounts_Security}" />
+                    <DockPanel x:Name="ServerBoundNote" Grid.Row="3" Grid.Column="1" IsVisible="{Binding IsServerBoundToProvider}">
+                      <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.LockClosed}" />
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Accounts_ServerBoundHint}" />
+                    </DockPanel>
+                    <TextBlock Grid.Row="4" Classes="label muted" Text="{loc:Str Accounts_UserName}" />
+                    <SelectableTextBlock Grid.Row="4" Grid.Column="1" Text="{Binding UserNameText}" TextWrapping="Wrap" IsVisible="{Binding !CanEditSignInDetails}" />
+                    <TextBox x:Name="UserBox" Grid.Row="4" Grid.Column="1" MaxLength="320" Text="{Binding UserName}" IsVisible="{Binding CanEditSignInDetails}"
+                             AutomationProperties.Name="{loc:Str Accounts_UserName}" />
+                    <TextBlock Grid.Row="5" Classes="label muted" Text="{loc:Str Wizard_EmailAddress}" IsVisible="{Binding CanEditSignInDetails}" />
+                    <TextBox x:Name="EmailBox" Grid.Row="5" Grid.Column="1" MaxLength="320" Text="{Binding EmailAddress}" IsVisible="{Binding CanEditSignInDetails}"
+                             AutomationProperties.Name="{loc:Str Wizard_EmailAddress}" />
+                    <TextBlock Grid.Row="6" Classes="label muted" Text="{loc:Str Accounts_Authentication}" />
+                    <SelectableTextBlock Grid.Row="6" Grid.Column="1" Text="{Binding AuthenticationText}" TextWrapping="Wrap" />
                     <!-- Top-aligned with the first line (state and "Change password"), not centred on the whole block. -->
-                    <TextBlock Grid.Row="5" Classes="label muted" VerticalAlignment="Top" Margin="0,7,0,0" Text="{loc:Str Accounts_Password}" IsVisible="{Binding IsPasswordAccount}" />
-                    <StackPanel Grid.Row="5" Grid.Column="1" Spacing="6" IsVisible="{Binding IsPasswordAccount}">
+                    <TextBlock Grid.Row="7" Classes="label muted" VerticalAlignment="Top" Margin="0,7,0,0" Text="{loc:Str Accounts_Password}" IsVisible="{Binding IsPasswordAccount}" />
+                    <StackPanel Grid.Row="7" Grid.Column="1" Spacing="6" IsVisible="{Binding IsPasswordAccount}">
                       <DockPanel>
                         <Button x:Name="ChangePasswordButton" DockPanel.Dock="Right" Classes="command" Margin="8,0,0,0"
                                 Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).BeginChangePasswordCommand}"
-                                IsVisible="{Binding !IsChangingPassword}" AutomationProperties.Name="{loc:Str Accounts_ChangePassword}">
+                                IsVisible="{Binding !ShowPasswordEditor}" AutomationProperties.Name="{loc:Str Accounts_ChangePassword}">
                           <StackPanel Classes="iconText">
                             <PathIcon Data="{StaticResource Icon.Key}" />
                             <TextBlock Text="{loc:Str Accounts_ChangePassword}" />
@@ -318,12 +343,16 @@
                           <TextBlock Text="{Binding PasswordStateText}" TextWrapping="Wrap" />
                         </DockPanel>
                       </DockPanel>
-                      <DockPanel IsVisible="{Binding IsChangingPassword}">
+                      <DockPanel x:Name="PasswordRequiredNote" IsVisible="{Binding IsPasswordRequired}">
+                        <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                        <TextBlock TextWrapping="Wrap" Text="{loc:Str AccountValidation_PasswordRequiredForHostChange}" />
+                      </DockPanel>
+                      <DockPanel IsVisible="{Binding ShowPasswordEditor}">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
-                          <Button x:Name="SavePasswordButton" Classes="accent" Content="{loc:Str Accounts_SavePassword}"
+                          <Button x:Name="SavePasswordButton" Classes="accent" Content="{loc:Str Accounts_SavePassword}" IsVisible="{Binding ShowSavePassword}"
                                   Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SavePasswordCommand}"
                                   AutomationProperties.Name="{loc:Str Accounts_SavePassword}" />
-                          <Button Content="{loc:Str Common_Cancel}"
+                          <Button x:Name="CancelPasswordButton" Content="{loc:Str Common_Cancel}" IsVisible="{Binding ShowCancelPassword}"
                                   Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).CancelChangePasswordCommand}"
                                   AutomationProperties.Name="{loc:Str Common_Cancel}" />
                         </StackPanel>
@@ -338,8 +367,8 @@
                     </StackPanel>
 
                     <!-- Modern sign-in: state, Sign in (again) and Sign out; registration and sign-in page host. -->
-                    <TextBlock Grid.Row="6" Classes="label muted" VerticalAlignment="Top" Margin="0,7,0,0" Text="{loc:Str Accounts_SignInLabel}" IsVisible="{Binding IsOAuthAccount}" />
-                    <DockPanel x:Name="SignInPanel" Grid.Row="6" Grid.Column="1" IsVisible="{Binding IsOAuthAccount}">
+                    <TextBlock Grid.Row="8" Classes="label muted" VerticalAlignment="Top" Margin="0,7,0,0" Text="{loc:Str Accounts_SignInLabel}" IsVisible="{Binding IsOAuthAccount}" />
+                    <DockPanel x:Name="SignInPanel" Grid.Row="8" Grid.Column="1" IsVisible="{Binding IsOAuthAccount}">
                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" Margin="8,0,0,0" VerticalAlignment="Top">
                         <Button x:Name="SignInAgainButton" Classes="command"
                                 Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).SignInAgainCommand}"
@@ -372,11 +401,25 @@
                         </StackPanel>
                       </DockPanel>
                     </DockPanel>
-                    <TextBlock Grid.Row="7" Classes="label muted" Text="{loc:Str Accounts_Registration}" IsVisible="{Binding IsOAuthAccount}" />
-                    <SelectableTextBlock x:Name="RegistrationText" Grid.Row="7" Grid.Column="1" Text="{Binding RegistrationText}" TextWrapping="Wrap" IsVisible="{Binding IsOAuthAccount}" />
-                    <TextBlock Grid.Row="8" Classes="label muted" Text="{loc:Str Accounts_SignInHost}" IsVisible="{Binding IsOAuthAccount}" />
-                    <SelectableTextBlock x:Name="SignInHostText" Grid.Row="8" Grid.Column="1" Text="{Binding SignInHostText}" TextWrapping="Wrap" IsVisible="{Binding IsOAuthAccount}" />
+                    <TextBlock Grid.Row="9" Classes="label muted" Text="{loc:Str Accounts_Registration}" IsVisible="{Binding IsOAuthAccount}" />
+                    <SelectableTextBlock x:Name="RegistrationText" Grid.Row="9" Grid.Column="1" Text="{Binding RegistrationText}" TextWrapping="Wrap" IsVisible="{Binding IsOAuthAccount}" />
+                    <TextBlock Grid.Row="10" Classes="label muted" Text="{loc:Str Accounts_SignInHost}" IsVisible="{Binding IsOAuthAccount}" />
+                    <SelectableTextBlock x:Name="SignInHostText" Grid.Row="10" Grid.Column="1" Text="{Binding SignInHostText}" TextWrapping="Wrap" IsVisible="{Binding IsOAuthAccount}" />
                   </Grid>
+
+                  <!-- What saving an edited connection means -->
+                  <DockPanel x:Name="MailboxResetNote" IsVisible="{Binding ResetsMailbox}">
+                    <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                    <TextBlock TextWrapping="Wrap" Text="{loc:Str Accounts_ResetNote}" />
+                  </DockPanel>
+                  <DockPanel x:Name="NotTestedNote" IsVisible="{Binding ShowConnectionNotTested}">
+                    <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
+                    <TextBlock TextWrapping="Wrap" Text="{loc:Str Accounts_ConnectionNotTested}" />
+                  </DockPanel>
+                  <DockPanel x:Name="TestFailedNote" IsVisible="{Binding ShowConnectionTestFailed}">
+                    <PathIcon DockPanel.Dock="Left" Classes="small warning" Margin="0,1,8,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                    <TextBlock TextWrapping="Wrap" Text="{loc:Str Accounts_ConnectionTestFailed}" />
+                  </DockPanel>
 
                   <!-- Last connection test -->
                   <StackPanel Classes="iconText" IsVisible="{Binding IsTesting}">

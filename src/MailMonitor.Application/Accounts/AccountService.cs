@@ -1,6 +1,7 @@
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Application.Configuration;
 using MailMonitor.Application.Internal;
+using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Authentication;
 using MailMonitor.Core.Configuration;
@@ -27,6 +28,7 @@ public sealed partial class AccountService : IAccountService, IDisposable
     private readonly ILogger<AccountService> _logger;
     private readonly ConfigurationWriteGate _configurationLock;
     private readonly bool _ownsConfigurationLock;
+    private readonly AccountSyncGate _syncGate;
 
     public AccountService(
         IConfigurationStore configurationStore,
@@ -35,7 +37,8 @@ public sealed partial class AccountService : IAccountService, IDisposable
         IMailProviderRegistry providers,
         IEnumerable<IAccessTokenProvider> tokenProviders,
         ILogger<AccountService> logger,
-        ConfigurationWriteGate? writeGate = null)
+        ConfigurationWriteGate? writeGate = null,
+        AccountSyncGate? syncGate = null)
     {
         ArgumentNullException.ThrowIfNull(configurationStore);
         ArgumentNullException.ThrowIfNull(secretStore);
@@ -53,6 +56,7 @@ public sealed partial class AccountService : IAccountService, IDisposable
         _logger = logger;
         _ownsConfigurationLock = writeGate is null;
         _configurationLock = writeGate ?? new ConfigurationWriteGate();
+        _syncGate = syncGate ?? new AccountSyncGate();
     }
 
     public event EventHandler? AccountsChanged;
@@ -101,34 +105,94 @@ public sealed partial class AccountService : IAccountService, IDisposable
         return added;
     }
 
-    public async Task<AccountSettings> UpdateAsync(AccountSettings account, CancellationToken cancellationToken)
+    public Task<AccountSettings> UpdateAsync(AccountSettings account, CancellationToken cancellationToken) =>
+        UpdateCoreAsync(account, null, cancellationToken);
+
+    public Task<AccountSettings> UpdateWithPasswordAsync(AccountSettings account, ReadOnlyMemory<byte> utf8Password, CancellationToken cancellationToken)
+    {
+        if (utf8Password.IsEmpty)
+        {
+            throw AccountValidator.CreateException(AccountValidationError.PasswordEmpty);
+        }
+
+        return UpdateCoreAsync(account, utf8Password, cancellationToken);
+    }
+
+    private async Task<AccountSettings> UpdateCoreAsync(AccountSettings account, ReadOnlyMemory<byte>? newPassword, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(account);
         AccountValidator.EnsureValid(account);
+        var usesPassword = account.Authentication.Kind is AuthenticationKind.Password or AuthenticationKind.AppPassword;
+        if (newPassword is not null && !usesPassword)
+        {
+            throw AccountValidator.CreateException(AccountValidationError.PasswordNotApplicable);
+        }
 
         SecretReference? orphanedSecret = null;
+        var mailboxReset = false;
         await _configurationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             var configuration = await _configurationStore.LoadAsync(cancellationToken).ConfigureAwait(false);
             var existing = FindRequired(configuration, account.Id);
+            EnsureChangeAllowed(existing, account, newPassword is not null);
 
             // The password reference is owned by this service (SetPasswordAsync): an edited account
             // keeps its stored password while it uses password authentication, and the secret is
             // deleted once the account switches to another authentication method.
+            // A new password always gets a new reference, stored before anything else changes: until the
+            // configuration is saved, the old settings keep using the old password, and the new password
+            // can never be sent to the old server.
             var previousSecret = existing.Authentication.PasswordReference;
-            if (account.Authentication.Kind is AuthenticationKind.Password or AuthenticationKind.AppPassword)
+            SecretReference? createdSecret = null;
+            if (newPassword is { } password)
             {
-                account = account with { Authentication = account.Authentication with { PasswordReference = previousSecret } };
-            }
-            else
-            {
-                orphanedSecret = previousSecret;
-                account = account with { Authentication = account.Authentication with { PasswordReference = null } };
+                createdSecret = await _secretStore.CreateAsync(password, cancellationToken).ConfigureAwait(false);
             }
 
-            var accounts = configuration.Accounts.Select(a => a.Id == account.Id ? account : a).ToList();
-            await SaveAccountsAsync(configuration, accounts, cancellationToken).ConfigureAwait(false);
+            orphanedSecret = createdSecret is not null || !usesPassword ? previousSecret : null;
+            account = account with
+            {
+                Authentication = account.Authentication with { PasswordReference = usesPassword ? createdSecret ?? previousSecret : null },
+            };
+
+            try
+            {
+                var accounts = configuration.Accounts.Select(a => a.Id == account.Id ? account : a).ToList();
+                if (createdSecret is null && !AccountConnectionPolicy.IsDifferentConnection(existing, account))
+                {
+                    await SaveAccountsAsync(configuration, accounts, cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    var differentMailbox = AccountConnectionPolicy.IsDifferentMailbox(existing, account);
+                    using var block = await _syncGate.BlockAsync(account.Id, differentMailbox, cancellationToken).ConfigureAwait(false);
+                    if (differentMailbox)
+                    {
+                        // Deleted before the save: if anything fails or the process ends in between, the old mailbox is
+                        // simply listed again. The reverse order could leave old cursors and messages for the new one.
+                        block.MarkMailboxReset();
+                        mailboxReset = true;
+                        await _cache.DeleteAccountDataAsync(account.Id, cancellationToken).ConfigureAwait(false);
+                        LogMailboxReset(_logger, account.Id);
+                    }
+
+                    await SaveAccountsAsync(configuration, accounts, cancellationToken).ConfigureAwait(false);
+                    block.MarkConnectionChanged();
+                }
+            }
+            catch (Exception ex) when (createdSecret is not null && ex is not OutOfMemoryException)
+            {
+                // Do not leave an unreferenced password in the vault.
+                await DeleteSecretAfterFailedLinkAsync(account.Id, createdSecret.Value).ConfigureAwait(false);
+                throw;
+            }
+        }
+        catch when (mailboxReset)
+        {
+            // The settings are unchanged but the cache is empty: the workers and the UI must notice.
+            RaiseAccountsChanged();
+            throw;
         }
         finally
         {
@@ -153,6 +217,25 @@ public sealed partial class AccountService : IAccountService, IDisposable
         }
 
         return account;
+    }
+
+    /// <summary>Credentials stay with the server they belong to, whatever the caller (UI) checked before.</summary>
+    private static void EnsureChangeAllowed(AccountSettings existing, AccountSettings edited, bool hasNewPassword)
+    {
+        if (existing.Protocol != edited.Protocol)
+        {
+            throw AccountValidator.CreateException(AccountValidationError.ProtocolChangeNotSupported);
+        }
+
+        if (AccountConnectionPolicy.ChangesOAuthServer(existing, edited))
+        {
+            throw AccountValidator.CreateException(AccountValidationError.OAuthServerChangeNotAllowed);
+        }
+
+        if (!hasNewPassword && AccountConnectionPolicy.RequiresNewPassword(existing, edited))
+        {
+            throw AccountValidator.CreateException(AccountValidationError.PasswordRequiredForHostChange);
+        }
     }
 
     public async Task RemoveAsync(AccountId accountId, CancellationToken cancellationToken)
@@ -395,6 +478,9 @@ public sealed partial class AccountService : IAccountService, IDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId} updated.")]
     private static partial void LogAccountUpdated(ILogger logger, AccountId accountId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Host or login name of account {AccountId} changed: cached mailbox data deleted.")]
+    private static partial void LogMailboxReset(ILogger logger, AccountId accountId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId} removed ({FailedCleanupSteps} cleanup step(s) failed).")]
     private static partial void LogAccountRemoved(ILogger logger, AccountId accountId, int failedCleanupSteps);

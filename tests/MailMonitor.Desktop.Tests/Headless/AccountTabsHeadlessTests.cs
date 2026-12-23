@@ -273,7 +273,7 @@ public sealed class AccountTabsHeadlessTests
             Assert.Equal(ProductInfo.ProductName, window.FindControl<TextBlock>("ProductNameText")!.Text);
             Assert.Contains(ProductInfo.Version, window.FindControl<SelectableTextBlock>("VersionText")!.Text, StringComparison.Ordinal);
             Assert.True(window.FindControl<Button>("NoticesButton")!.IsVisible);
-            Assert.False(window.FindControl<Button>("ProjectLinkButton")!.IsVisible);
+            Assert.Equal(ProductInfo.ProjectUrl is not null, window.FindControl<Button>("ProjectLinkButton")!.IsVisible);
         }
         finally
         {

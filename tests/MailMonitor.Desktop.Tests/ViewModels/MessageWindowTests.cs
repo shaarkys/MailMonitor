@@ -440,11 +440,25 @@ public sealed class MessageWindowTests
 
     private static async Task WaitForAsync(Func<bool> condition)
     {
-        for (var i = 0; i < 200 && !condition(); i++)
+        for (var i = 0; i < 200 && !Holds(); i++)
         {
             await Task.Delay(10, Ct);
         }
 
-        Assert.True(condition());
+        Assert.True(Holds());
+
+        // The immediate test dispatcher replaces the rows on a pool thread; a condition that enumerates them meanwhile is
+        // not met yet.
+        bool Holds()
+        {
+            try
+            {
+                return condition();
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }
     }
 }

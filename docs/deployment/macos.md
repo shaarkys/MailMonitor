@@ -31,7 +31,7 @@ Status: plan, 2026-12-09. **macOS is not supported yet.** The code base is cross
 - Sign the app bundle with the hardened runtime enabled and the minimum entitlements needed. .NET apps may need specific hardened-runtime exceptions (for example for JIT); verify the exact set during Phase 8 instead of copying lists from elsewhere.
 - Notarize with Apple's notary service (`xcrun notarytool`) and staple the ticket to the app or DMG, so Gatekeeper allows it without warnings.
 - Signing credentials are never stored in the repository; CI uses protected secrets.
-- Velopack (proposed, D7) has built-in macOS signing and notarization support.
+- Velopack (ADR 0013) has built-in macOS signing and notarization support.
 
 ## 5. Packaging plan
 

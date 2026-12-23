@@ -118,7 +118,7 @@ sequenceDiagram
     Cache-->>Timer: SyncApplyResult (newly discovered keys)
     Timer-->>Notif: SyncCompleted event (background thread)
     Notif->>Cache: MarkNotifiedAsync(keys) (persistent dedupe)
-    Notif->>UI: OS notification via INotificationService
+    Notif->>UI: New-mail popup via INotificationService
     Timer-->>UI: StatusChanged event → marshal to UI thread
 ```
 
@@ -185,8 +185,8 @@ Exception messages and log entries never contain passwords, tokens, authorizatio
 | Concern | Interface (Core) | Windows | Linux | macOS |
 | --- | --- | --- | --- | --- |
 | Secret storage | `ISecretStore` | DPAPI-protected files via MSAL.Extensions `Storage` | libsecret (Secret Service) via `Storage` | Keychain via `Storage` |
-| Notifications | `INotificationService` | Phase 6 ([ADR 0014](../adr/0014-windows-notifications.md)) | D-Bus `org.freedesktop.Notifications` (Phase 8) | native (Phase 8) |
-| Autostart | `IAutoStartService` | per-user registration (no admin) | XDG autostart | Login item |
+| Notifications | `INotificationService` | own popup window ([ADR 0014](../adr/0014-windows-notifications.md)) | D-Bus `org.freedesktop.Notifications` (Phase 8) | native (Phase 8) |
+| Autostart | `IAutoStartService` | per-user Run entry (no admin) | XDG autostart | Login item |
 | Opening links/files | `IExternalLauncher` | shell | `xdg-open` | `open` |
 | Platform info / tray | `IPlatformInfo` (`SupportsTrayIcon`) | Avalonia `TrayIcon` | needs a StatusNotifierItem host | Avalonia `TrayIcon` |
 | Authentication broker | inside `IAccessTokenProvider` | WAM | system browser (broker off in v1) | system browser (broker off in v1) |
@@ -202,6 +202,7 @@ other platform integrations arrive in Phases 6 and 8. Where a capability is miss
 | Topic | Document |
 | --- | --- |
 | Decisions | [ADR index](../adr/README.md) |
+| Installer, releases, code signing | [releasing.md](../deployment/releasing.md), [code-signing-policy.md](../code-signing-policy.md) |
 | Dependencies, versions, licenses | [dependencies.md](dependencies.md) |
 | Provider contract semantics | [provider-contract.md](provider-contract.md) |
 | Configuration and cache | [configuration.md](configuration.md) |

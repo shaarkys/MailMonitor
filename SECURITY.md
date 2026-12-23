@@ -6,17 +6,16 @@ MailMonitor (provisional name) is a desktop application that holds mail credenti
 
 | Version | Supported |
 | --- | --- |
-| Any build (pre-release, `0.x`) | **No.** The project is pre-alpha and has no release yet. |
+| Any build (pre-release, `0.x`) | Only the newest version. The project is pre-alpha. |
 
-There are no supported releases yet. Phase 1 builds use only a mock provider with synthetic data and must not be used with real mailboxes. This table will list supported release lines once the first release ships.
+Fixes are published as a new version; older versions are not patched. This table will list supported release lines once there is a stable release.
 
 ## Reporting a vulnerability
 
 Please report vulnerabilities **privately**. Do not open a public issue, discussion or pull request for a security problem.
 
-> **TODO (project owner):** set up a private reporting channel and replace this note with it. Options are GitHub private vulnerability reporting ("Report a vulnerability" on the repository's Security tab) once the repository is published, or a dedicated security contact address. No contact address has been chosen yet. Do not invent one.
-
-Until that channel exists, contact the project owner directly and privately through a channel you already trust.
+Use GitHub's private vulnerability reporting: open the repository's **Security** tab and choose **Report a vulnerability**, or go to
+<https://github.com/shaarkys/MailMonitor/security/advisories/new>. Only the maintainer can read the report. There is no e-mail contact.
 
 Please include:
 
@@ -27,7 +26,7 @@ Please include:
 
 Do **not** send real passwords, tokens, mailbox content or personal data. Use synthetic data in reports and proofs of concept.
 
-What you can expect (targets for when the channel exists):
+What you can expect (targets):
 
 - an acknowledgement within 7 days;
 - an assessment and a planned fix or mitigation, kept confidential until a fix is available;
@@ -40,7 +39,7 @@ In scope:
 - the MailMonitor application code in this repository (all projects under `src/`);
 - its handling of credentials, OAuth flows, tokens, TLS, configuration, the local cache, logs and diagnostic exports;
 - parsing of untrusted input: email content and headers, server and API responses, PopMan imports, rule imports, provider presets and autoconfiguration responses;
-- build, packaging and (future) update mechanisms published by this project.
+- build, packaging, code signing and (future) update mechanisms published by this project.
 
 Out of scope:
 

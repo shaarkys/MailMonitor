@@ -40,6 +40,8 @@ public sealed class JsonConfigurationStoreTests : IDisposable
                 CloseToTray = false,
                 StartWithOperatingSystem = true,
                 NotificationsEnabled = false,
+                NotificationPopup = NotificationPopupMode.InWindow,
+                NotificationPopupSeconds = 30,
                 HideNotificationDetails = true,
                 NotifyOnInitialSync = true,
                 DefaultSoundName = "chime",
@@ -471,6 +473,8 @@ public sealed class JsonConfigurationStoreTests : IDisposable
         var defaults = new GeneralSettings();
         Assert.Equal("cs", loaded.General.Language);
         Assert.Equal(defaults.CompactMode, loaded.General.CompactMode);
+        Assert.Equal(NotificationPopupMode.Desktop, loaded.General.NotificationPopup);
+        Assert.Equal(10, loaded.General.NotificationPopupSeconds);
         Assert.Equal(defaults.MaxConcurrentSyncs, loaded.General.MaxConcurrentSyncs);
         Assert.Equal(defaults.CacheRetentionDays, loaded.General.CacheRetentionDays);
         Assert.True(loaded.Ui.PreviewPaneVisible);

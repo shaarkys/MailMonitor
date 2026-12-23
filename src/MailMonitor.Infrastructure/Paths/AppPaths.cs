@@ -17,7 +17,7 @@ internal enum PathPlatform
 /// Per-user locations of configuration, cache, logs and secret-store files. Installed mode follows
 /// the platform conventions (Windows AppData, XDG base directories, macOS Library). Portable mode is
 /// selected by a <see cref="PortableFlagFileName"/> file next to the executable and keeps every file
-/// under "&lt;exe&gt;/Data".
+/// under "&lt;exe&gt;/Data"; a copy installed by the setup program ignores that file.
 /// </summary>
 public sealed class AppPaths
 {
@@ -100,23 +100,29 @@ public sealed class AppPaths
     /// <param name="productName">Product name used as directory name (configurable, e.g. from assembly metadata).</param>
     /// <param name="executableDirectory">Directory of the running executable (portable flag location).</param>
     /// <param name="environment">Environment variables to use instead of the process environment (tests).</param>
+    /// <param name="allowPortable">
+    /// False ignores the portable flag. For an installed copy: the installer deletes the program folder on uninstall and
+    /// upgrade, and portable data would be deleted with it.
+    /// </param>
     public static AppPaths Resolve(
         string productName,
         string executableDirectory,
-        IReadOnlyDictionary<string, string?>? environment = null) =>
-        Resolve(productName, executableDirectory, environment, CurrentPlatform());
+        IReadOnlyDictionary<string, string?>? environment = null,
+        bool allowPortable = true) =>
+        Resolve(productName, executableDirectory, environment, CurrentPlatform(), allowPortable);
 
     internal static AppPaths Resolve(
         string productName,
         string executableDirectory,
         IReadOnlyDictionary<string, string?>? environment,
-        PathPlatform platform)
+        PathPlatform platform,
+        bool allowPortable = true)
     {
         ValidateProductName(productName);
         ArgumentException.ThrowIfNullOrWhiteSpace(executableDirectory);
 
         var exeDirectory = Path.GetFullPath(executableDirectory);
-        if (File.Exists(Path.Combine(exeDirectory, PortableFlagFileName)))
+        if (allowPortable && File.Exists(Path.Combine(exeDirectory, PortableFlagFileName)))
         {
             var root = Path.Combine(exeDirectory, "Data");
             return new AppPaths(

@@ -51,6 +51,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
     private readonly TimeProvider _time;
     private readonly ILogger<SyncCoordinator> _logger;
     private readonly Func<double> _jitter;
+    private readonly AccountSyncGate _syncGate;
 
     private readonly Lock _workersGate = new();
     private readonly Dictionary<AccountId, AccountSyncWorker> _workers = [];
@@ -72,8 +73,9 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         IMailboxCache cache,
         IMailProviderRegistry providers,
         TimeProvider timeProvider,
-        ILogger<SyncCoordinator> logger)
-        : this(accountService, configurationStore, cache, providers, timeProvider, logger, jitter: null)
+        ILogger<SyncCoordinator> logger,
+        AccountSyncGate? syncGate = null)
+        : this(accountService, configurationStore, cache, providers, timeProvider, logger, jitter: null, syncGate)
     {
     }
 
@@ -85,7 +87,8 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         IMailProviderRegistry providers,
         TimeProvider timeProvider,
         ILogger<SyncCoordinator> logger,
-        Func<double>? jitter)
+        Func<double>? jitter,
+        AccountSyncGate? syncGate = null)
     {
         ArgumentNullException.ThrowIfNull(accountService);
         ArgumentNullException.ThrowIfNull(configurationStore);
@@ -100,6 +103,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         _time = timeProvider;
         _logger = logger;
         _jitter = jitter ?? CreateDefaultJitter();
+        _syncGate = syncGate ?? new AccountSyncGate();
         _maxConcurrency = new GeneralSettings().MaxConcurrentSyncs;
         _concurrencyLimiter = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
         _accountService.AccountsChanged += OnAccountsChanged;
@@ -181,6 +185,8 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         await _reloadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // Read before the accounts: settings may be newer than their version (reloaded once more), never older.
+            var versions = _syncGate.SnapshotVersions();
             var accounts = await _accountService.GetAccountsAsync(cancellationToken).ConfigureAwait(false);
             var configuration = await _configurationStore.LoadAsync(cancellationToken).ConfigureAwait(false);
             UpdateConcurrencyLimit(configuration.General.MaxConcurrentSyncs);
@@ -219,12 +225,12 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
             foreach (var (worker, settings) in changed)
             {
-                await ApplySettingsChangeAsync(worker, settings, cancellationToken).ConfigureAwait(false);
+                await ApplySettingsChangeAsync(worker, settings, versions.GetValueOrDefault(settings.Id), cancellationToken).ConfigureAwait(false);
             }
 
             foreach (var settings in added)
             {
-                var worker = await CreateWorkerAsync(settings, cancellationToken).ConfigureAwait(false);
+                var worker = await CreateWorkerAsync(settings, versions.GetValueOrDefault(settings.Id), cancellationToken).ConfigureAwait(false);
                 lock (_workersGate)
                 {
                     _workers[settings.Id] = worker;
@@ -377,7 +383,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         Volatile.Write(ref _concurrencyLimiter, new SemaphoreSlim(limit, limit));
     }
 
-    private async Task<AccountSyncWorker> CreateWorkerAsync(AccountSettings settings, CancellationToken cancellationToken)
+    private async Task<AccountSyncWorker> CreateWorkerAsync(AccountSettings settings, AccountSyncVersion version, CancellationToken cancellationToken)
     {
         AccountRuntimeStatus? persisted = null;
         try
@@ -430,15 +436,20 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             ConsecutiveFailures = persisted?.ConsecutiveFailures ?? 0,
         };
 
-        var worker = new AccountSyncWorker(settings, status, _lifetime.Token);
+        var worker = new AccountSyncWorker(settings, status, version, _lifetime.Token);
         await PersistStatusAsync(worker, status).ConfigureAwait(false);
         return worker;
     }
 
-    private async Task ApplySettingsChangeAsync(AccountSyncWorker worker, AccountSettings settings, CancellationToken cancellationToken)
+    private async Task ApplySettingsChangeAsync(
+        AccountSyncWorker worker, AccountSettings settings, AccountSyncVersion version, CancellationToken cancellationToken)
     {
         var previous = worker.Settings;
-        worker.Settings = settings;
+        if (!worker.TryUpdateSettings(settings, version))
+        {
+            // The account changed again after this reload read it; the reload for that change follows.
+            return;
+        }
 
         if (!AccountConnectionSettings.AreEquivalent(previous, settings))
         {
@@ -455,7 +466,23 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             }
         }
 
-        if (previous.PollInterval != settings.PollInterval)
+        if (version != worker.Version)
+        {
+            // New server or login name: synchronize now instead of at the old connection's (possibly backed-off) time.
+            await worker.CycleGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (worker.AdoptConnection(settings, version, _paused, _time.GetUtcNow()))
+                {
+                    await PublishStatusAsync(worker, worker.Status).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                worker.CycleGate.Release();
+            }
+        }
+        else if (previous.PollInterval != settings.PollInterval)
         {
             var status = worker.Status;
             var now = _time.GetUtcNow();
@@ -799,9 +826,23 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         worker.Wake();
     }
 
+    /// <summary>
+    /// Runs one cycle. When the account's connection is changed meanwhile the cycle is cancelled (it must not write into the
+    /// cache of the new mailbox) and started again with the new settings.
+    /// </summary>
     private async Task RunCycleAsync(AccountSyncWorker worker, bool isManual, CancellationToken cancellationToken)
     {
+        while (await RunCycleOnceAsync(worker, isManual, cancellationToken).ConfigureAwait(false))
+        {
+            LogCycleSuperseded(_logger, worker.AccountId);
+        }
+    }
+
+    /// <returns>True when the cycle was superseded by a connection change and must be run again.</returns>
+    private async Task<bool> RunCycleOnceAsync(AccountSyncWorker worker, bool isManual, CancellationToken cancellationToken)
+    {
         CycleOutcome? outcome = null;
+        var superseded = false;
         var progress = new CycleProgress();
         try
         {
@@ -810,7 +851,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             {
                 if (!isManual && _paused)
                 {
-                    return;
+                    return false;
                 }
 
                 var limiter = Volatile.Read(ref _concurrencyLimiter);
@@ -819,10 +860,36 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
                 {
                     if (!isManual && _paused)
                     {
-                        return;
+                        return false;
                     }
 
-                    outcome = await ExecuteCycleAsync(worker, progress, cancellationToken).ConfigureAwait(false);
+                    using var entry = await _syncGate.EnterCycleAsync(worker.AccountId, cancellationToken).ConfigureAwait(false);
+                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, entry.Superseded);
+                    try
+                    {
+                        if (!await EnsureCurrentSettingsAsync(worker, entry.Version, linked.Token).ConfigureAwait(false))
+                        {
+                            return false;
+                        }
+
+                        progress.IsListingAfterReset = entry.IsListingAfterReset;
+                        outcome = await ExecuteCycleAsync(worker, progress, linked.Token).ConfigureAwait(false);
+                        if (outcome.Completed is { Success: true } && !progress.HasUnfinishedInitialListing)
+                        {
+                            entry.CompleteListingAfterReset();
+                        }
+                    }
+                    catch (OperationCanceledException) when (entry.Superseded.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+                    {
+                        superseded = true;
+                    }
+
+                    if (entry.Superseded.IsCancellationRequested && entry.IsMailboxResetRequested)
+                    {
+                        // Whatever the cycle found belongs to the old mailbox, whose cached data is deleted next.
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return true;
+                    }
                 }
                 finally
                 {
@@ -836,17 +903,24 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         }
         catch (OperationCanceledException) when (progress.NewlyDiscovered.Count > 0)
         {
-            // Pages committed before the cancellation are cached; on the next cycle they are no longer
-            // "new", so they must be reported now or their notification (and their rule server actions,
-            // which the processors defer for a failed report) is lost for good.
-            await RunCycleProcessorsAsync(progress.ToReport(worker.AccountId, success: false), cancellationToken).ConfigureAwait(false);
-            SafeEventInvoker.Raise(SyncCompleted, this, progress.ToEventArgs(worker.AccountId, success: false, error: null), _logger, nameof(SyncCompleted));
+            await ReportCancelledCycleAsync(worker, progress, cancellationToken).ConfigureAwait(false);
             throw;
+        }
+
+        if (superseded)
+        {
+            // Same mailbox (port or security changed): the committed pages stay in the cache.
+            if (progress.NewlyDiscovered.Count > 0)
+            {
+                await ReportCancelledCycleAsync(worker, progress, cancellationToken).ConfigureAwait(false);
+            }
+
+            return true;
         }
 
         if (outcome is null)
         {
-            return;
+            return false;
         }
 
         // Events are raised after the gates are released so handlers may safely trigger new work.
@@ -857,6 +931,42 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             await RunCycleProcessorsAsync(progress.ToReport(worker.AccountId, completed.Success), cancellationToken).ConfigureAwait(false);
             SafeEventInvoker.Raise(SyncCompleted, this, completed, _logger, nameof(SyncCompleted));
         }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Pages committed before the cancellation are cached; on the next cycle they are no longer "new", so they must be
+    /// reported now or their notification (and their rule server actions, which the processors defer for a failed report)
+    /// is lost for good.
+    /// </summary>
+    private async Task ReportCancelledCycleAsync(AccountSyncWorker worker, CycleProgress progress, CancellationToken cancellationToken)
+    {
+        await RunCycleProcessorsAsync(progress.ToReport(worker.AccountId, success: false), cancellationToken).ConfigureAwait(false);
+        SafeEventInvoker.Raise(SyncCompleted, this, progress.ToEventArgs(worker.AccountId, success: false, error: null), _logger, nameof(SyncCompleted));
+    }
+
+    /// <summary>
+    /// The account service changes a connection before the coordinator has reloaded the accounts. A worker with settings of
+    /// an older version reads the current ones here, so it never synchronizes the old mailbox into the reset cache.
+    /// </summary>
+    /// <returns>False when the account is no longer enabled; the pending reload stops the worker.</returns>
+    private async Task<bool> EnsureCurrentSettingsAsync(AccountSyncWorker worker, AccountSyncVersion version, CancellationToken cancellationToken)
+    {
+        if (worker.Version == version)
+        {
+            return true;
+        }
+
+        var accounts = await _accountService.GetAccountsAsync(cancellationToken).ConfigureAwait(false);
+        if (accounts.FirstOrDefault(a => a.Id == worker.AccountId) is not { IsEnabled: true } settings)
+        {
+            worker.Status = worker.Status with { NextScheduledUtc = AddClamped(_time.GetUtcNow(), LoopFaultDelay) };
+            return false;
+        }
+
+        worker.AdoptConnection(settings, version, _paused, _time.GetUtcNow());
+        return true;
     }
 
     private async Task RunCycleProcessorsAsync(SyncCycleReport report, CancellationToken cancellationToken)
@@ -1058,6 +1168,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             if (page > MaxPagesPerScope)
             {
                 LogPageLimitReached(_logger, accountId, scopeId, MaxPagesPerScope);
+                progress.HasUnfinishedInitialListing |= isInitialListing;
                 break;
             }
 
@@ -1315,6 +1426,12 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         /// <summary>Set before the provider is called for a scope that is in its initial listing.</summary>
         public bool WasInitialSync { get; set; }
 
+        /// <summary>The account was switched to another mailbox, which this cycle lists for the first time.</summary>
+        public bool IsListingAfterReset { get; set; }
+
+        /// <summary>An initial listing stopped at the page limit and continues in the next cycle.</summary>
+        public bool HasUnfinishedInitialListing { get; set; }
+
         public void Add(IReadOnlyList<MessageKey> discovered, bool initialListing)
         {
             NewlyDiscovered.AddRange(discovered);
@@ -1366,6 +1483,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             NewlyDiscovered = [.. NewlyDiscovered],
             DiscoveredByInitialSync = [.. _initial],
             WasInitialSync = WasInitialSync,
+            IsListingAfterReset = IsListingAfterReset,
             Error = error,
         };
     }
@@ -1426,6 +1544,9 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Synchronization of account {AccountId} succeeded ({NewMessages} new message(s)).")]
     private static partial void LogCycleSucceeded(ILogger logger, AccountId accountId, int newMessages);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Synchronization of account {AccountId} restarts: its connection settings changed.")]
+    private static partial void LogCycleSuperseded(ILogger logger, AccountId accountId);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Synchronization of account {AccountId} cancelled.")]
     private static partial void LogCycleCancelled(ILogger logger, AccountId accountId);
