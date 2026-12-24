@@ -66,6 +66,45 @@ public sealed class ViewScreenshotTests
     }
 
     [AvaloniaTheory]
+    [InlineData("Light", false, 1200, 720)]
+    [InlineData("Dark", false, 1200, 720)]
+    [InlineData("Light", false, 660, 420)]
+    [InlineData("Light", true, 1200, 720)]
+    [InlineData("Dark", true, 1200, 720)]
+    public async Task Main_window_account_bands_and_folder_groups(string theme, bool tabs, int width, int height)
+    {
+        Assert.SkipUnless(ScreenshotTests.Enabled, Skip);
+        using var scope = new ScreenshotTests.UiScope("en", theme);
+        await using var environment = await DemoEnvironment.CreateAsync(seedDemoAccounts: true, Ct);
+        var main = environment.Services.GetRequiredService<MainWindowViewModel>();
+        await main.InitializeAsync(Ct);
+        main.IsDarkTheme = theme == "Dark";
+        var window = new MainWindow { Width = width, Height = height };
+        window.Attach(main, hideOnClose: () => false, hideOnMinimize: () => false, requestExit: () => { });
+        window.Width = width;
+        window.Height = height;
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        if (tabs)
+        {
+            main.NavigationLayout = NavigationLayout.Tabs;
+        }
+
+        var node = main.Navigation.OfType<AccountNodeViewModel>().First(n => n.SupportsFolderOptions && n.Settings.IsEnabled);
+        await node.ToggleGroupByFolderCommand.ExecuteAsync(null);
+        main.SelectedNode = node;
+        for (var i = 0; i < 10; i++)
+        {
+            await Task.Delay(50, Ct);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        ScreenshotTests.Save(window, $"main-bands-{(tabs ? "tabs" : "tree")}-{theme.ToLowerInvariant()}-{width}x{height}");
+        window.CloseForExit();
+        main.Dispose();
+    }
+
+    [AvaloniaTheory]
     [InlineData("cs", "Light")]
     [InlineData("en", "Dark")]
     public async Task Settings_reading_section(string language, string theme)

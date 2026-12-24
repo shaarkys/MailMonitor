@@ -53,7 +53,7 @@ public static class AccountValidator
             errors.Add(AccountValidationError.EmailAddressInvalid);
         }
 
-        if (account.MonitoredFolders.Any(string.IsNullOrWhiteSpace))
+        if (account.MonitoredFolders.Any(string.IsNullOrWhiteSpace) || (account.ExcludedFolders ?? []).Any(string.IsNullOrWhiteSpace))
         {
             errors.Add(AccountValidationError.MonitoredFolderEmpty);
         }

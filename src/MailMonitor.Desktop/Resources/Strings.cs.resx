@@ -4399,4 +4399,53 @@ Kategorie: {1}</value>
   <data name="Updates_OpenFailed" xml:space="preserve">
     <value>Prohlížeč se nepodařilo otevřít. Stránka ke stažení: {0}</value>
   </data>
+  <data name="Command_CheckNow" xml:space="preserve">
+    <value>_Zkontrolovat nyní</value>
+  </data>
+  <data name="Command_ExcludeFolder" xml:space="preserve">
+    <value>_Vynechat tuto složku…</value>
+  </data>
+  <data name="Command_ExcludeNamedFolder" xml:space="preserve">
+    <value>_Vynechat složku „{0}“…</value>
+  </data>
+  <data name="ExcludeFolder_Title" xml:space="preserve">
+    <value>Vynechat složku</value>
+  </data>
+  <data name="ExcludeFolder_MessageSingle" xml:space="preserve">
+    <value>Složka „{0}“ se už v MailMonitoru nebude kontrolovat ani zobrazovat. Na serveru se nic nezmění.
+
+Vrátit ji můžete v okně Účty v části Složky.</value>
+  </data>
+  <data name="ExcludeFolder_Message" xml:space="preserve">
+    <value>Složka „{0}“ a její podsložky se už v MailMonitoru nebudou kontrolovat ani zobrazovat. Na serveru se nic nezmění.
+
+Vrátit ji můžete v okně Účty v části Složky.</value>
+  </data>
+  <data name="ExcludeFolder_Confirm" xml:space="preserve">
+    <value>Vynechat</value>
+  </data>
+  <data name="View_GroupByFolder" xml:space="preserve">
+    <value>Seskupit podle složek</value>
+  </data>
+  <data name="Accounts_ExcludeFolders" xml:space="preserve">
+    <value>Nezobrazovat tyto složky:</value>
+  </data>
+  <data name="Accounts_ExcludeFoldersHelp" xml:space="preserve">
+    <value>Zaškrtnutá složka a její podsložky se nekontrolují ani nezobrazují. Celý seznam uvidíte po načtení složek.</value>
+  </data>
+  <data name="Preview_ShowFormatted" xml:space="preserve">
+    <value>Formátovaně</value>
+  </data>
+  <data name="Preview_ShowFormattedTip" xml:space="preserve">
+    <value>Zobrazit zprávu s barvami, rozvržením a vloženými obrázky. Z internetu se nic nenačítá a skripty jsou vypnuté.</value>
+  </data>
+  <data name="Preview_FormattedFailed" xml:space="preserve">
+    <value>Formátované zobrazení na tomto počítači není k dispozici, proto se zobrazuje text.</value>
+  </data>
+  <data name="Preview_FormattedTooLarge" xml:space="preserve">
+    <value>Tato zpráva je pro formátované zobrazení příliš velká.</value>
+  </data>
+  <data name="Preview_OmittedImages" xml:space="preserve">
+    <value>Vložené obrázky, které se kvůli velikosti nebo typu nezobrazují: {0}.</value>
+  </data>
 </root>

@@ -39,6 +39,17 @@ public sealed class ImapProviderTests
     }
 
     [Fact]
+    public async Task A_second_folder_with_a_trash_name_is_recognised_but_not_used_as_the_trash()
+    {
+        await using var fixture = await Fixture.CreateAsync();
+        fixture.Server.CreateMailbox("Deleted Items", null);
+
+        var folder = Assert.Single(await fixture.Provider.GetFoldersAsync(Ct), f => f.Id == "Deleted Items");
+
+        Assert.Equal((FolderRole.None, FolderRole.Trash), (folder.Role, folder.NameRole));
+    }
+
+    [Fact]
     public async Task InitialSync_WithinLimit_IsCompleteSnapshot_WithDocumentedKeyAndCursorFormats()
     {
         await using var fixture = await Fixture.CreateAsync();

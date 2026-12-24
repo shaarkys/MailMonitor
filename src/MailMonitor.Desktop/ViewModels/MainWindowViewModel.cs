@@ -20,6 +20,7 @@ using MailMonitor.Core.Storage;
 using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
+using MailMonitor.Desktop.Views;
 using MailMonitor.Security.Content;
 using MailMonitor.Security.Text;
 using Microsoft.Extensions.Logging;
@@ -98,6 +99,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     private readonly IAccountService _accounts;
     private readonly ISyncCoordinator _sync;
+    private readonly FormattedViewOptions? _formattedView;
     private readonly IMessageOperationService _operations;
     private readonly IMailProviderRegistry _providers;
     private readonly IMailboxCache _cache;
@@ -121,7 +123,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly Debouncer _acknowledgeDebouncer;
     private readonly Debouncer _countsDebouncer;
     private readonly Debouncer _viewStateDebouncer;
-    private readonly AllAccountsNodeViewModel _allAccountsNode = new();
+    private readonly AllAccountsNodeViewModel _allAccountsNode;
     private readonly SemaphoreSlim _accountsReloadGate = new(1, 1);
     private readonly SafeMessageReader _messageReader;
     private readonly IExternalLauncher _launcher;
@@ -171,7 +173,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         ILogger<MainWindowViewModel> logger,
         IImportLauncher? importLauncher = null,
         IRuleProcessingService? rules = null,
-        UpdateMonitor? updates = null)
+        UpdateMonitor? updates = null,
+        FormattedViewOptions? formattedView = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(sync);
@@ -210,13 +213,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _importLauncher = importLauncher;
         _rules = rules;
         _updates = updates;
+        _formattedView = formattedView;
         UpdateText = string.Empty;
         if (_updates is not null)
         {
             _updates.Checked += OnUpdateChecked;
         }
 
-        Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger, configuration);
+        Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger, configuration, formattedView);
         _searchDebouncer = new Debouncer(timeProvider, SearchDebounce, ReloadMessagesAsync, OnBackgroundFailure);
         _reloadDebouncer = new Debouncer(timeProvider, ReloadDebounce, ReloadMessagesAsync, OnBackgroundFailure);
         _previewDebouncer = new Debouncer(timeProvider, PreviewDebounce, _ =>
@@ -233,6 +237,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _countsDebouncer = new Debouncer(timeProvider, CountsDebounce, RefreshCountsAsync, OnBackgroundFailure);
         _viewStateDebouncer = new Debouncer(timeProvider, ViewStateSaveDelay, SaveViewStateAsync, OnBackgroundFailure);
 
+        _allAccountsNode = new AllAccountsNodeViewModel { CheckNowCommand = RefreshAllCommand };
         Navigation.Add(_allAccountsNode);
         SelectedNode = _allAccountsNode;
         SearchText = string.Empty;
@@ -318,11 +323,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         {
             row.ApplyAppearance(appearance, _accountBrushes);
         }
+
+        foreach (var node in Navigation.OfType<AccountNodeViewModel>())
+        {
+            node.ApplyAppearance(appearance, _accountBrushes);
+        }
     }
 
     /// <summary>The selected node is an account shown flat: the list mixes folders and shows the Folder column.</summary>
     [ObservableProperty]
     public partial bool ShowFolderColumn { get; set; }
+
+    /// <summary>The list is grouped by folder (view option of the selected account).</summary>
+    [ObservableProperty]
+    public partial bool GroupByFolder { get; private set; }
 
     /// <summary>Open message windows (for tests and the shell).</summary>
     internal IReadOnlyCollection<MessageWindowViewModel> MessageWindows => [.. _messageWindows.Values.Distinct()];
@@ -857,10 +871,21 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         var node = SelectedNode ?? _allAccountsNode;
         _currentQueries = BuildQueries(node, _accountSnapshot, search.Length == 0 ? null : search, UnreadOnly, _sortField, _sortDescending);
-        ShowFolderColumn = node is AccountNodeViewModel { IsFlat: true };
-        if (ShowFolderColumn && _initialized && node is AccountNodeViewModel flat)
+        ApplyFolderView();
+    }
+
+    /// <summary>
+    /// How folders are told apart while a whole account is listed: by group headers, or by the Folder column when the list
+    /// mixes folders (always in a flat account; in the tabs layout there is no folder tree next to the list).
+    /// </summary>
+    private void ApplyFolderView()
+    {
+        var account = SelectedNode as AccountNodeViewModel;
+        GroupByFolder = account is { IsGroupedByFolder: true };
+        ShowFolderColumn = !GroupByFolder && account is not null && (account.IsFlat || (IsTabsLayout && account.MixesFolders));
+        if ((ShowFolderColumn || GroupByFolder) && _initialized && account is not null)
         {
-            _ = EnsureFolderLabelsAsync(flat);
+            _ = EnsureFolderLabelsAsync(account);
         }
     }
 
@@ -1065,6 +1090,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         CopySubjectCommand.NotifyCanExecuteChanged();
         OpenSelectedInWindowCommand.NotifyCanExecuteChanged();
         CreateRuleFromMessageCommand.NotifyCanExecuteChanged();
+        ExcludeSelectedFolderCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanExcludeSelectedFolder));
+        OnPropertyChanged(nameof(ExcludeSelectedFolderText));
         OnPropertyChanged(nameof(MarkReadToolTip));
         OnPropertyChanged(nameof(MarkUnreadToolTip));
         OnPropertyChanged(nameof(FlagToolTip));
@@ -1144,7 +1172,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             }
             else
             {
-                node = new AccountNodeViewModel(account, LoadFoldersAsync, ChangeAccountViewAsync, OpenAccountSettingsAsync);
+                node = new AccountNodeViewModel(
+                    account, LoadFoldersAsync, ChangeAccountViewAsync, OpenAccountSettingsAsync, n => RefreshCoreAsync(n.Settings.Id), ExcludeFolderAsync);
                 Navigation.Insert(position, node);
                 if (statuses.GetValueOrDefault(account.Id) is { } status)
                 {
@@ -1157,6 +1186,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             }
 
             node.SetFallbackColor(colors.GetValueOrDefault(account.Id));
+            node.ApplyAppearance(Appearance, _accountBrushes);
             position++;
         }
 
@@ -1219,6 +1249,73 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             MainLog.ViewChangeFailed(_logger, node.Settings.Id, ex.GetType().Name);
             StatusMessage = Strings.Accounts_Error;
         }
+    }
+
+    /// <summary>The folder shared by every selected message, when it can be excluded from its account.</summary>
+    private MessageRowViewModel? ExcludableSelection()
+    {
+        if (_selection.Count == 0)
+        {
+            return null;
+        }
+
+        var first = _selection[0];
+        return FindAccount(first.Key.AccountId) is { } account
+            && MonitoredFolderSelection.CanExclude(account, first.FolderId)
+            && _selection.All(r => r.Key.AccountId == first.Key.AccountId && string.Equals(r.FolderId, first.FolderId, StringComparison.Ordinal))
+                ? first
+                : null;
+    }
+
+    public bool CanExcludeSelectedFolder => ExcludableSelection() is not null;
+
+    /// <summary>Menu text with the folder name; an underscore in the name is not an access key.</summary>
+    public string ExcludeSelectedFolderText => ExcludableSelection() is { } row
+        ? UiCulture.Format(Strings.Command_ExcludeNamedFolder, row.FolderName.Replace("_", "__", StringComparison.Ordinal))
+        : Strings.Command_ExcludeFolder;
+
+    [RelayCommand(CanExecute = nameof(CanExcludeSelectedFolder))]
+    private Task ExcludeSelectedFolderAsync() =>
+        ExcludableSelection() is { FolderId: { } folderId } row ? ExcludeFolderAsync(row.Key.AccountId, folderId, row.FolderName) : Task.CompletedTask;
+
+    /// <summary>After a confirmation the folder is no longer checked or shown. Nothing changes on the server.</summary>
+    private async Task ExcludeFolderAsync(AccountId accountId, string folderId, string folderName)
+    {
+        // Hand-picked folders are chosen one by one, so their subfolders stay.
+        var withSubfolders = FindAccount(accountId) is { } asked && MonitoredFolderSelection.UsesAllFolders(asked);
+        var confirmed = await _dialogs.ConfirmAsync(
+                Strings.ExcludeFolder_Title,
+                UiCulture.Format(withSubfolders ? Strings.ExcludeFolder_Message : Strings.ExcludeFolder_MessageSingle, folderName),
+                Strings.ExcludeFolder_Confirm,
+                isDestructive: false).ConfigureAwait(true);
+        if (!confirmed || FindAccount(accountId) is not { } current || !MonitoredFolderSelection.CanExclude(current, folderId))
+        {
+            return;
+        }
+
+        try
+        {
+            var updated = await _accounts.UpdateAsync(MonitoredFolderSelection.Exclude(current, folderId), CancellationToken.None).ConfigureAwait(true);
+            _accountSnapshot = _accountSnapshot.Values.Select(a => a.Id == updated.Id ? updated : a).ToFrozenDictionary(a => a.Id);
+            if (Navigation.OfType<AccountNodeViewModel>().FirstOrDefault(n => n.Settings.Id == accountId) is { } node)
+            {
+                node.UpdateSettings(updated);
+                KeepSelectionValid(node);
+            }
+
+            UpdateQuery();
+
+            // The next check removes the folder's messages from the local list.
+            await _sync.ReloadAccountsAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.ViewChangeFailed(_logger, accountId, ex.GetType().Name);
+            StatusMessage = Strings.Accounts_Error;
+            return;
+        }
+
+        await RefreshCoreAsync(accountId).ConfigureAwait(true);
     }
 
     private Task OpenAccountSettingsAsync(AccountNodeViewModel node) => _navigator.ShowAccountSettingsAsync(node.Settings.Id);
@@ -2580,7 +2677,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             return false;
         }
 
-        var preview = new PreviewViewModel(_providers, _messageReader, _launcher, _dialogs, _time, _logger, _configuration);
+        var preview = new PreviewViewModel(_providers, _messageReader, _launcher, _dialogs, _time, _logger, _configuration, _formattedView);
         var window = new MessageWindowViewModel(this, row, preview);
         _messageWindows[row.Key] = window;
         if (reuseReadingWindow)

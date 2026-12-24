@@ -11,8 +11,9 @@ namespace MailMonitor.Security.Content;
 
 /// <summary>
 /// Turns untrusted raw MIME into a display-safe <see cref="SafeMessageView"/> (threat model
-/// T-MAIL-1..5). HTML is never rendered or executed: text/plain is preferred, otherwise HTML is
-/// converted to text with MimeKit's <see cref="HtmlToText"/>. Remote resources are counted but
+/// T-MAIL-1..5). text/plain is preferred, otherwise HTML is
+/// converted to text with MimeKit's <see cref="HtmlToText"/>. The HTML itself is only handed out rebuilt from an allowlist
+/// (<see cref="SafeMessageView.Formatted"/>). Remote resources are counted but
 /// never resolved or fetched, and the reader performs no network access at all. Input size,
 /// MIME depth, part count, header length, HTML/text length and processing time are all bounded.
 /// </summary>
@@ -228,6 +229,9 @@ public sealed partial class SafeMessageReader
         private readonly List<ExtractedLink> _links = [];
         private readonly HashSet<(string Href, string Display)> _linkKeys = [];
         private readonly List<AttachmentInfo> _attachments = [];
+        private static readonly TimeSpan FormattingTimeout = TimeSpan.FromSeconds(3);
+
+        private readonly Dictionary<string, MimePart> _pictures = new(StringComparer.Ordinal);
         private int _blockedRemoteResources;
         private bool _linkLimitWarned;
         private bool _attachmentLimitWarned;
@@ -291,6 +295,8 @@ public sealed partial class SafeMessageReader
                 Subject = subject,
                 DateUtc = date,
                 PlainText = text,
+                Formatted = html is null ? null : Format(html),
+                HasHtml = html is not null,
                 BodySource = source,
                 Truncated = Truncated,
                 Links = _links,
@@ -369,6 +375,11 @@ public sealed partial class SafeMessageReader
                         break;
 
                     case MimePart part:
+                        if (part.ContentId is { Length: > 0 } contentId)
+                        {
+                            _pictures.TryAdd(contentId, part);
+                        }
+
                         AddAttachment(DescribeAttachment(part), part.FileName);
                         break;
                 }
@@ -411,6 +422,21 @@ public sealed partial class SafeMessageReader
                 ContentEncoding.Base64 => encodedLength * 3 / 4,
                 _ => encodedLength,
             };
+        }
+
+        /// <summary>The formatted page is optional: a message built to make it slow must not cost the text as well.</summary>
+        private FormattedMessage? Format(string html)
+        {
+            using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            budget.CancelAfter(FormattingTimeout);
+            try
+            {
+                return new HtmlMessageSanitizer(owner._linkInspector, options.MaxLinks, budget.Token).Sanitize(html, _pictures);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return null;
+            }
         }
 
         private void AddAttachment(AttachmentInfo attachment, string? originalName)

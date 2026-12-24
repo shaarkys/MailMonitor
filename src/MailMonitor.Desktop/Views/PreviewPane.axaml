@@ -5,7 +5,7 @@
              x:Class="MailMonitor.Desktop.Views.PreviewPane"
              x:ClassModifier="internal"
              x:DataType="vm:PreviewViewModel">
-  <!-- Safe plain-text preview, shared by the main window's preview pane and the message windows. -->
+  <!-- Safe preview (text or formatted), shared by the main window's preview pane and the message windows. -->
   <Border Padding="12,8" AutomationProperties.Name="{loc:Str Preview_Name}">
     <Grid>
       <StackPanel Classes="iconText" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasMessage}">
@@ -15,7 +15,18 @@
       <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasMessage}">
         <DockPanel Grid.Column="0">
           <StackPanel DockPanel.Dock="Top" Spacing="2">
-            <SelectableTextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Subject}" TextWrapping="Wrap" />
+            <DockPanel>
+              <ToggleButton x:Name="FormattedButton" DockPanel.Dock="Right" Classes="command" Margin="8,0,0,0" VerticalAlignment="Top"
+                            IsVisible="{Binding CanShowFormatted}" IsChecked="{Binding ShowFormatted, Mode=OneWay}" Command="{Binding ToggleFormattedCommand}"
+                            ToolTip.Tip="{loc:Str Preview_ShowFormattedTip}" AutomationProperties.Name="{loc:Str Preview_ShowFormatted}"
+                            AutomationProperties.HelpText="{loc:Str Preview_ShowFormattedTip}">
+                <StackPanel Classes="iconText">
+                  <PathIcon Classes="small" Data="{StaticResource Icon.Eye}" />
+                  <TextBlock Text="{loc:Str Preview_ShowFormatted}" />
+                </StackPanel>
+              </ToggleButton>
+              <SelectableTextBlock FontWeight="SemiBold" FontSize="14" Text="{Binding Subject}" TextWrapping="Wrap" />
+            </DockPanel>
             <SelectableTextBlock Text="{Binding From}" TextWrapping="Wrap" />
             <SelectableTextBlock Classes="muted" Text="{Binding To}" TextWrapping="Wrap" />
             <TextBlock Classes="muted" Text="{Binding DateText}" />
@@ -48,9 +59,12 @@
               </StackPanel>
             </Border>
           </StackPanel>
-          <TextBox Classes="readingPane" Margin="0,8,0,0" Text="{Binding Body}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
-                   ScrollViewer.VerticalScrollBarVisibility="Auto"
-                   AutomationProperties.Name="{loc:Str Preview_Body}" />
+          <Panel>
+            <TextBox Classes="readingPane" Margin="0,8,0,0" Text="{Binding Body}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" IsVisible="{Binding IsTextVisible}"
+                     AutomationProperties.Name="{loc:Str Preview_Body}" />
+            <Border x:Name="FormattedHost" Margin="0,8,0,0" IsVisible="{Binding IsFormattedVisible}" AutomationProperties.Name="{loc:Str Preview_Body}" />
+          </Panel>
         </DockPanel>
         <Border Grid.Column="1" Width="240" Margin="12,0,0,0" Padding="12,0,0,0" BorderThickness="1,0,0,0"
                 BorderBrush="{DynamicResource PaneBorderBrush}"

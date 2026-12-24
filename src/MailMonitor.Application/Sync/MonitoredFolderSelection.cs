@@ -17,7 +17,8 @@ public sealed record FolderSelection(IReadOnlyList<MailFolder> Folders, bool Tru
 /// <see cref="SyncCoordinator.InboxScopeId"/>.</item>
 /// <item>Explicit list (<see cref="AccountSettings.MonitoredFolders"/>): exactly those folder identifiers, each its own scope.</item>
 /// <item>All folders: every listed folder except Trash, Junk, Drafts and Sent (unless included in
-/// <see cref="AccountSettings.AllFolders"/>) and except "All mail" (it duplicates every other folder), bounded by
+/// <see cref="AccountSettings.AllFolders"/>), except the subfolders of an excluded Trash or Junk folder, except the folders in
+/// <see cref="AccountSettings.ExcludedFolders"/> with their subfolders, and except "All mail" (it duplicates every other folder), bounded by
 /// <see cref="MaxFolders"/>. The inbox keeps the default inbox scope, so switching between the default and "all folders"
 /// does not restart the inbox listing.</item>
 /// </list>
@@ -26,6 +27,8 @@ public static class MonitoredFolderSelection
 {
     /// <summary>Upper bound of folders monitored with <see cref="AccountSettings.MonitorAllFolders"/>.</summary>
     public const int MaxFolders = 200;
+
+    private const int MaxFolderDepth = 64;
 
     /// <summary>True when the account monitors every folder (discovered from the provider on each synchronization).</summary>
     public static bool UsesAllFolders(AccountSettings settings)
@@ -49,6 +52,74 @@ public static class MonitoredFolderSelection
         };
     }
 
+    /// <summary>The role that decides whether a folder qualifies: its own, or the one its name suggests.</summary>
+    public static FolderRole EffectiveRole(MailFolder folder)
+    {
+        ArgumentNullException.ThrowIfNull(folder);
+        return folder.Role != FolderRole.None ? folder.Role : folder.NameRole;
+    }
+
+    /// <summary>True when the user can exclude this folder (by identifier or cache scope): not the inbox, and another one remains.</summary>
+    public static bool CanExclude(AccountSettings settings, string? folderId)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return !string.IsNullOrEmpty(folderId)
+            && !string.Equals(folderId, SyncCoordinator.InboxScopeId, StringComparison.OrdinalIgnoreCase)
+            && (UsesAllFolders(settings)
+                || (settings.Protocol != MailProtocol.Pop3 && settings.MonitoredFolders.Count > 1 && settings.MonitoredFolders.Contains(folderId, StringComparer.Ordinal)));
+    }
+
+    /// <summary>The settings without <paramref name="folderId"/> (<see cref="CanExclude"/> must be true).</summary>
+    public static AccountSettings Exclude(AccountSettings settings, string folderId)
+    {
+        if (!CanExclude(settings, folderId))
+        {
+            throw new ArgumentException("The folder cannot be excluded.", nameof(folderId));
+        }
+
+        return UsesAllFolders(settings)
+            ? settings with { ExcludedFolders = [.. (settings.ExcludedFolders ?? []).Append(folderId).Distinct(StringComparer.Ordinal)] }
+            : settings with { MonitoredFolders = [.. settings.MonitoredFolders.Where(f => !string.Equals(f, folderId, StringComparison.Ordinal))] };
+    }
+
+    private static Func<MailFolder, bool> CreateFilter(AccountSettings settings, List<MailFolder> folders)
+    {
+        var byId = folders.ToDictionary(f => f.Id, StringComparer.Ordinal);
+        var excluded = (settings.ExcludedFolders ?? []).ToHashSet(StringComparer.Ordinal);
+        return folder =>
+        {
+            if (folder.Role == FolderRole.Inbox)
+            {
+                return true;
+            }
+
+            if (!IsIncludedRole(EffectiveRole(folder), settings.AllFolders))
+            {
+                return false;
+            }
+
+            // The parents come from the server: a cycle must not hang the check.
+            var current = folder;
+            for (var depth = 0; depth < MaxFolderDepth; depth++)
+            {
+                if (excluded.Contains(current.Id)
+                    || (EffectiveRole(current) is FolderRole.Trash or FolderRole.Junk && !IsIncludedRole(EffectiveRole(current), settings.AllFolders)))
+                {
+                    return false;
+                }
+
+                if (current.ParentId is not { } parentId || !byId.TryGetValue(parentId, out var parent))
+                {
+                    break;
+                }
+
+                current = parent;
+            }
+
+            return true;
+        };
+    }
+
     /// <summary>
     /// Chooses the monitored folders among <paramref name="folders"/> (the provider's list). Folders with an empty or
     /// duplicate identifier are skipped. In "all folders" mode at most <see cref="MaxFolders"/> are returned: the inbox
@@ -64,7 +135,7 @@ public static class MonitoredFolderSelection
         if (UsesAllFolders(settings))
         {
             var candidates = distinct
-                .Where(f => IsIncludedRole(f.Role, settings.AllFolders))
+                .Where(CreateFilter(settings, distinct))
                 .OrderBy(f => f.Role == FolderRole.Inbox ? 0 : 1)
                 .ToList();
             return candidates.Count > MaxFolders

@@ -58,6 +58,13 @@ internal sealed partial class MainWindow : Window
     private bool _hasBeenShown;
     private double _previewHeight = 220;
 
+    private const double MinPreviewHeight = 60;
+    private const double MinNavigationWidth = 80;
+
+    // What the panes were last set to (0 while hidden); less than wanted in a small window.
+    private double _shownPreviewHeight = 220;
+    private double _shownNavigationWidth = 220;
+
     /// <summary>Width of the navigation tree while it is hidden by the account tabs (restored when the tree comes back).</summary>
     private double _navigationWidth = 220;
     private PixelRect? _normalBounds;
@@ -97,6 +104,8 @@ internal sealed partial class MainWindow : Window
         }
         CommandBarGrid.SizeChanged += (_, _) => UpdateCommandBarMode();
         MessageGrid.SizeChanged += (_, _) => FitColumnsToWidth();
+        ContentGrid.SizeChanged += (_, _) => FitPreviewHeight();
+        BodyGrid.SizeChanged += (_, _) => FitNavigationWidth();
         PositionChanged += (_, _) => RememberNormalBounds();
         PropertyChanged += OnWindowPropertyChanged;
         ActualThemeVariantChanged += (_, _) => PushThemeVariant();
@@ -259,6 +268,8 @@ internal sealed partial class MainWindow : Window
         BuildColumnMenu();
         ApplyPreviewVisibility(viewModel.IsPreviewVisible);
         ApplyFolderColumn(viewModel.ShowFolderColumn);
+        MessageGrid.LoadingRowGroup += (_, e) => e.RowGroupHeader.IsPropertyNameVisible = false;
+        ApplyFolderGroups(viewModel.GroupByFolder);
 
         // Sorting runs in the cache (ADR 0009): the grid's sort column selects the cache query order.
         _view.SortDescriptions.CollectionChanged += (_, _) => PushSortToViewModel();
@@ -411,8 +422,11 @@ internal sealed partial class MainWindow : Window
             .GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         // The tree is hidden (width 0) while account tabs are shown: store the width it comes back with.
-        var navigationWidth = _viewModel?.IsTabsLayout == true ? _navigationWidth : BodyGrid.ColumnDefinitions[0].ActualWidth;
-        var previewHeight = _viewModel?.IsPreviewVisible == true ? ContentGrid.RowDefinitions[2].ActualHeight : _previewHeight;
+        // A small window shows both panes smaller than wanted: the wanted size is stored, not the reduced one.
+        RememberNavigationWidth();
+        RememberPreviewHeight();
+        var navigationWidth = _navigationWidth;
+        var previewHeight = _previewHeight;
 
         return sorting with
         {
@@ -547,14 +561,14 @@ internal sealed partial class MainWindow : Window
 
         if (preferences.NavigationPaneWidth is { } navigation && navigation is >= 80 and <= 1200)
         {
-            BodyGrid.ColumnDefinitions[0].Width = new GridLength(navigation);
             _navigationWidth = navigation;
+            SetNavigationWidth();
         }
 
         if (preferences.PreviewPaneHeight is { } preview && preview is >= 60 and <= 2000)
         {
             _previewHeight = preview;
-            ContentGrid.RowDefinitions[2].Height = new GridLength(preview);
+            SetPreviewHeight();
         }
 
         ApplyColumnLayout(preferences.Columns);
@@ -848,6 +862,10 @@ internal sealed partial class MainWindow : Window
         {
             ApplyFolderColumn(_viewModel.ShowFolderColumn);
         }
+        else if (e.PropertyName == nameof(MainWindowViewModel.GroupByFolder) && _viewModel is not null)
+        {
+            ApplyFolderGroups(_viewModel.GroupByFolder);
+        }
         else if (e.PropertyName == nameof(MainWindowViewModel.IsTabsLayout) && _viewModel is not null)
         {
             ApplyNavigationLayout(_viewModel.IsTabsLayout);
@@ -864,13 +882,10 @@ internal sealed partial class MainWindow : Window
         var splitter = BodyGrid.ColumnDefinitions[1];
         if (tabs)
         {
-            if (navigation.ActualWidth >= 80)
-            {
-                _navigationWidth = navigation.ActualWidth;
-            }
-
+            RememberNavigationWidth();
             navigation.MinWidth = 0;
             navigation.Width = new GridLength(0);
+            _shownNavigationWidth = 0;
             splitter.Width = new GridLength(0);
             if (AccountTabList.SelectedItem is { } selected)
             {
@@ -879,7 +894,7 @@ internal sealed partial class MainWindow : Window
         }
         else
         {
-            navigation.Width = new GridLength(_navigationWidth);
+            SetNavigationWidth();
             splitter.Width = new GridLength(1);
         }
     }
@@ -1016,6 +1031,23 @@ internal sealed partial class MainWindow : Window
         }
     }
 
+    private void ApplyFolderGroups(bool group)
+    {
+        if (_view is null || group == _view.GroupDescriptions.Count > 0)
+        {
+            return;
+        }
+
+        if (group)
+        {
+            _view.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(MessageRowViewModel.FolderName)));
+        }
+        else
+        {
+            _view.GroupDescriptions.Clear();
+        }
+    }
+
     /// <summary>True while the Folder column is shown only because a flat account is selected (tests).</summary>
     internal bool IsFolderColumnAutoShown => _folderColumnAutoShown;
 
@@ -1079,18 +1111,73 @@ internal sealed partial class MainWindow : Window
         var row = ContentGrid.RowDefinitions[2];
         if (visible)
         {
-            row.Height = new GridLength(_previewHeight);
+            SetPreviewHeight();
             ContentGrid.RowDefinitions[1].Height = new GridLength(1);
         }
         else
         {
-            if (row.ActualHeight >= 60)
-            {
-                _previewHeight = row.ActualHeight;
-            }
-
+            RememberPreviewHeight();
             row.Height = new GridLength(0);
+            _shownPreviewHeight = 0;
             ContentGrid.RowDefinitions[1].Height = new GridLength(0);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the message list usable in a small window: the preview gives up height first and gets the wanted height back
+    /// when the window grows.
+    /// </summary>
+    private void FitPreviewHeight()
+    {
+        RememberPreviewHeight();
+        if (_shownPreviewHeight > 0)
+        {
+            SetPreviewHeight();
+        }
+    }
+
+    private void SetPreviewHeight()
+    {
+        var available = ContentGrid.Bounds.Height - 1 - ContentGrid.RowDefinitions[0].MinHeight;
+        _shownPreviewHeight = ContentGrid.Bounds.Height > 0 ? Math.Max(MinPreviewHeight, Math.Min(_previewHeight, available)) : _previewHeight;
+        ContentGrid.RowDefinitions[2].Height = new GridLength(_shownPreviewHeight);
+    }
+
+    /// <summary>A height other than the one set here comes from the splitter (mouse or keyboard): it is the new wanted height.</summary>
+    private void RememberPreviewHeight()
+    {
+        var height = ContentGrid.RowDefinitions[2].Height;
+        if (_shownPreviewHeight > 0 && height.IsAbsolute && Math.Abs(height.Value - _shownPreviewHeight) > 0.5)
+        {
+            _shownPreviewHeight = height.Value;
+            _previewHeight = Math.Max(MinPreviewHeight, height.Value);
+        }
+    }
+
+    /// <summary>The same for the account list and the width of the message list.</summary>
+    private void FitNavigationWidth()
+    {
+        RememberNavigationWidth();
+        if (_shownNavigationWidth > 0)
+        {
+            SetNavigationWidth();
+        }
+    }
+
+    private void SetNavigationWidth()
+    {
+        var available = BodyGrid.Bounds.Width - 1 - BodyGrid.ColumnDefinitions[2].MinWidth;
+        _shownNavigationWidth = BodyGrid.Bounds.Width > 0 ? Math.Max(MinNavigationWidth, Math.Min(_navigationWidth, available)) : _navigationWidth;
+        BodyGrid.ColumnDefinitions[0].Width = new GridLength(_shownNavigationWidth);
+    }
+
+    private void RememberNavigationWidth()
+    {
+        var width = BodyGrid.ColumnDefinitions[0].Width;
+        if (_shownNavigationWidth > 0 && width.IsAbsolute && Math.Abs(width.Value - _shownNavigationWidth) > 0.5)
+        {
+            _shownNavigationWidth = width.Value;
+            _navigationWidth = Math.Max(MinNavigationWidth, width.Value);
         }
     }
 

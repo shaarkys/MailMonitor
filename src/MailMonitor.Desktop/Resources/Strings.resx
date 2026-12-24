@@ -4399,4 +4399,53 @@ Accounts: {1}</value>
   <data name="Updates_OpenFailed" xml:space="preserve">
     <value>The browser could not be opened. The download page is: {0}</value>
   </data>
+  <data name="Command_CheckNow" xml:space="preserve">
+    <value>_Check now</value>
+  </data>
+  <data name="Command_ExcludeFolder" xml:space="preserve">
+    <value>_Exclude this folder…</value>
+  </data>
+  <data name="Command_ExcludeNamedFolder" xml:space="preserve">
+    <value>E_xclude the folder “{0}”…</value>
+  </data>
+  <data name="ExcludeFolder_Title" xml:space="preserve">
+    <value>Exclude folder</value>
+  </data>
+  <data name="ExcludeFolder_MessageSingle" xml:space="preserve">
+    <value>The folder “{0}” will no longer be checked or shown in MailMonitor. Nothing changes on the server.
+
+You can bring it back in Accounts &gt; Folders.</value>
+  </data>
+  <data name="ExcludeFolder_Message" xml:space="preserve">
+    <value>The folder “{0}” and its subfolders will no longer be checked or shown in MailMonitor. Nothing changes on the server.
+
+You can bring it back in Accounts &gt; Folders.</value>
+  </data>
+  <data name="ExcludeFolder_Confirm" xml:space="preserve">
+    <value>Exclude</value>
+  </data>
+  <data name="View_GroupByFolder" xml:space="preserve">
+    <value>Group by folder</value>
+  </data>
+  <data name="Accounts_ExcludeFolders" xml:space="preserve">
+    <value>Do not show these folders:</value>
+  </data>
+  <data name="Accounts_ExcludeFoldersHelp" xml:space="preserve">
+    <value>A ticked folder and its subfolders are neither checked nor shown. Load the folders to see all of them.</value>
+  </data>
+  <data name="Preview_ShowFormatted" xml:space="preserve">
+    <value>Formatted</value>
+  </data>
+  <data name="Preview_ShowFormattedTip" xml:space="preserve">
+    <value>Show the message with its colours, layout and embedded pictures. Nothing is loaded from the internet and scripts are off.</value>
+  </data>
+  <data name="Preview_FormattedFailed" xml:space="preserve">
+    <value>The formatted view is not available on this computer, so the text is shown.</value>
+  </data>
+  <data name="Preview_FormattedTooLarge" xml:space="preserve">
+    <value>This message is too large for the formatted view.</value>
+  </data>
+  <data name="Preview_OmittedImages" xml:space="preserve">
+    <value>Embedded pictures not shown because of their size or type: {0}.</value>
+  </data>
 </root>

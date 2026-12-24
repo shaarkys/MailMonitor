@@ -24,7 +24,9 @@ public sealed partial class LinkInspector
     public const int MaxUrlLength = 32768;
 
     private const int MaxSafeDisplayLength = 2048;
-    private const int MaxDisplayTextScanLength = 1024;
+
+    /// <summary>Longer display text is not read completely and counts as a mismatch.</summary>
+    internal const int MaxDisplayTextScanLength = 4096;
 
     private const LinkRisk BlockingRisks =
         LinkRisk.DisallowedScheme | LinkRisk.Malformed | LinkRisk.EmbeddedCredentials;
@@ -284,7 +286,12 @@ public sealed partial class LinkInspector
             return false;
         }
 
-        var cleaned = DisplayTextSanitizer.CleanSingleLine(displayText, MaxDisplayTextScanLength);
+        var cleaned = DisplayTextSanitizer.CleanSingleLine(displayText, MaxDisplayTextScanLength + 1);
+        if (cleaned.Length > MaxDisplayTextScanLength)
+        {
+            return true;
+        }
+
         MatchCollection matches;
         try
         {

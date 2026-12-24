@@ -12,6 +12,7 @@ using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Platform;
 using MailMonitor.Desktop.Services;
 using MailMonitor.Desktop.ViewModels;
+using MailMonitor.Desktop.Views;
 using MailMonitor.Infrastructure;
 using MailMonitor.Infrastructure.AccountDiscovery;
 using MailMonitor.Infrastructure.Import;
@@ -120,6 +121,7 @@ internal static class DesktopServiceCollectionExtensions
         // Created per wizard run and disposed by its window; ActivatorUtilities keeps the container from holding on to it.
         services.AddSingleton<Func<AccountWizardViewModel>>(sp => () => ActivatorUtilities.CreateInstance<AccountWizardViewModel>(sp));
 
+        services.AddSingleton(sp => FormattedViewOptions.Detect(sp.GetRequiredService<AppPaths>().DataDirectory));
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<AccountsViewModel>();
         services.AddTransient<RulesViewModel>();

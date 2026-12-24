@@ -21,6 +21,11 @@ public enum FolderKind
 }
 
 /// <summary>A folder (IMAP/Graph) or label (Gmail). POP3 exposes a single implicit inbox.</summary>
+/// <param name="NameRole">
+/// The role the name suggests while another folder of the mailbox holds that role (for example a "Trash" created by another
+/// mail program next to the server's own "Deleted Items"); otherwise <see cref="FolderRole.None"/>. Only for deciding what is
+/// monitored: messages are never moved to such a folder.
+/// </param>
 public sealed record MailFolder(
     string Id,
     string DisplayName,
@@ -28,4 +33,5 @@ public sealed record MailFolder(
     FolderKind Kind,
     string? ParentId = null,
     int? UnreadCount = null,
-    int? TotalCount = null);
+    int? TotalCount = null,
+    FolderRole NameRole = FolderRole.None);

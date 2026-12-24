@@ -108,6 +108,12 @@ public sealed record SafeMessageView
 
     public string PlainText { get; init; } = string.Empty;
 
+    /// <summary>The rebuilt HTML body for the isolated formatted view; null when there is none or it is too large or complex.</summary>
+    public FormattedMessage? Formatted { get; init; }
+
+    /// <summary>The message has an HTML body.</summary>
+    public bool HasHtml { get; init; }
+
     public BodySource BodySource { get; init; }
 
     /// <summary>True when the input, the HTML or the text was cut at a configured limit.</summary>

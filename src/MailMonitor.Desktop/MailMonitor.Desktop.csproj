@@ -9,7 +9,7 @@
     <ApplicationIcon>Assets\MailMonitor.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
-    <!-- Required by the LibraryImport source generator (Platform/FullScreenDetector.cs); no hand-written unsafe code. -->
+    <!-- Required by the LibraryImport source generator and the COM source generator (Platform/FullScreenDetector.cs, Views/FormattedMessageView.cs); no hand-written unsafe code. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
@@ -28,6 +28,8 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Controls.DataGrid" />
+    <!-- Formatted message view only (Views/FormattedMessageView.cs, ADR 0017). -->
+    <PackageReference Include="Avalonia.Controls.WebView" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <!-- Installer hooks only (Program.Main). The vpk tool in .config/dotnet-tools.json must have the same version. -->

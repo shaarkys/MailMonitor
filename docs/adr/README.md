@@ -22,6 +22,7 @@ phase), **Superseded**.
 | [0014](0014-windows-notifications.md) | Windows notifications | Accepted: own popup window; native OS notifications later |
 | [0015](0015-account-autoconfiguration.md) | Account autoconfiguration | Proposed — owner approval required |
 | [0016](0016-no-plaintext-protocols.md) | Plaintext mail protocols are not supported | Accepted |
+| [0017](0017-formatted-message-view.md) | Formatted message view | Accepted |
 
 Open owner decisions collected from the ADRs:
 

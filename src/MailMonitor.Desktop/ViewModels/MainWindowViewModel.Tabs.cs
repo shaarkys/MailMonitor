@@ -70,6 +70,8 @@ internal sealed partial class MainWindowViewModel
         {
             RequestTabFolders();
         }
+
+        ApplyFolderView();
     }
 
     private void ApplyNavigationSettings(GeneralSettings general) =>

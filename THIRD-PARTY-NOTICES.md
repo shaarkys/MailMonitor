@@ -151,7 +151,7 @@ Summary only; versions and details are in [dependencies.md](docs/architecture/de
 
 | Package | License |
 | --- | --- |
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Controls.DataGrid, Avalonia.Fonts.Inter (code) | MIT |
+| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.Controls.DataGrid, Avalonia.Controls.WebView, Avalonia.Fonts.Inter (code) | MIT |
 | CommunityToolkit.Mvvm | MIT |
 | MailKit, MimeKit.Core | MIT |
 | Microsoft.Identity.Client (MSAL.NET), Microsoft.Identity.Client.Broker, Microsoft.Identity.Client.Extensions.Msal | MIT |

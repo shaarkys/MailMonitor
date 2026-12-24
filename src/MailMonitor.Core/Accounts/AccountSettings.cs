@@ -74,6 +74,9 @@ public sealed record AccountViewSettings
 
     /// <summary>Show only flagged messages of this account.</summary>
     public bool FlaggedOnly { get; init; }
+
+    /// <summary>Group the message list by folder while the whole account is shown.</summary>
+    public bool GroupByFolder { get; init; }
 }
 
 /// <summary>
@@ -141,6 +144,12 @@ public sealed record AccountSettings
 
     /// <summary>Which special folders are included when <see cref="MonitorAllFolders"/> is set.</summary>
     public AllFoldersMonitoringOptions AllFolders { get; init; } = new();
+
+    /// <summary>
+    /// Folder identifiers the user excluded while <see cref="MonitorAllFolders"/> is set: they and their subfolders are neither
+    /// checked nor shown. The inbox cannot be excluded.
+    /// </summary>
+    public IReadOnlyList<string> ExcludedFolders { get; init; } = [];
 
     /// <summary>How the account is shown in the main window (folder tree or flat list, read-state filter). Purely local.</summary>
     public AccountViewSettings View { get; init; } = new();

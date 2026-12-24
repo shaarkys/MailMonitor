@@ -213,6 +213,9 @@ public sealed record GeneralSettings
     /// </summary>
     public bool ConfirmOpenLinks { get; init; } = true;
 
+    /// <summary>Show messages with their HTML formatting where possible (the switch in the preview). Off: plain text.</summary>
+    public bool ShowFormattedMessages { get; init; }
+
     /// <summary>The count shown as a number on the tray icon.</summary>
     public TrayCountMode TrayCountMode { get; init; } = TrayCountMode.New;
 

@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Formatted view of messages: the "Formatted" switch in the preview and in the message window shows colours, tables and the pictures contained in the message. Pictures from the internet stay blocked and scripts never run. Text remains the default, and the choice is remembered. Needs WebView2, which is part of Windows 11.
+- Folders can be excluded when an account monitors all folders: right-click a folder or one of its messages, or use Accounts > Folders, where it can also be undone.
+- "Group by folder" for an account, in its right-click menu and in Accounts.
+- "Check now" in the right-click menu of an account, a folder and All accounts.
+
+### Changed
+
+- Accounts are easier to tell apart: a gap and a band in the account colour in the account list, and coloured tabs. Turning account colours off in the settings also removes the bands.
+- With account tabs, the Folder column appears by itself when an account shows messages of several folders.
+
+### Fixed
+
+- In a small window the preview covered the message list. The preview and the account list now become smaller, and get their size back when the window grows.
+- With all folders monitored, a second trash folder, such as "Trash" next to the server's own "Deleted Items", was shown although Trash was turned off. The same applied to junk, sent and drafts folders and to subfolders of the trash.
+
 ## [0.1.0-beta.3] - 2026-12-24
 
 ### Added

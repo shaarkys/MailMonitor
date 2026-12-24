@@ -932,7 +932,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     private static readonly HashSet<string> TrackedProperties =
     [
         nameof(DisplayName), nameof(SelectedAccessMode), nameof(PollIntervalMinutes), nameof(SelectedColor), nameof(SelectedSound),
-        nameof(SelectedFolderDisplay), nameof(SelectedReadFilter), nameof(FlaggedOnly), nameof(MonitorAllFolders),
+        nameof(SelectedFolderDisplay), nameof(SelectedReadFilter), nameof(FlaggedOnly), nameof(GroupByFolder), nameof(MonitorAllFolders),
         nameof(IncludeTrash), nameof(IncludeJunk), nameof(IncludeDrafts), nameof(IncludeSent),
         nameof(NewPassword), nameof(IsChangingPassword), nameof(HasLoadedFolders),
         nameof(Host), nameof(Port), nameof(SelectedSecurity), nameof(UserName), nameof(EmailAddress),
@@ -1020,6 +1020,8 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         || SelectedFolderDisplay.Value != StoredView.FolderDisplay
         || SelectedReadFilter.Value != StoredView.ReadFilter
         || FlaggedOnly != StoredView.FlaggedOnly
+        || GroupByFolder != StoredView.GroupByFolder
+        || !CurrentExclusions().ToHashSet(StringComparer.Ordinal).SetEquals(StoredExclusions)
         || MonitorAllFolders != _settings.MonitorAllFolders
         || IncludeTrash != _settings.AllFolders.IncludeTrash
         || IncludeJunk != _settings.AllFolders.IncludeJunk
@@ -1128,6 +1130,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         SelectedFolderDisplay = FolderDisplayOptions.First(o => o.Value == previous.SelectedFolderDisplay.Value);
         SelectedReadFilter = ReadFilterOptions.First(o => o.Value == previous.SelectedReadFilter.Value);
         FlaggedOnly = previous.FlaggedOnly;
+        GroupByFolder = previous.GroupByFolder;
         MonitorAllFolders = previous.MonitorAllFolders;
         IncludeTrash = previous.IncludeTrash;
         IncludeJunk = previous.IncludeJunk;
@@ -1137,6 +1140,8 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         {
             ReplaceFolders(previous.Folders.Select(f => (f.Folder, f.IsSelected)), source);
         }
+
+        RebuildExcludeChoices(previous.CurrentExclusions());
 
         IsChangingPassword = previous.IsChangingPassword;
         NewPassword = previous.NewPassword;
@@ -1156,11 +1161,13 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         SelectedFolderDisplay = FolderDisplayOptions.First(o => o.Value == view.FolderDisplay);
         SelectedReadFilter = ReadFilterOptions.First(o => o.Value == view.ReadFilter);
         FlaggedOnly = view.FlaggedOnly;
+        GroupByFolder = view.GroupByFolder;
         MonitorAllFolders = _settings.MonitorAllFolders;
         IncludeTrash = _settings.AllFolders.IncludeTrash;
         IncludeJunk = _settings.AllFolders.IncludeJunk;
         IncludeDrafts = _settings.AllFolders.IncludeDrafts;
         IncludeSent = _settings.AllFolders.IncludeSent;
+        RebuildExcludeChoices(StoredExclusions);
     }
 
     // ----- Connection details (IMAP, POP3) ----------------------------------------------------------
@@ -1378,6 +1385,46 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IncludeSent { get; set; }
 
+    /// <summary>The message list is grouped by folder while the whole account is shown.</summary>
+    [ObservableProperty]
+    public partial bool GroupByFolder { get; set; }
+
+    /// <summary>
+    /// "Do not show these folders" of "monitor all folders": every folder that can be excluded once the folder list was loaded,
+    /// before that only the excluded ones.
+    /// </summary>
+    public ObservableCollection<FolderChoiceViewModel> ExcludeChoices { get; } = [];
+
+    public bool HasExcludeChoices => ExcludeChoices.Count > 0;
+
+    private IReadOnlyList<string> StoredExclusions => _settings.ExcludedFolders ?? [];
+
+    private List<string> CurrentExclusions() => [.. ExcludeChoices.Where(f => f.IsSelected).Select(f => f.Id)];
+
+    private void RebuildExcludeChoices(IReadOnlyList<string> excluded)
+    {
+        var selected = excluded.ToHashSet(StringComparer.Ordinal);
+        foreach (var choice in ExcludeChoices)
+        {
+            choice.PropertyChanged -= OnFolderChoiceChanged;
+        }
+
+        ExcludeChoices.Clear();
+        var listed = Folders.Select(f => f.Folder)
+            .Where(f => f.Role is not (FolderRole.Inbox or FolderRole.All)
+                && (MonitoredFolderSelection.EffectiveRole(f) is FolderRole.None or FolderRole.Archive || selected.Contains(f.Id)))
+            .ToList();
+        var known = listed.Select(f => f.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var folder in listed.Concat(selected.Where(id => !known.Contains(id)).Select(id => new MailFolder(id, id, FolderRole.None, FolderKind.Folder))))
+        {
+            var choice = new FolderChoiceViewModel(folder, selected.Contains(folder.Id));
+            choice.PropertyChanged += OnFolderChoiceChanged;
+            ExcludeChoices.Add(choice);
+        }
+
+        OnPropertyChanged(nameof(HasExcludeChoices));
+    }
+
     /// <summary>The single-folder checklist is used only while "monitor all folders" is off.</summary>
     public bool IsExplicitFolderSelectionEnabled => !MonitorAllFolders;
 
@@ -1584,6 +1631,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
 
         HasLoadedFolders = Folders.Count > 0;
         _foldersSource = HasLoadedFolders ? source : null;
+        RebuildExcludeChoices(CurrentExclusions());
         UpdateDirty();
     }
 
@@ -1698,11 +1746,13 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
             IncludeDrafts = IncludeDrafts,
             IncludeSent = IncludeSent,
         },
+        ExcludedFolders = CurrentExclusions(),
         View = (_settings.View ?? new AccountViewSettings()) with
         {
             FolderDisplay = SelectedFolderDisplay.Value,
             ReadFilter = SelectedReadFilter.Value,
             FlaggedOnly = FlaggedOnly,
+            GroupByFolder = GroupByFolder,
         },
     };
 }

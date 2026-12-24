@@ -47,6 +47,29 @@ public sealed class AccountsUnsavedChangesTests
     }
 
     [Fact]
+    public async Task Excluded_folders_and_grouping_are_tracked_reverted_and_saved()
+    {
+        var vm = await CreateAsync(Account("Personal") with { MonitorAllFolders = true, ExcludedFolders = ["Lists"] });
+        var item = vm.SelectedItem!;
+        var lists = Assert.Single(item.ExcludeChoices);
+        Assert.True(lists.IsSelected);
+
+        lists.IsSelected = false;
+        Assert.True(item.IsDirty);
+        item.RevertEdits();
+        Assert.True(Assert.Single(item.ExcludeChoices).IsSelected);
+        Assert.False(item.IsDirty);
+
+        item.GroupByFolder = true;
+        Assert.True(item.IsDirty);
+        Assert.Single(item.ExcludeChoices).IsSelected = false;
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        await _accounts.Received(1).UpdateAsync(Arg.Is<AccountSettings>(a => a.View.GroupByFolder && a.ExcludedFolders.Count == 0), Arg.Any<CancellationToken>());
+        Assert.False(vm.HasUnsavedChanges);
+    }
+
+    [Fact]
     public async Task Each_tracked_field_marks_the_editor_dirty()
     {
         var vm = await CreateAsync(Account("Personal"));

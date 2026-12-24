@@ -347,7 +347,12 @@
       </DockPanel>
     </Border>
 
-    <Grid x:Name="BodyGrid" ColumnDefinitions="220,1,*">
+    <Grid x:Name="BodyGrid">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="220" />
+        <ColumnDefinition Width="1" />
+        <ColumnDefinition Width="*" MinWidth="360" />
+      </Grid.ColumnDefinitions>
       <!-- Navigation -->
       <TreeView x:Name="NavigationTree" Grid.Column="0" Classes="navigation"
                 IsVisible="{Binding IsSidePanelLayout}"
@@ -357,11 +362,21 @@
         <TreeView.Styles>
           <Style Selector="TreeViewItem" x:DataType="vm:NavigationNodeViewModel">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <!-- A gap above every account and a band in its colour separate the accounts. -->
+            <Setter Property="Margin" Value="{Binding RowMargin}" />
+            <Setter Property="Background" Value="{Binding RowBackground}" />
           </Style>
         </TreeView.Styles>
         <TreeView.DataTemplates>
           <TreeDataTemplate DataType="vm:AllAccountsNodeViewModel" ItemsSource="{Binding Children}">
-            <DockPanel AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0">
+            <DockPanel AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0" Background="Transparent">
+              <DockPanel.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="{loc:Str Command_CheckNow}" Command="{Binding CheckNowCommand}">
+                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                  </MenuItem>
+                </ContextMenu>
+              </DockPanel.ContextMenu>
               <Border DockPanel.Dock="Right" Classes="badge" IsVisible="{Binding HasUnread}">
                 <TextBlock Text="{Binding UnreadText}" />
               </Border>
@@ -374,12 +389,19 @@
                        Background="Transparent">
               <DockPanel.ContextMenu>
                 <ContextMenu>
+                  <MenuItem Header="{loc:Str Command_CheckNow}" Command="{Binding CheckNowCommand}">
+                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                  </MenuItem>
+                  <Separator />
                   <MenuItem Header="{loc:Str View_FolderDisplay_Tree}" ToggleType="Radio" GroupName="FolderDisplay"
                             IsChecked="{Binding IsFolderTree, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
                             Command="{Binding SetFolderDisplayCommand}" CommandParameter="{x:Static acc:FolderDisplayMode.FolderTree}" />
                   <MenuItem Header="{loc:Str View_FolderDisplay_Flat}" ToggleType="Radio" GroupName="FolderDisplay"
                             IsChecked="{Binding IsFlat, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
                             Command="{Binding SetFolderDisplayCommand}" CommandParameter="{x:Static acc:FolderDisplayMode.Flat}" />
+                  <MenuItem Header="{loc:Str View_GroupByFolder}" ToggleType="CheckBox"
+                            IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                            Command="{Binding ToggleGroupByFolderCommand}" />
                   <Separator IsVisible="{Binding SupportsFolderOptions}" />
                   <MenuItem Header="{loc:Str View_ReadFilter_All}" ToggleType="Radio" GroupName="ReadFilter"
                             IsChecked="{Binding IsReadFilterAll, Mode=OneWay}"
@@ -415,7 +437,17 @@
             </DockPanel>
           </TreeDataTemplate>
           <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
-            <DockPanel AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0">
+            <DockPanel AutomationProperties.Name="{Binding Name}" Margin="0,0,8,0" Background="Transparent">
+              <DockPanel.ContextMenu>
+                <ContextMenu>
+                  <MenuItem Header="{loc:Str Command_CheckNow}" Command="{Binding CheckNowCommand}">
+                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                  </MenuItem>
+                  <MenuItem Header="{loc:Str Command_ExcludeFolder}" Command="{Binding ExcludeCommand}" IsVisible="{Binding CanExclude}">
+                    <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Filter}" /></MenuItem.Icon>
+                  </MenuItem>
+                </ContextMenu>
+              </DockPanel.ContextMenu>
               <TextBlock DockPanel.Dock="Right" Margin="4,0,0,0" FontWeight="SemiBold" Classes="muted"
                          Text="{Binding UnreadText}" IsVisible="{Binding HasUnread}" VerticalAlignment="Center" />
               <PathIcon DockPanel.Dock="Left" Margin="0,0,8,0"
@@ -456,9 +488,22 @@
                 <StackPanel Orientation="Horizontal" />
               </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem" x:DataType="vm:NavigationNodeViewModel">
+                <Setter Property="Background" Value="{Binding RowBackground}" />
+                <Setter Property="Margin" Value="0,0,3,0" />
+              </Style>
+            </ListBox.Styles>
             <ListBox.DataTemplates>
               <DataTemplate DataType="vm:AllAccountsNodeViewModel">
-                <StackPanel Orientation="Horizontal" Spacing="6" AutomationProperties.Name="{Binding Name}">
+                <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent" AutomationProperties.Name="{Binding Name}">
+                  <StackPanel.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="{loc:Str Command_CheckNow}" Command="{Binding CheckNowCommand}">
+                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                      </MenuItem>
+                    </ContextMenu>
+                  </StackPanel.ContextMenu>
                   <PathIcon Classes="small" Data="{StaticResource Icon.MailMultiple}" />
                   <TextBlock FontWeight="SemiBold" Text="{Binding Name}" VerticalAlignment="Center" />
                   <Border Classes="badge" IsVisible="{Binding HasUnread}">
@@ -471,12 +516,19 @@
                             ToolTip.Tip="{Binding StatusText}" AutomationProperties.Name="{Binding AutomationName}">
                   <StackPanel.ContextMenu>
                     <ContextMenu>
+                      <MenuItem Header="{loc:Str Command_CheckNow}" Command="{Binding CheckNowCommand}">
+                        <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
+                      </MenuItem>
+                      <Separator />
                       <MenuItem Header="{loc:Str View_FolderDisplay_Tree}" ToggleType="Radio" GroupName="TabFolderDisplay"
                                 IsChecked="{Binding IsFolderTree, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
                                 Command="{Binding SetFolderDisplayCommand}" CommandParameter="{x:Static acc:FolderDisplayMode.FolderTree}" />
                       <MenuItem Header="{loc:Str View_FolderDisplay_Flat}" ToggleType="Radio" GroupName="TabFolderDisplay"
                                 IsChecked="{Binding IsFlat, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
                                 Command="{Binding SetFolderDisplayCommand}" CommandParameter="{x:Static acc:FolderDisplayMode.Flat}" />
+                      <MenuItem Header="{loc:Str View_GroupByFolder}" ToggleType="CheckBox"
+                                IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}" IsVisible="{Binding SupportsFolderOptions}"
+                                Command="{Binding ToggleGroupByFolderCommand}" />
                       <Separator IsVisible="{Binding SupportsFolderOptions}" />
                       <MenuItem Header="{loc:Str View_ReadFilter_All}" ToggleType="Radio" GroupName="TabReadFilter"
                                 IsChecked="{Binding IsReadFilterAll, Mode=OneWay}"
@@ -530,7 +582,13 @@
         </Grid>
       </Border>
 
-      <Grid x:Name="ContentGrid" RowDefinitions="*,1,220" Background="{DynamicResource ContentBackgroundBrush}">
+      <Grid x:Name="ContentGrid" Background="{DynamicResource ContentBackgroundBrush}">
+        <!-- The window code shrinks the preview so that the list keeps its minimum height. -->
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*" MinHeight="120" />
+          <RowDefinition Height="1" />
+          <RowDefinition Height="220" />
+        </Grid.RowDefinitions>
         <DataGrid x:Name="MessageGrid" Grid.Row="0" Classes="messages"
                   SelectionMode="Extended"
                   IsReadOnly="True"
@@ -623,6 +681,10 @@
                 <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Copy}" /></MenuItem.Icon>
               </MenuItem>
               <MenuItem Header="{loc:Str Command_CopySubject}" InputGesture="Ctrl+Shift+T" Command="{Binding CopySubjectCommand}" />
+              <MenuItem x:Name="ExcludeFolderMenuItem" Header="{Binding ExcludeSelectedFolderText}" Command="{Binding ExcludeSelectedFolderCommand}"
+                        IsVisible="{Binding CanExcludeSelectedFolder}">
+                <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Folder}" /></MenuItem.Icon>
+              </MenuItem>
               <Separator />
               <MenuItem Header="{loc:Str Command_RefreshSelected}" InputGesture="F5" Command="{Binding RefreshSelectedCommand}">
                 <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>

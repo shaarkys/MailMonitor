@@ -270,6 +270,7 @@
                               AutomationProperties.Name="{loc:Str View_ReadFilter}" />
                     <StackPanel Grid.Row="3" Grid.Column="1" Spacing="4">
                       <CheckBox x:Name="FlaggedOnlyBox" Content="{loc:Str View_FlaggedOnly}" IsChecked="{Binding FlaggedOnly}" />
+                      <CheckBox x:Name="GroupByFolderBox" Content="{loc:Str View_GroupByFolder}" IsChecked="{Binding GroupByFolder}" />
                       <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str View_ReadFilter_Help}" />
                     </StackPanel>
                   </Grid>
@@ -504,6 +505,27 @@
                       <CheckBox Margin="0,0,16,0" Content="{loc:Str Folder_Sent}" IsChecked="{Binding IncludeSent}"
                                 AutomationProperties.Name="{loc:Str Accounts_IncludeSent}" />
                     </WrapPanel>
+                    <DockPanel Margin="0,8,0,0">
+                      <Button x:Name="LoadExcludeFoldersButton" DockPanel.Dock="Right" Classes="command" Margin="8,0,0,0" IsVisible="{Binding !HasLoadedFolders}"
+                              Command="{Binding $parent[Window].((vm:AccountsViewModel)DataContext).TestConnectionCommand}"
+                              AutomationProperties.Name="{loc:Str Accounts_LoadFolders}">
+                        <StackPanel Classes="iconText">
+                          <PathIcon Data="{StaticResource Icon.Refresh}" />
+                          <TextBlock Text="{loc:Str Accounts_LoadFolders}" />
+                        </StackPanel>
+                      </Button>
+                      <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{loc:Str Accounts_ExcludeFolders}" />
+                    </DockPanel>
+                    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Accounts_ExcludeFoldersHelp}" />
+                    <ItemsControl x:Name="ExcludeFoldersList" ItemsSource="{Binding ExcludeChoices}" IsVisible="{Binding HasExcludeChoices}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FolderChoiceViewModel">
+                          <CheckBox IsChecked="{Binding IsSelected}" ToolTip.Tip="{Binding Id}" AutomationProperties.Name="{Binding Name}">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                          </CheckBox>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                   </StackPanel>
                   <!-- The explicit folder list applies only while "monitor all folders" is off; hidden otherwise so it cannot
                        suggest that only these folders are monitored. -->

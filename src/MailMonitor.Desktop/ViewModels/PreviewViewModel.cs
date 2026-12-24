@@ -8,6 +8,7 @@ using MailMonitor.Core.Providers;
 using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
+using MailMonitor.Desktop.Views;
 using MailMonitor.Security.Content;
 using MailMonitor.Security.Links;
 using MailMonitor.Security.Text;
@@ -16,9 +17,9 @@ using Microsoft.Extensions.Logging;
 namespace MailMonitor.Desktop.ViewModels;
 
 /// <summary>
-/// Safe plain-text preview of one message. The raw MIME is downloaded through the provider into a
-/// capped memory buffer and rendered only via <see cref="SafeMessageReader"/>: no HTML, no remote
-/// content, attachments listed but never opened, links shown with their real destination.
+/// Safe preview of one message, as text or (when the user chose it) formatted. The raw MIME is downloaded through the provider into a
+/// capped memory buffer and rendered only via <see cref="SafeMessageReader"/>: HTML only as
+/// rebuilt by the sanitizer and shown in the isolated <see cref="FormattedMessageView"/>, no remote content, attachments listed but never opened, links shown with their real destination.
 /// </summary>
 internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 {
@@ -33,6 +34,9 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     private readonly ILogger _logger;
     private readonly ConfigurationUpdater _configuration;
     private CancellationTokenSource? _loadCancellation;
+    private SafeMessageView? _view;
+    private bool _viewFullDownload;
+    private bool _formattedFailed;
 
     public PreviewViewModel(
         IMailProviderRegistry providers,
@@ -41,7 +45,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         IDialogService dialogs,
         TimeProvider timeProvider,
         ILogger logger,
-        ConfigurationUpdater configuration)
+        ConfigurationUpdater configuration,
+        FormattedViewOptions? formattedView = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(reader);
@@ -51,6 +56,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(configuration);
         _configuration = configuration;
+        FormattedOptions = formattedView is { IsSupported: true } ? formattedView : null;
         _providers = providers;
         _reader = reader;
         _launcher = launcher;
@@ -65,7 +71,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     public ObservableCollection<LinkItemViewModel> Links { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMessage))]
+    [NotifyPropertyChangedFor(nameof(HasMessage), nameof(KeepsFormattedView))]
     public partial string? PlaceholderText { get; set; }
 
     public bool HasMessage => PlaceholderText is null;
@@ -87,6 +93,61 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial string Body { get; set; } = string.Empty;
+
+    /// <summary>Null when the formatted view cannot be used on this computer.</summary>
+    public FormattedViewOptions? FormattedOptions { get; private set; }
+
+    /// <summary>The formatted body of the shown message, if it has one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanShowFormatted), nameof(IsFormattedVisible), nameof(IsTextVisible))]
+    public partial FormattedMessage? Formatted { get; private set; }
+
+    /// <summary>The user's choice (kept in the settings); a message without HTML is always shown as text.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFormattedVisible), nameof(IsTextVisible), nameof(KeepsFormattedView))]
+    public partial bool ShowFormatted { get; private set; }
+
+    public bool CanShowFormatted => FormattedOptions is not null && Formatted is not null;
+
+    public bool IsFormattedVisible => ShowFormatted && CanShowFormatted;
+
+    public bool IsTextVisible => !IsFormattedVisible;
+
+    /// <summary>The browser component stays alive between two messages, but not without a message or in text mode.</summary>
+    public bool KeepsFormattedView => ShowFormatted && HasMessage && FormattedOptions is not null;
+
+    [RelayCommand]
+    private async Task ToggleFormattedAsync()
+    {
+        ShowFormatted = !ShowFormatted;
+        UpdateNotice();
+        var value = ShowFormatted;
+        try
+        {
+            await _configuration.UpdateGeneralAsync(g => g with { ShowFormattedMessages = value }, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PreviewLog.SettingFailed(_logger, ex.GetType().Name);
+        }
+    }
+
+    /// <summary>Falls back to the text; the stored choice is kept.</summary>
+    internal void OnFormattedViewFailed()
+    {
+        PreviewLog.FormattedViewFailed(_logger);
+        FormattedOptions = null;
+        _formattedFailed = true;
+        OnPropertyChanged(nameof(CanShowFormatted));
+        OnPropertyChanged(nameof(IsFormattedVisible));
+        OnPropertyChanged(nameof(IsTextVisible));
+        OnPropertyChanged(nameof(KeepsFormattedView));
+        UpdateNotice();
+    }
+
+    /// <summary>A click in the formatted view: the same checks and question as for the link list.</summary>
+    internal Task OpenFormattedLinkAsync(Uri address) =>
+        Formatted?.TryGetLink(address) is { } link ? OpenLinkAsync(new LinkItemViewModel(link, OpenLinkAsync)) : Task.CompletedTask;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNotice))]
@@ -176,6 +237,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     private void ResetContent()
     {
         From = To = Subject = DateText = Body = NoticeText = BlockedResourcesText = string.Empty;
+        _view = null;
+        Formatted = null;
         ApplyRuleInfo(null);
         Attachments.Clear();
         Links.Clear();
@@ -202,6 +265,12 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 
         try
         {
+            if (FormattedOptions is not null)
+            {
+                ShowFormatted = await IsFormattedWantedAsync().ConfigureAwait(true);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             var view = await Task.Run(() => DownloadAndReadAsync(row, account, cancellationToken), cancellationToken).ConfigureAwait(true);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(view, fullDownload);
@@ -257,23 +326,10 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 
         Body = view.BodySource == BodySource.None ? Strings.Preview_NoTextBody : view.PlainText;
 
-        var notices = new List<string>();
-        if (fullDownload)
-        {
-            notices.Add(Strings.Preview_Pop3FullDownload);
-        }
-
-        if (view.BodySource == BodySource.ConvertedFromHtml)
-        {
-            notices.Add(Strings.Preview_ConvertedFromHtml);
-        }
-
-        if (view.Truncated)
-        {
-            notices.Add(Strings.Preview_Truncated);
-        }
-
-        NoticeText = string.Join(" ", notices);
+        _view = view;
+        _viewFullDownload = fullDownload;
+        Formatted = view.Formatted;
+        UpdateNotice();
         BlockedResourcesText = view.BlockedRemoteResources > 0
             ? UiCulture.FormatCount(nameof(Strings.Preview_BlockedResources_One)[..^4], view.BlockedRemoteResources)
             : string.Empty;
@@ -291,6 +347,60 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(HasAttachments));
         OnPropertyChanged(nameof(HasLinks));
         OnPropertyChanged(nameof(HasSidePanel));
+    }
+
+    private void UpdateNotice()
+    {
+        if (_view is not { } view)
+        {
+            return;
+        }
+
+        var notices = new List<string>();
+        if (_viewFullDownload)
+        {
+            notices.Add(Strings.Preview_Pop3FullDownload);
+        }
+
+        if (IsFormattedVisible)
+        {
+            if (view.Formatted is { OmittedImages: > 0 and var omitted })
+            {
+                notices.Add(UiCulture.Format(Strings.Preview_OmittedImages, omitted));
+            }
+        }
+        else
+        {
+            if (view.BodySource == BodySource.ConvertedFromHtml)
+            {
+                notices.Add(Strings.Preview_ConvertedFromHtml);
+            }
+
+            if (ShowFormatted && view.HasHtml)
+            {
+                notices.Add(_formattedFailed ? Strings.Preview_FormattedFailed : Strings.Preview_FormattedTooLarge);
+            }
+        }
+
+        if (view.Truncated)
+        {
+            notices.Add(Strings.Preview_Truncated);
+        }
+
+        NoticeText = string.Join(" ", notices);
+    }
+
+    private async Task<bool> IsFormattedWantedAsync()
+    {
+        try
+        {
+            return (await _configuration.LoadAsync(CancellationToken.None).ConfigureAwait(true)).General.ShowFormattedMessages;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PreviewLog.SettingFailed(_logger, ex.GetType().Name);
+            return ShowFormatted;
+        }
     }
 
     private static string DescribeFailure(Exception ex) => ex switch
@@ -336,7 +446,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            PreviewLog.LinkSettingFailed(_logger, ex.GetType().Name);
+            PreviewLog.SettingFailed(_logger, ex.GetType().Name);
             return true;
         }
     }
@@ -366,7 +476,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // The link still opens; the question simply comes again next time.
-                PreviewLog.LinkSettingFailed(_logger, ex.GetType().Name);
+                PreviewLog.SettingFailed(_logger, ex.GetType().Name);
             }
         }
 
@@ -459,8 +569,11 @@ internal sealed partial class LinkItemViewModel
 
 internal static partial class PreviewLog
 {
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading or saving the link confirmation setting failed ({ErrorType})")]
-    public static partial void LinkSettingFailed(ILogger logger, string errorType);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The formatted view failed; messages are shown as text")]
+    public static partial void FormattedViewFailed(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading or saving a preview setting failed ({ErrorType})")]
+    public static partial void SettingFailed(ILogger logger, string errorType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Preview of a message of account {AccountId} failed ({ErrorType}, category {Category})")]
     public static partial void LoadFailed(ILogger logger, AccountId accountId, string errorType, ProviderErrorCategory? category);

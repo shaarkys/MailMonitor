@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -6,6 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Accounts;
 using MailMonitor.Application.Sync;
 using MailMonitor.Core.Accounts;
+using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Messages;
 using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Resources;
@@ -26,6 +28,12 @@ internal abstract partial class NavigationNodeViewModel : ObservableObject
 
     /// <summary>Folder filter of the message list; null means the whole account.</summary>
     public virtual string? FolderId => null;
+
+    /// <summary>Background of the row or tab; the selection and pointer-over fills replace it.</summary>
+    public virtual IBrush RowBackground => Brushes.Transparent;
+
+    /// <summary>Space around the tree item (with its children).</summary>
+    public virtual Thickness RowMargin => default;
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
@@ -53,6 +61,9 @@ internal sealed partial class AllAccountsNodeViewModel : NavigationNodeViewModel
     /// <summary>New (not yet seen) messages of every account.</summary>
     [ObservableProperty]
     public partial int NewCount { get; set; }
+
+    /// <summary>"Check now" of the context menu: every account.</summary>
+    public System.Windows.Input.ICommand? CheckNowCommand { get; init; }
 }
 
 /// <summary>
@@ -67,14 +78,20 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     private readonly Func<AccountNodeViewModel, CancellationToken, Task<IReadOnlyList<MailFolder>>> _loadFolders;
     private readonly Func<AccountNodeViewModel, AccountViewSettings, Task> _changeView;
     private readonly Func<AccountNodeViewModel, Task> _openSettings;
+    private readonly Func<AccountNodeViewModel, Task> _checkNow;
+    private readonly Func<AccountId, string, string, Task>? _excludeFolder;
     private bool _foldersRequested;
+    private MessageListAppearance _appearance = MessageListAppearance.Default;
+    private AccountColorBrushes? _tints;
     private ImmutableSolidColorBrush? _fallbackMarker;
 
     public AccountNodeViewModel(
         AccountSettings settings,
         Func<AccountNodeViewModel, CancellationToken, Task<IReadOnlyList<MailFolder>>> loadFolders,
         Func<AccountNodeViewModel, AccountViewSettings, Task>? changeView = null,
-        Func<AccountNodeViewModel, Task>? openSettings = null)
+        Func<AccountNodeViewModel, Task>? openSettings = null,
+        Func<AccountNodeViewModel, Task>? checkNow = null,
+        Func<AccountId, string, string, Task>? excludeFolder = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(loadFolders);
@@ -82,6 +99,8 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
         _loadFolders = loadFolders;
         _changeView = changeView ?? ((_, _) => Task.CompletedTask);
         _openSettings = openSettings ?? (_ => Task.CompletedTask);
+        _checkNow = checkNow ?? (_ => Task.CompletedTask);
+        _excludeFolder = excludeFolder;
         State = settings.IsEnabled ? AccountConnectionState.Unknown : AccountConnectionState.Disabled;
         ResetChildren();
     }
@@ -100,6 +119,11 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     public bool IsReadFilterRead => View.ReadFilter == ReadStateFilter.ReadOnly;
 
     public bool IsFlaggedOnly => View.FlaggedOnly;
+
+    public bool IsGroupedByFolder => SupportsFolderOptions && View.GroupByFolder;
+
+    /// <summary>The whole-account list can hold messages of more than one folder.</summary>
+    public bool MixesFolders => MonitoredFolderSelection.UsesAllFolders(Settings) || (SupportsFolderOptions && Settings.MonitoredFolders.Count > 1);
 
     /// <summary>POP3 has no folders and no flags: the folder and flag view options do not apply (the read filter does: the read state is kept locally).</summary>
     public bool SupportsFolderOptions => Settings.Protocol != MailProtocol.Pop3;
@@ -124,7 +148,16 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     private Task ToggleFlaggedOnly() => _changeView(this, View with { FlaggedOnly = !View.FlaggedOnly });
 
     [RelayCommand]
+    private Task ToggleGroupByFolder() => _changeView(this, View with { GroupByFolder = !View.GroupByFolder });
+
+    [RelayCommand]
     private Task OpenAccountSettings() => _openSettings(this);
+
+    /// <summary>Checks this account now, also while automatic checking is paused; a disabled account cannot be checked.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheckNow))]
+    private Task CheckNow() => _checkNow(this);
+
+    public bool CanCheckNow => Settings.IsEnabled;
 
     public AccountSettings Settings { get; private set; }
 
@@ -146,6 +179,22 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
 
         _fallbackMarker = brush;
         OnPropertyChanged(nameof(MarkerBrush));
+        OnPropertyChanged(nameof(RowBackground));
+    }
+
+    public override Thickness RowMargin => new(0, 6, 0, 0);
+
+    /// <summary>A light band in the account colour, or none when account colours are turned off.</summary>
+    public override IBrush RowBackground =>
+        _tints is { } tints && _appearance.Style != MessageListAccountColorStyle.None && MarkerBrush is ISolidColorBrush marker
+            ? tints.Tint(marker.Color, _appearance.IsDarkTheme)
+            : Brushes.Transparent;
+
+    public void ApplyAppearance(MessageListAppearance appearance, AccountColorBrushes brushes)
+    {
+        _appearance = appearance;
+        _tints = brushes;
+        OnPropertyChanged(nameof(RowBackground));
     }
 
     public bool IsReadOnly => Settings.AccessMode == AccessMode.ReadOnly;
@@ -232,6 +281,7 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
         Settings = settings;
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(MarkerBrush));
+        OnPropertyChanged(nameof(RowBackground));
         OnPropertyChanged(nameof(IsReadOnly));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(AutomationName));
@@ -242,6 +292,9 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
         OnPropertyChanged(nameof(IsReadFilterUnread));
         OnPropertyChanged(nameof(IsReadFilterRead));
         OnPropertyChanged(nameof(IsFlaggedOnly));
+        OnPropertyChanged(nameof(IsGroupedByFolder));
+        OnPropertyChanged(nameof(MixesFolders));
+        CheckNowCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(SupportsFolderOptions));
 
         // The children depend on the display mode and on which folders are monitored.
@@ -249,6 +302,7 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
             || previous.MonitorAllFolders != settings.MonitorAllFolders
             || previous.AllFolders != settings.AllFolders
             || !previous.MonitoredFolders.SequenceEqual(settings.MonitoredFolders, StringComparer.Ordinal)
+            || !(previous.ExcludedFolders ?? []).SequenceEqual(settings.ExcludedFolders ?? [], StringComparer.Ordinal)
             || previous.Protocol != settings.Protocol
             || AccountConnectionPolicy.IsDifferentMailbox(previous, settings))
         {
@@ -313,7 +367,12 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
         var monitored = MonitoredFolderSelection.Select(settings, folders).Folders;
         foreach (var folder in monitored.OrderBy(f => f.Role == FolderRole.None ? 1 : 0).ThenBy(f => (int)f.Role))
         {
-            Children.Add(new FolderNodeViewModel(Settings.Id, folder, MonitoredFolderSelection.ScopeId(settings, folder)));
+            Children.Add(new FolderNodeViewModel(
+                Settings.Id,
+                folder,
+                MonitoredFolderSelection.ScopeId(settings, folder),
+                _excludeFolder is not null && folder.Role != FolderRole.Inbox && MonitoredFolderSelection.CanExclude(settings, folder.Id) ? _excludeFolder : null,
+                CheckNowCommand));
         }
 
         if (Children.Count == 0)
@@ -327,23 +386,40 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
 }
 
 /// <summary>A server folder or label of one account.</summary>
-internal sealed class FolderNodeViewModel : NavigationNodeViewModel
+internal sealed partial class FolderNodeViewModel : NavigationNodeViewModel
 {
     private readonly AccountId _accountId;
     private readonly string _scopeId;
+    private readonly Func<AccountId, string, string, Task>? _exclude;
 
     /// <param name="accountId">The account.</param>
     /// <param name="folder">The provider folder.</param>
     /// <param name="scopeId">Cache scope of the folder's messages (<see cref="MonitoredFolderSelection.ScopeId"/>); the folder ID when null.</param>
-    public FolderNodeViewModel(AccountId accountId, MailFolder folder, string? scopeId = null)
+    /// <param name="exclude">Excludes the folder from the account; null when that is not possible (inbox, only folder).</param>
+    /// <param name="checkNow">Checks the account of the folder.</param>
+    public FolderNodeViewModel(
+        AccountId accountId,
+        MailFolder folder,
+        string? scopeId = null,
+        Func<AccountId, string, string, Task>? exclude = null,
+        System.Windows.Input.ICommand? checkNow = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
         _accountId = accountId;
         Folder = folder;
         _scopeId = scopeId ?? folder.Id;
+        _exclude = exclude;
+        CheckNowCommand = checkNow;
     }
 
     public MailFolder Folder { get; }
+
+    public System.Windows.Input.ICommand? CheckNowCommand { get; }
+
+    public bool CanExclude => _exclude is not null;
+
+    [RelayCommand(CanExecute = nameof(CanExclude))]
+    private Task Exclude() => _exclude?.Invoke(_accountId, Folder.Id, Name) ?? Task.CompletedTask;
 
     public override AccountId? AccountId => _accountId;
 

@@ -105,10 +105,7 @@ internal static class ImapFolderRoles
 
             foreach (var name in names)
             {
-                var match = selectable.FirstOrDefault(f =>
-                    string.Equals(f.FullName, name, StringComparison.OrdinalIgnoreCase)
-                    || (f.ParentFolder is { } parent && string.Equals(parent.FullName, client.Inbox.FullName, StringComparison.OrdinalIgnoreCase)
-                        && string.Equals(f.Name, name, StringComparison.OrdinalIgnoreCase)));
+                var match = selectable.FirstOrDefault(f => HasName(f, name, client.Inbox.FullName));
                 if (match is not null)
                 {
                     roles[role] = match.FullName;
@@ -120,13 +117,26 @@ internal static class ImapFolderRoles
         return roles;
     }
 
+    private static bool HasName(IMailFolder folder, string name, string inbox) =>
+        string.Equals(folder.FullName, name, StringComparison.OrdinalIgnoreCase)
+        || (folder.ParentFolder is { } parent && string.Equals(parent.FullName, inbox, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(folder.Name, name, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The role a folder's name suggests (a second Trash, Junk, Sent or Drafts folder next to the server's own).</summary>
+    private static FolderRole RoleByName(IMailFolder folder, IReadOnlyDictionary<FolderRole, string> roles)
+    {
+        var inbox = roles.GetValueOrDefault(FolderRole.Inbox) ?? "INBOX";
+        return NameHeuristics.FirstOrDefault(h => h.Role != FolderRole.Archive && h.Names.Any(n => HasName(folder, n, inbox))).Role;
+    }
+
     public static MailFolder ToMailFolder(IMailFolder folder, IReadOnlyDictionary<FolderRole, string> roles)
     {
         var role = roles.FirstOrDefault(r => string.Equals(r.Value, folder.FullName, StringComparison.Ordinal)).Key;
         var parent = folder.ParentFolder is { } p && !string.IsNullOrEmpty(p.FullName) ? p.FullName : null;
         var displayName = DisplayTextSanitizer.CleanSingleLine(
             role == FolderRole.Inbox ? folder.FullName : folder.Name, 256);
-        return new MailFolder(folder.FullName, displayName.Length == 0 ? "?" : displayName, role, FolderKind.Folder, parent);
+        return new MailFolder(folder.FullName, displayName.Length == 0 ? "?" : displayName, role, FolderKind.Folder, parent,
+            NameRole: role == FolderRole.None ? RoleByName(folder, roles) : FolderRole.None);
     }
 
     public static bool IsSelectable(IMailFolder folder) =>

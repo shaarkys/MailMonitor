@@ -1,14 +1,23 @@
 # Implementation status
 
-Status date: 2026-12-23. This document records what is actually implemented and tested. It is authoritative over
+Status date: 2026-12-24. This document records what is actually implemented and tested. It is authoritative over
 [backlog.md](backlog.md), which lists planned work. Update it after every change that alters what works.
 
 Legend: **Implemented** = code complete for the listed scope and covered by automated tests. **Partial** = works for the
 listed scope, with the listed gaps. **Not started** = only contracts or design documents exist.
 "Tested" always means automated unit or headless UI tests on Windows. In addition, the owner uses the application daily with
 real IMAP, POP3 and Gmail (IMAP, app password) accounts (reported 2026-12-24); older notes below that say "not run against a
-real server" were written before that and refer to systematic tests. Not yet used for real: Microsoft and Google OAuth sign-in,
-Linux and macOS.
+real server" were written before that and refer to systematic tests. The owner also reads a
+Microsoft 365 mailbox (reported 2026-12-24). Not yet used for real: Google OAuth sign-in, Linux and macOS.
+
+## Formatted view and folders (2026-12-24)
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Formatted message view | Implemented (sanitizer and view-model tests; the component itself checked by hand with a local server, not in CI) | [ADR 0017](adr/0017-formatted-message-view.md). Windows with WebView2 only; text is the default and the fallback. |
+| Excluding folders | Implemented (tests with fakes) | From a folder, from a message or in Accounts > Folders; undone in Accounts > Folders. A second Trash, Junk, Sent or Drafts folder recognised by its name follows the option for that kind of folder. |
+| Group by folder, Check now | Implemented (view-model tests) | Per account, in the menu of the account and its tab. |
+| Pane sizes in a small window | Implemented (headless test) | Preview and account list give way to the message list; the wanted sizes are kept. |
 
 ## Installer and releases (2026-12-24)
 

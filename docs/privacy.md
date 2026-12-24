@@ -68,7 +68,7 @@ MailMonitor connects only to the following destinations. Every connection uses T
 
 The installer and the application contain the Velopack library, but it is used only for the uninstall step and makes no connection. An installed copy keeps a small technical log of it in `%LOCALAPPDATA%\velopack` (program paths and versions, no mail data); a portable copy does not.
 
-The app makes no other network connections: no analytics, no crash reporting, no font or image downloads, and no remote content from email messages (tracking pixels are never fetched). Links in messages are opened in your browser only after you click them and confirm the shown destination.
+The app makes no other network connections: no analytics, no crash reporting, no font or image downloads, and no remote content from email messages (tracking pixels are never fetched). The optional formatted view uses the WebView2 component of Windows with its network access blocked and in private mode; its working files are in the `FormattedView` folder of the app data. Links in messages are opened in your browser only after you click them and confirm the shown destination.
 
 The system browser used for sign-in is a separate program with its own privacy settings. MailMonitor does not read browser data.
 

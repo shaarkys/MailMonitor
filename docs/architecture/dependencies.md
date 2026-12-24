@@ -57,6 +57,7 @@ Recommended `global.json` (JSON, no comments):
 | Avalonia.Themes.Fluent | 12.2.1 (2026-12-01) | MIT | net10.0, net8.0 | Theme (12.2 adds Fluent 2) | App | none | https://github.com/AvaloniaUI/Avalonia/releases |
 | Avalonia.Fonts.Inter | 12.2.1 (2026-12-01) | MIT (package code). **Bundled font files: SIL OFL-1.1** | net10.0, net8.0 | Bundled font for the same look on every OS. The package embeds `Assets/Inter-{Thin,Light,Regular,Medium,SemiBold,Bold}.ttf`. Inter is licensed under "SIL OPEN FONT LICENSE Version 1.1" (copyright The Inter Project Authors). The Avalonia package folder has no OFL text, so release `THIRD-PARTY-NOTICES` and the SBOM must list `OFL-1.1` for the Inter font separately from the MIT package. | App | none | https://www.nuget.org/packages/Avalonia.Fonts.Inter ; https://github.com/AvaloniaUI/Avalonia/tree/master/src/Avalonia.Fonts.Inter/Assets ; https://github.com/rsms/inter/blob/master/LICENSE.txt |
 | Avalonia.Controls.DataGrid | 12.1.2 (2026-08-03) | MIT | net10.0, net8.0 | Message list grid | App | none | https://www.nuget.org/packages/Avalonia.Controls.DataGrid/12.1.2 |
+| Avalonia.Controls.WebView | 12.1.2 | MIT | net10.0, net8.0 | Formatted message view ([ADR 0017](../adr/0017-formatted-message-view.md)); uses the WebView2 runtime installed with Windows, which is not shipped | App | none | https://www.nuget.org/packages/Avalonia.Controls.WebView |
 | AvaloniaUI.DiagnosticsSupport | 2.2.3 (2026-06-21) | not declared on NuGet (**UNVERIFIED**) | net10.0, net8.0 | Bridge to Avalonia Developer Tools, which replaces `Avalonia.Diagnostics` in v12. Debug builds only. | App (Debug) | none | https://docs.avaloniaui.net/docs/avalonia12-breaking-changes |
 | CommunityToolkit.Mvvm | 8.4.2 (2026-03-25) | MIT | net8.0, netstandard2.0/2.1 | Source-generated MVVM | App, Core (ViewModels only) | none | https://www.nuget.org/packages/CommunityToolkit.Mvvm |
 
@@ -318,6 +319,7 @@ Avalonia.Skia 12.2.1 uses SkiaSharp 3.119.4 (§6). On 2026-12-09, OSV and the GH
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+    <PackageVersion Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
   </ItemGroup>

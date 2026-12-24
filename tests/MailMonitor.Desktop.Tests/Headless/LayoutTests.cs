@@ -105,6 +105,47 @@ public sealed class LayoutTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task The_preview_and_the_account_list_give_way_to_the_message_list_and_come_back()
+    {
+        var (window, viewModel) = await OpenMainWindowAsync(1200);
+        try
+        {
+            window.Height = 900;
+            Dispatcher.UIThread.RunJobs();
+            var rows = window.FindControl<Grid>("ContentGrid")!.RowDefinitions;
+            var columns = window.FindControl<Grid>("BodyGrid")!.ColumnDefinitions;
+
+            // As after dragging the splitters.
+            rows[2].Height = new GridLength(500);
+            columns[0].Width = new GridLength(400);
+            Dispatcher.UIThread.RunJobs();
+
+            window.Height = 420;
+            window.Width = 660;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(rows[0].ActualHeight >= 120, $"list {rows[0].ActualHeight}");
+            Assert.InRange(rows[2].ActualHeight, 60, 400);
+            Assert.True(BoundsIn(window.FindControl<GridSplitter>("PreviewSplitter")!, window).Bottom < window.Bounds.Height - 60);
+            Assert.InRange(columns[0].ActualWidth, 80, 300);
+            Assert.True(columns[2].ActualWidth >= 359, $"content {columns[2].ActualWidth}");
+
+            // The wanted sizes are stored, not the reduced ones.
+            var stored = window.CaptureUiPreferences(new UiPreferences());
+            Assert.Equal((500d, 400d), (stored.PreviewPaneHeight, stored.NavigationPaneWidth));
+
+            window.Height = 900;
+            window.Width = 1200;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal((500d, 400d), (rows[2].ActualHeight, columns[0].ActualWidth));
+        }
+        finally
+        {
+            window.CloseForExit();
+            viewModel.Dispose();
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData("cs", 1100)]
     [InlineData("en", 1100)]

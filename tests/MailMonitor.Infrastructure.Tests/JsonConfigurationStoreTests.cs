@@ -88,6 +88,8 @@ public sealed class JsonConfigurationStoreTests : IDisposable
                     AccessMode = AccessMode.Manage,
                     IsEnabled = false,
                     MonitoredFolders = ["INBOX", "Lists/Dev"],
+                    ExcludedFolders = ["Lists/Old"],
+                    View = new AccountViewSettings { GroupByFolder = true },
                     PollInterval = TimeSpan.FromMinutes(7.5),
                     Notifications = new AccountNotificationSettings { Enabled = false, SoundName = "" },
                     Color = "#FF8800",
