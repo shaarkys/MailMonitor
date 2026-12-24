@@ -29,11 +29,11 @@ Legend:
 | --- | --- | --- | --- | --- |
 | B1 | Microsoft Entra app registration (project-owned, multitenant + personal accounts) | Phase 3 standard mode | Project owner | Developers can use their own dev registration meanwhile ([authentication/microsoft.md](authentication/microsoft.md) §3). |
 | B2 | Google Cloud project and Desktop OAuth client | Phase 4 standard mode | Project owner | Developers use a Testing or Personal-audience project ([authentication/google.md](authentication/google.md) §5.2). Test-user grants expire after 7 days. |
-| B3 | Code signing: application to SignPath Foundation | Stable releases, SmartScreen reputation | Project owner | Workflow prepared. Publish an unsigned prerelease first, then apply ([deployment/releasing.md](deployment/releasing.md) §5). Also needed for macOS signing and notarization (Apple Developer ID) in Phase 8. |
+| B3 | Code signing | Stable releases, SmartScreen, updates installed from inside the app | Project owner | SignPath Foundation declined on 2026-12-24 (too little public visibility yet); the owner does not pursue it. Other ways: Microsoft Store (MSIX) or a purchased certificate ([ADR 0013](adr/0013-packaging-and-updates.md)). macOS signing and notarization (Apple Developer ID) in Phase 8. |
 | B5 | Dedicated test mail accounts (IMAP/POP3 servers, Outlook.com, Microsoft 365 test tenant, Gmail/Workspace test accounts) | Phases 2 to 4 validation | Project owner | Never use production mailboxes for unattended destructive tests. Local servers (GreenMail via Testcontainers) cover most of Phase 2. |
 | B6 | Microsoft publisher verification (legal entity, AI Cloud Partner Program account, verified domain) | Public release of Microsoft standard mode | Project owner | [authentication/microsoft.md](authentication/microsoft.md) §6.1. |
 | B7 | Google brand and restricted-scope verification, privacy policy on a verified domain, likely CASA security assessment (annual) | Public release of Gmail standard mode | Project owner | [authentication/google.md](authentication/google.md) §5.3. CASA applicability for a backend-less client is UNVERIFIED. |
-| B8 | Final product name, homepage domain, support and security contact | Registrations (B1, B2, B6, B7), SECURITY.md, packaging identity | Project owner | `ProductName` MSBuild property is the single switch in the code base. |
+| B8 | Final product name, homepage domain, support and security contact | Registrations (B1, B2, B6, B7), SECURITY.md, packaging identity | Project owner | Name and repository decided 2026-12-24 (MailMonitor, github.com/shaarkys/MailMonitor); a support contact is open. |
 | B9 | ~~Final application license and contribution terms~~ | Any public distribution | Project owner | **Decided 2026-12-23: MIT**, contributions under the same license. A DCO or CLA was not requested; still possible later. |
 | B10 | Real Linux and macOS test machines (or CI runners) | Phase 8 | Project owner | No platform may be claimed supported without native testing. |
 
@@ -98,7 +98,7 @@ Goal: a functional desktop application that shows synthetic accounts and message
 | 1.14 | Initial unit tests for all of the above | P0 | Done | All four test projects pass | all |
 | 1.15 | Repository documentation | P0 | Done | README, AGENTS.md, CLAUDE.md, SECURITY.md, CONTRIBUTING.md, CHANGELOG.md, privacy, retention, development and deployment docs | none |
 | 1.16 | `docs/implementation-status.md` reflecting real Phase 1 results | P0 | Done | Every item above marked implemented, tested, partial or not started, based on actual build and test runs | 1.1 to 1.14 |
-| 1.17 | Initialize Git repository | P1 | Blocked (owner action) | Repository created by the owner; first commit contains no secrets or real data | B8 |
+| 1.17 | Initialize Git repository | P1 | Done (2026-12-24) | Repository created by the owner; first commit contains no secrets or real data | B8 |
 
 ## Phase 2: generic IMAP and POP3
 
@@ -182,7 +182,7 @@ through the same pipeline and one confirmation is a possible later design decisi
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |
 | 6.1 | System tray (counter, status, menu, pause and resume) | P0 | Graceful degradation where unsupported | 1.9 |
-| 6.2 | Native notifications with de-duplication, aggregation, DND, lock-screen privacy, initial-sync suppression | P0 | No duplicates after restart (persisted ledger). Status: desktop popup window implemented 2026-12-23 (ADR 0014); native OS notifications and sound playback open | D5, 1.4 |
+| 6.2 | Native notifications with de-duplication, aggregation, DND, lock-screen privacy, initial-sync suppression | P0 | No duplicates after restart (persisted ledger). Status: desktop popup window implemented 2026-12-23 (ADR 0014); sound added 2026-12-24; native OS notifications open | D5, 1.4 |
 | 6.3 | Rule engine (conditions, boolean groups, regex timeouts, priorities, stop processing, protect) | P0 | Unknown values evaluate as unknown, never as match; ReDoS tests. Status: implemented 2026-12-14, tested with the mock provider and fakes only, runtime-unverified against real servers | 1.2 |
 | 6.4 | Rule editor, simulation and execution history | P0 | Dry-run shows effects without server writes. Status: implemented 2026-12-14, headless-tested, runtime-unverified | 6.3 |
 | 6.5 | Destructive-action safeguards | P0 | Explicit authorization; per-run cap (`MaxDestructiveRuleActionsPerRun`); loop protection; never irreversible by default. Status: implemented 2026-12-14 (including content-identity loop protection), tested with fakes only, runtime-unverified | 6.3 |
@@ -197,9 +197,9 @@ through the same pipeline and one confirmation is a possible later design decisi
 | 7.2 | Performance measurement against spec §9 targets | P0 | Hardware, OS, build and workload documented; no unmeasured claims | Phases 2 to 6 |
 | 7.3 | Dependency vulnerability and license review, third-party notices, SBOM | P0 | Re-verification procedure in [dependencies.md](architecture/dependencies.md) §8 run. Status: license texts are collected at build time (2026-12-24); SBOM open | none |
 | 7.4 | Accessibility and localization review | P0 | Keyboard, screen reader, high DPI, Czech translation complete | 1.11 |
-| 7.5 | Windows x64 and ARM64 self-contained builds, per-user installer, portable ZIP | P0 | Installs without admin; uninstall leaves user data unless asked. Status: scripts implemented 2026-12-24, built locally for both architectures, installation not tested yet (ARM64 needs a real device) | D7, B3 |
-| 7.6 | CI/CD workflows (GitHub Actions): build, test, audit, package | P0 | Runs on every change once the repository exists. Status: written 2026-12-24, linted, never run | 1.17 |
-| 7.7 | Release artifact validation (signatures, checksums, smoke install) | P0 | Automated in the release workflow (2026-12-24), never run | 7.5 |
+| 7.5 | Windows x64 and ARM64 self-contained builds, per-user installer, portable ZIP | P0 | Installs without admin; uninstall leaves user data unless asked. Status: scripts implemented 2026-12-24, published as beta 1 and 2; the x64 installer is tested in the release workflow, ARM64 needs a real device | D7, B3 |
+| 7.6 | CI/CD workflows (GitHub Actions): build, test, audit, package | P0 | Runs on every change once the repository exists. Status: running since 2026-12-24 | 1.17 |
+| 7.7 | Release artifact validation (signatures, checksums, smoke install) | P0 | Automated in the release workflow and used for beta 1 and 2; signatures wait for a certificate | 7.5 |
 
 ## Phase 8: cross-platform expansion
 
@@ -213,6 +213,6 @@ through the same pipeline and one confirmation is a possible later design decisi
 
 | # | Item | Pri | Acceptance criteria | Depends on |
 | --- | --- | --- | --- | --- |
-| 9.1 | Update support from GitHub releases (Velopack) | P2 | Implements [ADR 0013](adr/0013-packaging-and-updates.md) §4: signed Velopack packages published as GitHub releases, HTTPS only, signature and downgrade checks, recovery from a failed update, no download-and-execute. Honours the stored `updates.checkAutomatically` / `updates.includePrereleases` ([configuration.md](architecture/configuration.md) §3.5.1). Until then Settings > Updates and Help > Check for updates only state that updates are not available (option stored, no network access). | D7, 7.5, 7.7 |
+| 9.1 | Update support from GitHub releases (Velopack) | P2 | Status: check and notification implemented 2026-12-24; installing from inside the app waits for code signing. Implements [ADR 0013](adr/0013-packaging-and-updates.md) §4: signed Velopack packages published as GitHub releases, HTTPS only, signature and downgrade checks, recovery from a failed update, no download-and-execute. Honours the stored `updates.checkAutomatically` / `updates.includePrereleases` ([configuration.md](architecture/configuration.md) §3.5.1). Until then Settings > Updates and Help > Check for updates only state that updates are not available (option stored, no network access). | D7, 7.5, 7.7 |
 
 Signed automatic updates (Velopack, signature and downgrade protection), shared Microsoft 365 mailboxes, additional providers, isolated sanitized HTML preview, advanced rule management, optional encrypted metadata database (D17), headless monitor or CLI, integration with external automation. None of these may delay the first working release.

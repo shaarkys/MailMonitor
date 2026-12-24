@@ -63,8 +63,8 @@ Unpack it to a folder you can write to, not to `Program Files`, and start `MailM
 
 ## 4. Code signing and SmartScreen
 
-- Stable versions are signed; the publisher shown by Windows is **SignPath Foundation** ([code signing policy](../code-signing-policy.md)). **Not active yet** (blocker B3): until then there are only previews marked **UNSIGNED PREVIEW**.
-- For an unsigned preview Windows can show "Windows protected your PC". Check that the file comes from the project's release page and that its checksum matches before you continue. A signed file can cause the warning too, until it has gained reputation.
+- The files are not signed; there are only previews marked **UNSIGNED PREVIEW** ([code signing](../code-signing-policy.md)).
+- For an unsigned preview Windows can show "Windows protected your PC". Check that the file comes from the project's release page and that its checksum matches before you continue.
 - `Update.exe` and the small launcher `MailMonitor.exe` directly in `%LOCALAPPDATA%\MailMonitor.App` come from Velopack and are never signed by this project. The application itself is `current\MailMonitor.exe`; the Start menu shortcut and the autostart entry point to it.
 
 ## 5. Updates
@@ -78,7 +78,7 @@ Automatic updates are **not implemented** and will be added only after core func
 | Developer build and run on Windows x64 | Works on the development computer (Windows 11) |
 | Installer and portable ZIP, x64 and ARM64 | Built and inspected; installation, upgrade and uninstallation not tested |
 | Windows ARM64, Windows 10 | Not tested |
-| Code signing | Prepared, not active (B3) |
+| Code signing | None (B3) |
 | Auto-start, tray, notifications | Implemented in the application (auto-start: per-user Run entry named after the product, removed by the uninstaller; notifications: own popup window) |
 | Updates | Not started (Phase 9) |
 

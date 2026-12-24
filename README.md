@@ -62,27 +62,18 @@ Download one file from the [releases page](https://github.com/shaarkys/MailMonit
 | `…-win-arm64-Setup.exe` | Installer for Windows on ARM |
 | `…-Portable.zip` | No installation: unpack and start. Settings stay in the folder. |
 
-The current version is a **beta**. It is not digitally signed yet, so Windows SmartScreen shows a warning; you can compare the file with the
+The current version is a **beta**. It is [not digitally signed](docs/code-signing-policy.md), so Windows SmartScreen shows a warning; you can compare the file with the
 published SHA-256 checksums. Uninstall it in Windows Settings > Apps; your accounts and settings are kept. More: [Windows guide](docs/deployment/windows.md).
 
-**Known limits:** there is no automatic update yet, no notification sound, and no Linux or macOS version.
+**Known limits:** new versions are announced, but you download and install them yourself, and there is no Linux or macOS version.
 
 Found a problem or missing something? [Open an issue](https://github.com/shaarkys/MailMonitor/issues). Please leave out passwords and private mail content.
 
 ## Privacy and security
 
-MailMonitor connects only to the mail servers and sign-in services of the accounts you set up. Details: [privacy](docs/privacy.md) and
+MailMonitor connects only to the mail servers and sign-in services of the accounts you set up. It asks GitHub for
+new versions only when you choose that, or once a day if you turn it on. Details: [privacy](docs/privacy.md) and
 [security policy](SECURITY.md).
-
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-This applies from the first signed release; current versions are not signed yet.
-
-- Committers, reviewers and approvers: [shaarkys](https://github.com/shaarkys)
-- Privacy: this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.
-
-Details: [code signing policy](docs/code-signing-policy.md).
 
 ## Build it yourself
 

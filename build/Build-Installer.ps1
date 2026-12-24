@@ -3,7 +3,7 @@
 .SYNOPSIS
   Builds the per-user installer (Velopack), its update feed files and the portable ZIP for one Windows architecture.
 .DESCRIPTION
-  Works locally and in CI. The steps can run separately, so that the release workflow can sign files between them:
+  Works locally and in CI. The steps can run separately, as the release workflow does:
     Publish  dotnet publish (self-contained, untrimmed)      -> <OutputDirectory>/publish/<Runtime>
     Pack     installer, feed and portable ZIP from that folder -> <OutputDirectory>/assets
     All      both, then SHA-256 checksums of the assets
@@ -77,7 +77,7 @@ function Invoke-Publish {
 }
 
 function Assert-Metadata {
-    # SignPath enforces the same product name and version in every file we sign.
+    # Every file built here must carry the same product name and version.
     foreach ($name in Get-OwnBinary $publishDirectory $identity.AssemblyName) {
         $info = (Get-Item -LiteralPath (Join-Path $publishDirectory $name)).VersionInfo
         if ($info.ProductName -cne $identity.ProductName -or $info.ProductVersion -cne $Version) {

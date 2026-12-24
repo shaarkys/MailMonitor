@@ -7,7 +7,7 @@
   disposable GitHub runner and refuses to run elsewhere, or when the application or its data already exist.
 #>
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$SetupPath, [Parameter(Mandatory)][string]$Version, [switch]$RequireSigned)
+param([Parameter(Mandatory)][string]$SetupPath, [Parameter(Mandatory)][string]$Version)
 
 . (Join-Path $PSScriptRoot 'Common.ps1')
 if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') { throw 'The smoke test runs only on a GitHub-hosted runner.' }
@@ -55,7 +55,6 @@ try {
     Assert-True ((Get-Item -LiteralPath $executable).VersionInfo.ProductVersion -ceq $Version) "the installed version is $Version"
     Assert-True (Test-Path -LiteralPath $shortcut) 'the Start menu shortcut exists'
     Assert-True (Test-Path -LiteralPath $uninstallKey) 'the application is listed in the installed apps'
-    if ($RequireSigned) { & (Join-Path $PSScriptRoot 'Test-Signature.ps1') -Path $SetupPath, $executable, ([IO.Path]::ChangeExtension($executable, '.dll')) }
 
     # The application must at least start. It stays open, so that the uninstaller also has to close it.
     $application = Start-Process -FilePath $executable -ArgumentList '--minimized' -PassThru

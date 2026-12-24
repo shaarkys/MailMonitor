@@ -15,10 +15,10 @@ Linux and macOS.
 | Area | Status | Notes |
 | --- | --- | --- |
 | Installer and portable ZIP | Implemented (`win-x64`: installed, started and uninstalled on a GitHub-hosted runner; `win-arm64`: built only) | `build/Build-Installer.ps1`: self-contained publish, Velopack 1.2.161 `Setup.exe`, portable ZIP with `portable.flag`, licence texts, SHA-256 checksums. Package ID `MailMonitor.App`, separate from the data folder `MailMonitor`; the build fails if they are equal. |
-| Installer hooks | Implemented (unit tests with a substituted service) | First statement in `Main`, only for an installed copy (which also ignores `portable.flag`). Uninstalling removes the autostart entry of that copy. No update check, no update is applied. |
-| CI and release workflows | CI and a full release dry run passed on GitHub; signing steps never run | `ci.yml`, `release.yml`: staged signing, signature checks, silent install and uninstall on the runner, GitHub release with the changelog section ([deployment/releasing.md](deployment/releasing.md)). |
-| Code signing | Prepared, **not active** | SignPath Foundation; the owner must apply. Stable versions cannot be published unsigned. The SignPath configuration files have not been validated by SignPath. |
-| Licence and About | Implemented (tests) | MIT licence; Help > About names it and links to the GitHub project. The commit is no longer part of the product version, because all signed files need the same version; About still shows it. |
+| Installer hooks | Implemented (unit tests with a substituted service) | First statement in `Main`, only for an installed copy (which also ignores `portable.flag`). Uninstalling removes the autostart entry of that copy. No update is applied. |
+| CI and release workflows | Working | `ci.yml`, `release.yml`: build, tests, silent install and uninstall on the runner, GitHub prerelease with the changelog section ([deployment/releasing.md](deployment/releasing.md)). Published beta 1 and beta 2. |
+| Code signing | None | SignPath Foundation declined; no other way chosen (backlog B3). The release workflow refuses stable versions. |
+| Licence and About | Implemented (tests) | MIT licence; Help > About names it and links to the GitHub project. The commit is no longer part of the product version, so that all files carry the same version; About still shows it. |
 
 ## Editing account connections (2026-12-23)
 
@@ -27,7 +27,7 @@ Linux and macOS.
 | Connection form | Implemented (view-model and headless tests, screenshots) | Accounts window > Connection: host, port, security, user name and address of IMAP/POP3 accounts, with the wizard's validation; protocol fixed; host, port and security read-only for OAuth accounts. Part of the unsaved-changes prompt. A test result is void after any later edit. |
 | Credential binding | Implemented (unit tests) | `AccountConnectionPolicy`, enforced by `AccountService` (`UpdateAsync`, `UpdateWithPasswordAsync`) and `ConnectionTester`: another host needs a newly typed password, an OAuth account never changes its server. Password and settings are saved together or not at all. |
 | Mailbox reset | Implemented (fakes) | Another host or login name deletes the account's cached data. `AccountSyncGate` cancels a running cycle and waits for it before the reset, so an old cycle never writes into the new cache; the next cycle is an initial listing. Operations on messages of the previous mailbox are rejected, its message windows close and its lines leave an open new-mail popup. The new listing is never announced, also with "notify on initial synchronization". |
-| Known gap: monitored folders | Open | After a server change saved without a loaded folder list, the old folder choice is kept. A folder missing on the new server makes every check of that account fail; test the connection, change the folder selection and save. |
+| Missing selected folder | Implemented (coordinator tests) | After a server change saved without a loaded folder list, the old folder choice is kept. A selected folder the server does not have is skipped, the other folders are checked, and the account shows a warning (tree, tabs, diagnostics). Only when every selected folder is missing does the check fail. |
 
 Known gaps: not checked in the running app or against a real server. Saving waits until a running synchronization has
 reacted to its cancellation. Monitored folders of the old mailbox stay configured unless the folders of the new one are
@@ -65,7 +65,7 @@ against a real IMAP or POP3 server. A UIDVALIDITY reset re-lists the folder as a
 | --- | --- | --- |
 | Account tabs | Implemented (view-model and headless tests, screenshots) | `general.navigationLayout` (`SidePanel` default, `Tabs`), Settings > Appearance and View > Account tabs (saved at once, applied live). Tabs = the top level of the navigation tree (All accounts, accounts in order) with colour marker (hidden for the account colour style None), unread badge, read-only lock and status icon; the tab selection and `SelectedNode` mirror each other. Folder combo box ("All folders" + the monitored folders) for folder-tree accounts; selecting a folder-tree account tab loads its folders like expanding it in the tree. One scrollable row in narrow windows. Ctrl+Tab / Ctrl+Shift+Tab (window tunnel handler, tabs layout only). The saved folder selection is restored in the tabs layout. The tree's width is kept while hidden. |
 | Help > About | Implemented (view-model and headless tests, screenshots) | Product name from the build, version from `AssemblyInformationalVersion` with the commit (the SDK's `SourceRevisionId`, already embedded by the build), .NET runtime, OS, data folder and mode, licence status, THIRD-PARTY-NOTICES.md (copied next to the executable) in the text viewer, optional project link (MSBuild `ProjectUrl`, http/https only, opened through `IExternalLauncher`). No "Open folder" button: there is no safe launcher API for folders (`IExternalLauncher` opens only .eml files and web links), the path is selectable text instead. |
-| Updates | Option only (configuration and view-model tests) | `updates.checkAutomatically`, `updates.includePrereleases`, `updates.source` (`GitHubReleases`) stored from Settings > Updates; nothing reads them. Help > Check for updates shows a dialog saying updates are not available yet. No update code and no network access (tests check that the commands make no HTTP request and that no desktop type holds an HTTP client). Backlog 9.1. |
+| Updates | Check only (unit tests with simulated answers; run once against the real GitHub releases) | `GitHubUpdateChecker` reads the public releases of the project (anonymous HTTPS, bounded, versions strictly parsed, page address built from the project URL). Help > Check for updates and, when `updates.checkAutomatically` is on, `UpdateMonitor` once a day; the result is a dialog with the changes and a status-bar button that opens the release page. Nothing is downloaded or installed (ADR 0013 item 4). |
 
 Known gaps: not checked in the running app; the folder combo box lists only folders the account monitors (as the tree does).
 
@@ -118,7 +118,7 @@ Spec 8.5 coverage and deferrals:
   flag, mark read, move to Trash/folder, report spam), ordering, enable/disable, stop processing, simulation, history,
   JSON import/export, PopMan rule text conversion, explicit destructive authorization, per-run destructive cap, loop
   protection ledger.
-- Deferred or limited: "Play sound" selects a sound name but nothing is audible yet (native notification sound, 6.2);
+- Deferred or limited: the sound of "Play sound" is one of the Windows notification sounds, never a file;
   Report spam is offered only where a provider has the capability; PopMan raw areas (`Mail`, `Header`, `HTML`) and
   `Open`/`Print` are not supported; "Add sender/subject to list" (PopMan F9) and the black/white lists are not
   implemented; body conditions on old messages stay unknown after a rule change (no downloads during recompute); no
@@ -279,7 +279,7 @@ accounts window with a tested IMAP account and the new confirmations are rendere
 | Feature | Status | Notes |
 | --- | --- | --- |
 | System tray | Partial | Tray icon with Open, Refresh all, Pause/Resume and Exit; a click on the icon shows the main window or, when it is in view and has no window of its own open (Settings, a dialog), hides it; close-to-tray, minimize-to-tray and start minimized. Windows only verified through code review and headless tests, not by manual testing. |
-| Notifications | Partial | Desktop popup or in-window toast through `NotificationCoordinator` (de-duplication ledger, do-not-disturb, initial-sync suppression, detail hiding). **No native OS notifications** and no sound yet. |
+| Notifications | Partial | Desktop popup or in-window toast through `NotificationCoordinator` (de-duplication ledger, do-not-disturb, initial-sync suppression, detail hiding). Sound: `NotificationSoundPlayer` plays the Windows notification sounds (rule, then account, then Settings; one per 5 s; silent while the popup is held back; not verified by ear). **No native OS notifications** yet. |
 | Rules engine | Implemented (mock provider and fakes only) | `RuleProcessingService` runs rules after every sync cycle before notifications: persisted highlight/category/suppression/sound annotations, background recompute on rule changes, server actions with simulation, Manage/authorization checks, per-run destructive cap, Protect, executed-once ledger and history (SQLite cache schema v2), bounded read-only body fetch for body conditions, JSON rule export/import and PopMan rule text conversion. The desktop UI is described in "Phase 6: rules" above. See [architecture/rules.md](architecture/rules.md). |
 | Diagnostics window | Implemented | Account status with localized error category and sanitized detail; copied report is redacted and replaces user-profile paths with `%APPDATA%`-style placeholders. |
 
@@ -289,7 +289,7 @@ accounts window with a tested IMAP account and the new confirmations are rendere
 - Validation of the IMAP/POP3 providers and of account discovery against real servers, DNS and autoconfig hosts.
 - Auto-start on Linux and macOS.
 - Native OS notifications (Windows toast).
-- Signed releases (the workflow is prepared), auto-update.
+- Signed releases, installing updates from inside the app.
 - Runtime verification on Linux and macOS.
 
 ## Known limitations and risks

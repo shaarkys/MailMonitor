@@ -97,7 +97,7 @@ function Get-ChannelName {
 }
 
 function Get-OwnBinary {
-    <# Relative paths of the binaries built from this repository (the only ones we may sign), sorted. #>
+    <# Relative paths of the binaries built from this repository, sorted. #>
     param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][string]$AssemblyName)
 
     $root = (Resolve-Path -LiteralPath $Directory).Path

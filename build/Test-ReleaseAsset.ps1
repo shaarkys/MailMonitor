@@ -2,14 +2,13 @@
 <#
 .SYNOPSIS
   Checks that the asset folder holds exactly the expected files and that the installer, the package and the portable ZIP
-  contain the application. With -RequireSigned every own binary in them, and each setup program, must be signed.
+  contain the application.
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$AssetDirectory,
     [Parameter(Mandatory)][string]$Version,
-    [string[]]$Runtime = @('win-x64', 'win-arm64'),
-    [switch]$RequireSigned
+    [string[]]$Runtime = @('win-x64', 'win-arm64')
 )
 
 . (Join-Path $PSScriptRoot 'Common.ps1')
@@ -35,16 +34,15 @@ try {
         $roots = (Join-Path $portable $identity.SafeName), (Join-Path $package 'lib/app')
         if (-not (Test-Path -LiteralPath (Join-Path $roots[0] 'portable.flag'))) { throw "The portable ZIP for $rid has no portable.flag." }
 
-        $signed = @($setup)
+        $own = 1 # the setup program
         foreach ($root in $roots) {
             foreach ($file in 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md', 'licenses/PACKAGES.txt') {
                 if (-not (Test-Path -LiteralPath (Join-Path $root $file))) { throw "$file is missing in $(Split-Path -Leaf (Split-Path -Parent $root)) ($rid)." }
             }
             # vpk adds "<title>_ExecutionStub.exe", an unsigned upstream launcher that is not built from this repository.
-            $signed += Get-OwnBinary $root $identity.AssemblyName | Where-Object { $_ -notlike '*_ExecutionStub.exe' } | ForEach-Object { Join-Path $root $_ }
+            $own += @(Get-OwnBinary $root $identity.AssemblyName | Where-Object { $_ -notlike '*_ExecutionStub.exe' }).Count
         }
-        if ($RequireSigned) { & (Join-Path $PSScriptRoot 'Test-Signature.ps1') -Path $signed }
-        Write-Host "Assets for $rid are complete ($($signed.Count) own binaries$($RequireSigned ? ', all signed' : ''))."
+        Write-Host "Assets for $rid are complete ($own own binaries)."
     }
 }
 finally {

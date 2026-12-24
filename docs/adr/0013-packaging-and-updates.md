@@ -1,7 +1,9 @@
 # ADR 0013: Packaging and updates
 
-- **Status:** Accepted for the Windows installer, the portable ZIP and signing through SignPath Foundation (owner, 2026-12-23).
-  The in-app updater (item 4) is **not implemented** and stays deferred.
+- **Status:** Accepted for the Windows installer and the portable ZIP (owner, 2026-12-23). Signing through SignPath
+  Foundation was planned; it declined the project on 2026-12-24 and the owner does not pursue it.
+  The in-app updater (item 4) is **not implemented** and waits for code signing. Since 2026-12-24 the application can
+  check for a newer release and open its download page; it downloads and installs nothing.
 - **Date:** 2026-12-09, accepted 2026-12-23
 - **Related spec sections:** `Instructions.MD` §16 (installer, portable ZIP, self-contained x64/ARM64, per-user, signed updates), §21 (updater only after core stability)
 - **Related decisions:** D7 in [dependencies.md §5](../architecture/dependencies.md#5-decisions-required)
@@ -25,10 +27,10 @@ locations.
 1. **Windows installer:** Velopack per-user `Setup.exe` for `win-x64` and `win-arm64`, self-contained.
 2. **Portable ZIP:** self-contained `win-x64`/`win-arm64` archives that run in portable mode
    ([configuration.md §2.2](../architecture/configuration.md#22-portable-mode)).
-3. **Code signing:** release binaries and installers are Authenticode-signed through **SignPath Foundation** (free for
-   open-source projects, publisher "SignPath Foundation", manual approval of every release). Only binaries built from this
-   repository are signed. A stable version is never published unsigned; prereleases may be, marked "UNSIGNED PREVIEW",
-   because SignPath requires an existing release. **Open: the application to SignPath** ([policy](../code-signing-policy.md)).
+3. **Code signing: open.** SignPath Foundation declined the project (too little public visibility yet); the owner will not
+   apply again. A stable version is never published unsigned; prereleases may be, marked "UNSIGNED PREVIEW"
+   ([code signing](../code-signing-policy.md)). Possible later ways: the Microsoft Store (MSIX, signed by Microsoft) or a
+   purchased certificate.
 4. **Updater:** not enabled before Phase 9 / after core stability. When enabled it uses Velopack's signed-package
    update flow over HTTPS with downgrade protection; no custom download-and-execute code.
 5. **Fallback:** if Velopack proves unsuitable (for example on win-arm64), Inno Setup per-user installer without
@@ -44,8 +46,8 @@ locations.
 ## Consequences
 
 - One tool covers installer, ARM64, signing hooks and the later updater.
-- Every signed release needs two manual approvals in SignPath and depends on that service.
-- Velopack's `Update.exe` and launcher stay unsigned: they are upstream binaries, which our certificate must not sign.
+- Without code signing Windows warns about the installer, and there is no stable release.
+- Velopack's `Update.exe` and launcher are unsigned upstream binaries.
 - Portable mode stores data next to the executable and has weaker credential guarantees
   ([ADR 0005](0005-secret-storage.md)).
 
