@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] - 2026-12-24
+
 ### Changed
 
 - A click on a message in the new-mail popup opens the main window with that message selected in the list, instead of a separate message window. The other new messages are in the same list; if they belong to several accounts, All accounts is shown.
