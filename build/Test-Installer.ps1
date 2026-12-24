@@ -67,6 +67,7 @@ try {
     $dataFile = Join-Path $data 'smoke-test.txt'
     $configFile = Join-Path $config 'smoke-test.txt'
     Set-Content -LiteralPath $dataFile, $configFile -Value 'must survive the uninstallation'
+    if (-not (Test-Path -LiteralPath $runKey)) { New-Item -Path $runKey | Out-Null } # a fresh user account has no Run key
     Set-ItemProperty -LiteralPath $runKey -Name $identity.ProductName -Value "`"$executable`" --minimized"
 
     # The command Windows runs from Settings > Apps, in its quiet form.
