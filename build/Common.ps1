@@ -49,6 +49,7 @@ function Assert-SemVer {
     if ($Version -cnotmatch "\A(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})(-$identifier(\.$identifier)*)?\z") {
         throw "'$Version' is not a valid release version. Expected for example 1.2.3 or 1.2.3-beta.1."
     }
+    if ($Version -cmatch '\A0\.0\.0(-|\z)') { throw "'$Version' is too low: Velopack needs 0.0.1 or higher." }
 }
 
 function Test-Prerelease {

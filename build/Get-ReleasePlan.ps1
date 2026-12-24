@@ -35,7 +35,7 @@ if ($isTag -and -not $prerelease -and -not $sign) {
 }
 if (-not $isTag -and -not $prerelease -and -not $sign) {
     # Checked here because the release text of a stable version cannot be written without signing, long after the build.
-    throw "An unsigned dry run needs a prerelease version such as 0.0.0-dryrun.1, not $version. Or tick the signing option."
+    throw "An unsigned dry run needs a prerelease version such as 0.0.1-dryrun.1, not $version. Or tick the signing option."
 }
 
 $plan = [ordered]@{

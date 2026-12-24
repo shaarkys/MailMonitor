@@ -111,7 +111,7 @@ The ARM64 setup is built and checked, but not installed: that needs a real ARM64
 ## 4. Dry run
 
 GitHub > Actions > Release > *Run workflow*. It does the same work for the version you type (use one with a hyphen, such as
-`0.0.0-dryrun.1`), takes the notes from `[Unreleased]` when needed, and stores the result as the workflow artifacts
+`0.0.1-dryrun.1`), takes the notes from `[Unreleased]` when needed, and stores the result as the workflow artifacts
 `release-assets` and `release-body`. It can never publish. It is unsigned unless you tick the signing option, which needs the
 two approvals. Without signing only a version with a hyphen is accepted.
 
