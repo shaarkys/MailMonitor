@@ -178,7 +178,7 @@ State 2026-12-13: 5.1 to 5.3 and 5.5 are implemented in Infrastructure; 5.4 is i
 
 ## Phase 6: background operation and rules
 
-Done 2026-12-14 (uncommitted, see [implementation-status.md](implementation-status.md)): persistent main-window view state,
+Done 2026-12-14 (see [implementation-status.md](implementation-status.md)): persistent main-window view state,
 deletion settings (mark for deletion, "Delete marked", confirmations, Shift = delete permanently) and the rule action
 "Mark for deletion". Open follow-up: "Delete marked" for accounts without a Trash (POP3,
 IMAP without MOVE) only via Shift+Delete today (the dialog says so); a per-account "Delete marked permanently" variant
@@ -188,9 +188,9 @@ through the same pipeline and one confirmation is a possible later design decisi
 | --- | --- | --- | --- | --- |
 | 6.1 | System tray (counter, status, menu, pause and resume) | P0 | Graceful degradation where unsupported | 1.9 |
 | 6.2 | Native notifications with de-duplication, aggregation, DND, lock-screen privacy, initial-sync suppression | P0 | No duplicates after restart (persisted ledger). Status: desktop popup window implemented 2026-12-23 (ADR 0014); native OS notifications and sound playback open | D5, 1.4 |
-| 6.3 | Rule engine (conditions, boolean groups, regex timeouts, priorities, stop processing, protect) | P0 | Unknown values evaluate as unknown, never as match; ReDoS tests. Status: implemented 2026-12-14, uncommitted, tested with the mock provider and fakes only, runtime-unverified against real servers | 1.2 |
-| 6.4 | Rule editor, simulation and execution history | P0 | Dry-run shows effects without server writes. Status: implemented 2026-12-14, uncommitted, headless-tested, runtime-unverified | 6.3 |
-| 6.5 | Destructive-action safeguards | P0 | Explicit authorization; per-run cap (`MaxDestructiveRuleActionsPerRun`); loop protection; never irreversible by default. Status: implemented 2026-12-14 (including content-identity loop protection), uncommitted, tested with fakes only, runtime-unverified | 6.3 |
+| 6.3 | Rule engine (conditions, boolean groups, regex timeouts, priorities, stop processing, protect) | P0 | Unknown values evaluate as unknown, never as match; ReDoS tests. Status: implemented 2026-12-14, tested with the mock provider and fakes only, runtime-unverified against real servers | 1.2 |
+| 6.4 | Rule editor, simulation and execution history | P0 | Dry-run shows effects without server writes. Status: implemented 2026-12-14, headless-tested, runtime-unverified | 6.3 |
+| 6.5 | Destructive-action safeguards | P0 | Explicit authorization; per-run cap (`MaxDestructiveRuleActionsPerRun`); loop protection; never irreversible by default. Status: implemented 2026-12-14 (including content-identity loop protection), tested with fakes only, runtime-unverified | 6.3 |
 | 6.6 | Start minimized, minimize/close to tray, single instance, auto-start (per user) | P0 | No administrator rights needed. Status: implemented for Windows (auto-start 2026-12-23) | 1.9 |
 | 6.7 | Recovery after sleep and network changes | P0 | Tested with simulated suspend and network loss | 1.8 |
 

@@ -4,8 +4,8 @@ How a version gets from the source code to a signed download on GitHub. Decision
 What users get: [windows.md](windows.md). Workflows: [ci.yml](../../.github/workflows/ci.yml) (every push to `main` and every
 pull request) and [release.yml](../../.github/workflows/release.yml).
 
-> **State on 2026-12-24:** the scripts were run locally for x64 and ARM64. The workflows were only checked with a linter:
-> they have never run on GitHub, and nothing has been signed yet.
+> **State on 2026-12-24:** CI and a complete dry run of the release workflow, including the smoke test,
+> passed on GitHub. Nothing has been signed yet, so the signing steps are untested.
 
 ## 1. Versions
 

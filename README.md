@@ -36,7 +36,7 @@ It is **not**:
 | System tray and notifications | Partial: tray icon with menu, close/minimize to tray and start minimized; new-mail popup on the desktop, start with Windows (no native OS toasts, no sound playback) |
 | Rules | Implemented: rules run after every synchronization and before notifications; Rules window (Tools > Rules, Ctrl+R) with editor, dry-run test, history, JSON import/export and PopMan rule paste; rule colours and categories in the message list and preview. Tested with the mock provider and fakes only; server actions **never run against a real server** |
 | Auto-start | Implemented for Windows (Settings > Window) |
-| Installer and portable ZIP | Implemented for Windows x64 and ARM64; the finished installer has not been run on a real computer yet |
+| Installer and portable ZIP | Implemented for Windows x64 and ARM64; the x64 installer is installed, started and uninstalled automatically on a clean GitHub-hosted Windows machine; ARM64 has not been run yet |
 | Code signing | Prepared for SignPath Foundation, not active yet: see the [code signing policy](docs/code-signing-policy.md) |
 | Automatic updates | Not started; there is no update check |
 | Linux and macOS | **Not supported.** They compile because the code is cross-platform, but they have not been run or tested. |

@@ -1,6 +1,6 @@
 # Deployment: Windows
 
-Status: 2026-12-24. The installer and the portable ZIP are implemented and were built locally for x64 and ARM64. **The setup program has not been run on a real computer yet.** The behaviour below is what the build configures and what Velopack 1.2.161 does according to its source code. How releases are made: [releasing.md](releasing.md).
+Status: 2026-12-24. The installer and the portable ZIP are implemented and were built locally for x64 and ARM64. The release workflow installs, starts and uninstalls the x64 setup on a clean GitHub-hosted Windows machine; the ARM64 setup has not been run yet. The behaviour below is what the build configures and what Velopack 1.2.161 does according to its source code. How releases are made: [releasing.md](releasing.md).
 
 ## 1. Requirements
 

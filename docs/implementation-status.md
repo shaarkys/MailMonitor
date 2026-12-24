@@ -8,30 +8,31 @@ listed scope, with the listed gaps. **Not started** = only contracts or design d
 "Tested" always means automated unit or headless UI tests on Windows; nothing here has been tested against a real mail
 server, on Linux or on macOS.
 
-## Installer and releases (2026-12-24, uncommitted)
+## Installer and releases (2026-12-24)
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Installer and portable ZIP | Implemented (built locally for `win-x64` and `win-arm64`; **never installed**) | `build/Build-Installer.ps1`: self-contained publish, Velopack 1.2.161 `Setup.exe`, portable ZIP with `portable.flag`, licence texts, SHA-256 checksums. Package ID `MailMonitor.App`, separate from the data folder `MailMonitor`; the build fails if they are equal. |
+| Installer and portable ZIP | Implemented (`win-x64`: installed, started and uninstalled on a GitHub-hosted runner; `win-arm64`: built only) | `build/Build-Installer.ps1`: self-contained publish, Velopack 1.2.161 `Setup.exe`, portable ZIP with `portable.flag`, licence texts, SHA-256 checksums. Package ID `MailMonitor.App`, separate from the data folder `MailMonitor`; the build fails if they are equal. |
 | Installer hooks | Implemented (unit tests with a substituted service) | First statement in `Main`, only for an installed copy (which also ignores `portable.flag`). Uninstalling removes the autostart entry of that copy. No update check, no update is applied. |
-| CI and release workflows | Written, linted with actionlint, **never run** | `ci.yml`, `release.yml`: staged signing, signature checks, silent install and uninstall on the runner, GitHub release with the changelog section ([deployment/releasing.md](deployment/releasing.md)). |
+| CI and release workflows | CI and a full release dry run passed on GitHub; signing steps never run | `ci.yml`, `release.yml`: staged signing, signature checks, silent install and uninstall on the runner, GitHub release with the changelog section ([deployment/releasing.md](deployment/releasing.md)). |
 | Code signing | Prepared, **not active** | SignPath Foundation; the owner must apply. Stable versions cannot be published unsigned. The SignPath configuration files have not been validated by SignPath. |
 | Licence and About | Implemented (tests) | MIT licence; Help > About names it and links to the GitHub project. The commit is no longer part of the product version, because all signed files need the same version; About still shows it. |
 
-## Editing account connections (2026-12-23, uncommitted)
+## Editing account connections (2026-12-23)
 
 | Area | Status | Notes |
 | --- | --- | --- |
 | Connection form | Implemented (view-model and headless tests, screenshots) | Accounts window > Connection: host, port, security, user name and address of IMAP/POP3 accounts, with the wizard's validation; protocol fixed; host, port and security read-only for OAuth accounts. Part of the unsaved-changes prompt. A test result is void after any later edit. |
 | Credential binding | Implemented (unit tests) | `AccountConnectionPolicy`, enforced by `AccountService` (`UpdateAsync`, `UpdateWithPasswordAsync`) and `ConnectionTester`: another host needs a newly typed password, an OAuth account never changes its server. Password and settings are saved together or not at all. |
 | Mailbox reset | Implemented (fakes) | Another host or login name deletes the account's cached data. `AccountSyncGate` cancels a running cycle and waits for it before the reset, so an old cycle never writes into the new cache; the next cycle is an initial listing. Operations on messages of the previous mailbox are rejected, its message windows close and its lines leave an open new-mail popup. The new listing is never announced, also with "notify on initial synchronization". |
+| Known gap: monitored folders | Open | After a server change saved without a loaded folder list, the old folder choice is kept. A folder missing on the new server makes every check of that account fail; test the connection, change the folder selection and save. |
 
 Known gaps: not checked in the running app or against a real server. Saving waits until a running synchronization has
 reacted to its cancellation. Monitored folders of the old mailbox stay configured unless the folders of the new one are
 loaded by a test and saved. If the application is restarted before the new listing is complete, the rest of it follows
 "notify on initial synchronization" again.
 
-## New-mail popup and autostart (2026-12-23, uncommitted)
+## New-mail popup and autostart (2026-12-23)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -42,7 +43,7 @@ Known gaps: not checked in the running application; clicking the popup, other DP
 full-screen application were not tried; no real sign-in with the Run entry was made. A popup not shown because of a
 full-screen application is not shown later. The format of the `StartupApproved` value is undocumented.
 
-## Read state, new mail and tray count (2026-12-14, uncommitted)
+## Read state, new mail and tray count (2026-12-14)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -55,7 +56,7 @@ Known gaps: tray badge legibility at 100/125/150 % DPI was not checked in a real
 count feeds the tray); a failed `MarkNewAsync` after a sync only loses the "new" flag (logged as a warning); no test
 against a real IMAP or POP3 server. A UIDVALIDITY reset re-lists the folder as an initial listing, so its messages are not new, but their local read overrides are lost.
 
-## Account tabs, Help menu and update option (2026-12-14, uncommitted)
+## Account tabs, Help menu and update option (2026-12-14)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -65,7 +66,7 @@ against a real IMAP or POP3 server. A UIDVALIDITY reset re-lists the folder as a
 
 Known gaps: not checked in the running app; the folder combo box lists only folders the account monitors (as the tree does).
 
-## Deleting and view state (2026-12-14, uncommitted)
+## Deleting and view state (2026-12-14)
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -84,7 +85,7 @@ MOVE) stay marked; its dialog names the reason and, where the provider can delet
 them and press Shift+Delete. Shift+click on the buttons and menu items is not covered by an automated pointer test (the
 flag the view sets is). Not checked in the running app or against a real server.
 
-## Phase 6: rules (2026-12-14, uncommitted)
+## Phase 6: rules (2026-12-14)
 
 | Area | Status | Notes |
 | --- | --- | --- |
