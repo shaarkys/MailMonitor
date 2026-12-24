@@ -1,8 +1,11 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using MailMonitor.Desktop.ViewModels;
 
 namespace MailMonitor.Desktop.Views;
 
@@ -27,13 +30,21 @@ internal sealed class FormattedMessageView : Decorator
     internal const string BrowserArguments =
         "--host-resolver-rules=\"MAP * ~NOTFOUND\" --proxy-server=\"http://0.0.0.0:9\" --proxy-bypass-list=\"<-loopback>\" --disable-background-networking --no-pings";
 
+    private const string OpenPlacesScript =
+        "[...document.querySelectorAll('[data-mm-picture]')].map(p=>p.getAttribute('data-mm-picture')).join()";
+
     private const string EmptyPage = "<!DOCTYPE html><html><body></body></html>";
 
     private static readonly TimeSpan StartTimeout = TimeSpan.FromSeconds(15);
 
     private readonly NativeWebView _browser;
     private readonly DispatcherTimer _startTimer;
+    private readonly List<LoadedPicture> _pictures = [];
     private string _html = EmptyPage;
+    private bool _pageLoaded;
+    private bool _placing;
+    private int _page;
+    private bool _placeAgain;
     private bool _ready;
     private bool _failed;
 
@@ -60,6 +71,14 @@ internal sealed class FormattedMessageView : Decorator
         _browser.AdapterCreated += OnAdapterCreated;
         _browser.AdapterDestroyed += (_, _) => _ready = false;
         _browser.NavigationStarted += OnNavigationStarted;
+        _browser.NavigationCompleted += (_, _) =>
+        {
+            // A script sent to the previous page may never return.
+            _page++;
+            _placing = false;
+            _pageLoaded = true;
+            PlacePictures();
+        };
         _browser.NewWindowRequested += (_, e) =>
         {
             e.Handled = true;
@@ -85,11 +104,76 @@ internal sealed class FormattedMessageView : Decorator
     /// <summary>The view cannot be used (missing component, a restriction could not be applied, or it crashed).</summary>
     public event EventHandler? Failed;
 
-    /// <summary>Shows a sanitized page; null shows an empty one.</summary>
-    public void Show(string? html)
+    /// <summary>Shows a sanitized page, with the pictures loaded so far; null shows an empty one.</summary>
+    public void Show(string? html, IEnumerable<LoadedPicture>? pictures = null)
     {
         _html = html ?? EmptyPage;
+        _pictures.Clear();
+        _pictures.AddRange(pictures ?? []);
         Render();
+    }
+
+    /// <summary>Puts a downloaded picture in the place of its placeholder. The view itself stays without network access.</summary>
+    public void Add(LoadedPicture picture)
+    {
+        _pictures.Add(picture);
+        PlacePictures();
+    }
+
+    /// <summary>
+    /// Fills the placeholders the shown page still has. Asking the page makes this safe to repeat, also while the previous page
+    /// is still shown; the identifiers are random for every message, so a picture never gets into another message.
+    /// </summary>
+    private async void PlacePictures()
+    {
+        _placeAgain = true;
+        if (_placing)
+        {
+            return;
+        }
+
+        _placing = true;
+        var page = _page;
+        try
+        {
+            while (_placeAgain && _ready && _pageLoaded && !_failed && page == _page)
+            {
+                _placeAgain = false;
+                if (_pictures.Count == 0)
+                {
+                    break;
+                }
+
+                var open = ((await _browser.InvokeScript(OpenPlacesScript)) ?? string.Empty).Trim('"').Split(',').ToHashSet(StringComparer.Ordinal);
+                foreach (var picture in _pictures.Where(p => open.Contains(p.Target.Id)).ToList())
+                {
+                    if (page != _page)
+                    {
+                        break;
+                    }
+
+                    await _browser.InvokeScript(PlaceScript(picture));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The placeholders stay.
+        }
+        finally
+        {
+            if (page == _page)
+            {
+                _placing = false;
+            }
+        }
+    }
+
+    /// <summary>Run by the host; scripts of the page stay off. The new element is built like the embedded pictures of the page.</summary>
+    private static string PlaceScript(LoadedPicture picture)
+    {
+        var image = JsonEncodedText.Encode(picture.Target.CreateImage(picture.Data.MediaType, picture.Data.Data), JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
+        return $"(()=>{{const p=document.querySelector('[data-mm-picture=\"{picture.Target.Id}\"]');if(!p)return false;p.outerHTML=\"{image}\";return true}})()";
     }
 
     private void Render()
@@ -99,6 +183,10 @@ internal sealed class FormattedMessageView : Decorator
             return;
         }
 
+        // A script of the previous page may never return.
+        _page++;
+        _placing = false;
+        _pageLoaded = false;
         try
         {
             _browser.NavigateToString(_html, new Uri("about:blank"));

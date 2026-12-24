@@ -24,12 +24,14 @@ internal sealed partial class PreviewPane : UserControl
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            _viewModel.PictureLoaded -= OnPictureLoaded;
         }
 
         _viewModel = DataContext as PreviewViewModel;
         if (_viewModel is not null)
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+            _viewModel.PictureLoaded += OnPictureLoaded;
         }
 
         UpdateFormattedView();
@@ -42,6 +44,8 @@ internal sealed partial class PreviewPane : UserControl
             UpdateFormattedView();
         }
     }
+
+    private void OnPictureLoaded(object? sender, LoadedPicture picture) => _formatted?.Add(picture);
 
     private void UpdateFormattedView()
     {
@@ -67,6 +71,6 @@ internal sealed partial class PreviewPane : UserControl
             FormattedHost.Child = view;
         }
 
-        _formatted?.Show(_viewModel.Formatted?.Html);
+        _formatted?.Show(_viewModel.Formatted?.Html, _viewModel.LoadedPictures);
     }
 }

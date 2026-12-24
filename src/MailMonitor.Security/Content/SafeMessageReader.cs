@@ -491,9 +491,51 @@ public sealed partial class SafeMessageReader
             return writer.ToString();
         }
 
+        /// <summary>
+        /// Leaves at most one empty line in a row and none at the start: newsletters turn their layout into dozens of lines that hold
+        /// nothing or only invisible characters.
+        /// </summary>
+        private static string CollapseEmptyLines(string text)
+        {
+            var result = new StringBuilder(text.Length);
+            var pendingEmptyLine = false;
+            foreach (var line in text.AsSpan().EnumerateLines())
+            {
+                if (IsEmptyLine(line))
+                {
+                    pendingEmptyLine = true;
+                    continue;
+                }
+
+                if (result.Length > 0)
+                {
+                    result.Append(pendingEmptyLine ? "\n\n" : "\n");
+                }
+
+                pendingEmptyLine = false;
+                result.Append(line);
+            }
+
+            return result.ToString();
+        }
+
+        private static bool IsEmptyLine(ReadOnlySpan<char> line)
+        {
+            foreach (var c in line)
+            {
+                if (!char.IsWhiteSpace(c) && c != '\u034F'
+                    && char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.Control))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private string CleanBody(string text)
         {
-            var cleaned = DisplayTextSanitizer.CleanMultiline(text, options.MaxTextChars, out var truncated);
+            var cleaned = DisplayTextSanitizer.CleanMultiline(CollapseEmptyLines(text), options.MaxTextChars, out var truncated);
             if (truncated && !Truncated)
             {
                 warnings.Add("The message text is very long; only the beginning is shown.");

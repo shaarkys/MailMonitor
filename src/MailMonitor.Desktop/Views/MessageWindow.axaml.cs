@@ -43,7 +43,7 @@ internal sealed partial class MessageWindow : Window
     public MessageWindowViewModel? ViewModel => _viewModel;
 
     /// <summary>Number of command labels currently hidden for lack of space (layout tests).</summary>
-    internal int HiddenCommandLabelCount => CommandLabels().Count(l => !l.IsVisible);
+    internal int HiddenCommandLabelCount => CommandLabelFitter.Labels(CommandBar).Count(l => !l.IsVisible);
 
     /// <summary>
     /// Connects the view model and applies the shared placement. <paramref name="cascadeIndex"/> (the number of other open
@@ -155,60 +155,7 @@ internal sealed partial class MessageWindow : Window
         Avalonia.Threading.Dispatcher.UIThread.Post(() => viewModel.PermanentDeleteModifier = false, Avalonia.Threading.DispatcherPriority.Input);
     }
 
-    private IEnumerable<TextBlock> CommandLabels() =>
-        CommandBar.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("commandLabel"));
-
     /// <summary>Shows every label that fits; hides label groups by priority (Tag 1 first) until the commands fit.</summary>
-    private void FitCommandLabels()
-    {
-        var available = CommandBar.Bounds.Width - CommandBar.Padding.Left - CommandBar.Padding.Right;
-        if (available <= 0)
-        {
-            return;
-        }
-
-        var labels = CommandLabels().ToList();
-        labels.ForEach(l => SetLabelVisible(l, true));
-        foreach (var level in labels.Select(Priority).Distinct().Order())
-        {
-            if (Measure() <= available)
-            {
-                break;
-            }
-
-            foreach (var label in labels.Where(l => Priority(l) == level))
-            {
-                SetLabelVisible(label, false);
-            }
-        }
-
-        double Measure()
-        {
-            CommandPanel.Measure(Size.Infinity);
-            CloseButton.Measure(Size.Infinity);
-            return CommandPanel.DesiredSize.Width + CloseButton.DesiredSize.Width + 8;
-        }
-    }
-
-    private static int Priority(TextBlock label) =>
-        label.Tag is string text && int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var value)
-            ? value
-            : int.MaxValue;
-
-    private void SetLabelVisible(TextBlock label, bool visible)
-    {
-        if (label.IsVisible == visible)
-        {
-            return;
-        }
-
-        label.IsVisible = visible;
-        for (Visual? element = label; element is not null && !ReferenceEquals(element, CommandBar); element = element.GetVisualParent())
-        {
-            if (element is Layoutable layoutable)
-            {
-                layoutable.InvalidateMeasure();
-            }
-        }
-    }
+    private void FitCommandLabels() => CommandLabelFitter.Fit(
+        CommandBar, CommandBar.Bounds.Width - CommandBar.Padding.Left - CommandBar.Padding.Right - 8, CommandPanel, CloseButton);
 }

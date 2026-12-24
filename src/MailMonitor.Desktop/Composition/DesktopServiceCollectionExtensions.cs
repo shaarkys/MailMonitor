@@ -17,6 +17,7 @@ using MailMonitor.Infrastructure;
 using MailMonitor.Infrastructure.AccountDiscovery;
 using MailMonitor.Infrastructure.Import;
 using MailMonitor.Infrastructure.Paths;
+using MailMonitor.Infrastructure.Pictures;
 using MailMonitor.Infrastructure.Updates;
 using MailMonitor.Providers.MailKit;
 using MailMonitor.Providers.Mock;
@@ -109,6 +110,7 @@ internal static class DesktopServiceCollectionExtensions
         services.AddSingleton(mailKitOptions);
         services.AddMailKitProviders(configureMailKit);
         services.AddAccountDiscovery();
+        services.AddRemotePictures();
         services.AddUpdateCheck(new UpdateCheckOptions(ProductInfo.ProjectUrl, ProductInfo.Version));
         services.AddSingleton<UpdateMonitor>();
         services.AddHostedService(sp => sp.GetRequiredService<UpdateMonitor>());

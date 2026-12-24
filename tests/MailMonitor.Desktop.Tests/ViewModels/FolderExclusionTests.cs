@@ -77,6 +77,32 @@ public sealed class FolderExclusionTests
     }
 
     [Fact]
+    public async Task All_accounts_has_its_own_grouping_that_is_remembered()
+    {
+        var fixture = Fixture();
+        using (var vm = fixture.Create())
+        {
+            await vm.InitializeAsync(Ct);
+            var all = Assert.IsType<AllAccountsNodeViewModel>(vm.Navigation[0]);
+            Assert.False(vm.GroupByAccount || vm.GroupByFolder);
+
+            all.ToggleGroupByAccountCommand!.Execute(null);
+            all.ToggleGroupByFolderCommand!.Execute(null);
+
+            Assert.True(vm.GroupByAccount && vm.GroupByFolder);
+            Assert.True(all.IsGroupedByAccount && all.IsGroupedByFolder);
+            vm.SelectedNode = vm.Navigation[1];
+            Assert.False(vm.GroupByAccount || vm.GroupByFolder);
+        }
+
+        using var restarted = fixture.Create();
+        await restarted.InitializeAsync(Ct);
+        Assert.True(restarted.GroupByAccount && restarted.GroupByFolder);
+        await restarted.LastReload;
+        fixture.Providers.ReceivedWithAnyArgs().AcquireProvider(default!);
+    }
+
+    [Fact]
     public async Task Check_now_checks_one_account_and_is_off_for_a_disabled_one()
     {
         var fixture = Fixture();

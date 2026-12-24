@@ -45,6 +45,41 @@ public sealed class MailProviderRegistryTests
         await TestWait.UntilAsync(() => original.Disposed, "outdated provider disposed");
     }
 
+    /// <summary>
+    /// Every load of the settings creates new list objects, and records compare lists by reference. A list that is not
+    /// neutralized would replace the connection (and forget the server's capabilities) on nearly every use.
+    /// </summary>
+    [Fact]
+    public async Task AcquireProvider_WithSettingsLoadedAgain_KeepsTheInstance()
+    {
+        var factory = MockFactory();
+        await using var registry = new MailProviderRegistry([factory], NullLogger<MailProviderRegistry>.Instance);
+        var account = TestAccounts.Mock();
+        var first = Use(registry, account);
+
+        var lists = typeof(AccountSettings).GetProperties()
+            .Where(p => p.PropertyType != typeof(string) && p.PropertyType.IsAssignableTo(typeof(System.Collections.IEnumerable)))
+            .ToList();
+        Assert.Contains(lists, p => p.Name == nameof(AccountSettings.ExcludedFolders));
+        foreach (var property in lists)
+        {
+            var loadedAgain = account with { };
+            var list = Activator.CreateInstance(typeof(List<>).MakeGenericType(property.PropertyType.GetGenericArguments()[0]));
+            property.SetValue(loadedAgain, list);
+            Assert.True(ReferenceEquals(first, Use(registry, loadedAgain)), $"{property.Name} replaced the provider");
+        }
+
+        // Choices about folders and the view do not change the connection either.
+        Assert.Same(first, Use(registry, account with
+        {
+            MonitorAllFolders = true,
+            AllFolders = new AllFoldersMonitoringOptions { IncludeJunk = true },
+            ExcludedFolders = ["Trash"],
+            View = new AccountViewSettings { GroupByFolder = true },
+        }));
+        factory.Received(1).Create(Arg.Any<AccountSettings>());
+    }
+
     [Fact]
     public async Task AcquireProvider_IsThreadSafe()
     {

@@ -167,7 +167,9 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `markReadOnView` | `"PreviewAndWindow"` \| `"MessageWindow"` \| `"Never"` | `"PreviewAndWindow"` | Settings > Reading. When viewing marks a message read **in this app** (local read state in the cache, kept across restarts): `PreviewAndWindow` = after the message stayed the only selected message in the preview pane for 1.5 s, or when it is opened in a message window; `MessageWindow` = only when opened in a window; `Never` = only with the Mark as read command. Added additively: older files load with `"PreviewAndWindow"`. |
 | `markReadOnServerOnView` | bool | `false` | Settings > Reading. When `true`, viewing (as selected by `markReadOnView`) also sends Mark read to the server, for enabled accounts in Manage mode whose provider keeps a read state (IMAP, Graph, Gmail; never POP3). A server failure is only logged. Off by default: viewing never changes the server unless the user enables this. |
 | `confirmOpenLinks` | bool | `true` | Settings > Reading, also the check box in the link question. When `false`, a link without a warning opens at once; a link with a warning always asks, and a blocked link never opens. Added additively. |
-| `showFormattedMessages` | bool | `false` | The "Formatted" switch of the preview: messages with HTML are shown in the isolated formatted view ([ADR 0017](../adr/0017-formatted-message-view.md)) where it is available. Added additively. |
+| `showFormattedMessages` | bool | `false` | The "Formatted (HTML)" switch of the preview and Settings > Reading: messages with HTML are shown in the isolated formatted view ([ADR 0017](../adr/0017-formatted-message-view.md)) where it is available. Added additively. |
+| `loadRemotePictures` | bool | `false` | Settings > Reading: formatted messages load their pictures from the internet without a click, except in junk folders ([ADR 0018](../adr/0018-remote-pictures.md)). Only has an effect with `showFormattedMessages`. Added additively. |
+| `groupAllAccountsByAccount`, `groupAllAccountsByFolder` | bool | `false` | Headings in the "All accounts" list per account and per folder; with both on, folders are below their account. Added additively. |
 | `trayCountMode` | `"New"` \| `"Unread"` \| `"NewAndUnread"` \| `"None"` | `"New"` | Settings > Notifications. The number badge on the tray icon (PopMan-like): `New` = messages discovered after an account's initial synchronization and not yet seen (red badge); `Unread` = all unread messages (orange badge); `NewAndUnread` = the new count, or the unread count when nothing is new; `None` = no number. 1–99, "99+" above (1–9, "9+" in the 16 and 20 px icon images). The tooltip always lists the new and unread totals and up to five accounts. Added additively: older files load with `"New"`. |
 | `deleteMode` | `"Immediate"` \| `"MarkForDeletion"` | `"Immediate"` | Settings > Deleting. What the Delete key, the toolbar Trash button and the Message/context menu delete item do: `Immediate` = move the selection to the Trash (as before); `MarkForDeletion` = mark or unmark the selection for deletion (PopMan-like, a local mark kept in the cache, `messages.marked_for_delete`); the toolbar button is then labelled "Mark". "Delete marked (N)" (toolbar, Message menu, context menu, tray menu) moves every marked message of every account to the Trash as one batch (one request per account, through the normal operation pipeline and capability checks) after one confirmation listing the count and the accounts; accounts that cannot move to the Trash (POP3, IMAP without MOVE, read-only) are skipped with their reason and keep their marks; where such an account can delete permanently, the dialog tells the user to select those messages and press Shift+Delete ("Delete marked" itself never deletes permanently). "Unmark all" clears every mark. Shift+Delete and Shift+click delete permanently in both modes (see `confirmPermanentDelete`). The message window's Delete key and button follow the same mode. Added additively: older files load with `"Immediate"`. |
 | `confirmMoveToTrash` | bool | `true` | Settings > Deleting. Ask before moving messages to the Trash (Delete, Trash button, "Delete marked"). When `false` the move runs without a dialog; "Delete marked" still asks when some marked messages would be skipped. Added additively. |
@@ -200,6 +202,7 @@ last change (debounced, only when the state actually changed) and again at exit;
 | `windowMaximized` | bool | `false` |
 | `navigationPaneWidth`, `previewPaneHeight` | number \| null | `null` |
 | `previewPaneVisible` | bool | `true` |
+| `messageActionsVisible` | bool | `true` |
 | `columns` | array of `{ "id": string, "displayIndex": int, "width": number, "isVisible": bool }` | `[]` (built-in layout) |
 | `sortColumn` | string \| null | `null` |
 | `sortDescending` | bool | `true` |
@@ -297,6 +300,7 @@ Synthetic values only.
     "markReadOnServerOnView": false,
     "confirmOpenLinks": true,
     "showFormattedMessages": false,
+    "loadRemotePictures": false,
     "trayCountMode": "New",
     "deleteMode": "Immediate",
     "confirmMoveToTrash": true,
@@ -312,6 +316,7 @@ Synthetic values only.
     "navigationPaneWidth": 220,
     "previewPaneHeight": 240,
     "previewPaneVisible": true,
+    "messageActionsVisible": true,
     "columns": [
       { "id": "Account", "displayIndex": 0, "width": 120, "isVisible": true },
       { "id": "Subject", "displayIndex": 1, "width": 420, "isVisible": true }

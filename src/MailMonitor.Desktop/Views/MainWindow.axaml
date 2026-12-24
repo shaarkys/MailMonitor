@@ -98,6 +98,10 @@
         <MenuItem Header="{loc:Str Command_TogglePreview}" InputGesture="F8" Command="{Binding TogglePreviewCommand}">
           <MenuItem.Icon><PathIcon Data="{StaticResource Icon.PanelBottom}" /></MenuItem.Icon>
         </MenuItem>
+        <MenuItem x:Name="MessageActionsMenuItem" Header="{loc:Str Command_MessageActions}" ToggleType="CheckBox"
+                  IsChecked="{Binding AreMessageActionsVisible}" IsEnabled="{Binding IsPreviewVisible}">
+          <MenuItem.Icon><PathIcon Data="{StaticResource Icon.PanelBottom}" /></MenuItem.Icon>
+        </MenuItem>
         <MenuItem x:Name="UnreadOnlyMenuItem" Header="{loc:Str Command_UnreadOnly}" InputGesture="Ctrl+Shift+U"
                   ToggleType="CheckBox" IsChecked="{Binding UnreadOnly}">
           <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Filter}" /></MenuItem.Icon>
@@ -375,6 +379,11 @@
                   <MenuItem Header="{loc:Str Command_CheckNow}" Command="{Binding CheckNowCommand}">
                     <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
                   </MenuItem>
+                  <Separator />
+                  <MenuItem Header="{loc:Str View_GroupByAccount}" ToggleType="CheckBox"
+                            IsChecked="{Binding IsGroupedByAccount, Mode=OneWay}" Command="{Binding ToggleGroupByAccountCommand}" />
+                  <MenuItem Header="{loc:Str View_GroupByFolder}" ToggleType="CheckBox"
+                            IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}" Command="{Binding ToggleGroupByFolderCommand}" />
                 </ContextMenu>
               </DockPanel.ContextMenu>
               <Border DockPanel.Dock="Right" Classes="badge" IsVisible="{Binding HasUnread}">
@@ -502,6 +511,11 @@
                       <MenuItem Header="{loc:Str Command_CheckNow}" Command="{Binding CheckNowCommand}">
                         <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Refresh}" /></MenuItem.Icon>
                       </MenuItem>
+                      <Separator />
+                      <MenuItem Header="{loc:Str View_GroupByAccount}" ToggleType="CheckBox"
+                                IsChecked="{Binding IsGroupedByAccount, Mode=OneWay}" Command="{Binding ToggleGroupByAccountCommand}" />
+                      <MenuItem Header="{loc:Str View_GroupByFolder}" ToggleType="CheckBox"
+                                IsChecked="{Binding IsGroupedByFolder, Mode=OneWay}" Command="{Binding ToggleGroupByFolderCommand}" />
                     </ContextMenu>
                   </StackPanel.ContextMenu>
                   <PathIcon Classes="small" Data="{StaticResource Icon.MailMultiple}" />
@@ -873,9 +887,67 @@
         <GridSplitter x:Name="PreviewSplitter" Grid.Row="1" Classes="horizontal"
                       IsVisible="{Binding IsPreviewVisible}" AutomationProperties.Name="{loc:Str Splitter_Preview}" />
 
-        <!-- Safe plain-text preview -->
-        <Panel Grid.Row="2" IsVisible="{Binding IsPreviewVisible}">
-          <views:PreviewPane DataContext="{Binding Preview}" />
+        <!-- Safe preview -->
+        <Panel x:Name="PreviewArea" Grid.Row="2" IsVisible="{Binding IsPreviewVisible}">
+          <DockPanel>
+            <!-- The most used commands of the message menu (View > Message actions); hidden while the pane is very low. -->
+            <Border x:Name="MessageActionBar" DockPanel.Dock="Top" Classes="commandBar">
+              <StackPanel x:Name="MessageActionPanel" Orientation="Horizontal" Spacing="2" ClipToBounds="True">
+                <Button Classes="command" Command="{Binding OpenSelectedInWindowCommand}" ToolTip.Tip="{loc:Str Tip_OpenInWindow}"
+                        AutomationProperties.Name="{loc:Str Toolbar_OpenInWindow}" AutomationProperties.HelpText="{loc:Str Tip_OpenInWindow}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.WindowNew}" />
+                    <TextBlock Classes="commandLabel" Tag="1" Text="{loc:Str Toolbar_OpenInWindow}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="command" Command="{Binding CreateRuleFromMessageCommand}" ToolTip.Tip="{loc:Str Tip_CreateRule}"
+                        AutomationProperties.Name="{loc:Str Toolbar_CreateRule}" AutomationProperties.HelpText="{loc:Str Tip_CreateRule}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Filter}" />
+                    <TextBlock Classes="commandLabel" Tag="1" Text="{loc:Str Toolbar_CreateRule}" />
+                  </StackPanel>
+                </Button>
+                <Rectangle Classes="commandSeparator" />
+                <Button Classes="command" Command="{Binding MarkReadCommand}" ToolTip.Tip="{Binding MarkReadToolTip}"
+                        AutomationProperties.Name="{loc:Str Toolbar_MarkRead}" AutomationProperties.HelpText="{Binding MarkReadToolTip}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.MailRead}" />
+                    <TextBlock Classes="commandLabel" Tag="2" Text="{loc:Str Toolbar_MarkRead}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="command" Command="{Binding MarkUnreadCommand}" ToolTip.Tip="{Binding MarkUnreadToolTip}"
+                        AutomationProperties.Name="{loc:Str Toolbar_MarkUnread}" AutomationProperties.HelpText="{Binding MarkUnreadToolTip}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.MailUnread}" />
+                    <TextBlock Classes="commandLabel" Tag="2" Text="{loc:Str Toolbar_MarkUnread}" />
+                  </StackPanel>
+                </Button>
+                <Button Classes="command" Command="{Binding ToggleFlagCommand}" ToolTip.Tip="{Binding FlagToolTip}"
+                        AutomationProperties.Name="{loc:Str Toolbar_Flag}" AutomationProperties.HelpText="{Binding FlagToolTip}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Flag}" />
+                    <TextBlock Classes="commandLabel" Tag="2" Text="{loc:Str Toolbar_Flag}" />
+                  </StackPanel>
+                </Button>
+                <Rectangle Classes="commandSeparator" />
+                <Button x:Name="ActionDeleteButton" Classes="command" Command="{Binding DeleteCommand}" ToolTip.Tip="{Binding DeleteToolTip}"
+                        AutomationProperties.Name="{Binding DeleteButtonLabel}" AutomationProperties.HelpText="{Binding DeleteToolTip}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Data="{StaticResource Icon.Delete}" />
+                    <TextBlock Classes="commandLabel" Tag="3" Text="{Binding DeleteButtonLabel}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="ActionDeleteMarkedButton" Classes="command" Command="{Binding DeleteMarkedCommand}" IsVisible="{Binding ShowDeleteMarked}" ToolTip.Tip="{loc:Str Tip_DeleteMarked}"
+                        AutomationProperties.Name="{Binding DeleteMarkedText}" AutomationProperties.HelpText="{loc:Str Tip_DeleteMarked}">
+                  <StackPanel Classes="iconText">
+                    <PathIcon Classes="error" Data="{StaticResource Icon.Delete}" />
+                    <TextBlock Classes="commandLabel" Tag="3" Text="{Binding DeleteMarkedText}" />
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Border>
+            <views:PreviewPane DataContext="{Binding Preview}" />
+          </DockPanel>
         </Panel>
       </Grid>
       </DockPanel>

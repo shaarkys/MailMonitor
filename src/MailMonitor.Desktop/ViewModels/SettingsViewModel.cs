@@ -533,6 +533,14 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool ConfirmOpenLinks { get; set; }
 
+    /// <summary>Reading: show messages formatted (the same choice as the switch in the preview).</summary>
+    [ObservableProperty]
+    public partial bool ShowFormattedMessages { get; set; }
+
+    /// <summary>Only has an effect together with <see cref="ShowFormattedMessages"/>.</summary>
+    [ObservableProperty]
+    public partial bool LoadRemotePictures { get; set; }
+
     [ObservableProperty]
     public partial bool HideNotificationDetails { get; set; }
 
@@ -638,6 +646,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
         SelectedMarkReadOnView = MarkReadOnViewOptions.FirstOrDefault(o => o.Value == general.MarkReadOnView) ?? MarkReadOnViewOptions[0];
         MarkReadOnServerOnView = general.MarkReadOnServerOnView;
         ConfirmOpenLinks = general.ConfirmOpenLinks;
+        ShowFormattedMessages = general.ShowFormattedMessages;
+        LoadRemotePictures = general.LoadRemotePictures;
         SelectedTrayCountMode = TrayCountModeOptions.FirstOrDefault(o => o.Value == general.TrayCountMode) ?? TrayCountModeOptions[0];
         SelectedDeleteMode = DeleteModeOptions.FirstOrDefault(o => o.Value == general.DeleteMode) ?? DeleteModeOptions[0];
         ConfirmMoveToTrash = general.ConfirmMoveToTrash;
@@ -716,6 +726,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
             MarkReadOnView = SelectedMarkReadOnView?.Value ?? MarkReadOnViewMode.PreviewAndWindow,
             MarkReadOnServerOnView = MarkReadOnServerOnView,
             ConfirmOpenLinks = ConfirmOpenLinks,
+            ShowFormattedMessages = ShowFormattedMessages,
+            LoadRemotePictures = LoadRemotePictures,
             TrayCountMode = SelectedTrayCountMode?.Value ?? TrayCountMode.New,
             DeleteMode = SelectedDeleteMode?.Value ?? DeleteMode.Immediate,
             ConfirmMoveToTrash = ConfirmMoveToTrash,
@@ -738,6 +750,13 @@ internal sealed partial class SettingsViewModel : ObservableObject
             _loaded = _loaded with { ConfirmOpenLinks = saved.ConfirmOpenLinks };
             _baseline = links with { ConfirmOpenLinks = saved.ConfirmOpenLinks };
             ConfirmOpenLinks = saved.ConfirmOpenLinks;
+        }
+
+        if (_baseline is { } formatted && ShowFormattedMessages == formatted.ShowFormattedMessages)
+        {
+            _loaded = _loaded with { ShowFormattedMessages = saved.ShowFormattedMessages };
+            _baseline = formatted with { ShowFormattedMessages = saved.ShowFormattedMessages };
+            ShowFormattedMessages = saved.ShowFormattedMessages;
         }
 
         if (SelectedNavigationLayout?.Value is { } shown && shown != _loadedNavigationLayout)

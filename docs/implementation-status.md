@@ -15,8 +15,10 @@ Microsoft 365 mailbox (reported 2026-12-24). Not yet used for real: Google OAuth
 | Area | Status | Notes |
 | --- | --- | --- |
 | Formatted message view | Implemented (sanitizer and view-model tests; the component itself checked by hand with a local server, not in CI) | [ADR 0017](adr/0017-formatted-message-view.md). Windows with WebView2 only; text is the default and the fallback. |
+| Pictures from the internet | Implemented (downloader and view-model tests; real downloads and the component checked by hand, not in CI) | [ADR 0018](adr/0018-remote-pictures.md). Off by default; button in the message and a setting. |
+| Message actions above the preview | Implemented | View menu; hidden while the preview is very low. |
 | Excluding folders | Implemented (tests with fakes) | From a folder, from a message or in Accounts > Folders; undone in Accounts > Folders. A second Trash, Junk, Sent or Drafts folder recognised by its name follows the option for that kind of folder. |
-| Group by folder, Check now | Implemented (view-model tests) | Per account, in the menu of the account and its tab. |
+| Group by folder, Check now | Implemented (view-model tests) | Per account, in the menu of the account and its tab; All accounts can also be grouped by account. |
 | Pane sizes in a small window | Implemented (headless test) | Preview and account list give way to the message list; the wanted sizes are kept. |
 
 ## Installer and releases (2026-12-24)

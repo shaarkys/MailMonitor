@@ -426,6 +426,52 @@ public sealed class LayoutTests
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData("en", 1400)]
+    [InlineData("cs", 1400)]
+    [InlineData("cs", 700)]
+    [InlineData("cs", 700, true)]
+    public async Task Message_actions_above_the_preview_fit_and_can_be_hidden(string language, int width, bool markMode = false)
+    {
+        using var scope = new CultureScope(language);
+        var (window, viewModel) = await OpenMainWindowAsync(width, markMode);
+        try
+        {
+            var bar = window.FindControl<Border>("MessageActionBar")!;
+            var panel = window.FindControl<StackPanel>("MessageActionPanel")!;
+            Assert.True(bar.IsVisible);
+            var buttons = panel.Children.OfType<Button>().Where(b => b.IsVisible).ToList();
+            Assert.Equal(markMode ? 7 : 6, buttons.Count);
+            foreach (var button in buttons)
+            {
+                Assert.True(BoundsIn(button, bar).Right <= bar.Bounds.Width + 0.5, $"{AutomationProperties.GetName(button)} is cut off");
+                Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(button)));
+            }
+
+            if (width >= 1400)
+            {
+                Assert.All(CommandLabelFitter.Labels(bar).Where(l => l.GetLogicalAncestors().OfType<Button>().First().IsVisible), l => Assert.True(l.IsVisible));
+            }
+
+            viewModel.AreMessageActionsVisible = false;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(bar.IsVisible);
+            viewModel.AreMessageActionsVisible = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(bar.IsVisible);
+
+            // A very low preview shows the message instead of the bar.
+            window.Height = 420;
+            window.FindControl<Grid>("ContentGrid")!.RowDefinitions[2].Height = new GridLength(80);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(bar.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static async Task<(MainWindow Window, MainWindowViewModel ViewModel)> OpenMainWindowAsync(int width, bool markMode = false)
     {
         var account = MainViewModelFixture.Account("Personal");

@@ -216,6 +216,18 @@ public sealed record GeneralSettings
     /// <summary>Show messages with their HTML formatting where possible (the switch in the preview). Off: plain text.</summary>
     public bool ShowFormattedMessages { get; init; }
 
+    /// <summary>
+    /// Formatted messages also load their pictures from the internet without asking, except in junk folders. Off: only after a
+    /// click in the message. The sender can see such a download.
+    /// </summary>
+    public bool LoadRemotePictures { get; init; }
+
+    /// <summary>"All accounts" shows a heading per account.</summary>
+    public bool GroupAllAccountsByAccount { get; init; }
+
+    /// <summary>"All accounts" shows a heading per folder, below the account headings when both are on.</summary>
+    public bool GroupAllAccountsByFolder { get; init; }
+
     /// <summary>The count shown as a number on the tray icon.</summary>
     public TrayCountMode TrayCountMode { get; init; } = TrayCountMode.New;
 
@@ -272,6 +284,9 @@ public sealed record UiPreferences
     public double? PreviewPaneHeight { get; init; }
 
     public bool PreviewPaneVisible { get; init; } = true;
+
+    /// <summary>The bar with message commands above the preview.</summary>
+    public bool MessageActionsVisible { get; init; } = true;
 
     public IReadOnlyList<ColumnLayout> Columns { get; init; } = [];
 

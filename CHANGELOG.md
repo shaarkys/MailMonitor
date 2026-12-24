@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- "Group by account" and "Group by folder" for All accounts, in its right-click menu. With both on, every account heading contains its folders.
+- Settings > Reading has an option to show messages formatted (HTML). It is the same choice as the switch in the preview, which is now called "Formatted (HTML)".
+- Pictures from the internet in formatted messages: "Load pictures" in the message, or automatically with an option in Settings > Reading. Off by default, because the sender can see that you opened the message. Never automatic in junk folders.
+- Buttons for the most used message commands above the preview. View > "Message actions above the preview" hides them.
+
+### Fixed
+
+- Messages of IMAP accounts (Gmail, Outlook and others) could often not be moved to the Trash ("The account does not support this operation"), and the application signed in to the server far more often than needed. Both came with beta 4.
+- The text view of newsletters and shop messages started with a large empty area. Runs of empty lines are now shown as one.
+
 ## [0.1.0-beta.4] - 2026-12-24
 
 ### Added

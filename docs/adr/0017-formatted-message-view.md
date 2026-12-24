@@ -1,6 +1,6 @@
 # ADR 0017: Formatted message view
 
-- **Status:** Accepted
+- **Status:** Accepted; remote pictures are now possible on request ([ADR 0018](0018-remote-pictures.md))
 - **Date:** 2026-12-24
 - **Related spec sections:** `Instructions.MD` §8.6
 - **Related threats:** T-MAIL-1, T-MAIL-2, T-MAIL-3, T-MAIL-8 ([threat-model.md](../security/threat-model.md))

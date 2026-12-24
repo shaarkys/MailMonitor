@@ -19,6 +19,9 @@ public sealed record FormattedMessage(string LinkBase, string Html, IReadOnlyLis
     /// <summary>A reserved host name (RFC 2606) that never resolves.</summary>
     private const string LinkHost = "https://link.invalid/";
 
+    /// <summary>Pictures on the internet that are placeholders in <see cref="Html"/>; tracking pixels are not listed.</summary>
+    public IReadOnlyList<RemotePicture> RemotePictures { get; init; } = [];
+
     internal static string NewLinkBase() => $"{LinkHost}{Guid.NewGuid():N}/";
 
     /// <summary>The link behind the address of an anchor of <see cref="Html"/>, or null for any other address.</summary>

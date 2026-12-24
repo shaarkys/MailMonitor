@@ -56,6 +56,16 @@ public sealed class SafeMessageReaderTests
         Assert.Empty(view.Warnings);
     }
 
+    [Theory]
+    [InlineData("text/plain", "\n\n \u00A0\n\u200C \u034F\n\nPayment\n\n\n\t\n\nOrder 1\n  Item\n\n\n")]
+    [InlineData("text/html", "<table><tr><td>&nbsp;</td></tr><tr><td><br><br><br>&zwnj;&nbsp;</td></tr></table><p>Payment</p><br><br><br><br><p>Order 1<br>  Item</p><br><br>")]
+    public async Task Runs_of_empty_lines_are_shown_as_one(string type, string body)
+    {
+        var view = await ReadAsync($"Subject: x\nMIME-Version: 1.0\nContent-Type: {type}; charset=utf-8\n\n{body}");
+
+        Assert.Equal("Payment||Order 1|Item", string.Join('|', view.PlainText.TrimEnd().ReplaceLineEndings("\n").Split('\n').Select(l => l.Trim())));
+    }
+
     [Fact]
     public async Task HtmlOnly_IsConvertedWithoutScriptOrStyleContent()
     {

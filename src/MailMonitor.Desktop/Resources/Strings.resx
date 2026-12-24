@@ -582,6 +582,12 @@ Warnings: {3}</value>
   <data name="Settings_ConfirmOpenLinks_Help" xml:space="preserve">
     <value>Suspicious links, for example with a misleading address, always ask.</value>
   </data>
+  <data name="Settings_ShowFormatted" xml:space="preserve">
+    <value>Show messages formatted (HTML)</value>
+  </data>
+  <data name="Settings_ShowFormatted_Help" xml:space="preserve">
+    <value>Shows colours, tables and pictures contained in the message. Scripts stay off. Pictures stored on the internet show as grey boxes until you allow them. Plain text is the safest choice: a formatted message can look like a genuine one from your bank or a shop, so check the address before you open a link.</value>
+  </data>
   <data name="Link_Warning" xml:space="preserve">
     <value>Check carefully before opening</value>
   </data>
@@ -4424,6 +4430,9 @@ You can bring it back in Accounts &gt; Folders.</value>
   <data name="ExcludeFolder_Confirm" xml:space="preserve">
     <value>Exclude</value>
   </data>
+  <data name="View_GroupByAccount" xml:space="preserve">
+    <value>Group by account</value>
+  </data>
   <data name="View_GroupByFolder" xml:space="preserve">
     <value>Group by folder</value>
   </data>
@@ -4434,10 +4443,10 @@ You can bring it back in Accounts &gt; Folders.</value>
     <value>A ticked folder and its subfolders are neither checked nor shown. Load the folders to see all of them.</value>
   </data>
   <data name="Preview_ShowFormatted" xml:space="preserve">
-    <value>Formatted</value>
+    <value>Formatted (HTML)</value>
   </data>
   <data name="Preview_ShowFormattedTip" xml:space="preserve">
-    <value>Show the message with its colours, layout and embedded pictures. Nothing is loaded from the internet and scripts are off.</value>
+    <value>Show the message with its colours, layout and embedded pictures. Pictures from the internet are loaded only if you allow it, and scripts are off.</value>
   </data>
   <data name="Preview_FormattedFailed" xml:space="preserve">
     <value>The formatted view is not available on this computer, so the text is shown.</value>
@@ -4447,5 +4456,44 @@ You can bring it back in Accounts &gt; Folders.</value>
   </data>
   <data name="Preview_OmittedImages" xml:space="preserve">
     <value>Embedded pictures not shown because of their size or type: {0}.</value>
+  </data>
+  <data name="Command_MessageActions" xml:space="preserve">
+    <value>Message _actions above the preview</value>
+  </data>
+  <data name="Toolbar_OpenInWindow" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Toolbar_CreateRule" xml:space="preserve">
+    <value>Rule</value>
+  </data>
+  <data name="Tip_OpenInWindow" xml:space="preserve">
+    <value>Open the message in a new window (Enter)</value>
+  </data>
+  <data name="Tip_CreateRule" xml:space="preserve">
+    <value>Create a rule from this message</value>
+  </data>
+  <data name="Preview_LoadPictures" xml:space="preserve">
+    <value>Load pictures</value>
+  </data>
+  <data name="Preview_LoadPicturesTip" xml:space="preserve">
+    <value>Downloads the pictures of this message from the internet. The sender can see that you opened the message, when, and your IP address.</value>
+  </data>
+  <data name="Preview_PicturesWarning" xml:space="preserve">
+    <value>Loading pictures tells the sender that you opened the message.</value>
+  </data>
+  <data name="Preview_PicturesLoading" xml:space="preserve">
+    <value>Loading pictures from the internet…</value>
+  </data>
+  <data name="Preview_PicturesLoaded" xml:space="preserve">
+    <value>Pictures loaded from the internet: {0} of {1}. The sender can see that you opened the message.</value>
+  </data>
+  <data name="Preview_PicturesFailed" xml:space="preserve">
+    <value>The pictures could not be loaded from the internet.</value>
+  </data>
+  <data name="Settings_LoadRemotePictures" xml:space="preserve">
+    <value>Also load pictures from the internet automatically</value>
+  </data>
+  <data name="Settings_LoadRemotePictures_Help" xml:space="preserve">
+    <value>Less private: senders can see that you opened a message, when, and your IP address. When this is off, you can load the pictures of a single message with a button in the message. Never automatic in junk folders.</value>
   </data>
 </root>

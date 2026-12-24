@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Configuration;
@@ -99,7 +100,22 @@ public sealed class ViewScreenshotTests
             Dispatcher.UIThread.RunJobs();
         }
 
+        // The bar above the preview needs a selected message.
+        window.FindControl<DataGrid>("MessageGrid")!.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
         ScreenshotTests.Save(window, $"main-bands-{(tabs ? "tabs" : "tree")}-{theme.ToLowerInvariant()}-{width}x{height}");
+        main.SelectedNode = main.Navigation[0];
+        await main.ToggleGroupAllByAccountCommand.ExecuteAsync(null);
+        await main.ToggleGroupAllByFolderCommand.ExecuteAsync(null);
+        for (var i = 0; i < 10; i++)
+        {
+            await Task.Delay(50, Ct);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        // The first messages are listed below an account heading and a folder heading.
+        Assert.True(window.GetVisualDescendants().OfType<DataGridRowGroupHeader>().Count(h => h.IsVisible) >= 2);
+        ScreenshotTests.Save(window, $"main-all-grouped-{(tabs ? "tabs" : "tree")}-{theme.ToLowerInvariant()}-{width}x{height}");
         window.CloseForExit();
         main.Dispose();
     }

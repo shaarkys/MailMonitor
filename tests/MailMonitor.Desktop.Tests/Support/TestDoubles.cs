@@ -195,6 +195,8 @@ internal sealed class MainViewModelFixture
 
     public UpdateMonitor? Updates { get; set; }
 
+    public IRemotePictureLoader? Pictures { get; set; }
+
     public MainWindowViewModel Create()
     {
         Time.SetLocalTimeZone(TimeZoneInfo.Utc);
@@ -216,7 +218,8 @@ internal sealed class MainViewModelFixture
             Notifier,
             Time,
             NullLogger<MainWindowViewModel>.Instance,
-            updates: Updates);
+            updates: Updates,
+            pictureLoader: Pictures);
     }
 
     public static AccountSettings Account(string name, AccessMode mode = AccessMode.Manage, bool enabled = true) => new()

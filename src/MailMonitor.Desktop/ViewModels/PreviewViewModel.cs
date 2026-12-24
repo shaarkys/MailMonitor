@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Accounts;
+using MailMonitor.Core.Messages;
 using MailMonitor.Core.Platform;
 using MailMonitor.Core.Providers;
 using MailMonitor.Desktop.Localization;
@@ -19,13 +20,21 @@ namespace MailMonitor.Desktop.ViewModels;
 /// <summary>
 /// Safe preview of one message, as text or (when the user chose it) formatted. The raw MIME is downloaded through the provider into a
 /// capped memory buffer and rendered only via <see cref="SafeMessageReader"/>: HTML only as
-/// rebuilt by the sanitizer and shown in the isolated <see cref="FormattedMessageView"/>, no remote content, attachments listed but never opened, links shown with their real destination.
+/// rebuilt by the sanitizer and shown in the isolated <see cref="FormattedMessageView"/>, pictures from the internet only when the user allowed them, attachments listed but never opened, links shown with their real destination.
 /// </summary>
 internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 {
     /// <summary>Largest message (raw MIME) the preview downloads.</summary>
     public const long MaxPreviewBytes = 10 * 1024 * 1024;
 
+    private const int MaxPictures = 100;
+    private const int MaxPictureBytes = 5 * 1024 * 1024;
+    private const int MaxAllPicturesBytes = 20 * 1024 * 1024;
+    private const int ParallelPictures = 6;
+
+    private readonly IRemotePictureLoader? _pictureLoader;
+    private readonly Func<MessageRowViewModel, Task<bool>>? _allowsAutomaticPictures;
+    private readonly List<LoadedPicture> _loadedPictures = [];
     private readonly IMailProviderRegistry _providers;
     private readonly SafeMessageReader _reader;
     private readonly IExternalLauncher _launcher;
@@ -37,6 +46,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     private SafeMessageView? _view;
     private bool _viewFullDownload;
     private bool _formattedFailed;
+    private bool _automaticPictures;
+    private MessageRowViewModel? _row;
 
     public PreviewViewModel(
         IMailProviderRegistry providers,
@@ -46,7 +57,9 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         TimeProvider timeProvider,
         ILogger logger,
         ConfigurationUpdater configuration,
-        FormattedViewOptions? formattedView = null)
+        FormattedViewOptions? formattedView = null,
+        IRemotePictureLoader? pictureLoader = null,
+        Func<MessageRowViewModel, Task<bool>>? allowsAutomaticPictures = null)
     {
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(reader);
@@ -56,6 +69,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(configuration);
         _configuration = configuration;
+        _pictureLoader = pictureLoader;
+        _allowsAutomaticPictures = allowsAutomaticPictures;
         FormattedOptions = formattedView is { IsSupported: true } ? formattedView : null;
         _providers = providers;
         _reader = reader;
@@ -120,7 +135,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     private async Task ToggleFormattedAsync()
     {
         ShowFormatted = !ShowFormatted;
-        UpdateNotice();
+        OnFormattedChanged();
         var value = ShowFormatted;
         try
         {
@@ -130,6 +145,162 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         {
             PreviewLog.SettingFailed(_logger, ex.GetType().Name);
         }
+    }
+
+    /// <summary>Takes over the choice made in the settings or in another window.</summary>
+    internal void ApplyShowFormatted(bool value)
+    {
+        if (FormattedOptions is not null && ShowFormatted != value)
+        {
+            ShowFormatted = value;
+            OnFormattedChanged();
+        }
+    }
+
+    /// <summary>Takes over the setting for pictures from the internet; turning it off does not remove shown pictures.</summary>
+    internal void ApplyLoadRemotePictures(bool value)
+    {
+        _automaticPictures = value;
+        StartAutomaticPictures();
+    }
+
+    private void OnFormattedChanged()
+    {
+        UpdateNotice();
+        UpdatePictureState();
+        StartAutomaticPictures();
+    }
+
+    // ----- Pictures from the internet (ADR 0018) -----------------------------------------------
+
+    /// <summary>Raised on the UI thread for every picture added to <see cref="LoadedPictures"/>.</summary>
+    public event EventHandler<LoadedPicture>? PictureLoaded;
+
+    /// <summary>The downloaded pictures of the shown message.</summary>
+    public IReadOnlyList<LoadedPicture> LoadedPictures => _loadedPictures;
+
+    /// <summary>The most recent picture download (for tests).</summary>
+    public Task CurrentPictures { get; private set; } = Task.CompletedTask;
+
+    private PictureState Pictures
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdatePictureState();
+        }
+    }
+
+    /// <summary>The formatted message refers to pictures that were not requested yet.</summary>
+    public bool CanLoadPictures =>
+        _pictureLoader is not null && IsFormattedVisible && Pictures == PictureState.NotRequested && Formatted is { RemotePictures.Count: > 0 };
+
+    /// <summary>The user's click: only for the shown message.</summary>
+    [RelayCommand(CanExecute = nameof(CanLoadPictures))]
+    private Task LoadPicturesAsync()
+    {
+        if (CanLoadPictures && _loadCancellation is { } cancellation)
+        {
+            Pictures = PictureState.Loading;
+            CurrentPictures = DownloadPicturesAsync(_pictureLoader!, Formatted!.RemotePictures, cancellation.Token);
+        }
+
+        return CurrentPictures;
+    }
+
+    private void StartAutomaticPictures()
+    {
+        if (_automaticPictures && CanLoadPictures && _row is { } row && _loadCancellation is { } cancellation)
+        {
+            CurrentPictures = LoadAutomaticallyAsync(row, cancellation.Token);
+        }
+    }
+
+    private async Task LoadAutomaticallyAsync(MessageRowViewModel row, CancellationToken cancellationToken)
+    {
+        // Loading in a junk folder would confirm the address to the sender.
+        var allowed = _allowsAutomaticPictures is null || await _allowsAutomaticPictures(row).ConfigureAwait(true);
+        if (allowed && _automaticPictures && !cancellationToken.IsCancellationRequested && CanLoadPictures)
+        {
+            await LoadPicturesAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async Task DownloadPicturesAsync(IRemotePictureLoader loader, IReadOnlyList<RemotePicture> pictures, CancellationToken cancellationToken)
+    {
+        var bytes = 0;
+        using var slots = new SemaphoreSlim(ParallelPictures);
+        try
+        {
+            // The same picture is often used several times.
+            await Task.WhenAll(pictures.GroupBy(p => p.Address).Take(MaxPictures).Select(LoadGroupAsync)).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PreviewLog.PicturesFailed(_logger, ex.GetType().Name);
+        }
+
+        if (!cancellationToken.IsCancellationRequested)
+        {
+            Pictures = PictureState.Done;
+        }
+
+        // Runs on the UI thread except for the download itself.
+        async Task LoadGroupAsync(IGrouping<Uri, RemotePicture> group)
+        {
+            await slots.WaitAsync(cancellationToken).ConfigureAwait(true);
+            try
+            {
+                var limit = Math.Min(MaxPictureBytes, MaxAllPicturesBytes - bytes);
+                var data = limit <= 0
+                    ? null
+                    : await Task.Run(() => loader.LoadAsync(group.Key, limit, cancellationToken), cancellationToken).ConfigureAwait(true);
+                cancellationToken.ThrowIfCancellationRequested();
+                foreach (var target in group)
+                {
+                    // Every use counts: each one is embedded in the page.
+                    if (data is null || bytes + data.Data.Length > MaxAllPicturesBytes)
+                    {
+                        return;
+                    }
+
+                    bytes += data.Data.Length;
+                    var picture = new LoadedPicture(target, data);
+                    _loadedPictures.Add(picture);
+                    PictureLoaded?.Invoke(this, picture);
+                }
+            }
+            finally
+            {
+                slots.Release();
+            }
+        }
+    }
+
+    private void UpdatePictureState()
+    {
+        OnPropertyChanged(nameof(CanLoadPictures));
+        LoadPicturesCommand.NotifyCanExecuteChanged();
+        if (_view is not { BlockedRemoteResources: > 0 and var blocked })
+        {
+            BlockedResourcesText = string.Empty;
+            return;
+        }
+
+        BlockedResourcesText = Pictures switch
+        {
+            PictureState.Loading => Strings.Preview_PicturesLoading,
+            PictureState.Done when _loadedPictures.Count > 0 =>
+                UiCulture.Format(Strings.Preview_PicturesLoaded, _loadedPictures.Count, Formatted?.RemotePictures.Count ?? 0),
+            PictureState.Done => Strings.Preview_PicturesFailed,
+            _ => UiCulture.FormatCount(nameof(Strings.Preview_BlockedResources_One)[..^4], blocked)
+                + (CanLoadPictures ? ". " + Strings.Preview_PicturesWarning : string.Empty),
+        };
     }
 
     /// <summary>Falls back to the text; the stored choice is kept.</summary>
@@ -143,6 +314,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsTextVisible));
         OnPropertyChanged(nameof(KeepsFormattedView));
         UpdateNotice();
+        UpdatePictureState();
     }
 
     /// <summary>A click in the formatted view: the same checks and question as for the link list.</summary>
@@ -238,7 +410,10 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     {
         From = To = Subject = DateText = Body = NoticeText = BlockedResourcesText = string.Empty;
         _view = null;
+        _row = null;
+        _loadedPictures.Clear();
         Formatted = null;
+        Pictures = PictureState.NotRequested;
         ApplyRuleInfo(null);
         Attachments.Clear();
         Links.Clear();
@@ -267,13 +442,17 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         {
             if (FormattedOptions is not null)
             {
-                ShowFormatted = await IsFormattedWantedAsync().ConfigureAwait(true);
+                var (formatted, pictures) = await ReadingChoicesAsync().ConfigureAwait(true);
                 cancellationToken.ThrowIfCancellationRequested();
+                ShowFormatted = formatted;
+                _automaticPictures = pictures;
             }
 
             var view = await Task.Run(() => DownloadAndReadAsync(row, account, cancellationToken), cancellationToken).ConfigureAwait(true);
             cancellationToken.ThrowIfCancellationRequested();
+            _row = row;
             Apply(view, fullDownload);
+            StartAutomaticPictures();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -330,9 +509,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         _viewFullDownload = fullDownload;
         Formatted = view.Formatted;
         UpdateNotice();
-        BlockedResourcesText = view.BlockedRemoteResources > 0
-            ? UiCulture.FormatCount(nameof(Strings.Preview_BlockedResources_One)[..^4], view.BlockedRemoteResources)
-            : string.Empty;
+        UpdatePictureState();
 
         foreach (var attachment in view.Attachments)
         {
@@ -390,16 +567,17 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         NoticeText = string.Join(" ", notices);
     }
 
-    private async Task<bool> IsFormattedWantedAsync()
+    private async Task<(bool Formatted, bool Pictures)> ReadingChoicesAsync()
     {
         try
         {
-            return (await _configuration.LoadAsync(CancellationToken.None).ConfigureAwait(true)).General.ShowFormattedMessages;
+            var general = (await _configuration.LoadAsync(CancellationToken.None).ConfigureAwait(true)).General;
+            return (general.ShowFormattedMessages, general.LoadRemotePictures);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             PreviewLog.SettingFailed(_logger, ex.GetType().Name);
-            return ShowFormatted;
+            return (ShowFormatted, false);
         }
     }
 
@@ -482,6 +660,16 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
 
         return confirmed;
     }
+}
+
+/// <summary>A downloaded picture and the placeholder it belongs to.</summary>
+internal sealed record LoadedPicture(RemotePicture Target, RemotePictureData Data);
+
+internal enum PictureState
+{
+    NotRequested = 0,
+    Loading = 1,
+    Done = 2,
 }
 
 /// <summary>An attachment shown by name only; it cannot be opened or executed from the preview.</summary>
@@ -571,6 +759,9 @@ internal static partial class PreviewLog
 {
     [LoggerMessage(Level = LogLevel.Warning, Message = "The formatted view failed; messages are shown as text")]
     public static partial void FormattedViewFailed(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading the pictures of a message failed ({ErrorType})")]
+    public static partial void PicturesFailed(ILogger logger, string errorType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading or saving a preview setting failed ({ErrorType})")]
     public static partial void SettingFailed(ILogger logger, string errorType);

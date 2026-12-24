@@ -18,7 +18,7 @@ downloaded to your mail program.
 
 - **All accounts in one place.** One list for every mailbox, or separate tabs or a folder tree. Each account has its own colour.
 - **Tells you about new mail.** A popup in the corner of the screen, a number on the tray icon, and do-not-disturb hours.
-- **Safe preview.** Messages are shown as plain text, or formatted with one click. Nothing is loaded from the internet, and suspicious links and attachments are pointed out.
+- **Safe preview.** Messages are shown as plain text, or formatted with one click. Pictures from the internet are loaded only if you allow it, and suspicious links and attachments are pointed out.
 - **Cleans up on the server.** Delete messages right away, or mark them and delete them together. New accounts are read-only until you allow changes.
 - **Rules.** Highlight, categorize, silence, flag, move or mark messages for deletion. A new rule first only simulates, so you can see what it would do.
 - **Easy start.** The account wizard finds the server settings. Accounts can be imported from Thunderbird and PopMan.

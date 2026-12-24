@@ -13,7 +13,7 @@ namespace MailMonitor.Security.Content;
 /// <summary>
 /// Rebuilds the HTML of a message from an allowlist of elements, attributes and picture types (threat model T-MAIL-1, T-MAIL-2,
 /// T-MAIL-8). Nothing is copied through unparsed: text and attribute values are decoded and encoded again. Pictures are embedded
-/// only when they are part of the message; remote ones become a placeholder. No network access.
+/// only when they are part of the message; remote ones become a placeholder and are listed. No network access.
 /// </summary>
 internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, int maxLinks, CancellationToken cancellationToken)
 {
@@ -21,6 +21,9 @@ internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, 
     internal const int MaxPageBytes = 1_400_000;
 
     private const int MaxDimension = 2000;
+
+    /// <summary>Remote pictures that can be loaded later; further ones stay placeholders.</summary>
+    internal const int MaxRemotePictures = 200;
     // One more than the link check reads: longer text counts as misleading there.
     private const int MaxLinkTextChars = LinkInspector.MaxDisplayTextScanLength + 1;
     private const int MaxStoredLinkTextChars = 512;
@@ -47,6 +50,8 @@ internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, 
     private readonly StringBuilder _styles = new();
     private readonly List<ExtractedLink> _links = [];
     private readonly List<(int Index, Func<int, string?> Load)> _pictures = [];
+    private readonly List<RemotePicture> _remotePictures = [];
+    private readonly string _pictureKey = Guid.NewGuid().ToString("N");
     private readonly StringBuilder _linkText = new();
 
     /// <summary>The same text with a space at every tag: hidden text next to an address must not change how it is read.</summary>
@@ -114,7 +119,7 @@ internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, 
         }
 
         page.Append("</head><body>").AppendJoin(string.Empty, _body).Append("</body></html>");
-        return new FormattedMessage(_linkBase, page.ToString(), _links, omitted);
+        return new FormattedMessage(_linkBase, page.ToString(), _links, omitted) { RemotePictures = _remotePictures };
     }
 
     private void Rebuild(string html, IReadOnlyDictionary<string, MimePart> pictures)
@@ -389,19 +394,30 @@ internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, 
             _pictures.Add((_body.Count, limit => ToImage(source, attributes, alt, limit)));
         }
 
+        // Also for a hidden picture: a style sheet of the message can show it again, with this text.
+        AddLinkText(alt);
         var width = Dimension(tag, "width");
         var height = Dimension(tag, "height");
-        if (width is <= 3 || height is <= 3)
+        if (width is <= 3 || height is <= 3 || tag.Attributes.Any(a => Is(a.Name, "hidden")) || IsHiddenByStyle(Value(tag, "style")))
         {
             // Tracking pixels and spacers: nothing to show, unless the picture is part of the message.
             _body.Add(string.Empty);
             return;
         }
 
-        AddLinkText(alt);
         var style = (width is { } w ? $"width:{w}px;" : string.Empty) + (height is { } h ? $"height:{h}px;" : string.Empty);
-        _body.Add($"<span class=\"mm-blocked\" style=\"{style}\">{Encode(alt)}</span>");
+        var id = string.Empty;
+        if (_remotePictures.Count < MaxRemotePictures && RemotePicture.TryGetAddress(source) is { } address)
+        {
+            var picture = new RemotePicture($"{_pictureKey}-{_remotePictures.Count}", address, ImageEnd(attributes, alt));
+            _remotePictures.Add(picture);
+            id = $" data-mm-picture=\"{picture.Id}\"";
+        }
+
+        _body.Add($"<span class=\"mm-blocked\"{id} style=\"{style}\">{Encode(alt)}</span>");
     }
+
+    private static string ImageEnd(string attributes, string alt) => $"\" alt=\"{Encode(alt)}\"{attributes}>";
 
     private static string? ToImage(string? source, string attributes, string alt, int limit)
     {
@@ -411,7 +427,7 @@ internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, 
         }
 
         // The source is a checked data: address without a character that needs encoding.
-        var rest = $"\" alt=\"{Encode(alt)}\"{attributes}>";
+        var rest = ImageEnd(attributes, alt);
         const string start = "<img src=\"";
         return start.Length + source.Length + Encoding.UTF8.GetByteCount(rest) <= limit ? string.Concat(start, source, rest) : null;
     }
@@ -500,11 +516,38 @@ internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, 
         }
     }
 
-    private static int? Dimension(HtmlTagToken tag, string name) =>
-        Value(tag, name) is { } value
-        && int.TryParse(value.Trim().Replace("px", string.Empty, StringComparison.OrdinalIgnoreCase), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-            ? Math.Min(number, MaxDimension)
-            : null;
+    /// <summary>Reads a size like a browser: leading digits count and the rest is ignored. A share of the page is no size.</summary>
+    private static int? Dimension(HtmlTagToken tag, string name)
+    {
+        var value = (Value(tag, name) ?? string.Empty).AsSpan().Trim().TrimStart('+');
+        var end = value.IndexOfAnyExceptInRange('0', '9');
+        var digits = end < 0 ? value : value[..end];
+        if (digits.IsEmpty)
+        {
+            return null;
+        }
+
+        var number = int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var parsed) ? Math.Min(parsed, MaxDimension) : MaxDimension;
+        var unit = value[digits.Length..];
+        if (unit.StartsWith("."))
+        {
+            unit = unit[1..].TrimStart("0123456789");
+        }
+
+        return number > 0 && unit.StartsWith("%") ? null : number;
+    }
+
+    private static bool IsHiddenByStyle(string? style)
+    {
+        try
+        {
+            return !string.IsNullOrEmpty(style) && CssHiddenRegex().IsMatch(CleanCss(style));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return true;
+        }
+    }
 
     private static string? Value(HtmlTagToken tag, string name) => tag.Attributes.FirstOrDefault(a => Is(a.Name, name))?.Value;
 
@@ -525,6 +568,10 @@ internal sealed partial class HtmlMessageSanitizer(LinkInspector linkInspector, 
     private static bool Is(string name, string expected) => string.Equals(name, expected, StringComparison.OrdinalIgnoreCase);
 
     private static FrozenSet<string> Names(string names) => names.Split(' ').ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Not shown at all, or at most 3 pixels in one direction.</summary>
+    [GeneratedRegex(@"(?:^|[;\s])(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0+(?:\.0*)?(?![\d.])|(?:max-)?(?:width|height)\s*:\s*\+?(?:0+(?:\.0*)?(?![\d.])|0*[0-3]?(?:\.\d+)?\s*p[xt]))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 250)]
+    private static partial Regex CssHiddenRegex();
 
     [GeneratedRegex(@"\Adata:image/(png|jpe?g|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex EmbeddedPictureRegex();

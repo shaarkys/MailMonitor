@@ -53,10 +53,16 @@
             <TextBlock Classes="muted" Text="{loc:Str Preview_Loading}" IsVisible="{Binding IsLoading}" />
             <TextBlock Classes="muted" Text="{Binding NoticeText}" IsVisible="{Binding HasNotice}" TextWrapping="Wrap" />
             <Border Classes="banner" IsVisible="{Binding HasBlockedResources}" Margin="0,4" CornerRadius="4">
-              <StackPanel Classes="iconText">
-                <PathIcon Classes="small" Data="{StaticResource Icon.Shield}" />
-                <TextBlock Text="{Binding BlockedResourcesText}" TextWrapping="Wrap" />
-              </StackPanel>
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,0,8,0" VerticalAlignment="Center" Data="{StaticResource Icon.Shield}" />
+                <Button x:Name="LoadPicturesButton" DockPanel.Dock="Right" Classes="command" Margin="8,0,0,0" VerticalAlignment="Center"
+                        Command="{Binding LoadPicturesCommand}" IsVisible="{Binding CanLoadPictures}"
+                        ToolTip.Tip="{loc:Str Preview_LoadPicturesTip}" AutomationProperties.Name="{loc:Str Preview_LoadPictures}"
+                        AutomationProperties.HelpText="{loc:Str Preview_LoadPicturesTip}">
+                  <TextBlock Text="{loc:Str Preview_LoadPictures}" />
+                </Button>
+                <TextBlock x:Name="BlockedResourcesLabel" Text="{Binding BlockedResourcesText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </DockPanel>
             </Border>
           </StackPanel>
           <Panel>

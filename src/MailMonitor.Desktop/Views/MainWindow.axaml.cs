@@ -98,18 +98,21 @@ internal sealed partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
 
         // Shift+click on the Trash button or a Delete menu item deletes permanently (see OnDeletePointerReleased).
-        foreach (var deleteControl in new Control[] { TrashButton, DeleteMenuItem, ContextDeleteMenuItem })
+        foreach (var deleteControl in new Control[] { TrashButton, DeleteMenuItem, ContextDeleteMenuItem, ActionDeleteButton })
         {
             deleteControl.AddHandler(PointerReleasedEvent, OnDeletePointerReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
         }
         CommandBarGrid.SizeChanged += (_, _) => UpdateCommandBarMode();
         MessageGrid.SizeChanged += (_, _) => FitColumnsToWidth();
         ContentGrid.SizeChanged += (_, _) => FitPreviewHeight();
+        PreviewArea.SizeChanged += (_, _) => FitMessageActions();
         BodyGrid.SizeChanged += (_, _) => FitNavigationWidth();
         PositionChanged += (_, _) => RememberNormalBounds();
         PropertyChanged += OnWindowPropertyChanged;
         ActualThemeVariantChanged += (_, _) => PushThemeVariant();
     }
+
+    private const double MinHeightWithActions = 130;
 
     /// <summary>The column chooser shown by a right-click (or the context-menu key) on a column header.</summary>
     internal ContextMenu ColumnMenu => _columnMenu;
@@ -269,7 +272,7 @@ internal sealed partial class MainWindow : Window
         ApplyPreviewVisibility(viewModel.IsPreviewVisible);
         ApplyFolderColumn(viewModel.ShowFolderColumn);
         MessageGrid.LoadingRowGroup += (_, e) => e.RowGroupHeader.IsPropertyNameVisible = false;
-        ApplyFolderGroups(viewModel.GroupByFolder);
+        ApplyGroups(viewModel.GroupByAccount, viewModel.GroupByFolder);
 
         // Sorting runs in the cache (ADR 0009): the grid's sort column selects the cache query order.
         _view.SortDescriptions.CollectionChanged += (_, _) => PushSortToViewModel();
@@ -854,6 +857,12 @@ internal sealed partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MainWindowViewModel.AreMessageActionsVisible) or nameof(MainWindowViewModel.DeleteMarkedText)
+            or nameof(MainWindowViewModel.ShowDeleteMarked) or nameof(MainWindowViewModel.DeleteButtonLabel))
+        {
+            FitMessageActions();
+        }
+
         if (e.PropertyName == nameof(MainWindowViewModel.IsPreviewVisible) && _viewModel is not null)
         {
             ApplyPreviewVisibility(_viewModel.IsPreviewVisible);
@@ -862,9 +871,9 @@ internal sealed partial class MainWindow : Window
         {
             ApplyFolderColumn(_viewModel.ShowFolderColumn);
         }
-        else if (e.PropertyName == nameof(MainWindowViewModel.GroupByFolder) && _viewModel is not null)
+        else if (e.PropertyName is nameof(MainWindowViewModel.GroupByFolder) or nameof(MainWindowViewModel.GroupByAccount) && _viewModel is not null)
         {
-            ApplyFolderGroups(_viewModel.GroupByFolder);
+            ApplyGroups(_viewModel.GroupByAccount, _viewModel.GroupByFolder);
         }
         else if (e.PropertyName == nameof(MainWindowViewModel.IsTabsLayout) && _viewModel is not null)
         {
@@ -1031,20 +1040,31 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private void ApplyFolderGroups(bool group)
+    private void ApplyGroups(bool byAccount, bool byFolder)
     {
-        if (_view is null || group == _view.GroupDescriptions.Count > 0)
+        List<string> wanted = [];
+        if (byAccount)
+        {
+            wanted.Add(nameof(MessageRowViewModel.AccountName));
+        }
+
+        if (byFolder)
+        {
+            wanted.Add(nameof(MessageRowViewModel.FolderName));
+        }
+
+        if (_view is null || wanted.SequenceEqual(_view.GroupDescriptions.Select(g => g.PropertyName)))
         {
             return;
         }
 
-        if (group)
-        {
-            _view.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(MessageRowViewModel.FolderName)));
-        }
-        else
+        using (_view.DeferRefresh())
         {
             _view.GroupDescriptions.Clear();
+            foreach (var property in wanted)
+            {
+                _view.GroupDescriptions.Add(new DataGridPathGroupDescription(property));
+            }
         }
     }
 
@@ -1133,6 +1153,17 @@ internal sealed partial class MainWindow : Window
         if (_shownPreviewHeight > 0)
         {
             SetPreviewHeight();
+        }
+    }
+
+    /// <summary>The bar needs room: a very low preview shows the message instead.</summary>
+    private void FitMessageActions()
+    {
+        MessageActionBar.IsVisible = _viewModel?.AreMessageActionsVisible != false && PreviewArea.Bounds.Height >= MinHeightWithActions;
+        if (MessageActionBar.IsVisible)
+        {
+            CommandLabelFitter.Fit(
+                MessageActionBar, PreviewArea.Bounds.Width - MessageActionBar.Padding.Left - MessageActionBar.Padding.Right, MessageActionPanel);
         }
     }
 

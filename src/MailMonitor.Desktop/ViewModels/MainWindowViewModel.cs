@@ -100,6 +100,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly IAccountService _accounts;
     private readonly ISyncCoordinator _sync;
     private readonly FormattedViewOptions? _formattedView;
+    private readonly IRemotePictureLoader? _pictureLoader;
     private readonly IMessageOperationService _operations;
     private readonly IMailProviderRegistry _providers;
     private readonly IMailboxCache _cache;
@@ -129,6 +130,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly IExternalLauncher _launcher;
     private readonly Dictionary<MessageKey, MessageWindowViewModel> _messageWindows = [];
     private readonly ConcurrentDictionary<AccountId, IReadOnlyDictionary<string, string>> _folderLabels = new();
+    private readonly ConcurrentDictionary<AccountId, IReadOnlyDictionary<string, bool>> _foldersOutsideJunk = new();
     private readonly HashSet<AccountId> _folderLabelRequests = [];
 
     private volatile FrozenDictionary<AccountId, AccountSettings> _accountSnapshot = FrozenDictionary<AccountId, AccountSettings>.Empty;
@@ -174,7 +176,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         IImportLauncher? importLauncher = null,
         IRuleProcessingService? rules = null,
         UpdateMonitor? updates = null,
-        FormattedViewOptions? formattedView = null)
+        FormattedViewOptions? formattedView = null,
+        IRemotePictureLoader? pictureLoader = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(sync);
@@ -214,13 +217,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _rules = rules;
         _updates = updates;
         _formattedView = formattedView;
+        _pictureLoader = pictureLoader;
         UpdateText = string.Empty;
         if (_updates is not null)
         {
             _updates.Checked += OnUpdateChecked;
         }
 
-        Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger, configuration, formattedView);
+        Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger, configuration, formattedView, pictureLoader, AllowsAutomaticPicturesAsync);
         _searchDebouncer = new Debouncer(timeProvider, SearchDebounce, ReloadMessagesAsync, OnBackgroundFailure);
         _reloadDebouncer = new Debouncer(timeProvider, ReloadDebounce, ReloadMessagesAsync, OnBackgroundFailure);
         _previewDebouncer = new Debouncer(timeProvider, PreviewDebounce, _ =>
@@ -237,7 +241,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _countsDebouncer = new Debouncer(timeProvider, CountsDebounce, RefreshCountsAsync, OnBackgroundFailure);
         _viewStateDebouncer = new Debouncer(timeProvider, ViewStateSaveDelay, SaveViewStateAsync, OnBackgroundFailure);
 
-        _allAccountsNode = new AllAccountsNodeViewModel { CheckNowCommand = RefreshAllCommand };
+        _allAccountsNode = new AllAccountsNodeViewModel
+        {
+            CheckNowCommand = RefreshAllCommand,
+            ToggleGroupByAccountCommand = ToggleGroupAllByAccountCommand,
+            ToggleGroupByFolderCommand = ToggleGroupAllByFolderCommand,
+        };
         Navigation.Add(_allAccountsNode);
         SelectedNode = _allAccountsNode;
         SearchText = string.Empty;
@@ -248,6 +257,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         MessageCountText = string.Empty;
         CacheInfoText = string.Empty;
         IsPreviewVisible = true;
+        AreMessageActionsVisible = true;
     }
 
     /// <summary>Raised on the UI thread after the message list content was replaced.</summary>
@@ -334,9 +344,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial bool ShowFolderColumn { get; set; }
 
-    /// <summary>The list is grouped by folder (view option of the selected account).</summary>
+    /// <summary>The list is grouped by folder (view option of the selected account or of All accounts).</summary>
     [ObservableProperty]
     public partial bool GroupByFolder { get; private set; }
+
+    /// <summary>The list is grouped by account (view option of All accounts).</summary>
+    [ObservableProperty]
+    public partial bool GroupByAccount { get; private set; }
 
     /// <summary>Open message windows (for tests and the shell).</summary>
     internal IReadOnlyCollection<MessageWindowViewModel> MessageWindows => [.. _messageWindows.Values.Distinct()];
@@ -349,6 +363,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     [ObservableProperty]
     public partial bool IsPreviewVisible { get; set; }
+
+    /// <summary>The bar with message commands above the preview (View menu).</summary>
+    [ObservableProperty]
+    public partial bool AreMessageActionsVisible { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
@@ -515,12 +533,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         var configuration = await _configuration.LoadAsync(cancellationToken).ConfigureAwait(true);
         InitialUiPreferences = configuration.Ui;
         IsPreviewVisible = configuration.Ui.PreviewPaneVisible;
+        AreMessageActionsVisible = configuration.Ui.MessageActionsVisible;
         IsPaused = _sync.IsPaused;
         OpenMode = NormalizeOpenMode(configuration.General.MessageOpenMode);
         AccountColorStyle = MessageListAppearance.Normalize(configuration.General.AccountColorStyle);
         ApplyReadingSettings(configuration.General);
         ApplyDeleteSettings(configuration.General);
         ApplyNavigationSettings(configuration.General);
+        ApplyAllAccountsGrouping(configuration.General.GroupAllAccountsByAccount, configuration.General.GroupAllAccountsByFolder);
         _messageWindowPlacement = configuration.Ui.MessageWindow;
 
         if (!_subscribed)
@@ -594,6 +614,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             current => preferences with
             {
                 PreviewPaneVisible = IsPreviewVisible,
+                MessageActionsVisible = AreMessageActionsVisible,
                 MessageWindow = placement ?? current.MessageWindow,
                 UnreadOnly = unreadOnly,
                 SelectedNavigation = navigation,
@@ -881,12 +902,52 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private void ApplyFolderView()
     {
         var account = SelectedNode as AccountNodeViewModel;
-        GroupByFolder = account is { IsGroupedByFolder: true };
+        var all = SelectedNode is null or AllAccountsNodeViewModel;
+        GroupByAccount = all && _allAccountsNode.IsGroupedByAccount;
+        GroupByFolder = all ? _allAccountsNode.IsGroupedByFolder : account is { IsGroupedByFolder: true };
         ShowFolderColumn = !GroupByFolder && account is not null && (account.IsFlat || (IsTabsLayout && account.MixesFolders));
         if ((ShowFolderColumn || GroupByFolder) && _initialized && account is not null)
         {
             _ = EnsureFolderLabelsAsync(account);
         }
+
+        if (all && GroupByFolder && _initialized)
+        {
+            foreach (var node in Navigation.OfType<AccountNodeViewModel>().Where(n => n.SupportsFolderOptions && n.Settings.IsEnabled))
+            {
+                _ = EnsureFolderLabelsAsync(node);
+            }
+        }
+    }
+
+    [RelayCommand]
+    private Task ToggleGroupAllByAccountAsync() =>
+        ChangeAllAccountsGroupingAsync(!_allAccountsNode.IsGroupedByAccount, _allAccountsNode.IsGroupedByFolder);
+
+    [RelayCommand]
+    private Task ToggleGroupAllByFolderAsync() =>
+        ChangeAllAccountsGroupingAsync(_allAccountsNode.IsGroupedByAccount, !_allAccountsNode.IsGroupedByFolder);
+
+    private async Task ChangeAllAccountsGroupingAsync(bool byAccount, bool byFolder)
+    {
+        ApplyAllAccountsGrouping(byAccount, byFolder);
+        try
+        {
+            await _configuration.UpdateGeneralAsync(
+                g => g with { GroupAllAccountsByAccount = byAccount, GroupAllAccountsByFolder = byFolder }, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            MainLog.NavigationLayoutSaveFailed(_logger, ex.GetType().Name);
+            StatusMessage = Strings.Status_LayoutSaveFailed;
+        }
+    }
+
+    private void ApplyAllAccountsGrouping(bool byAccount, bool byFolder)
+    {
+        _allAccountsNode.IsGroupedByAccount = byAccount;
+        _allAccountsNode.IsGroupedByFolder = byFolder;
+        ApplyFolderView();
     }
 
     /// <summary>
@@ -984,6 +1045,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             ApplyReadingSettings(saved);
             ApplyDeleteSettings(saved);
             ApplyNavigationSettings(saved);
+            ApplyAllAccountsGrouping(saved.GroupAllAccountsByAccount, saved.GroupAllAccountsByFolder);
+            Preview.ApplyShowFormatted(saved.ShowFormattedMessages);
+            Preview.ApplyLoadRemotePictures(saved.LoadRemotePictures);
+            foreach (var window in MessageWindows)
+            {
+                window.Preview.ApplyShowFormatted(saved.ShowFormattedMessages);
+                window.Preview.ApplyLoadRemotePictures(saved.LoadRemotePictures);
+            }
         });
 
     private void ApplyReadingSettings(GeneralSettings general)
@@ -1139,6 +1208,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         foreach (var accountId in switched)
         {
             _folderLabels.TryRemove(accountId, out _);
+            _foldersOutsideJunk.TryRemove(accountId, out _);
             _folderLabelRequests.Remove(accountId);
         }
 
@@ -1192,6 +1262,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
         UpdateAccountSummary();
         NotifySelectionDependents();
+        ApplyFolderView();
         CloseMessageWindowsOfRemovedAccounts(switched);
         foreach (var accountId in gone)
         {
@@ -1341,6 +1412,45 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
     }
 
+    /// <summary>
+    /// Pictures from the internet are never loaded without a click for a message in a junk folder, nor when the kind of its
+    /// folder cannot be found out.
+    /// </summary>
+    internal async Task<bool> AllowsAutomaticPicturesAsync(MessageRowViewModel row)
+    {
+        var accountId = row.Key.AccountId;
+        var folders = row.Message.Summary.FolderIds;
+        if (FindAccount(accountId) is not { } account)
+        {
+            return false;
+        }
+
+        if (account.Protocol == MailProtocol.Pop3
+            || (folders.Count > 0 && folders.All(f => string.Equals(f, SyncCoordinator.InboxScopeId, StringComparison.OrdinalIgnoreCase))))
+        {
+            return true;
+        }
+
+        // A folder can be created or renamed after the list was loaded.
+        if (!folders.All(f => _foldersOutsideJunk.GetValueOrDefault(accountId)?.ContainsKey(f) == true)
+            && Navigation.OfType<AccountNodeViewModel>().FirstOrDefault(n => n.Settings.Id == accountId) is { } node)
+        {
+            try
+            {
+                await LoadFoldersAsync(node, CancellationToken.None).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // Logged by LoadFoldersAsync.
+                return false;
+            }
+        }
+
+        return folders.Count > 0
+            && _foldersOutsideJunk.TryGetValue(accountId, out var known)
+            && folders.All(f => known.TryGetValue(f, out var outside) && outside);
+    }
+
     private async Task<Dictionary<AccountId, AccountRuntimeStatus?>> LoadStatusesAsync(
         List<AccountId> accountIds,
         CancellationToken cancellationToken)
@@ -1367,6 +1477,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
                     },
                     cancellationToken)
                 .ConfigureAwait(true) ?? [];
+            _foldersOutsideJunk[settings.Id] = MonitoredFolderSelection.FindFoldersOutsideJunk(folders);
             var labels = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var folder in folders.Where(f => f is not null && !string.IsNullOrEmpty(f.Id)).Take(MonitoredFolderSelection.MaxFolders * 5))
             {
@@ -2677,7 +2788,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             return false;
         }
 
-        var preview = new PreviewViewModel(_providers, _messageReader, _launcher, _dialogs, _time, _logger, _configuration, _formattedView);
+        var preview = new PreviewViewModel(_providers, _messageReader, _launcher, _dialogs, _time, _logger, _configuration, _formattedView, _pictureLoader, AllowsAutomaticPicturesAsync);
         var window = new MessageWindowViewModel(this, row, preview);
         _messageWindows[row.Key] = window;
         if (reuseReadingWindow)

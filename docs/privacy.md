@@ -68,7 +68,9 @@ MailMonitor connects only to the following destinations. Every connection uses T
 
 The installer and the application contain the Velopack library, but it is used only for the uninstall step and makes no connection. An installed copy keeps a small technical log of it in `%LOCALAPPDATA%\velopack` (program paths and versions, no mail data); a portable copy does not.
 
-The app makes no other network connections: no analytics, no crash reporting, no font or image downloads, and no remote content from email messages (tracking pixels are never fetched). The optional formatted view uses the WebView2 component of Windows with its network access blocked and in private mode; its working files are in the `FormattedView` folder of the app data. Links in messages are opened in your browser only after you click them and confirm the shown destination.
+The app makes no other network connections: no analytics, no crash reporting, and no remote content from email messages unless you ask for it (next paragraph). The optional formatted view uses the WebView2 component of Windows with its network access blocked and in private mode; its working files are in the `FormattedView` folder of the app data. Links in messages are opened in your browser only after you click them and confirm the shown destination.
+
+**Pictures from the internet.** A formatted message can refer to pictures on servers chosen by its sender. They are loaded only when you click "Load pictures" in the message, or automatically if you turn that on in Settings > Reading (off by default, never in junk folders). The sender can then see that you opened the message, when, and your IP address. MailMonitor sends no cookies, account data or application name with these requests and does not save the pictures. Details: [ADR 0018](adr/0018-remote-pictures.md).
 
 The system browser used for sign-in is a separate program with its own privacy settings. MailMonitor does not read browser data.
 

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Messages;
 
@@ -57,6 +58,40 @@ public static class MonitoredFolderSelection
     {
         ArgumentNullException.ThrowIfNull(folder);
         return folder.Role != FolderRole.None ? folder.Role : folder.NameRole;
+    }
+
+    /// <summary>For every folder of the provider's list: true when neither it nor a folder above it is a junk folder.</summary>
+    public static IReadOnlyDictionary<string, bool> FindFoldersOutsideJunk(IEnumerable<MailFolder> folders)
+    {
+        ArgumentNullException.ThrowIfNull(folders);
+        var byId = new Dictionary<string, MailFolder>(StringComparer.Ordinal);
+        foreach (var folder in folders.Where(f => f is not null && !string.IsNullOrEmpty(f.Id)))
+        {
+            byId.TryAdd(folder.Id, folder);
+        }
+
+        return byId.ToFrozenDictionary(p => p.Key, p => IsOutside(p.Value), StringComparer.Ordinal);
+
+        bool IsOutside(MailFolder folder)
+        {
+            var current = folder;
+            for (var depth = 0; depth < MaxFolderDepth; depth++)
+            {
+                if (EffectiveRole(current) == FolderRole.Junk)
+                {
+                    return false;
+                }
+
+                if (current.ParentId is not { } parentId || !byId.TryGetValue(parentId, out var parent))
+                {
+                    return true;
+                }
+
+                current = parent;
+            }
+
+            return false;
+        }
     }
 
     /// <summary>True when the user can exclude this folder (by identifier or cache scope): not the inbox, and another one remains.</summary>

@@ -87,9 +87,20 @@ public sealed class OpenLinkTests : IDisposable
 
         Assert.False(settings.ConfirmOpenLinks);
         Assert.False(settings.HasUnsavedChanges);
+        settings.OnGeneralSettingsSavedElsewhere(await updater.UpdateGeneralAsync(g => g with { ShowFormattedMessages = true }, Ct));
+        Assert.True(settings.ShowFormattedMessages);
+        Assert.False(settings.HasUnsavedChanges);
         settings.CompactMode = !settings.CompactMode;
         await settings.SaveCommand.ExecuteAsync(null);
         Assert.False(_store.Current.General.ConfirmOpenLinks);
+        Assert.True(_store.Current.General.ShowFormattedMessages);
+
+        settings.ShowFormattedMessages = false;
+        settings.LoadRemotePictures = true;
+        Assert.True(settings.HasUnsavedChanges);
+        await settings.SaveCommand.ExecuteAsync(null);
+        Assert.False(_store.Current.General.ShowFormattedMessages);
+        Assert.True(_store.Current.General.LoadRemotePictures);
     }
 
     [AvaloniaFact]

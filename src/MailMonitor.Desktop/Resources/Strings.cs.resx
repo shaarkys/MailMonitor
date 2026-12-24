@@ -582,6 +582,12 @@ Varování: {3}</value>
   <data name="Settings_ConfirmOpenLinks_Help" xml:space="preserve">
     <value>U podezřelých odkazů, například se zavádějící adresou, se aplikace zeptá vždy.</value>
   </data>
+  <data name="Settings_ShowFormatted" xml:space="preserve">
+    <value>Zobrazovat zprávy formátovaně (HTML)</value>
+  </data>
+  <data name="Settings_ShowFormatted_Help" xml:space="preserve">
+    <value>Zobrazí barvy, tabulky a obrázky, které jsou součástí zprávy. Skripty zůstávají vypnuté. Místo obrázků uložených na internetu jsou šedá pole, dokud jejich načtení nepovolíte. Nejbezpečnější je prostý text: formátovaná zpráva může věrně napodobit vaši banku nebo obchod, proto před otevřením odkazu zkontrolujte adresu.</value>
+  </data>
   <data name="Link_Warning" xml:space="preserve">
     <value>Před otevřením pečlivě zkontrolujte</value>
   </data>
@@ -4424,6 +4430,9 @@ Vrátit ji můžete v okně Účty v části Složky.</value>
   <data name="ExcludeFolder_Confirm" xml:space="preserve">
     <value>Vynechat</value>
   </data>
+  <data name="View_GroupByAccount" xml:space="preserve">
+    <value>Seskupit podle účtu</value>
+  </data>
   <data name="View_GroupByFolder" xml:space="preserve">
     <value>Seskupit podle složek</value>
   </data>
@@ -4434,10 +4443,10 @@ Vrátit ji můžete v okně Účty v části Složky.</value>
     <value>Zaškrtnutá složka a její podsložky se nekontrolují ani nezobrazují. Celý seznam uvidíte po načtení složek.</value>
   </data>
   <data name="Preview_ShowFormatted" xml:space="preserve">
-    <value>Formátovaně</value>
+    <value>Formátovaně (HTML)</value>
   </data>
   <data name="Preview_ShowFormattedTip" xml:space="preserve">
-    <value>Zobrazit zprávu s barvami, rozvržením a vloženými obrázky. Z internetu se nic nenačítá a skripty jsou vypnuté.</value>
+    <value>Zobrazit zprávu s barvami, rozvržením a vloženými obrázky. Obrázky z internetu se načtou, jen když to povolíte, a skripty jsou vypnuté.</value>
   </data>
   <data name="Preview_FormattedFailed" xml:space="preserve">
     <value>Formátované zobrazení na tomto počítači není k dispozici, proto se zobrazuje text.</value>
@@ -4447,5 +4456,44 @@ Vrátit ji můžete v okně Účty v části Složky.</value>
   </data>
   <data name="Preview_OmittedImages" xml:space="preserve">
     <value>Vložené obrázky, které se kvůli velikosti nebo typu nezobrazují: {0}.</value>
+  </data>
+  <data name="Command_MessageActions" xml:space="preserve">
+    <value>_Akce zprávy nad náhledem</value>
+  </data>
+  <data name="Toolbar_OpenInWindow" xml:space="preserve">
+    <value>Otevřít</value>
+  </data>
+  <data name="Toolbar_CreateRule" xml:space="preserve">
+    <value>Pravidlo</value>
+  </data>
+  <data name="Tip_OpenInWindow" xml:space="preserve">
+    <value>Otevřít zprávu v novém okně (Enter)</value>
+  </data>
+  <data name="Tip_CreateRule" xml:space="preserve">
+    <value>Vytvořit pravidlo z této zprávy</value>
+  </data>
+  <data name="Preview_LoadPictures" xml:space="preserve">
+    <value>Načíst obrázky</value>
+  </data>
+  <data name="Preview_LoadPicturesTip" xml:space="preserve">
+    <value>Stáhne obrázky této zprávy z internetu. Odesílatel uvidí, že jste zprávu otevřeli, kdy a z jaké IP adresy.</value>
+  </data>
+  <data name="Preview_PicturesWarning" xml:space="preserve">
+    <value>Načtením obrázků se odesílatel dozví, že jste zprávu otevřeli.</value>
+  </data>
+  <data name="Preview_PicturesLoading" xml:space="preserve">
+    <value>Načítají se obrázky z internetu…</value>
+  </data>
+  <data name="Preview_PicturesLoaded" xml:space="preserve">
+    <value>Obrázky načtené z internetu: {0} z {1}. Odesílatel může vidět, že jste zprávu otevřeli.</value>
+  </data>
+  <data name="Preview_PicturesFailed" xml:space="preserve">
+    <value>Obrázky se z internetu nepodařilo načíst.</value>
+  </data>
+  <data name="Settings_LoadRemotePictures" xml:space="preserve">
+    <value>Automaticky načítat i obrázky z internetu</value>
+  </data>
+  <data name="Settings_LoadRemotePictures_Help" xml:space="preserve">
+    <value>Méně soukromí: odesílatelé uvidí, že jste zprávu otevřeli, kdy a z jaké IP adresy. Když je volba vypnutá, můžete obrázky načíst tlačítkem přímo v jednotlivé zprávě. V nevyžádané poště se nikdy nenačítají automaticky.</value>
   </data>
 </root>

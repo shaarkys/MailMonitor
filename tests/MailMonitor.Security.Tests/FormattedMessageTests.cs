@@ -337,4 +337,100 @@ public sealed class FormattedMessageTests
     }
 
     private static string WithPlainBase64(string html) => html.Replace("&#43;", "+", StringComparison.Ordinal);
+
+    [Fact]
+    public async Task Remote_pictures_are_listed_but_the_page_has_only_placeholders()
+    {
+        var message = (await ReadAsync(
+            "<img src='http://pictures.example/a.png?x=1&amp;y=2' width=200 height=50 alt='A \"b\" <i>' onload=alert(1)>"
+            + "<img src='//pictures.example/b.png'><img src='https://pictures.example/pixel.gif' width=1 height=1>"
+            + "<img src='https://pictures.example:8443/c.png'><img src='file:///c:/d.png'><img src='cid:logo@example'>")).Formatted!;
+
+        Assert.Equal(
+            [new Uri("https://pictures.example/a.png?x=1&y=2"), new Uri("https://pictures.example/b.png")],
+            message.RemotePictures.Select(p => p.Address));
+        Assert.DoesNotContain("pictures.example", message.Html, StringComparison.Ordinal);
+        Assert.All(message.RemotePictures, p => Assert.Contains($"data-mm-picture=\"{p.Id}\"", message.Html, StringComparison.Ordinal));
+        Assert.Equal(2, message.RemotePictures.Select(p => p.Id).Distinct().Count());
+
+        var image = message.RemotePictures[0].CreateImage("image/png", Convert.FromBase64String(Png));
+        Assert.StartsWith($"<img src=\"data:image/png;base64,{Png}\" alt=\"A &quot;b&quot; &lt;i&gt;\"", image, StringComparison.Ordinal);
+        Assert.EndsWith(">", image, StringComparison.Ordinal);
+        Assert.DoesNotContain("onload", image, StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => message.RemotePictures[0].CreateImage("image/svg+xml", [1]));
+    }
+
+    [Fact]
+    public async Task A_message_cannot_forge_a_placeholder_and_the_number_of_pictures_is_limited()
+    {
+        var forged = (await ReadAsync("<span class=mm-blocked data-mm-picture='1-0'>x</span>")).Formatted!;
+        Assert.Empty(forged.RemotePictures);
+        Assert.DoesNotContain("data-mm-picture", forged.Html, StringComparison.Ordinal);
+
+        var many = (await ReadAsync(string.Concat(Enumerable.Range(0, 500).Select(i => $"<img src='https://pictures.example/{i}.png'>")))).Formatted!;
+        Assert.Equal(HtmlMessageSanitizer.MaxRemotePictures, many.RemotePictures.Count);
+    }
+
+    [Theory]
+    [InlineData("http://a.example/x.png", "https://a.example/x.png")]
+    [InlineData(" https://a.example/x.png ", "https://a.example/x.png")]
+    [InlineData("https://a.example:443/x", "https://a.example/x")]
+    [InlineData("http://a.example:443/x", null)]
+    [InlineData("https://a.example:22/x", null)]
+    [InlineData("https://user:secret@a.example/x", null)]
+    [InlineData("ftp://a.example/x", null)]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("\\\\server\\share\\x.png", null)]
+    [InlineData("https://\u00AD/x", null)]
+    [InlineData("https://ex\u2100mple.com/x", null)]
+    [InlineData("x.png", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Only_plain_web_addresses_are_loaded_and_always_encrypted(string? source, string? expected) =>
+        Assert.Equal(expected, RemotePicture.TryGetAddress(source)?.AbsoluteUri);
+
+    /// <summary>The message's style sheet can show a hidden picture again, and a broken one shows its text.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("width=1")]
+    [InlineData("style='display:none'")]
+    public async Task Text_of_a_hidden_picture_counts_for_the_link_check(string attributes)
+    {
+        var message = (await ReadAsync(
+            $"<a href='https://evil.example.net/'><img src='data:image/png;base64,{Png}' alt='https://www.bank.example' {attributes}></a>")).Formatted!;
+        Assert.Equal(LinkVerdict.Warn, Assert.Single(message.Links).Inspection.Verdict);
+    }
+
+    [Theory]
+    [InlineData("width=1 height=1", false)]
+    [InlineData("width='1.0'", false)]
+    [InlineData("width='1;'", false)]
+    [InlineData("height='+1'", false)]
+    [InlineData("width=' 2px'", false)]
+    [InlineData("width='0%'", false)]
+    [InlineData("width='1;%'", false)]
+    [InlineData("hidden", false)]
+    [InlineData("style='width:1px;height:1px'", false)]
+    [InlineData("style='WIDTH : 0.5PX !important'", false)]
+    [InlineData("style='color:red; max-height:0'", false)]
+    [InlineData("style='height:0.0em'", false)]
+    [InlineData("style='wi/**/dth:1px;display:none'", false)]
+    [InlineData("style='visibility:hidden'", false)]
+    [InlineData("style='opacity:0'", false)]
+    [InlineData("", true)]
+    [InlineData("style='width:auto;height:auto;opacity:1'", true)]
+    [InlineData("style='width:0.5em;height:10px'", true)]
+    [InlineData("width='100%'", true)]
+    [InlineData("width='2%'", true)]
+    [InlineData("width='2.5%'", true)]
+    [InlineData("width=30 height=10", true)]
+    [InlineData("style='width:30px;height:10.5px'", true)]
+    [InlineData("style='width:100%;max-width:300px;min-width:0'", true)]
+    [InlineData("style='border-width:0;line-height:1px;opacity:0.5'", true)]
+    [InlineData("style='width:2em;display:block'", true)]
+    public async Task Hidden_and_tiny_pictures_are_not_offered(string attributes, bool offered)
+    {
+        var message = (await ReadAsync($"<p>x</p><img src='https://pictures.example/a.png' {attributes}>")).Formatted!;
+        Assert.Equal(offered ? 1 : 0, message.RemotePictures.Count);
+    }
 }

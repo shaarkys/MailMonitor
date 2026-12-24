@@ -103,7 +103,7 @@
               <PathIcon Data="{StaticResource Icon.WindowNew}" />
               <TextBlock Text="{loc:Str Settings_Section_Reading}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -123,6 +123,16 @@
               <StackPanel Grid.Row="5" Grid.Column="1" Spacing="2">
                 <CheckBox x:Name="ConfirmLinksBox" Content="{loc:Str Settings_ConfirmOpenLinks}" IsChecked="{Binding ConfirmOpenLinks}" />
                 <TextBlock Classes="caption" Margin="24,0,0,0" TextWrapping="Wrap" Text="{loc:Str Settings_ConfirmOpenLinks_Help}" />
+              </StackPanel>
+              <StackPanel Grid.Row="6" Grid.Column="1" Spacing="2">
+                <CheckBox x:Name="FormattedMessagesBox" Content="{loc:Str Settings_ShowFormatted}" IsChecked="{Binding ShowFormattedMessages}" />
+                <TextBlock Classes="caption" Margin="24,0,0,0" TextWrapping="Wrap" Text="{loc:Str Settings_ShowFormatted_Help}" />
+                <CheckBox x:Name="RemotePicturesBox" Margin="24,4,0,0" Content="{loc:Str Settings_LoadRemotePictures}"
+                          IsChecked="{Binding LoadRemotePictures}" IsEnabled="{Binding ShowFormattedMessages}" />
+                <DockPanel Margin="48,0,0,0">
+                  <PathIcon DockPanel.Dock="Left" Classes="small" Margin="0,2,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Warning}" />
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_LoadRemotePictures_Help}" />
+                </DockPanel>
               </StackPanel>
             </Grid>
           </StackPanel>

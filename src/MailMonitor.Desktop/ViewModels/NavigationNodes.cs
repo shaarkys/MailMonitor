@@ -64,6 +64,16 @@ internal sealed partial class AllAccountsNodeViewModel : NavigationNodeViewModel
 
     /// <summary>"Check now" of the context menu: every account.</summary>
     public System.Windows.Input.ICommand? CheckNowCommand { get; init; }
+
+    [ObservableProperty]
+    public partial bool IsGroupedByAccount { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsGroupedByFolder { get; set; }
+
+    public System.Windows.Input.ICommand? ToggleGroupByAccountCommand { get; init; }
+
+    public System.Windows.Input.ICommand? ToggleGroupByFolderCommand { get; init; }
 }
 
 /// <summary>
