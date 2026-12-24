@@ -61,6 +61,9 @@ internal sealed partial class MainWindow : Window
     /// <summary>Width of the navigation tree while it is hidden by the account tabs (restored when the tree comes back).</summary>
     private double _navigationWidth = 220;
     private PixelRect? _normalBounds;
+
+    /// <summary>Windows (settings, accounts, rules, ...) that were hidden together with this one and come back with it.</summary>
+    private readonly List<Window> _hiddenWithOwner = [];
     private WindowState _lastVisibleState = WindowState.Normal;
 
     public MainWindow()
@@ -293,7 +296,76 @@ internal sealed partial class MainWindow : Window
         Close();
     }
 
-    /// <summary>Shows and activates the window (tray, second instance).</summary>
+    /// <summary>
+    /// Hides the window. The platform hides and detaches the windows it owns with it, so they are remembered (with any
+    /// unsaved edits) for <see cref="ShowAndActivate"/>. While one of them waits for an answer in a dialog, nothing is hidden
+    /// and that dialog is brought to the front.
+    /// </summary>
+    /// <returns>False when an open dialog prevented it.</returns>
+    public bool HideToTray()
+    {
+        var owned = OwnedWindows.Where(w => w.IsVisible).ToList();
+        if (owned.SelectMany(w => w.OwnedWindows).FirstOrDefault(w => w.IsVisible) is { } dialog)
+        {
+            dialog.Activate();
+            return false;
+        }
+
+        foreach (var window in owned)
+        {
+            _hiddenWithOwner.Add(window);
+            window.Closed += OnHiddenWindowClosed;
+        }
+
+        Hide();
+        return true;
+    }
+
+    /// <summary>Shows a window that is owned by this one, or that was hidden with it, and activates it.</summary>
+    public void ShowOwned(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        ForgetHidden(window);
+        if (!window.IsVisible)
+        {
+            if (IsVisible)
+            {
+                window.Show(this);
+            }
+            else
+            {
+                if (window.WindowStartupLocation == WindowStartupLocation.CenterOwner)
+                {
+                    window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                }
+
+                window.Show();
+            }
+        }
+
+        window.Activate();
+    }
+
+    private void OnHiddenWindowClosed(object? sender, EventArgs e)
+    {
+        if (sender is Window window)
+        {
+            ForgetHidden(window);
+        }
+    }
+
+    private void ForgetHidden(Window window)
+    {
+        if (_hiddenWithOwner.Remove(window))
+        {
+            window.Closed -= OnHiddenWindowClosed;
+
+            // It was already placed (and possibly moved by the user): show it where it was.
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+        }
+    }
+
+    /// <summary>Shows and activates the window (tray, second instance), with the windows that were hidden with it.</summary>
     public void ShowAndActivate()
     {
         if (!IsVisible)
@@ -307,6 +379,10 @@ internal sealed partial class MainWindow : Window
         }
 
         Activate();
+        foreach (var window in _hiddenWithOwner.ToList())
+        {
+            ShowOwned(window);
+        }
     }
 
     public UiPreferences CaptureUiPreferences(UiPreferences basis)
@@ -395,7 +471,7 @@ internal sealed partial class MainWindow : Window
             e.Cancel = true;
             if (_hideOnClose())
             {
-                Hide();
+                HideToTray();
             }
             else
             {
@@ -431,7 +507,7 @@ internal sealed partial class MainWindow : Window
             }
             else if (_hideOnMinimize())
             {
-                Hide();
+                HideToTray();
             }
         }
         else if (e.Property == ClientSizeProperty)

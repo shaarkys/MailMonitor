@@ -931,7 +931,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     /// <summary>Editable properties whose change can make the editor dirty.</summary>
     private static readonly HashSet<string> TrackedProperties =
     [
-        nameof(DisplayName), nameof(SelectedAccessMode), nameof(PollIntervalMinutes), nameof(SelectedColor),
+        nameof(DisplayName), nameof(SelectedAccessMode), nameof(PollIntervalMinutes), nameof(SelectedColor), nameof(SelectedSound),
         nameof(SelectedFolderDisplay), nameof(SelectedReadFilter), nameof(FlaggedOnly), nameof(MonitorAllFolders),
         nameof(IncludeTrash), nameof(IncludeJunk), nameof(IncludeDrafts), nameof(IncludeSent),
         nameof(NewPassword), nameof(IsChangingPassword), nameof(HasLoadedFolders),
@@ -992,6 +992,8 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
             new Option<TransportSecurity>(TransportSecurity.ImplicitTls, Strings.Security_ImplicitTls),
             new Option<TransportSecurity>(TransportSecurity.StartTlsRequired, Strings.Security_StartTls),
         ];
+        NotificationSoundOptions = SoundOptions.Account();
+        SelectedSound = NotificationSoundOptions[0];
         SelectedSecurity = SecurityOptions[0];
         DisplayName = settings.DisplayName;
         SelectedAccessMode = accessModes.First(o => o.Value == settings.AccessMode);
@@ -1014,6 +1016,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         || HasConnectionEdits
         || PollIntervalMinutes != InitialPollMinutes
         || !Equals(SelectedColor, InitialColor())
+        || SelectedSound != InitialSound
         || SelectedFolderDisplay.Value != StoredView.FolderDisplay
         || SelectedReadFilter.Value != StoredView.ReadFilter
         || FlaggedOnly != StoredView.FlaggedOnly
@@ -1030,6 +1033,8 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     private AccountViewSettings StoredView => AccountNodeViewModel.Normalize(_settings.View);
 
     private decimal InitialPollMinutes => (decimal)Math.Round(_settings.PollInterval.TotalMinutes);
+
+    private Option<string?> InitialSound => SoundOptions.Find(NotificationSoundOptions, _settings.Notifications.SoundName);
 
     private ColorOption? InitialColor() =>
         AccountsViewModel.Palette.FirstOrDefault(c => string.Equals(c.Hex, _settings.Color, StringComparison.OrdinalIgnoreCase))
@@ -1119,6 +1124,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         SelectedAccessMode = _accessModes.FirstOrDefault(o => o.Value == previous.SelectedAccessMode.Value) ?? SelectedAccessMode;
         PollIntervalMinutes = previous.PollIntervalMinutes;
         SelectedColor = previous.SelectedColor;
+        SelectedSound = SoundOptions.Find(NotificationSoundOptions, previous.SelectedSound.Value);
         SelectedFolderDisplay = FolderDisplayOptions.First(o => o.Value == previous.SelectedFolderDisplay.Value);
         SelectedReadFilter = ReadFilterOptions.First(o => o.Value == previous.SelectedReadFilter.Value);
         FlaggedOnly = previous.FlaggedOnly;
@@ -1145,6 +1151,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         EmailAddress = _settings.EmailAddress ?? string.Empty;
         PollIntervalMinutes = InitialPollMinutes;
         SelectedColor = InitialColor();
+        SelectedSound = InitialSound;
         var view = StoredView;
         SelectedFolderDisplay = FolderDisplayOptions.First(o => o.Value == view.FolderDisplay);
         SelectedReadFilter = ReadFilterOptions.First(o => o.Value == view.ReadFilter);
@@ -1646,6 +1653,12 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(MarkerBrush))]
     public partial ColorOption? SelectedColor { get; set; }
 
+    public IReadOnlyList<Option<string?>> NotificationSoundOptions { get; }
+
+    /// <summary>The sound for new mail of this account; null = as in Settings.</summary>
+    [ObservableProperty]
+    public partial Option<string?> SelectedSound { get; set; }
+
     internal string? Validate()
     {
         if (string.IsNullOrWhiteSpace(DisplayName))
@@ -1673,6 +1686,7 @@ internal sealed partial class AccountEditorViewModel : ObservableObject
         AccessMode = SelectedAccessMode.Value,
         PollInterval = TimeSpan.FromMinutes((double)(PollIntervalMinutes ?? (decimal)_settings.PollInterval.TotalMinutes)),
         Color = SelectedColor?.Hex,
+        Notifications = SelectedSound == InitialSound ? _settings.Notifications : _settings.Notifications with { SoundName = SelectedSound.Value },
 
         // Folders are edited only after they were loaded from the server; otherwise the stored selection is kept.
         MonitoredFolders = HasLoadedFolders ? [.. Folders.Where(f => f.IsSelected).Select(f => f.Id)] : _settings.MonitoredFolders,

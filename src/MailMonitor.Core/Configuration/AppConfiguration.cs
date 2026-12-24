@@ -178,6 +178,7 @@ public sealed record GeneralSettings
     /// <summary>Notify about messages found during an account's first synchronization (off by default).</summary>
     public bool NotifyOnInitialSync { get; init; }
 
+    /// <summary>Sound for new mail (<see cref="NotificationSounds"/>); null = the standard sound, empty = silent.</summary>
     public string? DefaultSoundName { get; init; }
 
     /// <summary>Do-not-disturb window in local time; both null = disabled.</summary>
@@ -229,22 +230,25 @@ public sealed record GeneralSettings
 }
 
 /// <summary>
-/// Update preferences (Settings > Updates). Only stored for now: this version has no update check, performs no network
-/// access for updates and never downloads anything. See docs/backlog.md ("Update support from GitHub releases").
+/// Update preferences (Settings > Updates). A check only reads the project's public release list; nothing is downloaded or
+/// installed by the application (ADR 0013).
 /// </summary>
 public sealed record UpdateSettings
 {
-    /// <summary>The only update source that is planned: the project's GitHub releases.</summary>
+    /// <summary>The only update source: the project's GitHub releases.</summary>
     public const string GitHubReleasesSource = "GitHubReleases";
 
-    /// <summary>Check for a new version automatically (stored only; no check exists yet).</summary>
+    /// <summary>Check for a new version once a day. Off by default: without it the application contacts no update server on its own.</summary>
     public bool CheckAutomatically { get; init; }
 
-    /// <summary>Offer pre-release versions too (stored only).</summary>
+    /// <summary>Offer pre-release versions too. An installed pre-release always gets newer pre-releases.</summary>
     public bool IncludePrereleases { get; init; }
 
-    /// <summary>Where updates would come from; always <see cref="GitHubReleasesSource"/> (shown read-only).</summary>
+    /// <summary>Where updates come from; always <see cref="GitHubReleasesSource"/> (shown read-only).</summary>
     public string Source { get; init; } = GitHubReleasesSource;
+
+    /// <summary>When the last automatic check got an answer; null = never.</summary>
+    public DateTimeOffset? LastAutomaticCheckUtc { get; init; }
 }
 
 /// <summary>Persisted window/layout preferences; purely cosmetic and safe to reset.</summary>

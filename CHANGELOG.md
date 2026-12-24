@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Help > Check for updates looks at the releases on GitHub, shows what is new and opens the download page. Settings > Updates can do it once a day (off by default); a newer version then appears in the status bar. Nothing is downloaded or installed by itself.
+- A sound for new mail, chosen in Settings > Notifications, per account or in a rule. It uses the notification sounds of Windows and stays silent whenever the popup is held back. New: it is on by default.
+
+### Fixed
+
+- Settings, Accounts, Rules and other windows that were open when the main window went to the tray could not be opened again until a restart. They now come back with the main window, including edits that were not saved yet.
+- A selected folder that no longer exists on the server made every check of the account fail. The other folders are now checked, and the account shows a warning.
+
 ## [0.1.0-beta.2] - 2026-12-24
 
 ### Added

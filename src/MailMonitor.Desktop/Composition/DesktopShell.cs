@@ -416,7 +416,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
                 ShowMainWindow();
                 break;
             case TrayClickAction.Hide:
-                window.Hide();
+                window.HideToTray();
                 break;
         }
     }
@@ -483,7 +483,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
     {
         if (_settingsWindow is { } open)
         {
-            open.Activate();
+            ShowOwned(open);
             return;
         }
 
@@ -525,7 +525,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
     {
         if (_accountsWindow is { } open)
         {
-            open.Activate();
+            ShowOwned(open);
             return;
         }
 
@@ -545,7 +545,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
     {
         if (_rulesWindow is { } open)
         {
-            open.Activate();
+            ShowOwned(open);
             if (seed is not null && open.DataContext is RulesViewModel existing)
             {
                 await existing.StartNewRuleAsync(seed).ConfigureAwait(true);
@@ -575,7 +575,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
     {
         if (_diagnosticsWindow is { } open)
         {
-            open.Activate();
+            ShowOwned(open);
             return;
         }
 
@@ -595,7 +595,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
     {
         if (_aboutWindow is { } open)
         {
-            open.Activate();
+            ShowOwned(open);
             return;
         }
 
@@ -667,15 +667,15 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
 
     private void ShowOwned(Window window)
     {
-        if (_mainWindow is { IsVisible: true } owner)
+        // Also brings back a window that was hidden with the main window.
+        if (_mainWindow is { } owner)
         {
-            window.Show(owner);
+            owner.ShowOwned(window);
+            return;
         }
-        else
-        {
-            window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            window.Show();
-        }
+
+        window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        window.Show();
     }
 
     private async Task RunWindowActionAsync(Func<Task> action)

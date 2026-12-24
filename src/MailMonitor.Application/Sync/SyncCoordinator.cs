@@ -716,7 +716,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
             using var waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var timerTask = worker.WaitAsync(maxWait, _time, waitCancellation.Token);
             var folderId = !MonitoredFolderSelection.UsesAllFolders(settings) && settings.MonitoredFolders.Count > 0
-                ? settings.MonitoredFolders[0]
+                ? settings.MonitoredFolders.FirstOrDefault(f => !worker.MissingFolders.Contains(f)) ?? settings.MonitoredFolders[0]
                 : null;
             var pushTask = push.WaitForChangesAsync(folderId, maxWait, waitCancellation.Token);
             LogPushWaiting(_logger, settings.Id, maxWait);
@@ -1019,6 +1019,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
         try
         {
+            var missing = new HashSet<string>(StringComparer.Ordinal);
             using (var lease = _providers.AcquireProvider(settings))
             {
                 var discovered = MonitoredFolderSelection.UsesAllFolders(settings);
@@ -1035,7 +1036,7 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
                 foreach (var folderId in scopes)
                 {
-                    if (!discovered || folderId is null)
+                    if (folderId is null)
                     {
                         await SynchronizeScopeAsync(lease.Provider, settings.Id, folderId, progress, cancellationToken).ConfigureAwait(false);
                         continue;
@@ -1045,8 +1046,17 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
                     {
                         await SynchronizeScopeAsync(lease.Provider, settings.Id, folderId, progress, cancellationToken).ConfigureAwait(false);
                     }
-                    catch (MailProviderException ex) when (ex.Category is ProviderErrorCategory.NotFound or ProviderErrorCategory.Protocol
-                        or ProviderErrorCategory.NotSupported)
+                    catch (MailProviderException ex) when (!discovered && ex.Category == ProviderErrorCategory.NotFound
+                        && missing.Count < scopes.Count - 1)
+                    {
+                        // A folder the user selected no longer exists on the server (renamed, deleted, other server). The
+                        // other folders are still checked and the status names the problem; only when every selected
+                        // folder is missing does the cycle fail.
+                        missing.Add(folderId);
+                        LogSelectedFolderMissing(_logger, settings.Id);
+                    }
+                    catch (MailProviderException ex) when (discovered && ex.Category is (ProviderErrorCategory.NotFound
+                        or ProviderErrorCategory.Protocol or ProviderErrorCategory.NotSupported))
                     {
                         // A discovered folder can be a non-selectable parent or vanish between LIST and SELECT. It must not
                         // stop the other folders; connection, authentication and throttling failures still end the cycle.
@@ -1069,9 +1079,10 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
                 LastAttemptUtc = startedAt,
                 LastSuccessUtc = completedAt,
                 NextScheduledUtc = next,
-                LastError = null,
+                LastError = missing.Count > 0 ? MissingFoldersNotice(missing.Count) : null,
                 ConsecutiveFailures = 0,
             };
+            worker.MissingFolders = missing;
             await PersistStatusAsync(worker, status).ConfigureAwait(false);
             LogCycleSucceeded(_logger, settings.Id, progress.NewlyDiscovered.Count);
 
@@ -1242,6 +1253,21 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
         {
             LogMarkNewFailed(_logger, accountId, keys.Count, ex);
         }
+    }
+
+    private static string MissingFoldersNotice(int count) =>
+        string.Create(CultureInfo.InvariantCulture, $"{ProviderErrorCategory.NotFound}: {count} selected folder(s) do not exist on the server.");
+
+    /// <summary>
+    /// True when the last check succeeded, but at least one folder the user selected does not exist on the server
+    /// (<see cref="AccountRuntimeStatus.LastError"/> then holds a notice instead of a failure).
+    /// </summary>
+    public static bool HasMissingFolders(AccountRuntimeStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        return status is { ConsecutiveFailures: 0, State: not AccountConnectionState.Error }
+            && TryParseLastError(status.LastError, out var category, out _)
+            && category == ProviderErrorCategory.NotFound;
     }
 
     private FailureDecision ClassifyFailure(Exception exception, AccountSettings settings, AccountRuntimeStatus previous)
@@ -1577,6 +1603,9 @@ public sealed partial class SyncCoordinator : BackgroundService, ISyncCoordinato
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Account {AccountId}: a discovered folder was skipped in this cycle ({Category}).")]
     private static partial void LogDiscoveredFolderSkipped(ILogger logger, AccountId accountId, ProviderErrorCategory category);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId}: a selected folder does not exist on the server and was skipped.")]
+    private static partial void LogSelectedFolderMissing(ILogger logger, AccountId accountId);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Account {AccountId}, scope {ScopeId}: page limit {PageLimit} reached; continuing in the next cycle.")]
     private static partial void LogPageLimitReached(ILogger logger, AccountId accountId, string scopeId, int pageLimit);

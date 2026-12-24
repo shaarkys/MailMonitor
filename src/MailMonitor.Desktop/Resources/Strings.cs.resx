@@ -3643,9 +3643,6 @@ Kategorie: {1}</value>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
     <value>Toto pravidlo zprávy chrání i přesouvá. Ochrana platí jen pro pravidla, která následují.</value>
   </data>
-  <data name="RuleNotice_SoundNotYet" xml:space="preserve">
-    <value>Přehrávání zvuků přijde s nativními upozorněními, do té doby se zvuk nepřehraje.</value>
-  </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>Pravidlo je vypnuté.</value>
   </data>
@@ -3869,10 +3866,7 @@ Kategorie: {1}</value>
     <value>Neupozorňovat (jako NotNew v PopManu)</value>
   </data>
   <data name="RuleEditor_PlaySound" xml:space="preserve">
-    <value>Přehrát zvuk (přehrávání přijde s nativními upozorněními)</value>
-  </data>
-  <data name="RuleEditor_SoundWatermark" xml:space="preserve">
-    <value>Název zvuku</value>
+    <value>Přehrát zvuk</value>
   </data>
   <data name="RuleEditor_Protect" xml:space="preserve">
     <value>Chránit (nikdy nepřesouvat ani nemazat)</value>
@@ -4207,16 +4201,8 @@ Kategorie: {1}</value>
   <data name="Updates_Source_GitHubReleases" xml:space="preserve">
     <value>Vydání na GitHubu</value>
   </data>
-  <data name="Updates_NotAvailable" xml:space="preserve">
-    <value>Automatické aktualizace z vydání na GitHubu zatím v této verzi nejsou k dispozici.</value>
-  </data>
   <data name="Updates_Title" xml:space="preserve">
     <value>Kontrola aktualizací</value>
-  </data>
-  <data name="Updates_DialogText" xml:space="preserve">
-    <value>Automatické aktualizace z vydání na GitHubu zatím v této verzi nejsou k dispozici. Nic nebylo zkontrolováno ani staženo.
-
-Nainstalováno: {0} {1}</value>
   </data>
   <data name="Status_LayoutSaveFailed" xml:space="preserve">
     <value>Rozložení navigace se nepodařilo uložit.</value>
@@ -4294,7 +4280,7 @@ Nainstalováno: {0} {1}</value>
     <value>Žádné (jen ikona v oznamovací oblasti)</value>
   </data>
   <data name="Settings_NotificationPopup_Help" xml:space="preserve">
-    <value>Oznámení v rohu plochy se zobrazí i při skrytém hlavním okně a nepřeruší psaní v jiné aplikaci. Zprávy bez oznámení se přesto započítají na ikoně v oznamovací oblasti.</value>
+    <value>Oznámení v rohu plochy se zobrazí i při skrytém hlavním okně a nepřeruší psaní v jiné aplikaci. První dvě volby níže ztlumí i zvuk. Zprávy bez oznámení se přesto započítají na ikoně v oznamovací oblasti.</value>
   </data>
   <data name="Settings_PopupFullScreen" xml:space="preserve">
     <value>Nezobrazovat během aplikací a prezentací na celé obrazovce</value>
@@ -4349,5 +4335,68 @@ Nainstalováno: {0} {1}</value>
   </data>
   <data name="Accounts_SavedIncomplete" xml:space="preserve">
     <value>Úklid se však nedokončil: {0}.</value>
+  </data>
+  <data name="Sound_Mail" xml:space="preserve">
+    <value>Nová pošta (výchozí)</value>
+  </data>
+  <data name="Sound_Message" xml:space="preserve">
+    <value>Zpráva</value>
+  </data>
+  <data name="Sound_Reminder" xml:space="preserve">
+    <value>Připomenutí</value>
+  </data>
+  <data name="Sound_General" xml:space="preserve">
+    <value>Obecné upozornění</value>
+  </data>
+  <data name="Sound_Soft" xml:space="preserve">
+    <value>Tichý tón</value>
+  </data>
+  <data name="Sound_None" xml:space="preserve">
+    <value>Bez zvuku</value>
+  </data>
+  <data name="Sound_AsInSettings" xml:space="preserve">
+    <value>Podle nastavení</value>
+  </data>
+  <data name="Settings_Sound" xml:space="preserve">
+    <value>Zvuk nové pošty</value>
+  </data>
+  <data name="Settings_PlaySound" xml:space="preserve">
+    <value>Přehrát</value>
+  </data>
+  <data name="Status_MissingFolders" xml:space="preserve">
+    <value>vybraná složka už na serveru neexistuje; vyberte složky znovu v okně Účty</value>
+  </data>
+  <data name="Settings_Updates_Help" xml:space="preserve">
+    <value>Kontrola jen přečte seznam vydání na GitHubu. Novou verzi stáhnete a nainstalujete sami. Pokud používáte předběžnou verzi, nabízejí se vždy i novější předběžné verze.</value>
+  </data>
+  <data name="Updates_StatusAvailable" xml:space="preserve">
+    <value>K dispozici je verze {0}</value>
+  </data>
+  <data name="Tip_ShowUpdate" xml:space="preserve">
+    <value>Zobrazit novinky a odkaz ke stažení</value>
+  </data>
+  <data name="Updates_Checking" xml:space="preserve">
+    <value>Kontrolují se aktualizace…</value>
+  </data>
+  <data name="Updates_UpToDate" xml:space="preserve">
+    <value>Máte nejnovější verzi aplikace {0} ({1}).</value>
+  </data>
+  <data name="Updates_NetworkError" xml:space="preserve">
+    <value>GitHub se nepodařilo kontaktovat. Zkontrolujte připojení k internetu a zkuste to znovu.</value>
+  </data>
+  <data name="Updates_ServerError" xml:space="preserve">
+    <value>GitHub neposkytl použitelnou odpověď. Zkuste to později.</value>
+  </data>
+  <data name="Updates_NotSupported" xml:space="preserve">
+    <value>Toto sestavení aplikace {0} ({1}) neumí kontrolovat aktualizace.</value>
+  </data>
+  <data name="Updates_Available" xml:space="preserve">
+    <value>K dispozici je {0} {1}. Máte verzi {2}.</value>
+  </data>
+  <data name="Updates_OpenPage" xml:space="preserve">
+    <value>Otevřít stránku ke stažení</value>
+  </data>
+  <data name="Updates_OpenFailed" xml:space="preserve">
+    <value>Prohlížeč se nepodařilo otevřít. Stránka ke stažení: {0}</value>
   </data>
 </root>

@@ -33,7 +33,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         nameof(HasUnsavedChanges), nameof(ErrorText), nameof(HasError), nameof(IsRestartRequired), nameof(IsDarkTheme),
         nameof(PreviewRows), nameof(PreviewShowsStripe), nameof(PreviewShowsEdge), nameof(CanMarkReadOnServer),
         nameof(UpdateSourceText), nameof(PopupSecondsOptions), nameof(CanChoosePopupSeconds), nameof(CanTestNotification),
-        nameof(CanFollowSystemDoNotDisturb), nameof(CanShowSummaryAfterwards),
+        nameof(CanFollowSystemDoNotDisturb), nameof(CanShowSummaryAfterwards), nameof(CanChooseSound),
         nameof(CanChangeAutoStart), nameof(AutoStartNote), nameof(HasAutoStartNote),
         nameof(AutoStartsMinimized), nameof(CanChooseAutoStartMinimized), nameof(ShowAutoStartMinimizedNote),
     ];
@@ -154,6 +154,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
             new Option<NotificationPopupMode>(NotificationPopupMode.None, Strings.Settings_NotificationPopup_None),
         ];
         SelectedNotificationPopup = NotificationPopupOptions[0];
+        NotificationSoundOptions = SoundOptions.General();
+        SelectedSound = NotificationSoundOptions[0];
         PopupSecondsOptions = BuildPopupSecondsOptions(PopupSecondsChoices[1]);
         SelectedPopupSeconds = PopupSecondsOptions[1];
         AutoStartNote = string.Empty;
@@ -212,7 +214,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     /// <summary>This system can report its own do not disturb state.</summary>
     public bool IsSystemDoNotDisturbSupported { get; }
 
-    public bool CanFollowSystemDoNotDisturb => CanChoosePopupSeconds && IsSystemDoNotDisturbSupported;
+    public bool CanFollowSystemDoNotDisturb => NotificationsEnabled && IsSystemDoNotDisturbSupported;
 
     /// <summary>There is something to summarize: at least one of the two reasons to hold the popup back applies.</summary>
     public bool CanShowSummaryAfterwards =>
@@ -239,6 +241,21 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanTestNotification))]
     private void TestNotification() =>
         _notificationTester?.ShowTest(SelectedNotificationPopup.Value, SelectedPopupSeconds?.Value ?? PopupSecondsChoices[1], HideNotificationDetails);
+
+    public IReadOnlyList<Option<string?>> NotificationSoundOptions { get; }
+
+    /// <summary>Notifications: the sound for new mail.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PlaySoundCommand))]
+    public partial Option<string?> SelectedSound { get; set; }
+
+    public bool CanChooseSound => NotificationsEnabled && _notificationTester is not { SupportsSound: false };
+
+    private bool CanPlaySound => CanChooseSound && _notificationTester is not null && !string.IsNullOrEmpty(SelectedSound?.Value);
+
+    /// <summary>Plays the chosen (also unsaved) sound.</summary>
+    [RelayCommand(CanExecute = nameof(CanPlaySound))]
+    private void PlaySound() => _notificationTester?.PlaySound(SelectedSound.Value!);
 
     private static Option<int>[] BuildPopupSecondsOptions(int current) =>
     [
@@ -367,11 +384,11 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial Option<NavigationLayout> SelectedNavigationLayout { get; set; }
 
-    /// <summary>Updates: check for a new version automatically (stored only; this version never checks).</summary>
+    /// <summary>Updates: check for a new version once a day.</summary>
     [ObservableProperty]
     public partial bool CheckUpdatesAutomatically { get; set; }
 
-    /// <summary>Updates: include pre-release versions (stored only).</summary>
+    /// <summary>Updates: include pre-release versions.</summary>
     [ObservableProperty]
     public partial bool IncludePrereleaseUpdates { get; set; }
 
@@ -508,8 +525,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChoosePopupSeconds), nameof(CanTestNotification),
-        nameof(CanFollowSystemDoNotDisturb), nameof(CanShowSummaryAfterwards))]
-    [NotifyCanExecuteChangedFor(nameof(TestNotificationCommand))]
+        nameof(CanFollowSystemDoNotDisturb), nameof(CanShowSummaryAfterwards), nameof(CanChooseSound))]
+    [NotifyCanExecuteChangedFor(nameof(TestNotificationCommand), nameof(PlaySoundCommand))]
     public partial bool NotificationsEnabled { get; set; }
 
     /// <summary>Reading: ask before opening a link without a warning (a link with a warning always asks).</summary>
@@ -604,6 +621,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         CloseToTray = general.CloseToTray;
         NotificationsEnabled = general.NotificationsEnabled;
         SelectedNotificationPopup = NotificationPopupOptions.FirstOrDefault(o => o.Value == general.NotificationPopup) ?? NotificationPopupOptions[0];
+        SelectedSound = SoundOptions.Find(NotificationSoundOptions, general.DefaultSoundName);
         PopupSecondsOptions = BuildPopupSecondsOptions(general.NotificationPopupSeconds);
         SelectedPopupSeconds = PopupSecondsOptions.First(o => o.Value == Math.Max(0, general.NotificationPopupSeconds));
         PopupRespectsFullScreen = general.NotificationPopupRespectsFullScreen;
@@ -683,6 +701,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             NotificationsEnabled = NotificationsEnabled,
             NotificationPopup = SelectedNotificationPopup?.Value ?? NotificationPopupMode.Desktop,
             NotificationPopupSeconds = SelectedPopupSeconds?.Value ?? current.NotificationPopupSeconds,
+            DefaultSoundName = SelectedSound?.Value,
             NotificationPopupRespectsFullScreen = PopupRespectsFullScreen,
             NotificationPopupRespectsSystemDoNotDisturb = PopupRespectsSystemDoNotDisturb,
             NotificationPopupSummaryAfterwards = PopupSummaryAfterwards,

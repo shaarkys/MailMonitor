@@ -3,6 +3,7 @@ using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Core.Configuration;
+using MailMonitor.Core.Updates;
 using MailMonitor.Desktop.Localization;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
@@ -271,13 +272,76 @@ internal sealed partial class MainWindowViewModel
     [RelayCommand]
     private Task OpenAboutAsync() => _navigator.ShowAboutAsync();
 
+    /// <summary>Status bar: a newer version was found ("Version 1.2.3 is available"); empty when not.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdate))]
+    public partial string UpdateText { get; set; }
+
+    public bool HasUpdate => UpdateText.Length > 0;
+
+    private void OnUpdateChecked(object? sender, EventArgs e) => _dispatcher.Post(() =>
+        UpdateText = _updates?.Available is { } update ? UiCulture.Format(Strings.Updates_StatusAvailable, update.Version) : string.Empty);
+
     /// <summary>
-    /// Help > Check for updates: this version has no update support yet, so the dialog only says so (with the installed
-    /// version). Nothing is downloaded and no network request is made.
+    /// Help > Check for updates: asks the project's GitHub releases and shows the result. A newer version is only described;
+    /// the button opens its page in the browser, where the user downloads it.
     /// </summary>
     [RelayCommand]
-    private Task CheckForUpdatesAsync() =>
-        _dialogs.ShowMessageAsync(Strings.Updates_Title, UiCulture.Format(Strings.Updates_DialogText, ProductInfo.ProductName, ProductInfo.Version));
+    private async Task CheckForUpdatesAsync()
+    {
+        var result = new UpdateCheckResult(UpdateCheckStatus.NotSupported);
+        if (_updates is not null)
+        {
+            StatusMessage = Strings.Updates_Checking;
+            try
+            {
+                result = await _updates.CheckAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                MainLog.UpdateCheckFailed(_logger, ex.GetType().Name);
+                result = new UpdateCheckResult(UpdateCheckStatus.ServerError);
+            }
+            finally
+            {
+                StatusMessage = string.Empty;
+            }
+        }
+
+        if (result.Update is { } update)
+        {
+            await ShowUpdateAsync(update).ConfigureAwait(true);
+            return;
+        }
+
+        var text = result.Status switch
+        {
+            UpdateCheckStatus.UpToDate => Strings.Updates_UpToDate,
+            UpdateCheckStatus.NetworkError => Strings.Updates_NetworkError,
+            UpdateCheckStatus.NotSupported => Strings.Updates_NotSupported,
+            _ => Strings.Updates_ServerError,
+        };
+        await _dialogs.ShowMessageAsync(Strings.Updates_Title, UiCulture.Format(text, ProductInfo.ProductName, ProductInfo.Version)).ConfigureAwait(true);
+    }
+
+    /// <summary>Status bar: shows the newer version that was found.</summary>
+    [RelayCommand]
+    private Task ShowAvailableUpdateAsync() => _updates?.Available is { } update ? ShowUpdateAsync(update) : Task.CompletedTask;
+
+    private async Task ShowUpdateAsync(AvailableUpdate update)
+    {
+        var message = UiCulture.Format(Strings.Updates_Available, ProductInfo.ProductName, update.Version, ProductInfo.Version);
+        if (update.Notes.Length > 0)
+        {
+            message += Environment.NewLine + Environment.NewLine + update.Notes;
+        }
+
+        if (await _dialogs.ConfirmAsync(Strings.Updates_Title, message, Strings.Updates_OpenPage, isDestructive: false).ConfigureAwait(true)
+            && !await _launcher.OpenUrlAsync(update.PageUri, CancellationToken.None).ConfigureAwait(true))
+        {
+            await _dialogs.ShowMessageAsync(Strings.Updates_Title, UiCulture.Format(Strings.Updates_OpenFailed, update.PageUri)).ConfigureAwait(true);
+        }
+    }
 
     /// <summary>"About MailMonitor" with the configured product name (Help menu).</summary>
     public string AboutMenuText { get; } = UiCulture.Format(Strings.Command_About, ProductInfo.ProductName);
@@ -290,4 +354,7 @@ internal static partial class MainLog
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Saving the navigation layout failed ({ErrorType})")]
     public static partial void NavigationLayoutSaveFailed(ILogger logger, string errorType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Checking for updates failed ({ErrorType})")]
+    public static partial void UpdateCheckFailed(ILogger logger, string errorType);
 }

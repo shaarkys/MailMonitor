@@ -136,7 +136,6 @@
         <MenuItem x:Name="AboutMenuItem" Header="{Binding AboutMenuText}" Command="{Binding OpenAboutCommand}">
           <MenuItem.Icon><PathIcon Data="{StaticResource Icon.Info}" /></MenuItem.Icon>
         </MenuItem>
-        <!-- No update support yet: the command only explains that (no network access). -->
         <MenuItem x:Name="CheckUpdatesMenuItem" Header="{loc:Str Command_CheckForUpdates}" Command="{Binding CheckForUpdatesCommand}">
           <MenuItem.Icon><PathIcon Data="{StaticResource Icon.ArrowDown}" /></MenuItem.Icon>
         </MenuItem>
@@ -326,6 +325,14 @@
             <PathIcon Classes="muted" Data="{StaticResource Icon.Mail}" />
             <TextBlock Text="{Binding MessageCountText}" />
           </StackPanel>
+          <Rectangle Classes="statusSeparator" IsVisible="{Binding HasUpdate}" />
+          <Button x:Name="UpdateStatusButton" Classes="command" IsVisible="{Binding HasUpdate}" Command="{Binding ShowAvailableUpdateCommand}"
+                  ToolTip.Tip="{loc:Str Tip_ShowUpdate}" AutomationProperties.Name="{Binding UpdateText}">
+            <StackPanel Classes="iconText">
+              <PathIcon Classes="accentIcon" Data="{StaticResource Icon.ArrowDown}" />
+              <TextBlock Text="{Binding UpdateText}" TextDecorations="Underline" />
+            </StackPanel>
+          </Button>
           <Rectangle Classes="statusSeparator" IsVisible="{Binding HasMarked}" />
           <StackPanel x:Name="MarkedStatus" Classes="iconText" IsVisible="{Binding HasMarked}" ToolTip.Tip="{loc:Str Tip_DeleteMarked}">
             <PathIcon Classes="error" Data="{StaticResource Icon.Delete}" />
@@ -397,7 +404,7 @@
                 <TextBlock Text="{Binding UnreadText}" />
               </Border>
               <PathIcon DockPanel.Dock="Right" Classes="small" Margin="4,0,0,0"
-                        Classes.error="{Binding IsError}" Classes.sync="{Binding IsSynchronizing}" Classes.muted="{Binding IsPaused}"
+                        Classes.error="{Binding IsError}" Classes.sync="{Binding IsSynchronizing}" Classes.muted="{Binding IsPaused}" Classes.warning="{Binding HasMissingFolders}"
                         Data="{Binding StatusIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
                         IsVisible="{Binding HasStatusIcon}" />
               <PathIcon DockPanel.Dock="Right" Classes="small muted" Margin="4,0,0,0"
@@ -493,7 +500,7 @@
                   <TextBlock Text="{Binding Name}" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" />
                   <PathIcon Classes="small muted" Data="{StaticResource Icon.LockClosed}" IsVisible="{Binding IsReadOnly}" />
                   <PathIcon Classes="small"
-                            Classes.error="{Binding IsError}" Classes.sync="{Binding IsSynchronizing}" Classes.muted="{Binding IsPaused}"
+                            Classes.error="{Binding IsError}" Classes.sync="{Binding IsSynchronizing}" Classes.muted="{Binding IsPaused}" Classes.warning="{Binding HasMissingFolders}"
                             Data="{Binding StatusIconKey, Converter={x:Static th:IconKeyConverter.Instance}}"
                             IsVisible="{Binding HasStatusIcon}" />
                   <Border Classes="badge" IsVisible="{Binding HasUnread}">

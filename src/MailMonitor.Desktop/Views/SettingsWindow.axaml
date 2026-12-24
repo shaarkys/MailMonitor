@@ -193,7 +193,7 @@
               <PathIcon Data="{StaticResource Icon.Alert}" />
               <TextBlock Text="{loc:Str Settings_Section_Notifications}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -217,10 +217,18 @@
                 <Button x:Name="TestNotificationButton" Command="{Binding TestNotificationCommand}" Content="{loc:Str Settings_TestNotification}"
                         AutomationProperties.Name="{loc:Str Settings_TestNotification}" />
               </StackPanel>
-              <StackPanel Grid.Row="3" Grid.Column="1" Spacing="2">
+              <Label Grid.Row="3" Classes="field" Content="{loc:Str Settings_Sound}" Target="SoundBox" IsEnabled="{Binding CanChooseSound}" />
+              <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <ComboBox x:Name="SoundBox" MinWidth="220" ItemsSource="{Binding NotificationSoundOptions}"
+                          SelectedItem="{Binding SelectedSound}" IsEnabled="{Binding CanChooseSound}"
+                          AutomationProperties.Name="{loc:Str Settings_Sound}" />
+                <Button x:Name="PlaySoundButton" Command="{Binding PlaySoundCommand}" Content="{loc:Str Settings_PlaySound}"
+                        AutomationProperties.Name="{loc:Str Settings_PlaySound}" />
+              </StackPanel>
+              <StackPanel Grid.Row="4" Grid.Column="1" Spacing="2">
                 <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_NotificationPopup_Help}" />
                 <CheckBox x:Name="PopupFullScreenBox" Content="{loc:Str Settings_PopupFullScreen}" IsChecked="{Binding PopupRespectsFullScreen}"
-                          IsEnabled="{Binding CanChoosePopupSeconds}" />
+                          IsEnabled="{Binding NotificationsEnabled}" />
                 <CheckBox x:Name="PopupSystemDndBox" Content="{loc:Str Settings_PopupSystemDnd}" IsChecked="{Binding PopupRespectsSystemDoNotDisturb}"
                           IsEnabled="{Binding CanFollowSystemDoNotDisturb}" />
                 <TextBlock x:Name="PopupSystemDndNote" Classes="caption" Margin="24,0,0,4" TextWrapping="Wrap"
@@ -229,23 +237,23 @@
                           IsEnabled="{Binding CanShowSummaryAfterwards}" />
               </StackPanel>
 
-              <CheckBox Grid.Row="4" Grid.Column="1" Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}"
+              <CheckBox Grid.Row="5" Grid.Column="1" Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}"
                         IsEnabled="{Binding NotificationsEnabled}" />
-              <Label Grid.Row="5" Classes="field" Content="{loc:Str Settings_DndFrom}" Target="DndFrom" IsEnabled="{Binding DoNotDisturbEnabled}" />
-              <TimePicker x:Name="DndFrom" Grid.Row="5" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
+              <Label Grid.Row="6" Classes="field" Content="{loc:Str Settings_DndFrom}" Target="DndFrom" IsEnabled="{Binding DoNotDisturbEnabled}" />
+              <TimePicker x:Name="DndFrom" Grid.Row="6" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
                           SelectedTime="{Binding DoNotDisturbFrom}" IsEnabled="{Binding DoNotDisturbEnabled}"
                           AutomationProperties.Name="{loc:Str Settings_DndFrom}" />
-              <Label Grid.Row="6" Classes="field" Content="{loc:Str Settings_DndUntilLabel}" Target="DndUntil" IsEnabled="{Binding DoNotDisturbEnabled}" />
-              <TimePicker x:Name="DndUntil" Grid.Row="6" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
+              <Label Grid.Row="7" Classes="field" Content="{loc:Str Settings_DndUntilLabel}" Target="DndUntil" IsEnabled="{Binding DoNotDisturbEnabled}" />
+              <TimePicker x:Name="DndUntil" Grid.Row="7" Grid.Column="1" Classes="compact" ClockIdentifier="24HourClock"
                           SelectedTime="{Binding DoNotDisturbUntil}" IsEnabled="{Binding DoNotDisturbEnabled}"
                           AutomationProperties.Name="{loc:Str Settings_DndUntilLabel}" />
-              <TextBlock Grid.Row="7" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_DndHelp}" />
+              <TextBlock Grid.Row="8" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_DndHelp}" />
 
               <!-- The number on the tray icon (PopMan-like); independent of the OS notifications above. -->
-              <Label Grid.Row="8" Classes="field" Content="{loc:Str Settings_TrayCount}" Target="TrayCountBox" />
-              <ComboBox x:Name="TrayCountBox" Grid.Row="8" Grid.Column="1" MinWidth="220" ItemsSource="{Binding TrayCountModeOptions}"
+              <Label Grid.Row="9" Classes="field" Content="{loc:Str Settings_TrayCount}" Target="TrayCountBox" />
+              <ComboBox x:Name="TrayCountBox" Grid.Row="9" Grid.Column="1" MinWidth="220" ItemsSource="{Binding TrayCountModeOptions}"
                         SelectedItem="{Binding SelectedTrayCountMode}" AutomationProperties.Name="{loc:Str Settings_TrayCount}" />
-              <TextBlock Grid.Row="9" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_TrayCount_Help}" />
+              <TextBlock Grid.Row="10" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_TrayCount_Help}" />
             </Grid>
           </StackPanel>
         </Border>
@@ -273,7 +281,7 @@
             </Grid>
           </StackPanel>
         </Border>
-        <!-- Updates: preferences only; this version has no update check and makes no network request for updates. -->
+        <!-- Updates: a check reads the public release list; nothing is downloaded or installed. -->
         <Border x:Name="UpdatesCard" Classes="card">
           <StackPanel Spacing="8">
             <StackPanel Classes="sectionHeader">
@@ -293,7 +301,7 @@
               </StackPanel>
               <DockPanel Grid.Row="2" Grid.Column="1">
                 <PathIcon DockPanel.Dock="Left" Classes="small muted" Margin="0,1,6,0" VerticalAlignment="Top" Data="{StaticResource Icon.Info}" />
-                <TextBlock x:Name="UpdatesNotAvailableText" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Updates_NotAvailable}" />
+                <TextBlock x:Name="UpdatesHelpText" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_Updates_Help}" />
               </DockPanel>
             </Grid>
           </StackPanel>

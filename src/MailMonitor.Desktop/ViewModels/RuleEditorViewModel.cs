@@ -343,9 +343,25 @@ internal sealed partial class RuleEditorViewModel : ObservableObject
     [ObservableProperty]
     public partial bool PlaySound { get; set; }
 
-    /// <summary>Optional sound name (never a file path).</summary>
+    /// <summary>Optional sound name (never a file path); empty = as in Settings.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedSound))]
     public partial string SoundName { get; set; }
+
+    public IReadOnlyList<Option<string?>> RuleSoundOptions { get; } = SoundOptions.Rule();
+
+    /// <summary><see cref="SoundName"/> as a choice; an unknown stored name is kept until another sound is picked.</summary>
+    public Option<string?> SelectedSound
+    {
+        get => SoundOptions.Find(RuleSoundOptions, string.IsNullOrWhiteSpace(SoundName) ? null : SoundName.Trim());
+        set
+        {
+            if (value is not null && value != SelectedSound)
+            {
+                SoundName = value.Value ?? string.Empty;
+            }
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowsSimulationServerNote))]
@@ -640,11 +656,6 @@ internal sealed partial class RuleEditorViewModel : ObservableObject
         if (HasDestructive && Protect)
         {
             notices.Add(Strings.RuleNotice_ProtectAndDestructive);
-        }
-
-        if (PlaySound)
-        {
-            notices.Add(Strings.RuleNotice_SoundNotYet);
         }
 
         if (!IsEnabled)

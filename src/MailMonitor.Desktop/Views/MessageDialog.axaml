@@ -20,7 +20,9 @@
       <PathIcon x:Name="DialogIcon" DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,16,0" VerticalAlignment="Top"
                 Classes="accentIcon" Data="{StaticResource Icon.Info}" />
       <CheckBox x:Name="SkipBox" DockPanel.Dock="Bottom" Margin="0,12,0,0" IsVisible="False" />
-      <SelectableTextBlock x:Name="MessageText" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+        <SelectableTextBlock x:Name="MessageText" Margin="0,0,12,0" TextWrapping="Wrap" />
+      </ScrollViewer>
     </DockPanel>
   </DockPanel>
 </Window>

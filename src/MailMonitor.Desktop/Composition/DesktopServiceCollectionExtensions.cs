@@ -16,6 +16,7 @@ using MailMonitor.Infrastructure;
 using MailMonitor.Infrastructure.AccountDiscovery;
 using MailMonitor.Infrastructure.Import;
 using MailMonitor.Infrastructure.Paths;
+using MailMonitor.Infrastructure.Updates;
 using MailMonitor.Providers.MailKit;
 using MailMonitor.Providers.Mock;
 using MailMonitor.Security;
@@ -48,6 +49,7 @@ internal static class DesktopServiceCollectionExtensions
         services.AddSingleton<IFullScreenDetector, FullScreenDetector>();
         services.AddSingleton<ISystemDoNotDisturb, SystemDoNotDisturb>();
         services.AddSingleton<NewMailPopupController>();
+        services.AddSingleton<INotificationSoundPlayer, NotificationSoundPlayer>();
         services.AddSingleton<NewMailNotificationService>();
         services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<NewMailNotificationService>());
         services.AddSingleton<INotificationTester>(sp => sp.GetRequiredService<NewMailNotificationService>());
@@ -106,6 +108,9 @@ internal static class DesktopServiceCollectionExtensions
         services.AddSingleton(mailKitOptions);
         services.AddMailKitProviders(configureMailKit);
         services.AddAccountDiscovery();
+        services.AddUpdateCheck(new UpdateCheckOptions(ProductInfo.ProjectUrl, ProductInfo.Version));
+        services.AddSingleton<UpdateMonitor>();
+        services.AddHostedService(sp => sp.GetRequiredService<UpdateMonitor>());
 
         services.AddSingleton<IConnectionTester, ConnectionTester>();
         services.AddSingleton<IAccountWizardLauncher, AccountWizardLauncher>();

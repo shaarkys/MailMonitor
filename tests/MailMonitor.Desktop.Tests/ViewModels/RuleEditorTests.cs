@@ -293,14 +293,19 @@ public sealed class RuleEditorTests
     }
 
     [Fact]
-    public void Play_sound_is_kept_but_says_that_playback_is_not_there_yet()
+    public void Play_sound_offers_the_known_sounds_and_keeps_an_unknown_name()
     {
         var editor = new RuleEditorViewModel(SavedRule(), Context(), isNew: false);
         editor.PlaySound = true;
         editor.SoundName = "chime";
         Assert.True(editor.Revalidate());
-        Assert.Contains(Strings.RuleNotice_SoundNotYet, editor.Notices);
         Assert.Contains(editor.BuildRule().Actions, a => a.Kind == RuleActionKind.PlaySound && a.Argument == "chime");
+        Assert.Equal("mail", editor.SelectedSound.Value); // what is played for it
+
+        editor.SelectedSound = editor.RuleSoundOptions.Single(o => o.Value == "reminder");
+        Assert.Contains(editor.BuildRule().Actions, a => a.Kind == RuleActionKind.PlaySound && a.Argument == "reminder");
+        editor.SelectedSound = editor.RuleSoundOptions[0];
+        Assert.Contains(editor.BuildRule().Actions, a => a.Kind == RuleActionKind.PlaySound && a.Argument is null);
     }
 
     [Fact]

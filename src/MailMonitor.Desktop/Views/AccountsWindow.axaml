@@ -174,7 +174,7 @@
                     <PathIcon Data="{StaticResource Icon.Settings}" />
                     <TextBlock Text="{loc:Str Accounts_Section_General}" />
                   </StackPanel>
-                  <Grid RowDefinitions="Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+                  <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                       <ColumnDefinition Width="*" />
@@ -198,8 +198,12 @@
                       </ComboBox.ItemTemplate>
                     </ComboBox>
 
-                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{loc:Str Accounts_State}" />
-                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Spacing="12">
+                    <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{loc:Str Settings_Sound}" />
+                    <ComboBox x:Name="AccountSoundBox" Grid.Row="2" Grid.Column="1" MinWidth="220" ItemsSource="{Binding NotificationSoundOptions}"
+                              SelectedItem="{Binding SelectedSound}" AutomationProperties.Name="{loc:Str Settings_Sound}" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Classes="label" Text="{loc:Str Accounts_State}" />
+                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Spacing="12">
                       <StackPanel Classes="iconText" VerticalAlignment="Center">
                         <Panel>
                           <PathIcon Classes="small success" Data="{StaticResource Icon.Pulse}" IsVisible="{Binding IsEnabled}" />

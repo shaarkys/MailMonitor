@@ -211,7 +211,7 @@ public sealed partial class NotificationCoordinator : IHostedService
         var content = new NotificationContent(
             text.Title,
             text.Body,
-            SoundName: (ruleSoundRequested ? ruleSound : null) ?? account.Notifications.SoundName ?? general.DefaultSoundName,
+            SoundName: NotificationSounds.Choose(ruleSoundRequested, ruleSound, account.Notifications.SoundName, general.DefaultSoundName),
             ContainsSensitiveContent: !general.HideNotificationDetails,
             ActivationArgument: "account:" + account.Id,
             NewMail: CreateDetails(account, messages, configuration.Accounts, general.HideNotificationDetails));

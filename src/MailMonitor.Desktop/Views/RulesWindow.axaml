@@ -473,8 +473,9 @@
                       <DockPanel>
                         <CheckBox x:Name="SoundBox" DockPanel.Dock="Left" MinWidth="200" Margin="0,0,12,0" VerticalAlignment="Center"
                                   IsChecked="{Binding PlaySound}" Content="{loc:Str RuleEditor_PlaySound}" />
-                        <TextBox Width="200" HorizontalAlignment="Left" MaxLength="100" Text="{Binding SoundName}" IsEnabled="{Binding PlaySound}"
-                                 PlaceholderText="{loc:Str RuleEditor_SoundWatermark}" AutomationProperties.Name="{loc:Str RuleEditor_PlaySound}" />
+                        <ComboBox x:Name="RuleSoundBox" MinWidth="200" HorizontalAlignment="Left" ItemsSource="{Binding RuleSoundOptions}"
+                                  SelectedItem="{Binding SelectedSound}" IsEnabled="{Binding PlaySound}"
+                                  AutomationProperties.Name="{loc:Str RuleEditor_PlaySound}" />
                       </DockPanel>
                       <CheckBox x:Name="ProtectBox" IsChecked="{Binding Protect}" Content="{loc:Str RuleEditor_Protect}"
                                 ToolTip.Tip="{loc:Str RuleEditor_ProtectTip}" />

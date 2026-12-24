@@ -69,6 +69,14 @@ internal sealed class ConfigurationUpdater : IDisposable
         return saved.Rules;
     }
 
+    /// <summary>Changes only the update preferences.</summary>
+    public async Task<UpdateSettings> UpdateUpdatesAsync(Func<UpdateSettings, UpdateSettings> change, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var saved = await UpdateAsync(c => c with { Updates = change(c.Updates ?? new UpdateSettings()) }, cancellationToken).ConfigureAwait(false);
+        return saved.Updates;
+    }
+
     public async Task<UiPreferences> UpdateUiAsync(Func<UiPreferences, UiPreferences> change, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(change);

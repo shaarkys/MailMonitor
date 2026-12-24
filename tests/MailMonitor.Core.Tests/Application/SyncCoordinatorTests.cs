@@ -406,6 +406,80 @@ public sealed class SyncCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task MissingSelectedFolder_IsSkippedAndNamed_UntilItIsBack()
+    {
+        var account = AddAccount(a => a with { MonitoredFolders = ["gone", "a"] });
+        var exists = false;
+        _providers.For(account.Id).SyncHandler = (request, _) => request.FolderId == "a" || exists
+            ? Task.FromResult(Snapshot(account.Id, "c-" + request.FolderId, "m-" + request.FolderId))
+            : throw new MailProviderException(ProviderErrorCategory.NotFound, "No such folder.");
+
+        await Coordinator.RefreshAsync(account.Id, TestContext.Current.CancellationToken);
+
+        var completed = Assert.Single(Completed);
+        Assert.True(completed.Success);
+        Assert.Equal([new MessageKey(account.Id, "m-a")], completed.NewlyDiscovered);
+        var status = await LastStatusAsync(account.Id);
+        Assert.Equal(AccountConnectionState.Idle, status.State);
+        Assert.Equal(0, status.ConsecutiveFailures);
+        Assert.True(SyncCoordinator.HasMissingFolders(status));
+
+        exists = true;
+        await Coordinator.RefreshAsync(account.Id, TestContext.Current.CancellationToken);
+        status = await LastStatusAsync(account.Id);
+        Assert.Null(status.LastError);
+        Assert.False(SyncCoordinator.HasMissingFolders(status));
+    }
+
+    [Theory]
+    [InlineData(ProviderErrorCategory.NotFound, "x", "y")] // nothing left to check
+    [InlineData(ProviderErrorCategory.Network, "x", "a")]
+    [InlineData(ProviderErrorCategory.Protocol, "x", "a")]
+    [InlineData(ProviderErrorCategory.AuthenticationFailed, "x", "a")]
+    public async Task OtherFolderFailures_StillFailTheCheck(ProviderErrorCategory category, string first, string second)
+    {
+        var account = AddAccount(a => a with { MonitoredFolders = [first, second] });
+        _providers.For(account.Id).SyncHandler = (request, _) => request.FolderId == "a"
+            ? Task.FromResult(Snapshot(account.Id, "ca", "m1"))
+            : throw new MailProviderException(category, "No.");
+
+        await Coordinator.RefreshAsync(account.Id, TestContext.Current.CancellationToken);
+
+        Assert.False(Assert.Single(Completed).Success);
+        var status = await LastStatusAsync(account.Id);
+        Assert.Equal(AccountConnectionState.Error, status.State);
+        Assert.False(SyncCoordinator.HasMissingFolders(status));
+    }
+
+    [Fact]
+    public async Task Push_WaitsOnAFolderThatExists()
+    {
+        var account = AddAccount(a => a with { MonitoredFolders = ["gone", "a"] });
+        var provider = _providers.For(account.Id);
+        provider.Capabilities = ProviderCapabilities.PushNotifications;
+        provider.SyncHandler = (request, _) => request.FolderId == "a"
+            ? Task.FromResult(Snapshot(account.Id, "ca", "m1"))
+            : throw new MailProviderException(ProviderErrorCategory.NotFound, "No such folder.");
+        var pushed = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.PushHandler = async (folderId, _, ct) =>
+        {
+            pushed.TrySetResult(folderId);
+            await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            return false;
+        };
+
+        await Coordinator.StartAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            Assert.Equal("a", await pushed.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            await Coordinator.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
     public async Task InitialListingInterruptedByAFailure_IsStillReportedAsInitial()
     {
         var account = AddAccount(a => a with { MonitoredFolders = ["a", "b"] });

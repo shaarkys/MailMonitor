@@ -2,6 +2,9 @@ using System.Diagnostics;
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Platform;
+using MailMonitor.Core.Updates;
+using MailMonitor.Desktop.Localization;
+using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
 using MailMonitor.Desktop.Tests.Support;
 using MailMonitor.Desktop.ViewModels;
@@ -175,19 +178,62 @@ public sealed class AboutAndUpdatesTests : IDisposable
     }
 
     [Fact]
-    public async Task Check_for_updates_only_explains_that_updates_are_not_available_and_makes_no_network_request()
+    public async Task Check_for_updates_shows_the_changes_and_opens_the_download_page_only_on_request()
     {
+        Assert.True(SemanticVersion.TryParse("9.8.7", out var version));
+        var page = new Uri("https://github.com/o/r/releases/tag/v9.8.7");
+        var checker = Substitute.For<IUpdateChecker>();
+        checker.CheckAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(new UpdateCheckResult(UpdateCheckStatus.UpdateAvailable, new AvailableUpdate(version, page, "Fixed things")));
         var fixture = new MainViewModelFixture();
+        using var monitor = new UpdateMonitor(checker, fixture.Configuration, fixture.Time, NullLogger<UpdateMonitor>.Instance);
+        fixture.Updates = monitor;
+        fixture.Launcher.OpenUrlAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
         using var vm = fixture.Create();
-        using var recorder = new HttpRequestRecorder();
+        Assert.False(vm.HasUpdate);
+        await checker.DidNotReceiveWithAnyArgs().CheckAsync(false, Arg.Any<CancellationToken>());
 
         await vm.CheckForUpdatesCommand.ExecuteAsync(null);
 
-        await fixture.Dialogs.Received(1).ShowMessageAsync(
+        await fixture.Dialogs.Received(1).ConfirmAsync(
             Arg.Any<string>(),
-            Arg.Is<string>(m => m.Contains(ProductInfo.Version, StringComparison.Ordinal)));
+            Arg.Is<string>(m => m.Contains("9.8.7", StringComparison.Ordinal) && m.Contains(ProductInfo.Version, StringComparison.Ordinal) && m.Contains("Fixed things", StringComparison.Ordinal)),
+            Arg.Any<string>(),
+            false);
         await fixture.Launcher.DidNotReceiveWithAnyArgs().OpenUrlAsync(Arg.Any<Uri>(), Arg.Any<CancellationToken>());
-        Assert.Empty(recorder.Requests);
+        Assert.Contains("9.8.7", vm.UpdateText, StringComparison.Ordinal);
+
+        fixture.Dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>()).Returns(true);
+        await vm.ShowAvailableUpdateCommand.ExecuteAsync(null);
+        await fixture.Launcher.Received(1).OpenUrlAsync(page, Arg.Any<CancellationToken>());
+        await checker.ReceivedWithAnyArgs(1).CheckAsync(false, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(UpdateCheckStatus.UpToDate)]
+    [InlineData(UpdateCheckStatus.NetworkError)]
+    [InlineData(UpdateCheckStatus.ServerError)]
+    [InlineData(UpdateCheckStatus.NotSupported)]
+    public async Task Check_for_updates_says_what_happened(UpdateCheckStatus status)
+    {
+        var checker = Substitute.For<IUpdateChecker>();
+        checker.CheckAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(new UpdateCheckResult(status));
+        var fixture = new MainViewModelFixture();
+        using var monitor = new UpdateMonitor(checker, fixture.Configuration, fixture.Time, NullLogger<UpdateMonitor>.Instance);
+        fixture.Updates = monitor;
+        using var vm = fixture.Create();
+
+        await vm.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        var expected = status switch
+        {
+            UpdateCheckStatus.UpToDate => Strings.Updates_UpToDate,
+            UpdateCheckStatus.NetworkError => Strings.Updates_NetworkError,
+            UpdateCheckStatus.ServerError => Strings.Updates_ServerError,
+            _ => Strings.Updates_NotSupported,
+        };
+        await fixture.Dialogs.Received(1).ShowMessageAsync(Strings.Updates_Title, UiCulture.Format(expected, ProductInfo.ProductName, ProductInfo.Version));
+        Assert.False(vm.HasUpdate);
     }
 
     [Fact]
@@ -291,7 +337,7 @@ public sealed class AboutAndUpdatesTests : IDisposable
     [Fact]
     public void No_desktop_type_holds_an_http_client()
     {
-        // The update option has no implementation: no view model or service of the desktop shell owns an HTTP client
+        // The update check lives in the infrastructure project: no view model or service of the desktop shell owns an HTTP client
         // (OAuth and mail traffic live in the provider and authentication projects).
         var offenders = typeof(AboutViewModel).Assembly.GetTypes()
             .SelectMany(t => t.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static

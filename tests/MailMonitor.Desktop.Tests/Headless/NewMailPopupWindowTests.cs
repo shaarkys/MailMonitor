@@ -30,11 +30,12 @@ public sealed class NewMailPopupWindowTests : IDisposable
     private readonly FakeTimeProvider _time = new(NewMailPopupTests.Now);
     private readonly IFullScreenDetector _fullScreen = Substitute.For<IFullScreenDetector>();
     private readonly ISystemDoNotDisturb _systemDnd = Substitute.For<ISystemDoNotDisturb>();
+    private readonly INotificationSoundPlayer _sounds = Substitute.For<INotificationSoundPlayer>();
     private readonly INewMailPopupActions _actions = Substitute.For<INewMailPopupActions>();
     private readonly NewMailPopupController _controller;
 
     public NewMailPopupWindowTests() =>
-        _controller = new NewMailPopupController(new ImmediateDispatcher(), _time, _fullScreen, _systemDnd, NullLogger<NewMailPopupController>.Instance);
+        _controller = new NewMailPopupController(new ImmediateDispatcher(), _time, _fullScreen, _systemDnd, _sounds, NullLogger<NewMailPopupController>.Instance);
 
     public void Dispose() => _controller.Dispose();
 
@@ -42,7 +43,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
     public void One_window_without_activation_in_the_corner_grows_with_updates_and_closes_after_the_time()
     {
         _controller.Attach(_actions);
-        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(10));
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(10), "");
         Dispatcher.UIThread.RunJobs();
         var window = _controller.Window!;
         Assert.True(window.IsVisible);
@@ -52,7 +53,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
         AssertInCorner(window);
         var height = window.Bounds.Height;
 
-        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Work", count: 9, listed: 9), Seconds(10));
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Work", count: 9, listed: 9), Seconds(10), "");
         Dispatcher.UIThread.RunJobs();
         Assert.Same(window, _controller.Window);
         Assert.True(window.Bounds.Height > height);
@@ -67,7 +68,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
     [AvaloniaFact]
     public void Mail_before_the_shell_is_ready_is_shown_when_it_attaches()
     {
-        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home", count: 2, listed: 2), Seconds(10));
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home", count: 2, listed: 2), Seconds(10), "");
         Assert.Null(_controller.Window);
 
         _controller.Attach(_actions);
@@ -76,7 +77,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
         Assert.Equal(2, _controller.ViewModel!.Rows.Count);
         _controller.Shutdown();
         Assert.Null(_controller.Window);
-        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Late"), Seconds(10));
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Late"), Seconds(10), "");
         Assert.Null(_controller.Window);
     }
 
@@ -84,8 +85,8 @@ public sealed class NewMailPopupWindowTests : IDisposable
     public void A_removed_account_closes_its_popup_and_is_not_shown_later()
     {
         var (home, work) = (AccountId.New(), AccountId.New());
-        _controller.Show(NewMailPopupTests.News(home, "Home"), Seconds(0));
-        _controller.Show(NewMailPopupTests.News(work, "Work"), Seconds(0));
+        _controller.Show(NewMailPopupTests.News(home, "Home"), Seconds(0), "");
+        _controller.Show(NewMailPopupTests.News(work, "Work"), Seconds(0), "");
         _controller.RemoveAccount(home);
 
         _controller.Attach(_actions);
@@ -101,7 +102,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
         _controller.Attach(_actions);
         _fullScreen.IsFullScreenActive().Returns(true);
 
-        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(10));
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(10), "");
         Assert.Null(_controller.Window);
 
         _controller.ShowTest(NewMailPopupTests.News(AccountId.New(), "Sample"), 10);
@@ -118,9 +119,9 @@ public sealed class NewMailPopupWindowTests : IDisposable
         Block(fullScreen, true);
         var (home, work) = (AccountId.New(), AccountId.New());
         var first = NewMailPopupTests.News(home, "Home", count: 2, listed: 2);
-        _controller.Show(first, Seconds(10));
-        _controller.Show(NewMailPopupTests.News(work, "Work"), Seconds(10));
-        _controller.Show(first with { MessageCount = 1, Messages = [new(new MessageKey(home, "later"), "S", "Later", NewMailPopupTests.Now.AddMinutes(1))] }, Seconds(10));
+        _controller.Show(first, Seconds(10), "");
+        _controller.Show(NewMailPopupTests.News(work, "Work"), Seconds(10), "");
+        _controller.Show(first with { MessageCount = 1, Messages = [new(new MessageKey(home, "later"), "S", "Later", NewMailPopupTests.Now.AddMinutes(1))] }, Seconds(10), "");
         _time.Advance(TimeSpan.FromMinutes(30));
         Assert.Null(_controller.Window);
 
@@ -149,7 +150,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
         _controller.Attach(_actions);
         Block(fullScreen: false, true);
         var account = AccountId.New();
-        _controller.Show(NewMailPopupTests.News(account, "Home"), Seconds(0));
+        _controller.Show(NewMailPopupTests.News(account, "Home"), Seconds(0), "");
         switch (reason)
         {
             case "seen":
@@ -187,7 +188,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
         Block(fullScreen, true);
         _controller.Show(
             NewMailPopupTests.News(AccountId.New(), "Home"),
-            new GeneralSettings { NotificationPopupRespectsFullScreen = !fullScreen, NotificationPopupRespectsSystemDoNotDisturb = fullScreen });
+            new GeneralSettings { NotificationPopupRespectsFullScreen = !fullScreen, NotificationPopupRespectsSystemDoNotDisturb = fullScreen }, "");
         Assert.NotNull(_controller.Window);
         _controller.Shutdown();
     }
@@ -197,7 +198,7 @@ public sealed class NewMailPopupWindowTests : IDisposable
     {
         _controller.Attach(_actions);
         Block(fullScreen: true, true);
-        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(0));
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(0), "");
         _controller.ApplySettings(new GeneralSettings { HideNotificationDetails = true });
         Block(fullScreen: true, false);
         _time.Advance(NewMailPopupController.HeldCheckInterval);
@@ -252,13 +253,62 @@ public sealed class NewMailPopupWindowTests : IDisposable
             new GeneralSettings { HideNotificationDetails = true },
         })
         {
-            _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(0));
+            _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(0), "");
             _controller.ApplySettings(new GeneralSettings());
             Assert.NotNull(_controller.Window);
             _controller.ApplySettings(settings);
             Assert.Null(_controller.Window);
         }
     }
+
+    [AvaloniaFact]
+    public void Accounts_checked_together_make_one_sound()
+    {
+        _controller.Attach(_actions);
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(0), NotificationSounds.Silent);
+        _sounds.DidNotReceiveWithAnyArgs().Play("");
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Work"), Seconds(0), NotificationSounds.Reminder);
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Club"), Seconds(0), NotificationSounds.Mail);
+        _sounds.Received(1).Play(NotificationSounds.Reminder);
+        _sounds.DidNotReceive().Play(NotificationSounds.Mail);
+
+        _time.Advance(NewMailPopupController.SoundInterval);
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(0), NotificationSounds.Mail);
+        _sounds.Received(1).Play(NotificationSounds.Mail);
+        _controller.Shutdown();
+    }
+
+    [AvaloniaFact]
+    public void A_held_back_popup_is_silent_and_its_summary_makes_one_sound()
+    {
+        _controller.Attach(_actions);
+        _actions.GetHandledAsync(Arg.Any<IReadOnlyList<MessageKey>>()).Returns(Task.FromResult<IReadOnlyCollection<MessageKey>>([]));
+        _fullScreen.IsFullScreenActive().Returns(true);
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Home"), Seconds(0), NotificationSounds.Mail);
+        _controller.Show(NewMailPopupTests.News(AccountId.New(), "Work"), Seconds(0), NotificationSounds.Reminder);
+        _controller.PlaySound(Seconds(0), NotificationSounds.Mail);
+        _sounds.DidNotReceiveWithAnyArgs().Play("");
+
+        _fullScreen.IsFullScreenActive().Returns(false);
+        _time.Advance(NewMailPopupController.HeldCheckInterval);
+        Assert.NotNull(_controller.Window);
+        _sounds.Received(1).Play(NotificationSounds.Mail);
+        Assert.Single(_sounds.ReceivedCalls());
+        _controller.Shutdown();
+    }
+
+    [Theory]
+    [InlineData(false, null, null, null, "mail")]
+    [InlineData(false, null, null, "soft", "soft")]
+    [InlineData(false, null, null, "", "")]
+    [InlineData(false, null, "", "soft", "")]
+    [InlineData(false, null, "message", "", "message")]
+    [InlineData(false, null, "C:\\x.wav", null, "mail")]
+    [InlineData(true, "Reminder", "", "", "reminder")]
+    [InlineData(true, null, "", null, "mail")]
+    [InlineData(true, null, null, "soft", "soft")]
+    public void The_sound_is_chosen_by_rule_account_and_settings(bool byRule, string? rule, string? account, string? general, string expected) =>
+        Assert.Equal(expected, NotificationSounds.Choose(byRule, rule, account, general));
 
     [AvaloniaTheory]
     [InlineData("Desktop", true)]
@@ -274,12 +324,13 @@ public sealed class NewMailPopupWindowTests : IDisposable
         var inApp = new InAppNotificationService(new ImmediateDispatcher(), NullLogger<InAppNotificationService>.Instance);
         inApp.Attach(toasts);
         _controller.Attach(_actions);
-        var service = new NewMailNotificationService(store, _controller, inApp, _time, NullLogger<NewMailNotificationService>.Instance);
+        var service = new NewMailNotificationService(store, _controller, inApp, _sounds, _time, NullLogger<NewMailNotificationService>.Instance);
 
         await service.ShowAsync(new NotificationContent("Title", "Body", NewMail: NewMailPopupTests.News(AccountId.New(), "Home")), Ct);
 
         Assert.Equal(popup, _controller.Window is not null);
         Assert.Equal(mode == "InWindow" ? 1 : 0, toasts.ReceivedCalls().Count());
+        _sounds.Received(1).Play(NotificationSounds.Mail);
         _controller.Shutdown();
     }
 
@@ -330,19 +381,19 @@ public sealed class NewMailPopupWindowTests : IDisposable
             _controller.ViewModel!.Close();
         }
 
-        _controller.Show(Details(home, czech ? "Osobní" : "Personal", "#1565C0", 1, false, (czech ? "Jana Nováková" : "Jane Example", czech ? "Fotky z víkendu" : "Photos from the weekend", 0)), Seconds(0));
+        _controller.Show(Details(home, czech ? "Osobní" : "Personal", "#1565C0", 1, false, (czech ? "Jana Nováková" : "Jane Example", czech ? "Fotky z víkendu" : "Photos from the weekend", 0)), Seconds(0), "");
         Capture("one");
 
-        _controller.Show(Details(home, czech ? "Osobní" : "Personal", "#1565C0", 2, false, ("Jana Nováková", czech ? "Fotky z víkendu" : "Photos from the weekend", 0), ("Shop example.com", czech ? "Vaše objednávka byla odeslána" : "Your order has shipped", 7)), Seconds(0));
+        _controller.Show(Details(home, czech ? "Osobní" : "Personal", "#1565C0", 2, false, ("Jana Nováková", czech ? "Fotky z víkendu" : "Photos from the weekend", 0), ("Shop example.com", czech ? "Vaše objednávka byla odeslána" : "Your order has shipped", 7)), Seconds(0), "");
         _controller.Show(Details(
             work, czech ? "Práce – velmi dlouhý název účtu" : "Work – a very long account name", "#C62828", 21, false,
             ("Build server", czech ? "Sestavení dokončeno" : "Build finished", 1),
             ("A sender with a really long display name GmbH", czech ? "Velmi dlouhý předmět, který se do jednoho řádku okna s oznámením nemůže vejít" : "A very long subject that cannot possibly fit into a single line of the popup window", 2),
-            ("Petr", "Re: Re: Fwd: Q4", 3)), Seconds(0));
+            ("Petr", "Re: Re: Fwd: Q4", 3)), Seconds(0), "");
         Capture("many");
 
-        _controller.Show(Details(home, czech ? "Osobní" : "Personal", "#1565C0", 3, true), Seconds(0));
-        _controller.Show(Details(work, czech ? "Práce" : "Work", "#C62828", 12, true), Seconds(0));
+        _controller.Show(Details(home, czech ? "Osobní" : "Personal", "#1565C0", 3, true), Seconds(0), "");
+        _controller.Show(Details(work, czech ? "Práce" : "Work", "#C62828", 12, true), Seconds(0), "");
         Capture("hidden");
         _controller.Shutdown();
 

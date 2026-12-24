@@ -64,7 +64,7 @@ MailMonitor connects only to the following destinations. Every connection uses T
 | User-configured OAuth endpoints (advanced mode) | Accounts you configure with your own registration | OAuth requests to the endpoints you entered (HTTPS only) |
 | Account autoconfiguration (planned, Phase 2): your mail domain's autoconfig/autodiscover hosts and DNS SRV records | Only when you run "find settings" in the account wizard | Your email **domain**. The full address is sent only if you opt in. |
 | Mozilla ISPDB (`live.thunderbird.net`) (planned) | Only if you enable the opt-in setting | Your email domain |
-| Update server (not implemented; Phase 9) | Only if signed automatic updates are added and enabled | Version and platform information needed to find an update |
+| GitHub (`api.github.com`), the public release list of MailMonitor | When you choose Help > Check for updates, or once a day if you turn that on (off by default) | An anonymous request with the product name. No version, account or identifier. GitHub sees your IP address, as any website does. |
 
 The installer and the application contain the Velopack library, but it is used only for the uninstall step and makes no connection. An installed copy keeps a small technical log of it in `%LOCALAPPDATA%\velopack` (program paths and versions, no mail data); a portable copy does not.
 

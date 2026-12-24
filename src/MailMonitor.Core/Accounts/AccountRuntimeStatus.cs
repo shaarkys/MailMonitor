@@ -46,7 +46,7 @@ public sealed record AccountRuntimeStatus
     /// </summary>
     public DateTimeOffset? NextScheduledUtc { get; init; }
 
-    /// <summary>Sanitized, user-presentable error category/message of the last failure (never secrets).</summary>
+    /// <summary>Sanitized, user-presentable error category/message of the last failure (never secrets). After a successful check: null, or a "NotFound" notice when a selected folder does not exist on the server.</summary>
     public string? LastError { get; init; }
 
     public int ConsecutiveFailures { get; init; }

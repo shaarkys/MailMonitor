@@ -102,7 +102,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `accounts` | array of account | `[]` | Section 3.3. Order in the array is not significant; display order is `sortOrder`. |
 | `rules` | array of rule | `[]` | Section 3.7. |
 | `ruleExecution` | object | defaults | Section 3.7.1. Added without a schema version bump: absent in older files = defaults. |
-| `updates` | object | defaults | Section 3.5.1. Update preferences only (no update check exists yet). Added additively: absent in older files = defaults. |
+| `updates` | object | defaults | Section 3.5.1. Update preferences. Added additively: absent in older files = defaults. |
 | `customOAuthRegistrations` | array of registration | `[]` | Advanced-mode OAuth registrations (section 3.8). |
 
 ### 3.3 Account (`AccountSettings`)
@@ -124,7 +124,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `allFolders` | object | `{ "includeTrash": false, "includeJunk": false, "includeDrafts": false, "includeSent": false }` | Which special folders `monitorAllFolders` includes. |
 | `view` | object | `{ "folderDisplay": "FolderTree", "readFilter": "All", "flaggedOnly": false }` | Main-window view of the account; purely local, never sent to a server. `folderDisplay`: `"FolderTree"` (monitored folders as a tree under the account) \| `"Flat"` (account node only; it lists the messages of all monitored folders together with a Folder column). `readFilter`: `"All"` \| `"UnreadOnly"` (includes POP3 messages whose read state is unknown) \| `"ReadOnly"` (only messages known to be read; not applied to POP3). `flaggedOnly`: only messages known to be flagged. The filter applies when the account or one of its folders is selected and to the account's messages under "All accounts". The toolbar "Unread only" toggle (Ctrl+Shift+U, not persisted) overrides `readFilter` with `"UnreadOnly"` for the current view; `flaggedOnly` still applies. Undefined values in a hand-edited file are rejected like every enum (section 3.1). |
 | `pollInterval` | TimeSpan | `"00:05:00"` | Minimum `00:01:00` (`AccountSettings.MinimumPollInterval`); POP3 additionally respects the server's `LOGIN-DELAY`. |
-| `notifications` | object | `{ "enabled": true, "soundName": null }` | `soundName`: `null` = global default, `""` = silent. |
+| `notifications` | object | `{ "enabled": true, "soundName": null }` | `soundName`: `null` = `general.defaultSoundName`, `""` = silent, otherwise a name listed there. |
 | `color` | string \| null | `null` | `#RRGGBB` (anything else is ignored). New accounts get the first palette colour no other account uses (`AccountColorPalette.NextColor`; the palette is cycled when all ten are in use): the wizard when no colour was picked, demo accounts, and imports without a source colour (a PopMan `CustomColor` with `UseCustomColor` is kept). An account stored without a colour (older files, hand edits) is *shown* with a stable fallback colour chosen the same way in account order; the file is not rewritten until the account is saved. |
 | `sortOrder` | integer | `0` | Display order. |
 | `ruleIds` | array of GUID | `[]` | Rules explicitly assigned to this account; empty = rules decide by their own scope. |
@@ -157,7 +157,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `notificationPopupSummaryAfterwards` | bool | `true` | Settings > Notifications. Messages held back by the two settings above are announced in one popup when the reason is over (checked every 5 seconds), without those read, deleted, moved or seen meanwhile. Kept in memory only; dropped when the application exits or its own quiet hours (`doNotDisturbFrom`) have begun. Added additively. |
 | `hideNotificationDetails` | bool | `false` | Privacy: notifications show only accounts and counts, no subject or sender. |
 | `notifyOnInitialSync` | bool | `false` | Also announce the messages found by the first synchronization of an account or folder. Never applies to the new listing after a change of server or user name. |
-| `defaultSoundName` | string \| null | `null` | |
+| `defaultSoundName` | string \| null | `null` | Settings > Notifications. `mail` (standard), `message`, `reminder`, `general`, `soft`: the notification sounds of Windows. `null` or an unknown name = `mail`, `""` = silent. Never a file path. |
 | `doNotDisturbFrom`, `doNotDisturbUntil` | TimeOnly \| null | `null` | Local time; both null = disabled; the window may span midnight. |
 | `maxConcurrentSyncs` | integer | `4` | Bounded global sync concurrency. |
 | `cacheRetentionDays` | integer | `30` | Days removed-message rows and the notification ledger are kept. |
@@ -174,16 +174,17 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 
 #### 3.5.1 Update preferences (`UpdateSettings`, root property `updates`)
 
-Settings > Updates. **Stored only:** this version has no update check, makes no network request for updates and never
-downloads anything; the settings card and Help > Check for updates say so. The planned implementation (signed
-Velopack packages from the project's GitHub releases) is backlog item 9.1, see
+Settings > Updates. A check reads the public release list of the project on GitHub and shows a newer version with its
+changes; the user downloads it from the release page. Nothing is downloaded or installed by the application. An installed
+pre-release always gets newer pre-releases. Installing from inside the application is backlog item 9.1, see
 [ADR 0013](../adr/0013-packaging-and-updates.md).
 
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `checkAutomatically` | bool | `false` | "Check for updates automatically". |
+| `checkAutomatically` | bool | `false` | Check once a day. Off: only Help > Check for updates contacts GitHub. |
 | `includePrereleases` | bool | `false` | "Include pre-release versions". |
-| `source` | string | `"GitHubReleases"` | The only planned source; shown read-only and always written as `"GitHubReleases"`. |
+| `source` | string | `"GitHubReleases"` | The only source; shown read-only and always written as `"GitHubReleases"`. |
+| `lastAutomaticCheckUtc` | DateTimeOffset \| null | `null` | When the last automatic check got an answer (written by the application). |
 
 ### 3.6 UI preferences
 

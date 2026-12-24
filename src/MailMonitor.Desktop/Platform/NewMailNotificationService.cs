@@ -18,6 +18,7 @@ internal sealed partial class NewMailNotificationService : INotificationService,
     private readonly IConfigurationStore _configuration;
     private readonly NewMailPopupController _popup;
     private readonly InAppNotificationService _inApp;
+    private readonly INotificationSoundPlayer _sounds;
     private readonly TimeProvider _time;
     private readonly ILogger<NewMailNotificationService> _logger;
 
@@ -25,17 +26,20 @@ internal sealed partial class NewMailNotificationService : INotificationService,
         IConfigurationStore configuration,
         NewMailPopupController popup,
         InAppNotificationService inApp,
+        INotificationSoundPlayer sounds,
         TimeProvider timeProvider,
         ILogger<NewMailNotificationService> logger)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(popup);
         ArgumentNullException.ThrowIfNull(inApp);
+        ArgumentNullException.ThrowIfNull(sounds);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
         _configuration = configuration;
         _popup = popup;
         _inApp = inApp;
+        _sounds = sounds;
         _time = timeProvider;
         _logger = logger;
     }
@@ -46,16 +50,20 @@ internal sealed partial class NewMailNotificationService : INotificationService,
     {
         ArgumentNullException.ThrowIfNull(content);
         var general = (await _configuration.LoadAsync(cancellationToken).ConfigureAwait(false)).General;
+        var sound = NotificationSounds.Resolve(content.SoundName);
         switch (general.NotificationPopup)
         {
             case NotificationPopupMode.None:
+                // The sound is a separate choice: it can announce new mail without a popup.
                 LogPopupOff(_logger);
+                _popup.PlaySound(general, sound);
                 break;
             case NotificationPopupMode.Desktop when content.NewMail is { } news:
-                _popup.Show(news, general);
+                _popup.Show(news, general, sound);
                 break;
             default:
                 await _inApp.ShowAsync(content, cancellationToken).ConfigureAwait(false);
+                _popup.PlaySound(general, sound);
                 break;
         }
     }
@@ -74,6 +82,10 @@ internal sealed partial class NewMailNotificationService : INotificationService,
                 break;
         }
     }
+
+    public bool SupportsSound => _sounds.IsSupported;
+
+    public void PlaySound(string sound) => _sounds.Play(sound);
 
     private NewMailDetails CreateSample(bool hideDetails)
     {

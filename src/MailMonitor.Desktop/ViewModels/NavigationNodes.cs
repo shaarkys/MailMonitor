@@ -159,6 +159,11 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
     [NotifyPropertyChangedFor(nameof(StatusText), nameof(AutomationName))]
     public partial string? LastError { get; set; }
 
+    /// <summary>The account is checked, but a folder selected for it does not exist on the server.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusText), nameof(AutomationName), nameof(StatusIconKey), nameof(HasStatusIcon))]
+    public partial bool HasMissingFolders { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UnreadText), nameof(HasUnread))]
     public partial int UnreadCount { get; set; }
@@ -175,6 +180,7 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
         AccountConnectionState.Error => IconKeys.Error,
         AccountConnectionState.Synchronizing => IconKeys.Sync,
         AccountConnectionState.Paused or AccountConnectionState.Disabled => IconKeys.Pause,
+        _ when HasMissingFolders => IconKeys.Ambiguous,
         _ => null,
     };
 
@@ -207,6 +213,10 @@ internal sealed partial class AccountNodeViewModel : NavigationNodeViewModel
             if (State == AccountConnectionState.Error && !string.IsNullOrWhiteSpace(LastError))
             {
                 text += " – " + DisplayFormat.AccountError(LastError);
+            }
+            else if (HasMissingFolders)
+            {
+                text += " – " + Strings.Status_MissingFolders;
             }
 
             return text;

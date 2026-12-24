@@ -109,6 +109,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     private readonly IAccountWizardLauncher _wizard;
     private readonly IImportLauncher? _importLauncher;
     private readonly IRuleProcessingService? _rules;
+    private readonly UpdateMonitor? _updates;
     private readonly IUiDispatcher _dispatcher;
     private readonly IUserNotifier _notifier;
     private readonly TimeProvider _time;
@@ -169,7 +170,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         TimeProvider timeProvider,
         ILogger<MainWindowViewModel> logger,
         IImportLauncher? importLauncher = null,
-        IRuleProcessingService? rules = null)
+        IRuleProcessingService? rules = null,
+        UpdateMonitor? updates = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(sync);
@@ -207,6 +209,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _launcher = launcher;
         _importLauncher = importLauncher;
         _rules = rules;
+        _updates = updates;
+        UpdateText = string.Empty;
+        if (_updates is not null)
+        {
+            _updates.Checked += OnUpdateChecked;
+        }
 
         Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger, configuration);
         _searchDebouncer = new Debouncer(timeProvider, SearchDebounce, ReloadMessagesAsync, OnBackgroundFailure);
@@ -738,6 +746,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         }
 
         _disposed = true;
+        if (_updates is not null)
+        {
+            _updates.Checked -= OnUpdateChecked;
+        }
+
         if (_subscribed)
         {
             _accounts.AccountsChanged -= OnAccountsChanged;
@@ -1598,6 +1611,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     {
         node.State = status.State;
         node.LastError = status.LastError;
+        if (status.State != AccountConnectionState.Synchronizing)
+        {
+            // Kept while a check runs, so the notice does not flicker.
+            node.HasMissingFolders = SyncCoordinator.HasMissingFolders(status);
+        }
+
         node.LastSuccessUtc = status.LastSuccessUtc;
     }
 

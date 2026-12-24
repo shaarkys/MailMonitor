@@ -54,6 +54,26 @@ public sealed class SettingsNotificationAndAutoStartTests
     }
 
     [Fact]
+    public async Task The_sound_is_chosen_played_and_saved()
+    {
+        _tester.SupportsSound.Returns(true);
+        var vm = await LoadAsync();
+        Assert.Equal("mail", vm.SelectedSound.Value);
+        Assert.False(vm.HasUnsavedChanges);
+
+        vm.SelectedSound = vm.NotificationSoundOptions.Single(o => o.Value == "reminder");
+        vm.PlaySoundCommand.Execute(null);
+        _tester.Received(1).PlaySound("reminder");
+        Assert.True(vm.HasUnsavedChanges);
+
+        vm.SelectedSound = vm.NotificationSoundOptions.Single(o => o.Value == "");
+        Assert.False(vm.PlaySoundCommand.CanExecute(null));
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("", _store.Current.General.DefaultSoundName);
+        Assert.Equal("", (await LoadAsync()).SelectedSound.Value);
+    }
+
+    [Fact]
     public async Task Hold_back_options_are_on_by_default_saved_and_follow_each_other()
     {
         _systemDnd.IsSupported.Returns(true);

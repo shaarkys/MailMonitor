@@ -126,7 +126,7 @@ public sealed class RuleIntegrationTests : IDisposable
     {
         _store.Current = _store.Current with
         {
-            Rules = [Rule("Ding", SubjectContains("ding"), [Act(RuleActionKind.PlaySound, "chime")])],
+            Rules = [Rule("Ding", SubjectContains("ding"), [Act(RuleActionKind.PlaySound, "reminder")])],
         };
         var key = new MessageKey(_account.Id, "m1");
         _cache.AddMessage(new MessageSummary { Key = key, Subject = "ding", ReceivedUtc = Start, IsRead = false });
@@ -134,7 +134,7 @@ public sealed class RuleIntegrationTests : IDisposable
         // No cycle processor ran (e.g. a cancelled cycle): the coordinator evaluates the rules itself.
         await _notifier.HandleSyncCompletedAsync(new SyncCompletedEventArgs { AccountId = _account.Id, Success = true, NewlyDiscovered = [key] }, Ct);
 
-        Assert.Equal("chime", Assert.Single(Shown).SoundName);
+        Assert.Equal("reminder", Assert.Single(Shown).SoundName);
         Assert.NotNull(_ruleStore.Peek(key));
     }
 
@@ -159,7 +159,7 @@ public sealed class RuleIntegrationTests : IDisposable
     {
         _store.Current = _store.Current with
         {
-            Rules = [Rule("Quiet", SubjectContains("a"), [Act(RuleActionKind.SuppressNotification), Act(RuleActionKind.PlaySound, "chime")],
+            Rules = [Rule("Quiet", SubjectContains("a"), [Act(RuleActionKind.SuppressNotification), Act(RuleActionKind.PlaySound, "reminder")],
                 mode: RuleExecutionMode.Simulation)],
         };
         var key = new MessageKey(_account.Id, "m1");
@@ -168,7 +168,7 @@ public sealed class RuleIntegrationTests : IDisposable
         await _notifier.HandleSyncCompletedAsync(new SyncCompletedEventArgs { AccountId = _account.Id, Success = true, NewlyDiscovered = [key] }, Ct);
 
         var content = Assert.Single(Shown);
-        Assert.NotEqual("chime", content.SoundName);
+        Assert.NotEqual("reminder", content.SoundName);
     }
 
     [Theory]

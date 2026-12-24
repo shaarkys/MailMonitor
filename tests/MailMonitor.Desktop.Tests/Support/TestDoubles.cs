@@ -193,6 +193,8 @@ internal sealed class MainViewModelFixture
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 1, 8, 0, 0, TimeSpan.Zero));
 
+    public UpdateMonitor? Updates { get; set; }
+
     public MainWindowViewModel Create()
     {
         Time.SetLocalTimeZone(TimeZoneInfo.Utc);
@@ -213,7 +215,8 @@ internal sealed class MainViewModelFixture
             new ImmediateDispatcher(),
             Notifier,
             Time,
-            NullLogger<MainWindowViewModel>.Instance);
+            NullLogger<MainWindowViewModel>.Instance,
+            updates: Updates);
     }
 
     public static AccountSettings Account(string name, AccessMode mode = AccessMode.Manage, bool enabled = true) => new()

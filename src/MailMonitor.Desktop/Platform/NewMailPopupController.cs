@@ -21,6 +21,9 @@ internal sealed partial class NewMailPopupController : IDisposable
     /// <summary>How often the end of a full-screen application or do not disturb is looked for, only while messages are held back.</summary>
     internal static readonly TimeSpan HeldCheckInterval = TimeSpan.FromSeconds(5);
 
+    /// <summary>Several accounts are usually checked together; their announcements make one sound.</summary>
+    internal static readonly TimeSpan SoundInterval = TimeSpan.FromSeconds(5);
+
     private const int MaxWaiting = 100;
 
     /// <summary>Messages kept per account while held back; the count is always exact.</summary>
@@ -31,10 +34,15 @@ internal sealed partial class NewMailPopupController : IDisposable
     private readonly IFullScreenDetector _fullScreen;
     private readonly ISystemDoNotDisturb _systemDoNotDisturb;
     private readonly ILogger<NewMailPopupController> _logger;
-    private readonly List<NewMailDetails> _waiting = [];
+    private readonly INotificationSoundPlayer _sounds;
+    private readonly List<(NewMailDetails News, string Sound)> _waiting = [];
 
     /// <summary>Held back, one entry per account.</summary>
     private readonly List<NewMailDetails> _held = [];
+
+    /// <summary>The first sound that was held back with <see cref="_held"/>; empty = silent.</summary>
+    private string _heldSound = NotificationSounds.Silent;
+    private long? _lastSound;
     private GeneralSettings _settings = new();
     private INewMailPopupActions? _actions;
     private ITimer? _heldTimer;
@@ -48,17 +56,20 @@ internal sealed partial class NewMailPopupController : IDisposable
         TimeProvider timeProvider,
         IFullScreenDetector fullScreen,
         ISystemDoNotDisturb systemDoNotDisturb,
+        INotificationSoundPlayer sounds,
         ILogger<NewMailPopupController> logger)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(fullScreen);
         ArgumentNullException.ThrowIfNull(systemDoNotDisturb);
+        ArgumentNullException.ThrowIfNull(sounds);
         ArgumentNullException.ThrowIfNull(logger);
         _dispatcher = dispatcher;
         _time = timeProvider;
         _fullScreen = fullScreen;
         _systemDoNotDisturb = systemDoNotDisturb;
+        _sounds = sounds;
         _logger = logger;
     }
 
@@ -79,9 +90,9 @@ internal sealed partial class NewMailPopupController : IDisposable
         _actions = actions;
         _viewModel = new NewMailPopupViewModel(_dispatcher, _time, actions);
         _viewModel.Closed += (_, _) => CloseWindow();
-        foreach (var news in _waiting)
+        foreach (var (news, sound) in _waiting)
         {
-            ShowCore(news);
+            ShowCore(news, sound);
         }
 
         _waiting.Clear();
@@ -90,14 +101,34 @@ internal sealed partial class NewMailPopupController : IDisposable
     /// <summary>Shows or updates the popup. Thread-safe.</summary>
     /// <param name="news">The announcement.</param>
     /// <param name="settings">The saved settings: display time and when to hold the popup back.</param>
-    public void Show(NewMailDetails news, GeneralSettings settings)
+    /// <param name="sound">The sound to play when the popup appears; empty = silent.</param>
+    public void Show(NewMailDetails news, GeneralSettings settings, string sound)
     {
+        ArgumentNullException.ThrowIfNull(sound);
         ArgumentNullException.ThrowIfNull(news);
         ArgumentNullException.ThrowIfNull(settings);
         _dispatcher.Post(() =>
         {
             _settings = settings;
-            ShowCore(news);
+            ShowCore(news, sound);
+        });
+    }
+
+    /// <summary>
+    /// Plays the sound of an announcement that is shown elsewhere or not at all. It is silent in the same situations as the
+    /// popup (full-screen application, system do not disturb). Thread-safe.
+    /// </summary>
+    public void PlaySound(GeneralSettings settings, string sound)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(sound);
+        _dispatcher.Post(() =>
+        {
+            _settings = settings;
+            if (!_closed && !IsHeldBack())
+            {
+                PlaySoundCore(sound);
+            }
         });
     }
 
@@ -120,6 +151,7 @@ internal sealed partial class NewMailPopupController : IDisposable
     public void DropHeld()
     {
         _held.Clear();
+        _heldSound = NotificationSounds.Silent;
         StopHeldTimer();
     }
 
@@ -146,7 +178,7 @@ internal sealed partial class NewMailPopupController : IDisposable
     /// <summary>Drops what is shown or waiting for an account that was removed or switched to another mailbox. Call on the UI thread.</summary>
     public void RemoveAccount(AccountId accountId)
     {
-        _waiting.RemoveAll(w => w.AccountId == accountId);
+        _waiting.RemoveAll(w => w.News.AccountId == accountId);
         _held.RemoveAll(h => h.AccountId == accountId);
         _viewModel?.RemoveAccount(accountId);
     }
@@ -167,7 +199,7 @@ internal sealed partial class NewMailPopupController : IDisposable
         _viewModel?.Dispose();
     }
 
-    private void ShowCore(NewMailDetails news)
+    private void ShowCore(NewMailDetails news, string sound)
     {
         if (_closed)
         {
@@ -178,7 +210,7 @@ internal sealed partial class NewMailPopupController : IDisposable
         {
             if (_waiting.Count < MaxWaiting)
             {
-                _waiting.Add(news);
+                _waiting.Add((news, sound));
             }
 
             return;
@@ -190,12 +222,28 @@ internal sealed partial class NewMailPopupController : IDisposable
             if (_settings.NotificationPopupSummaryAfterwards)
             {
                 Hold(news);
+                if (_heldSound.Length == 0)
+                {
+                    _heldSound = sound;
+                }
             }
 
             return;
         }
 
         Present(news, _settings.NotificationPopupSeconds, isTest: false);
+        PlaySoundCore(sound);
+    }
+
+    private void PlaySoundCore(string sound)
+    {
+        if (sound.Length == 0 || (_lastSound is { } last && _time.GetElapsedTime(last) < SoundInterval))
+        {
+            return;
+        }
+
+        _lastSound = _time.GetTimestamp();
+        _sounds.Play(sound);
     }
 
     private bool IsHeldBack() =>
@@ -266,6 +314,8 @@ internal sealed partial class NewMailPopupController : IDisposable
             }
 
             var release = _held.ToList();
+            var sound = _heldSound;
+            var shown = false;
             DropHeld();
             foreach (var news in release)
             {
@@ -273,12 +323,18 @@ internal sealed partial class NewMailPopupController : IDisposable
                 var count = news.MessageCount - (news.Messages.Count - messages.Count);
                 if (count > 0)
                 {
+                    shown = true;
                     var hidden = news.DetailsHidden || _settings.HideNotificationDetails;
                     Present(
                         news with { MessageCount = count, Messages = hidden ? [] : messages, DetailsHidden = hidden },
                         _settings.NotificationPopupSeconds,
                         isTest: false);
                 }
+            }
+
+            if (shown)
+            {
+                PlaySoundCore(sound);
             }
         }
         finally

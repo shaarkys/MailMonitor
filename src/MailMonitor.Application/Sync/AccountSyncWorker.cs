@@ -13,6 +13,7 @@ internal sealed class AccountSyncWorker : IDisposable
     private AccountRuntimeStatus _status;
     private AccountSyncVersion _version;
     private TaskCompletionSource _wake = NewWakeSource();
+    private IReadOnlySet<string> _missingFolders = new HashSet<string>(StringComparer.Ordinal);
 
     public AccountSyncWorker(AccountSettings settings, AccountRuntimeStatus status, AccountSyncVersion version, CancellationToken lifetimeToken)
     {
@@ -91,6 +92,13 @@ internal sealed class AccountSyncWorker : IDisposable
 
     /// <summary>Cancelled when the worker is stopped (account removed/disabled) or the coordinator shuts down.</summary>
     public CancellationTokenSource Cancellation { get; }
+
+    /// <summary>Selected folders the last successful cycle did not find on the server; replaced as a whole.</summary>
+    public IReadOnlySet<string> MissingFolders
+    {
+        get { lock (_gate) { return _missingFolders; } }
+        set { lock (_gate) { _missingFolders = value; } }
+    }
 
     /// <summary>The background loop; null until the coordinator is running.</summary>
     public Task? Loop { get; set; }
