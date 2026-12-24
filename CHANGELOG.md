@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.4] - 2026-12-24
+
 ### Added
 
 - Formatted view of messages: the "Formatted" switch in the preview and in the message window shows colours, tables and the pictures contained in the message. Pictures from the internet stay blocked and scripts never run. Text remains the default, and the choice is remembered. Needs WebView2, which is part of Windows 11.
