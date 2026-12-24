@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.5] - 2026-12-24
+
 ### Added
 
 - "Group by account" and "Group by folder" for All accounts, in its right-click menu. With both on, every account heading contains its folders.
