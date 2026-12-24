@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.3] - 2026-12-24
+
 ### Added
 
 - Help > Check for updates looks at the releases on GitHub, shows what is new and opens the download page. Settings > Updates can do it once a day (off by default); a newer version then appears in the status bar. Nothing is downloaded or installed by itself.
