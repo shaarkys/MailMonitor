@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.0-beta.2] - 2026-12-24
+
 ### Added
 
 - The new-mail popup follows Windows Do not disturb (newer Windows 11 versions). When it ends, or a full-screen app closes, one popup sums up what arrived meanwhile. Settings > Notifications has an option for each, also for the full-screen rule that was always on.
