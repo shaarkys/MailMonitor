@@ -6,9 +6,9 @@ authoritative and this document must be corrected.
 
 ## 1. Purpose
 
-MailMonitor (provisional name) is a lightweight, secure, cross-platform desktop application that **monitors, inspects,
-filters and manages incoming e-mail directly on mail servers** without downloading whole mailboxes. It is a modern
-replacement for PopMan: always running in the background, tray icon, notifications, a compact message table, local
+MailMonitor is a lightweight, secure, cross-platform desktop application that **monitors, inspects,
+filters and manages incoming e-mail directly on mail servers** without downloading whole mailboxes. It is
+always running in the background, tray icon, notifications, a compact message table, local
 rules, and safe plain-text preview. Windows is the primary platform; Linux and macOS are secondary.
 
 ## 2. Non-goals
@@ -18,7 +18,7 @@ rules, and safe plain-text preview. Windows is the primary platform; Linux and m
 - No webhooks or Pub/Sub; monitoring is local polling with incremental sync (plus IMAP IDLE).
 - No HTML rendering, remote content, script execution or attachment execution in v1.
 - No plaintext mail protocols ([ADR 0016](../adr/0016-no-plaintext-protocols.md)).
-- No reuse of PopMan code or of third-party OAuth registrations ([ADR 0012](../adr/0012-popman-migration-policy.md),
+- No reuse of third-party code without a license or of third-party OAuth registrations ([ADR 0012](../adr/0012-popman-migration-policy.md),
   [ADR 0006](../adr/0006-authentication-architecture.md)).
 
 ## 3. Layered structure
@@ -84,7 +84,6 @@ Arrows mean "references". Only Desktop references everything; nothing references
 | `MailMonitor.Providers.Microsoft` | Graph (Phase 3). | Planned |
 | `MailMonitor.Providers.Google` | Gmail API (Phase 4). | Planned |
 | `MailMonitor.Authentication` | MSAL and native-app PKCE token providers (Phases 3–4). | Planned |
-| `MailMonitor.Migration.PopMan` | PopMan import (Phase 5). | Planned |
 
 Dependency rules ([ADR 0002](../adr/0002-modular-monolith-and-project-layout.md)):
 
@@ -210,5 +209,5 @@ other platform integrations arrive in Phases 6 and 8. Where a capability is miss
 | Capabilities per provider | [providers/capabilities.md](../providers/capabilities.md) |
 | Protocol research | [imap-pop3.md](../providers/imap-pop3.md), [microsoft-graph.md](../providers/microsoft-graph.md), [gmail.md](../providers/gmail.md), [presets.md](../providers/presets.md), [autoconfig.md](../providers/autoconfig.md) |
 | Security | [threat-model.md](../security/threat-model.md), [credential-storage.md](../security/credential-storage.md), [oauth-security-checklist.md](../security/oauth-security-checklist.md), [oauth-scope-inventory.md](../security/oauth-scope-inventory.md) |
-| PopMan | [popman-analysis.md](../research/popman-analysis.md), [feature-parity-matrix.md](../research/feature-parity-matrix.md), [migration/popman.md](../migration/popman.md), [compatibility-matrix.md](../migration/compatibility-matrix.md) |
+| Settings import | [popman.md](../migration/popman.md), [thunderbird.md](../migration/thunderbird.md), [ADR 0012](../adr/0012-popman-migration-policy.md) |
 | Code: contracts | `src/MailMonitor.Core/**`, `src/MailMonitor.Application/Abstractions/**` |

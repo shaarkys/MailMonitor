@@ -5,7 +5,7 @@ using MailMonitor.Core.Rules;
 namespace MailMonitor.Infrastructure.Import.PopMan;
 
 /// <summary>
-/// Public entry point to the PopMan rule parser and mapper used by the PopMan import (popman.md §6): converts pasted or
+/// Public entry point to the PopMan rule parser and mapper used by the PopMan import: converts pasted or
 /// loaded <c>Rules.txt</c> text into rule drafts with the same safety defaults as the import (simulation mode, no
 /// destructive authorization, unsupported constructs reported, nothing executed). Nothing is saved.
 /// </summary>

@@ -5,8 +5,10 @@ Status date: 2026-12-23. This document records what is actually implemented and 
 
 Legend: **Implemented** = code complete for the listed scope and covered by automated tests. **Partial** = works for the
 listed scope, with the listed gaps. **Not started** = only contracts or design documents exist.
-"Tested" always means automated unit or headless UI tests on Windows; nothing here has been tested against a real mail
-server, on Linux or on macOS.
+"Tested" always means automated unit or headless UI tests on Windows. In addition, the owner uses the application daily with
+real IMAP, POP3 and Gmail (IMAP, app password) accounts (reported 2026-12-24); older notes below that say "not run against a
+real server" were written before that and refer to systematic tests. Not yet used for real: Microsoft and Google OAuth sign-in,
+Linux and macOS.
 
 ## Installer and releases (2026-12-24)
 
@@ -155,7 +157,7 @@ Not run: real mail servers, clicking through the running app.
 | Google sign-in (RFC 8252 loopback + PKCE) | Implemented (runtime-unverified) | `MailMonitor.Authentication.Google`. The Gmail API provider does not exist yet, so Gmail OAuth is offered only for IMAP/POP in Advanced mode (own registration) after an explicit full-mailbox (`https://mail.google.com/`) confirmation; standard Gmail uses app-password IMAP. The authorization URL is opened only after its host is checked against the registration. **Never run against a real Google account.** |
 | Settings > Advanced: OAuth registrations | Implemented | Lists built-in, release-file, developer-file and user registrations with their source, whether a client ID is set (8-character prefix only) and the sign-in host. Add, edit and remove user registrations (Microsoft, Google, generic https endpoints) with localized validation; the registry reloads without restart. A Google desktop client secret goes to the secret store, never to `settings.json`. Removing a registration in use asks for confirmation. Generic providers can be saved but this build cannot sign in with them. |
 | Accounts window sign-in state | Implemented | Badges "Sign-in needed" / "Password missing"; Connection card with Sign in / Sign in again, Sign out (revocation explained per provider, warning when another account shares the identity), registration in use and sign-in host. Sign-out disables the account. |
-| PopMan and Thunderbird import | Implemented (synthetic fixtures only) | Infrastructure import service plus the desktop import window: discovery list and Browse, preview with per-item warnings (no passwords imported, plaintext upgraded to TLS, rules in simulation, sign-in needed, duplicates), apply through the shared configuration write gate, result summary and "Open Accounts". Not verified with files from a genuine PopMan 1.3.18 or a real Thunderbird profile (B4). |
+| PopMan and Thunderbird import | Implemented (synthetic fixtures only) | Infrastructure import service plus the desktop import window: discovery list and Browse, preview with per-item warnings (no passwords imported, plaintext upgraded to TLS, rules in simulation, sign-in needed, duplicates), apply through the shared configuration write gate, result summary and "Open Accounts". Not verified with files from a genuine PopMan 1.3.18 or a real Thunderbird profile (backlog 5.6). |
 | MailKit 5.1.0, bounded POP3 `TOP`, POP3 deletion re-verification, Microsoft host detection | Implemented | Fake-server and unit tests only. |
 | Message window, per-account view settings, monitor all folders | Implemented (runtime-unverified) | Headless tests and screenshots only. |
 

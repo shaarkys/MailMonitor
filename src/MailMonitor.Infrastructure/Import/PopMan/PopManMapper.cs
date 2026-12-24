@@ -8,7 +8,7 @@ namespace MailMonitor.Infrastructure.Import.PopMan;
 /// <summary>Global PopMan values that influence the per-account mapping.</summary>
 internal sealed record PopManGlobals(TimeSpan DefaultInterval, bool CustomIntervalsAllowed, bool SoundEnabled, bool BlackListMarksOnly, string RulesFileName);
 
-/// <summary>Maps PopMan's settings tree to account drafts and general settings (popman.md §4–§5).</summary>
+/// <summary>Maps PopMan's settings tree to account drafts and general settings.</summary>
 internal static partial class PopManMapper
 {
     private static readonly HashSet<string> KnownTopLevelKeys = new(StringComparer.OrdinalIgnoreCase)
@@ -118,7 +118,7 @@ internal static partial class PopManMapper
 
         if (reader.GetBool("LastKW") == true || !string.IsNullOrEmpty(reader.Find("CurrPd")?.Text))
         {
-            // Presence only; the obfuscated value is never decoded (popman.md §8).
+            // Presence only; the obfuscated value is never decoded.
             general.Add(ImportNotice.Warning(ImportNoticeCodes.SettingStartupPasswordPresent));
         }
 
@@ -365,7 +365,7 @@ internal static partial class PopManMapper
 
         var folders = MapParameters(reader.GetString("Parameters"), mailProtocol, notices);
 
-        // The password is never decoded: only "was a password saved" (non-empty) is recorded (popman.md §8).
+        // The password is never decoded: only "was a password saved" (non-empty) is recorded.
         var pass = reader.Find("Pass");
         var hadPassword = pass is not null ? !string.IsNullOrEmpty(pass.Text) || pass.Dword is not null : (bool?)null;
 
@@ -393,7 +393,7 @@ internal static partial class PopManMapper
     }
 
     /// <summary>
-    /// Protocol and security mapping of popman.md §4.1. Core names match ordinally; plugin names case-insensitively.
+    /// Protocol and security mapping. Core names match ordinally; plugin names case-insensitively.
     /// Returns null for unsupported protocols.
     /// </summary>
     internal static (MailProtocol Protocol, TransportSecurity Security, bool Upgraded, int DefaultPort, bool NeedsReview)? MapProtocol(
@@ -451,7 +451,7 @@ internal static partial class PopManMapper
         return null;
     }
 
-    /// <summary>IMAP plugin <c>Parameters</c>: <c>name = "value"</c> pairs separated by ';' (popman.md §4.3).</summary>
+    /// <summary>IMAP plugin <c>Parameters</c>: <c>name = "value"</c> pairs separated by ';'.</summary>
     private static List<string> MapParameters(string? parameters, MailProtocol protocol, List<ImportNotice> notices)
     {
         if (string.IsNullOrWhiteSpace(parameters))

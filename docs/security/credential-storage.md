@@ -54,7 +54,6 @@ Non-goals and honest limits:
 | Microsoft tokens | MSAL token cache, one cache per `(clientId, cloud)` auth profile | MSAL.Extensions storage (§6) or the portable vault through custom serialization | We do not extract or persist MS refresh tokens ourselves (Instructions.MD §11). |
 | Advanced-mode user-supplied client secret (if any) | `ISecretStore` kind `client-secret` | OS vault or portable vault | Client ID and endpoints are not secret, so they go in config. |
 | Vault master password | **nowhere** | n/a | Instructions.MD §11. |
-| PopMan-imported passwords (explicit opt-in only) | Written directly to `ISecretStore`, never staged on disk | as above | §10. |
 
 Plaintext secrets never appear in: JSON config, SQLite, INI, logs, environment variables, crash reports, settings export, or the diagnostic bundle.
 

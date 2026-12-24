@@ -1,10 +1,10 @@
 # Contributing
 
-Thank you for your interest in MailMonitor (provisional name). The project is pre-alpha. The rules below keep it secure and maintainable. The authoritative engineering rules are in [AGENTS.md](AGENTS.md); this file summarizes the contribution workflow and points to the details.
+Thank you for your interest in MailMonitor. The project is in beta. The rules below keep it secure and maintainable. The authoritative engineering rules are in [AGENTS.md](AGENTS.md); this file summarizes the contribution workflow and points to the details.
 
 ## Before you start
 
-1. Read the [README](README.md), the relevant sections of the specification [Instructions.MD](Instructions.MD), and the research under [docs/](docs/).
+1. Read the [README](README.md), the relevant sections of the specification [Instructions.MD](Instructions.MD), and the design documents under [docs/](docs/).
 2. Check [docs/implementation-status.md](docs/implementation-status.md) and [docs/backlog.md](docs/backlog.md). Pick a backlog item, or describe the problem you want to solve.
 3. For larger changes, agree on the approach first. Write an ADR if the change makes an architectural or dependency decision (see below).
 4. Set up your environment as described in [docs/development.md](docs/development.md).
@@ -49,7 +49,6 @@ See [AGENTS.md](AGENTS.md) §2 to §5 for the full rules. In short:
 
 - Fixtures and examples must be **synthetic**. Use reserved domains such as `example.com`, `example.net`, `example.org` and `.invalid`.
 - Never commit real PopMan configuration files (`PopMan.ini`, `Rules.txt`, black or white lists), real email addresses, message content, passwords, tokens or OAuth client secrets.
-- PopMan fixtures that must come from a genuine PopMan installation are generated only by a maintainer on a disposable machine with throwaway test accounts, as described in [docs/migration/popman.md](docs/migration/popman.md) §10.
 - Do not paste real logs into issues without checking them for personal data first.
 
 ## Documentation
@@ -74,4 +73,4 @@ Do not report vulnerabilities in public issues. Follow [SECURITY.md](SECURITY.md
 
 ## Licensing of contributions
 
-The project is licensed under the [MIT License](LICENSE). By submitting a contribution you agree that it is distributed under the same license. Contribute only code you wrote yourself and have the right to contribute, and never copy code from PopMan or from projects with incompatible or unknown licenses.
+The project is licensed under the [MIT License](LICENSE). By submitting a contribution you agree that it is distributed under the same license. Contribute only code you wrote yourself and have the right to contribute, and never copy code from projects with incompatible or unknown licenses.

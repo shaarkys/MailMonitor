@@ -18,7 +18,7 @@ internal sealed partial class PopManImportSource : IImportSource
     internal const string BlackListFileName = "BlackList.dat";
     internal const string WhiteListFileName = "WhiteList.dat";
 
-    /// <summary>Data-folder files that must never be opened, even when named by <c>RulesFileName</c> (popman.md §2 step 6).</summary>
+    /// <summary>Data-folder files that must never be opened, even when named by <c>RulesFileName</c>.</summary>
     private static readonly HashSet<string> ForbiddenDataFiles = new(StringComparer.OrdinalIgnoreCase)
     {
         "MailCache.dat", "PopManLogFile.log", "RuleLogFile.log", BlackListFileName, WhiteListFileName, IniFileName,
@@ -210,7 +210,7 @@ internal sealed partial class PopManImportSource : IImportSource
 
     /// <summary>
     /// Extracts the program folder from PopMan's auto-start command, which PopMan writes unquoted as
-    /// <c>&lt;dir&gt;\PopMan.exe -minimize</c> (popman.md §2 step 4). Never splits on the first space.
+    /// <c>&lt;dir&gt;\PopMan.exe -minimize</c>. Never splits on the first space.
     /// </summary>
     internal static string? TryGetPortableFolder(string? command)
     {
@@ -253,7 +253,7 @@ internal sealed partial class PopManImportSource : IImportSource
 
     /// <summary>
     /// Resolves <c>RulesFileName</c> inside the data folder. Rejects absolute, UNC and drive-relative paths, <c>..</c>
-    /// segments, invalid characters, and files that must never be read (popman.md §2 step 6). Windows silently strips
+    /// segments, invalid characters, and files that must never be read. Windows silently strips
     /// trailing dots and spaces from path segments and resolves 8.3 short names, so such names are rejected and the
     /// deny-list is applied to the normalized path as well ("MailCache.dat." or "MAILCA~1.DAT" never reach the cache).
     /// </summary>
@@ -354,7 +354,7 @@ internal sealed partial class PopManImportSource : IImportSource
         fingerprints.Add(Fingerprint(IniFileName, bytes));
         if (bytes.Length == 0)
         {
-            // PopMan has not yet copied the registry into the INI (popman.md §2 step 5).
+            // PopMan has not yet copied the registry into the INI.
             notices.Add(ImportNotice.Warning(
                 ImportNoticeCodes.SourceEmptyIniUseRegistry,
                 _registry.IsSupported && _registry.SettingsKeyExists() ? "registry" : null));

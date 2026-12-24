@@ -4,7 +4,7 @@ using MailMonitor.Core.Import;
 namespace MailMonitor.Infrastructure.Import.PopMan;
 
 /// <summary>
-/// <c>BlackList.dat</c> / <c>WhiteList.dat</c> (popman.md §6.4): one entry per line, trimmed, empty lines skipped; an
+/// <c>BlackList.dat</c> / <c>WhiteList.dat</c>: one entry per line, trimmed, empty lines skipped; an
 /// <c>@</c> after the first character makes an address entry, otherwise a domain entry. Entries with whitespace,
 /// control characters or wildcards, and anything that is not a valid address or host name, are reported and skipped.
 /// </summary>

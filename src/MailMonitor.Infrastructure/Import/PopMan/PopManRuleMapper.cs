@@ -9,14 +9,14 @@ using MailMonitor.Core.Rules;
 namespace MailMonitor.Infrastructure.Import.PopMan;
 
 /// <summary>
-/// Maps parsed PopMan rules and sender lists to <see cref="MailRule"/> drafts (popman.md §6.3–§6.4, ADR 0012 items
+/// Maps parsed PopMan rules and sender lists to <see cref="MailRule"/> drafts (ADR 0012 items
 /// 5–6). Every rule is created in simulation mode without destructive authorization. Approximations are reported;
 /// conditions without an equivalent make the whole rule unsupported (never silently reinterpreted).
 /// </summary>
 internal static class PopManRuleMapper
 {
     /// <summary>
-    /// PopMan's word boundaries (popman.md §6.2): string ends or one of these characters. Used as a regex character
+    /// PopMan's word boundaries: string ends or one of these characters. Used as a regex character
     /// class; every character is escaped.
     /// </summary>
     private const string WordBoundaryClass = @"[\s.?!,:;@<>'$&|´`""()\[\]{}+\-*\\/~%=]";
@@ -187,7 +187,7 @@ internal static class PopManRuleMapper
             }
             else
             {
-                // A domain entry matches the domain and its sub-domains (popman.md §6.4).
+                // A domain entry matches the domain and its sub-domains.
                 conditions.Add(new RuleCondition { Field = RuleField.SenderDomain, Operator = RuleOperator.Equals, Value = entry.Text });
                 conditions.Add(new RuleCondition { Field = RuleField.SenderDomain, Operator = RuleOperator.EndsWith, Value = "." + entry.Text });
             }
@@ -203,7 +203,7 @@ internal static class PopManRuleMapper
         RuleContext context,
         IReadOnlyDictionary<string, AccountId> accountsByName)
     {
-        // Conditions: CNF, AND over OR-groups (popman.md §6.2).
+        // Conditions: CNF, AND over OR-groups.
         var andChildren = new List<Node>();
         foreach (var orGroup in rule.Cnf)
         {
@@ -354,7 +354,7 @@ internal static class PopManRuleMapper
         }
     }
 
-    /// <summary>Exactly six hex digits after an optional '#' (popman.md §6.2); returns "#RRGGBB" or null.</summary>
+    /// <summary>Exactly six hex digits after an optional '#'; returns "#RRGGBB" or null.</summary>
     private static string? ParseColor(string value)
     {
         var text = value.Trim();

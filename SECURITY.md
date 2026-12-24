@@ -1,12 +1,12 @@
 # Security policy
 
-MailMonitor (provisional name) is a desktop application that holds mail credentials and reads mailbox metadata. Security is a primary design goal. This document explains which versions receive fixes, how to report a vulnerability, and how the application is designed to protect your data.
+MailMonitor is a desktop application that holds mail credentials and reads mailbox metadata. Security is a primary design goal. This document explains which versions receive fixes, how to report a vulnerability, and how the application is designed to protect your data.
 
 ## Supported versions
 
 | Version | Supported |
 | --- | --- |
-| Any build (pre-release, `0.x`) | Only the newest version. The project is pre-alpha. |
+| Any build (pre-release, `0.x`) | Only the newest version. The project is in beta. |
 
 Fixes are published as a new version; older versions are not patched. This table will list supported release lines once there is a stable release.
 
@@ -46,7 +46,7 @@ Out of scope:
 - vulnerabilities in third-party dependencies that are already publicly known (report them upstream; we track advisories through NuGet audit and the procedure in [docs/architecture/dependencies.md](docs/architecture/dependencies.md) §8). A report that MailMonitor *uses* a vulnerable component in an exploitable way is in scope.
 - mail servers, Microsoft and Google identity services, and operating-system credential vaults themselves;
 - attacks that need full control of the user's logged-in session or administrator rights on the device (see the residual risks in the threat model);
-- the original PopMan application.
+- other mail programs, including those whose settings can be imported.
 
 ## Security architecture summary
 

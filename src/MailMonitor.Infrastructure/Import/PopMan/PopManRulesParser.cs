@@ -79,7 +79,7 @@ internal sealed record PopManRulesDocument(
     bool TruncatedAtLimit);
 
 /// <summary>
-/// Parser for PopMan's rules file (popman.md §6.1–§6.2). Items are separated by blank lines; <c>#</c> starts a comment
+/// Parser for PopMan's rules file. Items are separated by blank lines; <c>#</c> starts a comment
 /// outside quotes; strings use <c>"</c> or <c>'</c> with <c>~</c> as escape. Every item is parsed independently: a
 /// malformed item becomes a <see cref="PopManRuleError"/> with its line number and never aborts the file. Nothing is
 /// evaluated or executed.
@@ -324,7 +324,7 @@ internal static class PopManRulesParser
                 }
                 else if (token.IsWord("and"))
                 {
-                    // OR binds more strongly than AND: split the chain at each AND (popman.md §6.2).
+                    // OR binds more strongly than AND: split the chain at each AND.
                     Next();
                     cnf.Add(orGroup);
                     orGroup = [ParseCondition()];
@@ -437,7 +437,7 @@ internal static class PopManRulesParser
                 values = [ParseString()];
             }
 
-            // "not none of" is normalised to "any of" (popman.md §6.2).
+            // "not none of" is normalised to "any of".
             if (not && quantor == PopManQuantor.None)
             {
                 not = false;

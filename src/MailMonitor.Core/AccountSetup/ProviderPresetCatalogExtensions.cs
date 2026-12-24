@@ -13,7 +13,7 @@ public static class ProviderPresetCatalogExtensions
     /// (<c>ProviderPresetCatalog</c>, docs/providers/presets.md §2) and Thunderbird's Microsoft host map
     /// (docs/authentication/microsoft.md §9.2).</item>
     /// <item><c>outlook.com</c>, <c>hotmail.com</c>: Microsoft consumer hosts (<c>imap-mail.outlook.com</c>,
-    /// <c>pop-mail.outlook.com</c>, <c>*.outlook.com</c>, <c>*.hotmail.com</c>, docs/migration/popman.md §4.1; Thunderbird's
+    /// <c>pop-mail.outlook.com</c>, <c>*.outlook.com</c>, <c>*.hotmail.com</c>; Thunderbird's
     /// Microsoft host map, microsoft.md §9.2).</item>
     /// </list>
     /// Basic authentication is disabled for all of them (microsoft.md §10, overview.md §2.1).

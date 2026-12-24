@@ -35,7 +35,7 @@ internal sealed class UnavailablePopManRegistry : IPopManRegistry
 /// <summary>
 /// Reads <c>HKCU\Software\PopMan</c> with <c>KEY_READ</c> only (never writable, never other users' hives). REG_SZ and
 /// REG_DWORD are read (strings of any length up to the import cap); other types are reported and ignored, as PopMan's
-/// own registry-to-INI import does (popman.md §3.3).
+/// own registry-to-INI import does.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsPopManRegistry : IPopManRegistry
@@ -43,7 +43,7 @@ internal sealed class WindowsPopManRegistry : IPopManRegistry
     internal const string SettingsKeyPath = @"Software\PopMan";
     private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    /// <summary>PopMan reads strings into a 300-TCHAR buffer; longer values were treated as absent (popman.md §3.3).</summary>
+    /// <summary>PopMan reads strings into a 300-TCHAR buffer; longer values were treated as absent.</summary>
     private const int PopManStringLimit = 299;
 
     public bool IsSupported => true;

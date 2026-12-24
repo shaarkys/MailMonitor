@@ -1,6 +1,6 @@
 # Development guide
 
-This guide covers setting up a development environment, building, testing and running MailMonitor (provisional name), configuring developer OAuth registrations, and common problems. The engineering rules are in [../AGENTS.md](../AGENTS.md).
+This guide covers setting up a development environment, building, testing and running MailMonitor, configuring developer OAuth registrations, and common problems. The engineering rules are in [../AGENTS.md](../AGENTS.md).
 
 ## 1. Environment setup
 
@@ -46,7 +46,7 @@ Review downloaded scripts before running them, and only download them from the o
 
 ### 1.3 Version control
 
-There is no Git repository yet. When you create one, start with the current tree and keep the provided [`.gitignore`](../.gitignore), which already excludes build output, `*.local.json` developer configuration, databases, logs and `PopMan.ini` files.
+The [`.gitignore`](../.gitignore) excludes build output, `*.local.json` developer configuration, databases, logs and `PopMan.ini` files.
 
 ## 2. Build, test and run
 

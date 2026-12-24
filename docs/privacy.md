@@ -4,7 +4,7 @@ Status: design baseline, 2026-12-09. IMAP, POP3 and OAuth sign-in are implemente
 
 ## 1. Principles
 
-MailMonitor (provisional name) is **local-first** (spec §19):
+MailMonitor is **local-first** (spec §19):
 
 - No application account and no registration.
 - No telemetry, analytics, crash reporting or usage statistics. Any future telemetry must be explicit opt-in and documented here first.

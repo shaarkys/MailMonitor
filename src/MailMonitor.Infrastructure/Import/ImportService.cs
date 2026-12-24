@@ -97,7 +97,7 @@ internal sealed partial class ImportService : IImportService
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(selection);
 
-        // Integrity: the source must be unchanged since the preview (popman.md §9).
+        // Integrity: the source must be unchanged since the preview.
         var reread = await SourceFor(plan.Location).ReadAsync(plan.Location, plan.Options, cancellationToken).ConfigureAwait(false);
         if (!SameFingerprints(plan.Fingerprints, reread.Fingerprints))
         {
@@ -439,7 +439,7 @@ internal sealed partial class ImportService : IImportService
         {
             var notices = draft.Notices.Where(n => n.Code != ImportNoticeCodes.RuleDuplicate).ToList();
             // The ledger is authoritative (it also recognizes imported rules the user edited later); an identical rule in
-            // the configuration is the fallback when the ledger was not written (popman.md §9 idempotence).
+            // the configuration is the fallback when the ledger was not written.
             Guid existing = default;
             if ((draft.ContentHash is { } hash && _ledgerRules.TryGetValue(hash, out existing))
                 || _ruleShapes.TryGetValue(HashRuleShape(draft.Rule), out existing))

@@ -7,7 +7,7 @@ namespace MailMonitor.Infrastructure.Import.PopMan;
 /// <summary>Decoded text of a legacy (ANSI) PopMan file.</summary>
 internal sealed record DecodedText(string Text, Encoding Encoding, ImportNotice Notice);
 
-/// <summary>Encoding selection for PopMan files (popman.md §3.4 rule 2, §6.1, §6.4).</summary>
+/// <summary>Encoding selection for PopMan files.</summary>
 internal static class PopManTextDecoder
 {
     private const int FallbackCodePage = 1252;
@@ -41,7 +41,7 @@ internal static class PopManTextDecoder
 
     /// <summary>
     /// <c>Rules.txt</c>: UTF-8 when it starts with a BOM; otherwise each byte is one character (ISO-8859-1), as PopMan
-    /// 1.3.18 reads it (popman.md §6.1).
+    /// 1.3.18 reads it.
     /// </summary>
     public static string DecodeRulesFile(byte[] bytes)
     {
@@ -100,7 +100,7 @@ internal static class PopManTextDecoder
 }
 
 /// <summary>
-/// Parser for PopMan's INI grammar (popman.md §3.2, normative rules §3.4): section header up to the first <c>]</c>
+/// Parser for PopMan's INI grammar: section header up to the first <c>]</c>
 /// with a backslash key path, each header creating a separate node; <c>name=value</c> with the name up to the first
 /// <c>=</c> and the value verbatim; no comments; values before any section go to the root.
 /// </summary>

@@ -17,7 +17,7 @@ phase), **Superseded**.
 | [0009](0009-message-list-control.md) | Message list control: Avalonia DataGrid behind the view layer | Accepted |
 | [0010](0010-testing-strategy.md) | Testing strategy | Accepted |
 | [0011](0011-logging-and-redaction.md) | Logging and redaction | Accepted |
-| [0012](0012-popman-migration-policy.md) | PopMan migration policy | Accepted; password migration Proposed — owner approval required |
+| [0012](0012-popman-migration-policy.md) | Settings import policy | Accepted |
 | [0013](0013-packaging-and-updates.md) | Packaging and updates | Accepted: installer, portable ZIP, SignPath signing; updater deferred |
 | [0014](0014-windows-notifications.md) | Windows notifications | Accepted: own popup window; native OS notifications later |
 | [0015](0015-account-autoconfiguration.md) | Account autoconfiguration | Proposed — owner approval required |
@@ -28,6 +28,6 @@ Open owner decisions collected from the ADRs:
 1. ADR 0005 — portable vault (Argon2id via Geralt/libsodium + AesGcm).
 2. ADR 0006 item 8 — macOS and Linux MSAL brokers off in v1.
 3. ADR 0007 — Gmail IMAP/POP OAuth only in advanced mode (spec §7.2 vs amendment).
-4. ADR 0012 item 8 — PopMan password migration (also needs legal review and fixture verification).
+4. ADR 0012 — nothing open; importing passwords is not planned.
 5. ADR 0013 — decided; the application to SignPath Foundation is still to be made by the owner.
 6. ADR 0015 — autoconfiguration pipeline, ISPDB opt-in, `emailaddress=` parameter, probing default.

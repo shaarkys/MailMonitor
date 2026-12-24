@@ -5,7 +5,7 @@ using MailMonitor.Core.Rules;
 
 namespace MailMonitor.Infrastructure.Tests.Import;
 
-/// <summary>PopMan account, settings and data-file mapping with synthetic fixtures (popman.md §4–§10, ADR 0012).</summary>
+/// <summary>PopMan account, settings and data-file mapping with synthetic fixtures (ADR 0012).</summary>
 public sealed class PopManImportSourceTests
 {
     internal static readonly string PortableFolder = InMemoryImportFileSystem.PathOf("PortablePopMan");

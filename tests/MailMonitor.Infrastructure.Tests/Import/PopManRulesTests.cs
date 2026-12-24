@@ -6,7 +6,7 @@ using MailMonitor.Infrastructure.Import.PopMan;
 
 namespace MailMonitor.Infrastructure.Tests.Import;
 
-/// <summary>Rules.txt grammar and mapping (popman.md §6.2–§6.3) with synthetic rule files.</summary>
+/// <summary>Rules.txt grammar and mapping with synthetic rule files.</summary>
 public sealed class PopManRulesTests
 {
     private static readonly AccountId HomeId = AccountId.New();

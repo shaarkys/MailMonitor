@@ -73,7 +73,7 @@ internal sealed class ImportAccountBuilder
 
     private static readonly TimeSpan MaxPollInterval = TimeSpan.FromHours(24);
 
-    /// <summary>Host suffixes of Microsoft consumer and Microsoft 365 mail servers (popman.md §4.1).</summary>
+    /// <summary>Host suffixes of Microsoft consumer and Microsoft 365 mail servers.</summary>
     private static readonly string[] MicrosoftHostSuffixes = ["office365.com", "outlook.com", "hotmail.com", "live.com"];
 
     /// <summary>Host suffixes of Gmail servers (PopMan itself tested for ".gmail." in the server name).</summary>

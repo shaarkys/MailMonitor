@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- New README with screenshots and a short guide to importing from PopMan.
+
 ## [0.1.0-beta.1] - 2026-12-24
 
 First preview. Windows x64 and ARM64. The development history before it is in the Git log.
@@ -32,7 +36,7 @@ First preview. Windows x64 and ARM64. The development history before it is in th
 
 ### Known limitations
 
-- **Tested only against simulated servers so far, not against real mail servers or real Microsoft and Google accounts.** Do not use it with mailboxes you care about.
+- In daily use with IMAP, POP3 and Gmail (IMAP with an app password). Sign-in with Microsoft and Google has not been tried with real accounts yet.
 - No update check: install a newer version over the old one.
 - No native Windows notifications and no notification sounds.
 - No sending of mail, and messages are not shown as HTML.

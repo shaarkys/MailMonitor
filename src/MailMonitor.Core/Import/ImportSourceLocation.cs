@@ -66,6 +66,6 @@ public sealed record ImportReadOptions
     /// </summary>
     public int? CodePageOverride { get; init; }
 
-    /// <summary>Code pages offered for manual override (docs/migration/popman.md §3.4).</summary>
+    /// <summary>Code pages offered for manual override.</summary>
     public static IReadOnlyList<int> SupportedLegacyCodePages { get; } = [1250, 1251, 1252, 1253, 1254, 1257, 932, 936, 949, 950];
 }

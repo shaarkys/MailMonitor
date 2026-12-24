@@ -3,8 +3,8 @@ using MailMonitor.Core.Accounts;
 namespace MailMonitor.Core.Import;
 
 /// <summary>
-/// Identity of an account for duplicate detection during import: protocol family, normalized host and login name
-/// (docs/migration/popman.md §9). API protocols have no host and use the e-mail address as login. The key contains a
+/// Identity of an account for duplicate detection during import: protocol family, normalized host and login name.
+/// API protocols have no host and use the e-mail address as login. The key contains a
 /// user name and is therefore never logged or persisted; the import ledger stores only its SHA-256.
 /// </summary>
 public static class ImportAccountIdentity

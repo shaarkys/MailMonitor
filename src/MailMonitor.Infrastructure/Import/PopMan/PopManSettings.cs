@@ -7,8 +7,8 @@ namespace MailMonitor.Infrastructure.Import.PopMan;
 internal sealed record PopManValue(string Name, string? Text, uint? Dword, bool IsUnsupportedType = false);
 
 /// <summary>
-/// Immutable-after-parse key tree shared by the INI and registry readers (popman.md §3.1, the <c>PopManSnapshot</c>
-/// DTO of §3.4 rule 9). Section paths are matched case-insensitively; value names case-sensitively for INI sources
+/// Immutable-after-parse key tree shared by the INI and registry readers.
+/// Section paths are matched case-insensitively; value names case-sensitively for INI sources
 /// and case-insensitively for the registry, as PopMan does.
 /// </summary>
 internal sealed class PopManKey
@@ -85,7 +85,7 @@ internal sealed class PopManSettings
     }
 }
 
-/// <summary>Typed reads with PopMan's semantics (popman.md §3.2): <c>§</c> unescaping, <c>strtol</c>/<c>strtoul</c>.</summary>
+/// <summary>Typed reads with PopMan's semantics: <c>§</c> unescaping, <c>strtol</c>/<c>strtoul</c>.</summary>
 internal sealed class PopManKeyReader
 {
     private readonly PopManKey? _key;
@@ -150,7 +150,7 @@ internal sealed class PopManKeyReader
 
         var parsed = StrToL(value.Text ?? string.Empty);
 
-        // PopMan maps a parsed LONG_MAX to -1 (popman.md §3.2).
+        // PopMan maps a parsed LONG_MAX to -1.
         return parsed == int.MaxValue ? -1 : parsed;
     }
 

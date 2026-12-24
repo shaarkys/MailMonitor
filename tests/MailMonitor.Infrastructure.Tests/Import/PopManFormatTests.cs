@@ -4,7 +4,7 @@ using MailMonitor.Infrastructure.Import.PopMan;
 
 namespace MailMonitor.Infrastructure.Tests.Import;
 
-/// <summary>PopMan INI grammar, escaping, number semantics and encodings (popman.md §3.2–§3.4).</summary>
+/// <summary>PopMan INI grammar, escaping, number semantics and encodings.</summary>
 public sealed class PopManFormatTests
 {
     [Fact]

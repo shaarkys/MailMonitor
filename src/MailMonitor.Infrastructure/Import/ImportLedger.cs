@@ -23,7 +23,7 @@ internal sealed record ImportLedgerDocument
 [JsonSerializable(typeof(ImportLedgerDocument))]
 internal sealed partial class ImportLedgerJsonContext : JsonSerializerContext;
 
-/// <summary>Provenance store that makes re-imports idempotent (docs/migration/popman.md §9).</summary>
+/// <summary>Provenance store that makes re-imports idempotent.</summary>
 internal interface IImportLedger
 {
     Task<IReadOnlyList<ImportLedgerEntry>> LoadAsync(CancellationToken cancellationToken);

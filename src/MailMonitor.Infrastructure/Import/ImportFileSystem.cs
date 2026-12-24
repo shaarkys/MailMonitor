@@ -32,7 +32,7 @@ public sealed class PhysicalImportFileSystem : IImportFileSystem
         ArgumentOutOfRangeException.ThrowIfNegative(maxBytes);
         try
         {
-            // Read-only, never locking out the source application (popman.md §3.4 rule 1, §9).
+            // Read-only, never locking out the source application.
             var stream = new FileStream(path, new FileStreamOptions
             {
                 Mode = FileMode.Open,
@@ -102,7 +102,7 @@ public interface IImportEnvironment
     string? HomeDirectory { get; }
 
     /// <summary>
-    /// Advisory: true when PopMan's single-instance mutex exists (Windows only; popman.md §2 step 7). Opening the
+    /// Advisory: true when PopMan's single-instance mutex exists (Windows only). Opening the
     /// mutex needs no write access and does not acquire it.
     /// </summary>
     bool IsPopManRunning();
@@ -111,7 +111,7 @@ public interface IImportEnvironment
 /// <summary>The real environment of the current user.</summary>
 public sealed class SystemImportEnvironment : IImportEnvironment
 {
-    /// <summary>Named mutex created by PopMan 1.3.18 (popman.md §2 step 7).</summary>
+    /// <summary>Named mutex created by PopMan 1.3.18.</summary>
     internal const string PopManMutexName = "PopMan-3D27B5E3-841D-4dc2-B0ED-5FAEA6DE1990";
 
     public bool IsWindows => OperatingSystem.IsWindows();
