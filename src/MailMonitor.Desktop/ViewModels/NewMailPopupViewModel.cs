@@ -14,7 +14,10 @@ namespace MailMonitor.Desktop.ViewModels;
 /// <summary>What the new-mail popup can do in the application.</summary>
 internal interface INewMailPopupActions
 {
-    Task OpenMessageAsync(MessageKey key);
+    /// <summary>Shows the main window with the message selected in the list.</summary>
+    /// <param name="key">The clicked message.</param>
+    /// <param name="announced">All messages the popup knew, including <paramref name="key"/>; the list should contain them too.</param>
+    Task ShowMessageAsync(MessageKey key, IReadOnlyList<MessageKey> announced);
 
     void OpenMainWindow();
 
@@ -47,7 +50,7 @@ internal sealed partial class NewMailPopupViewModel : ObservableObject, IDisposa
     /// <summary>Longest automatic display time accepted from the configuration file.</summary>
     public const int MaxSeconds = 3600;
 
-    /// <summary>Messages kept per account to move up when a shown one was opened; the count is always exact.</summary>
+    /// <summary>Messages kept per account; the count is always exact.</summary>
     private const int MaxKeptMessages = 100;
 
     private readonly IUiDispatcher _dispatcher;
@@ -181,7 +184,10 @@ internal sealed partial class NewMailPopupViewModel : ObservableObject, IDisposa
 
     public void Dispose() => StopTimer();
 
-    /// <summary>A click on a line opens the message (and removes it from the popup); an account line opens the main window.</summary>
+    /// <summary>
+    /// A click on a line shows the message in the main window's list, together with the other announced messages, so the popup
+    /// has done its job and closes. An account line opens the main window.
+    /// </summary>
     [RelayCommand]
     private async Task OpenRowAsync(NewMailPopupRow? row)
     {
@@ -202,21 +208,9 @@ internal sealed partial class NewMailPopupViewModel : ObservableObject, IDisposa
             return;
         }
 
-        if (_accounts.Find(a => a.Id == key.AccountId) is { } account && account.Messages.RemoveAll(m => m.Key == key) > 0)
-        {
-            account.Count--;
-        }
-
-        if (TotalCount <= 0)
-        {
-            Close();
-        }
-        else
-        {
-            Refresh();
-        }
-
-        await _actions.OpenMessageAsync(key).ConfigureAwait(true);
+        List<MessageKey> announced = [.. _accounts.SelectMany(a => a.Messages).Select(m => m.Key)];
+        Close();
+        await _actions.ShowMessageAsync(key, announced).ConfigureAwait(true);
     }
 
     [RelayCommand]

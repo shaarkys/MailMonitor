@@ -4270,6 +4270,9 @@ Kategorie: {1}</value>
   <data name="Popup_OpenMainWindow" xml:space="preserve">
     <value>Otevřít hlavní okno</value>
   </data>
+  <data name="Popup_ShowInMainWindow" xml:space="preserve">
+    <value>Zobrazit v hlavním okně</value>
+  </data>
   <data name="Popup_Test_Sender" xml:space="preserve">
     <value>Ukázkový odesílatel</value>
   </data>

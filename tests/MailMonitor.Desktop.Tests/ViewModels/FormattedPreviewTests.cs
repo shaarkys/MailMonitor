@@ -1,3 +1,4 @@
+using Avalonia.Headless.XUnit;
 using System.Text;
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Accounts;
@@ -147,7 +148,7 @@ public sealed class FormattedPreviewTests : IDisposable
 
     private int Downloads => _pictures.ReceivedCalls().Count();
 
-    [Fact]
+    [AvaloniaFact] // several downloads finish on the UI thread, as in the application
     public async Task Pictures_are_loaded_only_after_a_click_and_the_sender_is_mentioned()
     {
         _mime = Pictures;
@@ -177,7 +178,7 @@ public sealed class FormattedPreviewTests : IDisposable
         Assert.Equal(2, Downloads);
     }
 
-    [Fact]
+    [AvaloniaFact] // several downloads finish on the UI thread, as in the application
     public async Task The_setting_loads_pictures_without_a_click_but_not_in_text_view_or_junk()
     {
         _mime = Pictures;
@@ -208,7 +209,7 @@ public sealed class FormattedPreviewTests : IDisposable
         Assert.Equal(3, open.LoadedPictures.Count);
     }
 
-    [Fact]
+    [AvaloniaFact] // several downloads finish on the UI thread, as in the application
     public async Task Another_message_cancels_the_download_and_a_failure_is_shown()
     {
         _mime = Pictures;

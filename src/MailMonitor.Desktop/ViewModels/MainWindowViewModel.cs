@@ -263,6 +263,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     /// <summary>Raised on the UI thread after the message list content was replaced.</summary>
     public event EventHandler<MessagesReplacedEventArgs>? MessagesReplaced;
 
+    /// <summary>The view selects this listed message alone and scrolls to it (a click in the new-mail popup).</summary>
+    public event EventHandler<MessageRowViewModel>? RevealRequested;
+
     /// <summary>An account was removed or switched to another mailbox: nothing may keep showing its messages. Raised on the UI thread.</summary>
     public event EventHandler<AccountId>? AccountContentRemoved;
 
@@ -2819,10 +2822,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         return true;
     }
 
-    /// <summary>
-    /// Opens a message that need not be in the current list (new-mail popup) in a message window, in every open mode.
-    /// False when it is no longer cached or no window could be opened.
-    /// </summary>
+    /// <summary>Those of the messages that are read, deleted or moved away.</summary>
     internal async Task<IReadOnlyCollection<MessageKey>> GetHandledAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken)
     {
         return await Task.Run(
@@ -2844,6 +2844,74 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             cancellationToken).ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Selects a message in the list. The current view stays when it lists the message and the other announced ones; otherwise
+    /// the search is cleared and All accounts is shown, and "Unread only" is switched off if it still hides the message. A
+    /// message the list cannot show (for example an account that lists flagged messages only) opens in its own window.
+    /// </summary>
+    /// <returns>False when the message is no longer cached.</returns>
+    internal async Task<bool> RevealMessageAsync(MessageKey key, IReadOnlyList<MessageKey> announced, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(announced);
+        if (await Task.Run(() => _cache.GetAsync(key, cancellationToken), cancellationToken).ConfigureAwait(true) is null || _disposed)
+        {
+            return false;
+        }
+
+        var handled = await GetHandledAsync(announced, cancellationToken).ConfigureAwait(true);
+        List<MessageKey> wanted = [key, .. announced.Except(handled)];
+
+        await ReloadNowAsync(cancellationToken).ConfigureAwait(true);
+        var listed = Messages.Select(r => r.Key).ToHashSet();
+        if (!wanted.TrueForAll(listed.Contains))
+        {
+            SearchText = string.Empty;
+            SelectedNode = _allAccountsNode;
+            await ReloadNowAsync(cancellationToken).ConfigureAwait(true);
+            if (UnreadOnly && Messages.All(r => r.Key != key))
+            {
+                UnreadOnly = false;
+                await ReloadNowAsync(cancellationToken).ConfigureAwait(true);
+            }
+        }
+
+        if (_disposed)
+        {
+            return false;
+        }
+
+        if (Messages.FirstOrDefault(r => r.Key == key) is { } row)
+        {
+            RevealRequested?.Invoke(this, row);
+            return true;
+        }
+
+        return await OpenMessageByKeyAsync(key, cancellationToken).ConfigureAwait(true);
+    }
+
+    /// <summary>Reloads the list and waits until a load that started now or later was applied.</summary>
+    private async Task ReloadNowAsync(CancellationToken cancellationToken)
+    {
+        // A load that a newer one overtook is discarded; the newer one has the same or a later query, so wait for one of ours.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            _searchDebouncer.Cancel();
+            _reloadDebouncer.Cancel();
+            var reload = ReloadMessagesAsync(cancellationToken);
+            var version = Interlocked.Read(ref _loadVersion);
+            LastReload = reload;
+            await reload.ConfigureAwait(true);
+            if (version == Interlocked.Read(ref _loadVersion))
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Opens a message that need not be in the current list in a message window, in every open mode.
+    /// False when it is no longer cached or no window could be opened.
+    /// </summary>
     internal async Task<bool> OpenMessageByKeyAsync(MessageKey key, CancellationToken cancellationToken)
     {
         if (Messages.FirstOrDefault(r => r.Key == key) is { } shown)

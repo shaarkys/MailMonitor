@@ -133,18 +133,17 @@ public sealed class NewMailPopupTests : IDisposable
     }
 
     [Fact]
-    public async Task Opening_a_message_removes_it_and_the_last_one_closes_the_popup()
+    public async Task A_click_on_a_message_shows_it_with_the_other_announced_ones_and_closes_the_popup()
     {
         _popup.Show(News(AccountId.New(), "Home", count: 2, listed: 2), 10);
-        var (first, second) = (_popup.Rows[0], _popup.Rows[1]);
+        _popup.Show(News(AccountId.New(), "Work"), 10);
+        var keys = _popup.Rows.Select(r => r.Key!.Value).ToHashSet();
+        Assert.Equal(3, keys.Count);
+        var clicked = _popup.Rows[1];
 
-        await _popup.OpenRowCommand.ExecuteAsync(first);
-        await _actions.Received(1).OpenMessageAsync(first.Key!.Value);
-        Assert.Equal([second.Key], _popup.Rows.Select(r => r.Key));
-        Assert.Equal(UiCulture.FormatCount("Popup_Title", 1), _popup.Title);
+        await _popup.OpenRowCommand.ExecuteAsync(clicked);
 
-        await _popup.OpenRowCommand.ExecuteAsync(second);
-        await _actions.Received(1).OpenMessageAsync(second.Key!.Value);
+        await _actions.Received(1).ShowMessageAsync(clicked.Key!.Value, Arg.Is<IReadOnlyList<MessageKey>>(a => keys.SetEquals(a)));
         Assert.False(_popup.IsOpen);
     }
 

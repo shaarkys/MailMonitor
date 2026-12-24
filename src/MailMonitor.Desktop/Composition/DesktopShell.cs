@@ -314,27 +314,23 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
 
     // ----- INewMailPopupActions ----------------------------------------------------------------
 
-    async Task INewMailPopupActions.OpenMessageAsync(Core.Messages.MessageKey key)
+    async Task INewMailPopupActions.ShowMessageAsync(Core.Messages.MessageKey key, IReadOnlyList<Core.Messages.MessageKey> announced)
     {
+        // First, while Windows still allows the click on the popup to bring the application to the front.
+        ShowMainWindow();
         if (_mainViewModel is not { } viewModel)
         {
             return;
         }
 
-        var opened = false;
         try
         {
-            opened = await viewModel.OpenMessageByKeyAsync(key, CancellationToken.None).ConfigureAwait(true);
+            // False when it was deleted or moved meanwhile: the list shows what is there now.
+            await viewModel.RevealMessageAsync(key, announced, CancellationToken.None).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             LogWindowFailed(_logger, ex.GetType().Name);
-        }
-
-        if (!opened)
-        {
-            // Deleted or moved meanwhile: the list shows what is there now.
-            ShowMainWindow();
         }
     }
 

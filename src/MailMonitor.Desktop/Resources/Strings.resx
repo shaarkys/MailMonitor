@@ -4270,6 +4270,9 @@ Accounts: {1}</value>
   <data name="Popup_OpenMainWindow" xml:space="preserve">
     <value>Open the main window</value>
   </data>
+  <data name="Popup_ShowInMainWindow" xml:space="preserve">
+    <value>Show in the main window</value>
+  </data>
   <data name="Popup_Test_Sender" xml:space="preserve">
     <value>Sample sender</value>
   </data>

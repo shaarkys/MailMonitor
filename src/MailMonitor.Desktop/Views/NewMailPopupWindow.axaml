@@ -34,7 +34,8 @@
           <DataTemplate x:DataType="vm:NewMailPopupRow">
             <Button Classes="command" Focusable="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,4"
                     Command="{Binding $parent[ItemsControl].((vm:NewMailPopupViewModel)DataContext).OpenRowCommand}" CommandParameter="{Binding}"
-                    AutomationProperties.Name="{Binding AccessibleName}">
+                    ToolTip.Tip="{loc:Str Popup_ShowInMainWindow}" AutomationProperties.Name="{Binding AccessibleName}"
+                    AutomationProperties.HelpText="{loc:Str Popup_ShowInMainWindow}">
               <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="1">
                 <Border Grid.RowSpan="2" Classes="marker" Margin="0,1,8,1" VerticalAlignment="Stretch" Height="NaN" Background="{Binding AccountBrush}" />
                 <TextBlock Grid.Column="1" FontWeight="SemiBold" Text="{Binding Heading}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />

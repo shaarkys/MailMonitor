@@ -263,6 +263,7 @@ internal sealed partial class MainWindow : Window
         _view = new DataGridCollectionView(viewModel.Messages);
         MessageGrid.ItemsSource = _view;
         viewModel.MessagesReplaced += OnMessagesReplaced;
+        viewModel.RevealRequested += OnRevealRequested;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         viewModel.DisplayOrderProvider = () => _view is { } view ? [.. view.OfType<MessageRowViewModel>()] : viewModel.Messages;
 
@@ -853,6 +854,24 @@ internal sealed partial class MainWindow : Window
         }
 
         _viewModel.SetSelection([.. MessageGrid.SelectedItems.OfType<MessageRowViewModel>()]);
+    }
+
+    /// <summary>Selects one message and scrolls to it, also when its group is collapsed or the window was just shown.</summary>
+    private void OnRevealRequested(object? sender, MessageRowViewModel row)
+    {
+        MessageGrid.SelectedItem = row;
+
+        // The grid can only scroll after its layout pass, which a window coming out of the tray has not had yet.
+        Avalonia.Threading.Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (ReferenceEquals(MessageGrid.SelectedItem, row))
+                {
+                    MessageGrid.ScrollIntoView(row, null);
+                    MessageGrid.Focus();
+                }
+            },
+            Avalonia.Threading.DispatcherPriority.Background);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)

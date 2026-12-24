@@ -197,6 +197,9 @@ internal sealed class MainViewModelFixture
 
     public IRemotePictureLoader? Pictures { get; set; }
 
+    /// <summary>Tests that change the list while a real window shows it need the UI thread's dispatcher.</summary>
+    public IUiDispatcher Dispatcher { get; set; } = new ImmediateDispatcher();
+
     public MainWindowViewModel Create()
     {
         Time.SetLocalTimeZone(TimeZoneInfo.Utc);
@@ -214,7 +217,7 @@ internal sealed class MainViewModelFixture
             Clipboard,
             Navigator,
             Wizard,
-            new ImmediateDispatcher(),
+            Dispatcher,
             Notifier,
             Time,
             NullLogger<MainWindowViewModel>.Instance,
