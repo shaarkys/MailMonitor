@@ -42,8 +42,9 @@ loaded by a test and saved. If the application is restarted before the new listi
 | Autostart | Implemented for Windows (fake registry, throw-away registry key) | `WindowsAutoStartService`: per-user Run entry, real state shown, failures reported, Task Manager choice respected, repair of an entry with a missing executable. Hidden on other systems and when the process is not the application's own executable. |
 
 Known gaps: not checked in the running application; clicking the popup, other DPI scalings, several monitors and a real
-full-screen application were not tried; no real sign-in with the Run entry was made. A popup not shown because of a
-full-screen application is not shown later. The format of the `StartupApproved` value is undocumented.
+full-screen application were not tried; no real sign-in with the Run entry was made. The popup is held back
+during full-screen applications and Windows Do not disturb, with one summary popup afterwards (each optional; fakes and
+headless tests; reading the real Windows mode was checked on Windows 11 with it on; no real popup was held back yet). The format of the `StartupApproved` value is undocumented.
 
 ## Read state, new mail and tray count (2026-12-14)
 
@@ -277,7 +278,7 @@ accounts window with a tested IMAP account and the new confirmations are rendere
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| System tray | Partial | Tray icon with Open, Refresh all, Pause/Resume and Exit; close-to-tray, minimize-to-tray and start minimized. Windows only verified through code review and headless tests, not by manual testing. |
+| System tray | Partial | Tray icon with Open, Refresh all, Pause/Resume and Exit; a click on the icon shows the main window or, when it is in view and has no window of its own open (Settings, a dialog), hides it; close-to-tray, minimize-to-tray and start minimized. Windows only verified through code review and headless tests, not by manual testing. |
 | Notifications | Partial | Desktop popup or in-window toast through `NotificationCoordinator` (de-duplication ledger, do-not-disturb, initial-sync suppression, detail hiding). **No native OS notifications** and no sound yet. |
 | Rules engine | Implemented (mock provider and fakes only) | `RuleProcessingService` runs rules after every sync cycle before notifications: persisted highlight/category/suppression/sound annotations, background recompute on rule changes, server actions with simulation, Manage/authorization checks, per-run destructive cap, Protect, executed-once ledger and history (SQLite cache schema v2), bounded read-only body fetch for body conditions, JSON rule export/import and PopMan rule text conversion. The desktop UI is described in "Phase 6: rules" above. See [architecture/rules.md](architecture/rules.md). |
 | Diagnostics window | Implemented | Account status with localized error category and sanitized detail; copied report is redacted and replaces user-profile paths with `%APPDATA%`-style placeholders. |

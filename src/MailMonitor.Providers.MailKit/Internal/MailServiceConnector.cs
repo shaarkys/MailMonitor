@@ -95,6 +95,8 @@ internal static partial class MailServiceConnector
         }
     }
 
+    private static readonly TimeSpan SocketTimeoutMargin = TimeSpan.FromSeconds(5);
+
     /// <summary>Connects and verifies the TLS state. On failure the client is left disconnected.</summary>
     public static async Task ConnectAsync(MailService client, ProviderContext context, CancellationToken cancellationToken)
     {
@@ -107,7 +109,10 @@ internal static partial class MailServiceConnector
         client.SslProtocols = SslProtocols.None;
         client.CheckCertificateRevocation = options.CheckCertificateRevocation;
         client.ServerCertificateValidationCallback = validator.Validate;
-        client.Timeout = ToMilliseconds(options.ConnectTimeout);
+
+        // The token below enforces the limit. With the same socket timeout either could fire first, and a socket timeout
+        // during the TLS handshake would be reported as a TLS failure.
+        client.Timeout = ToMilliseconds(options.ConnectTimeout + SocketTimeoutMargin);
 
         var socketOptions = server.Security == TransportSecurity.StartTlsRequired
             ? SecureSocketOptions.StartTls

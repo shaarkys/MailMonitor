@@ -42,7 +42,11 @@ public sealed class JsonConfigurationStoreTests : IDisposable
                 NotificationsEnabled = false,
                 NotificationPopup = NotificationPopupMode.InWindow,
                 NotificationPopupSeconds = 30,
+                NotificationPopupRespectsFullScreen = false,
+                NotificationPopupRespectsSystemDoNotDisturb = false,
+                NotificationPopupSummaryAfterwards = false,
                 HideNotificationDetails = true,
+                ConfirmOpenLinks = false,
                 NotifyOnInitialSync = true,
                 DefaultSoundName = "chime",
                 DoNotDisturbFrom = new TimeOnly(22, 30),
@@ -475,6 +479,10 @@ public sealed class JsonConfigurationStoreTests : IDisposable
         Assert.Equal(defaults.CompactMode, loaded.General.CompactMode);
         Assert.Equal(NotificationPopupMode.Desktop, loaded.General.NotificationPopup);
         Assert.Equal(10, loaded.General.NotificationPopupSeconds);
+        Assert.True(loaded.General.NotificationPopupRespectsFullScreen);
+        Assert.True(loaded.General.NotificationPopupRespectsSystemDoNotDisturb);
+        Assert.True(loaded.General.NotificationPopupSummaryAfterwards);
+        Assert.True(loaded.General.ConfirmOpenLinks);
         Assert.Equal(defaults.MaxConcurrentSyncs, loaded.General.MaxConcurrentSyncs);
         Assert.Equal(defaults.CacheRetentionDays, loaded.General.CacheRetentionDays);
         Assert.True(loaded.Ui.PreviewPaneVisible);

@@ -50,6 +50,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
     private MainWindowViewModel? _mainViewModel;
     private NewMailPopupController? _newMailPopup;
     private TrayIcon? _trayIcon;
+    private readonly TrayClickToggle _trayClick = new(TimeProvider.System);
     private (string Text, TrayBadgeKind Kind, bool Paused)? _trayIconState;
     private NativeMenuItem? _trayPauseItem;
     private NativeMenuItem? _trayDeleteMarkedItem;
@@ -177,6 +178,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
         _newMailPopup = services.GetRequiredService<NewMailPopupController>();
         _newMailPopup.Attach(this);
         viewModel.AccountContentRemoved += (_, accountId) => _newMailPopup.RemoveAccount(accountId);
+        viewModel.NewMailAcknowledged += (_, _) => _newMailPopup.DropHeld();
         if (_general.StartWithOperatingSystem)
         {
             _ = RepairAutoStartAsync(services.GetRequiredService<IAutoStartService>());
@@ -340,6 +342,9 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
 
     Task INewMailPopupActions.MarkAllSeenAsync() => _mainViewModel?.MarkAllSeenCommand.ExecuteAsync(null) ?? Task.CompletedTask;
 
+    Task<IReadOnlyCollection<Core.Messages.MessageKey>> INewMailPopupActions.GetHandledAsync(IReadOnlyList<Core.Messages.MessageKey> keys) =>
+        _mainViewModel?.GetHandledAsync(keys, CancellationToken.None) ?? Task.FromResult<IReadOnlyCollection<Core.Messages.MessageKey>>([]);
+
     // ----- Tray ------------------------------------------------------------------------------
 
     private void SetupTray(MainWindowViewModel viewModel, IPlatformInfo platform)
@@ -379,7 +384,7 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
                 ToolTipText = TrayToolTip(viewModel),
                 IsVisible = true,
             };
-            _trayIcon.Clicked += (_, _) => ShowMainWindow();
+            _trayIcon.Clicked += (_, _) => OnTrayIconClicked();
             TrayIcon.SetIcons(_application, [_trayIcon]);
             viewModel.PropertyChanged += OnMainViewModelPropertyChanged;
         }
@@ -388,6 +393,31 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
             // Without a tray icon, closing the window exits instead of hiding it.
             LogTrayFailed(_logger, ex.GetType().Name);
             _trayIcon = null;
+        }
+    }
+
+    /// <summary>A click shows the main window; when it is already in view, a click puts it back into the tray.</summary>
+    private void OnTrayIconClicked()
+    {
+        if (_mainWindow is not { } window || _shuttingDown)
+        {
+            return;
+        }
+
+        var action = _trayClick.OnClick(
+            isOpen: window.IsVisible && window.WindowState != WindowState.Minimized,
+            hasOwnedWindows: window.OwnedWindows.Any(w => w.IsVisible),
+            isCovered: () => OperatingSystem.IsWindows()
+                ? WindowCoverage.IsCoveredByAnotherProgram(window.TryGetPlatformHandle()?.Handle ?? 0)
+                : !window.IsActive);
+        switch (action)
+        {
+            case TrayClickAction.Show:
+                ShowMainWindow();
+                break;
+            case TrayClickAction.Hide:
+                window.Hide();
+                break;
         }
     }
 
@@ -469,7 +499,8 @@ internal sealed partial class DesktopShell : IWindowNavigator, INewMailPopupActi
             services.GetRequiredService<IDialogService>(),
             () => ShowRulesAsync(),
             services.GetRequiredService<IAutoStartService>(),
-            services.GetRequiredService<INotificationTester>());
+            services.GetRequiredService<INotificationTester>(),
+            services.GetRequiredService<ISystemDoNotDisturb>());
         await RunWindowActionAsync(async () =>
         {
             await viewModel.LoadAsync(CancellationToken.None).ConfigureAwait(true);

@@ -31,6 +31,9 @@ internal sealed partial class MessageDialog : Window
     /// <summary>True when the user confirmed (also available for non-modal use).</summary>
     public bool Result { get; private set; }
 
+    /// <summary>The check box of <see cref="ShowSkipOption"/> is checked.</summary>
+    public bool SkipInFuture => SkipBox.IsChecked == true;
+
     /// <summary>The button of an unsaved-changes dialog the user chose; <see cref="UnsavedChangesChoice.Cancel"/> when closed otherwise.</summary>
     public UnsavedChangesChoice Choice { get; private set; }
 
@@ -67,6 +70,13 @@ internal sealed partial class MessageDialog : Window
         dialog.CancelButton.IsDefault = isDestructive;
         dialog.Opened += (_, _) => (isDestructive ? dialog.CancelButton : dialog.ConfirmButton).Focus();
         return dialog;
+    }
+
+    /// <summary>Adds an unchecked "don't ask again" check box.</summary>
+    public void ShowSkipOption(string text)
+    {
+        SkipBox.Content = text;
+        SkipBox.IsVisible = true;
     }
 
     public static MessageDialog CreateInformation(string title, string message, string closeText)

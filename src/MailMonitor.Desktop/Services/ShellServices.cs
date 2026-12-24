@@ -18,6 +18,12 @@ internal interface IDialogService
     /// <summary>Shows a confirmation; returns true only when the user explicitly confirmed.</summary>
     Task<bool> ConfirmAsync(string title, string message, string confirmText, bool isDestructive);
 
+    /// <summary>
+    /// Like <see cref="ConfirmAsync"/>, with a check box to skip the question in the future. The check box counts only when
+    /// the user confirmed.
+    /// </summary>
+    Task<(bool Confirmed, bool SkipInFuture)> ConfirmWithSkipAsync(string title, string message, string confirmText, string skipText);
+
     /// <summary>Asks whether unsaved edits are saved, discarded, or whether the user stays (Cancel, also Esc and closing the dialog).</summary>
     Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string title, string message);
 

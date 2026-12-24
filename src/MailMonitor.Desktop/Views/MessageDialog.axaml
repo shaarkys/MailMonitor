@@ -19,6 +19,7 @@
     <DockPanel Margin="20,20,20,16">
       <PathIcon x:Name="DialogIcon" DockPanel.Dock="Left" Width="28" Height="28" Margin="0,0,16,0" VerticalAlignment="Top"
                 Classes="accentIcon" Data="{StaticResource Icon.Info}" />
+      <CheckBox x:Name="SkipBox" DockPanel.Dock="Bottom" Margin="0,12,0,0" IsVisible="False" />
       <SelectableTextBlock x:Name="MessageText" TextWrapping="Wrap" VerticalAlignment="Center" />
     </DockPanel>
   </DockPanel>

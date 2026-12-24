@@ -6,6 +6,7 @@ using MailMonitor.Core.Accounts;
 using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Platform;
 using MailMonitor.Desktop.Localization;
+using MailMonitor.Desktop.Platform;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
 using Microsoft.Extensions.Logging;
@@ -32,6 +33,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         nameof(HasUnsavedChanges), nameof(ErrorText), nameof(HasError), nameof(IsRestartRequired), nameof(IsDarkTheme),
         nameof(PreviewRows), nameof(PreviewShowsStripe), nameof(PreviewShowsEdge), nameof(CanMarkReadOnServer),
         nameof(UpdateSourceText), nameof(PopupSecondsOptions), nameof(CanChoosePopupSeconds), nameof(CanTestNotification),
+        nameof(CanFollowSystemDoNotDisturb), nameof(CanShowSummaryAfterwards),
         nameof(CanChangeAutoStart), nameof(AutoStartNote), nameof(HasAutoStartNote),
         nameof(AutoStartsMinimized), nameof(CanChooseAutoStartMinimized), nameof(ShowAutoStartMinimizedNote),
     ];
@@ -79,7 +81,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
         IDialogService? dialogs = null,
         Func<Task>? openRules = null,
         IAutoStartService? autoStart = null,
-        INotificationTester? notificationTester = null)
+        INotificationTester? notificationTester = null,
+        ISystemDoNotDisturb? systemDoNotDisturb = null)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(sync);
@@ -94,6 +97,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         _openRules = openRules;
         _autoStart = autoStart;
         _notificationTester = notificationTester;
+        IsSystemDoNotDisturbSupported = systemDoNotDisturb is { IsSupported: true };
 
         LanguageOptions =
         [
@@ -190,7 +194,8 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     /// <summary>Notifications: where new mail is announced.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanChoosePopupSeconds), nameof(CanTestNotification))]
+    [NotifyPropertyChangedFor(nameof(CanChoosePopupSeconds), nameof(CanTestNotification),
+        nameof(CanFollowSystemDoNotDisturb), nameof(CanShowSummaryAfterwards))]
     [NotifyCanExecuteChangedFor(nameof(TestNotificationCommand))]
     public partial Option<NotificationPopupMode> SelectedNotificationPopup { get; set; }
 
@@ -203,6 +208,29 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial Option<int> SelectedPopupSeconds { get; set; }
 
     public bool CanChoosePopupSeconds => NotificationsEnabled && SelectedNotificationPopup?.Value == NotificationPopupMode.Desktop;
+
+    /// <summary>This system can report its own do not disturb state.</summary>
+    public bool IsSystemDoNotDisturbSupported { get; }
+
+    public bool CanFollowSystemDoNotDisturb => CanChoosePopupSeconds && IsSystemDoNotDisturbSupported;
+
+    /// <summary>There is something to summarize: at least one of the two reasons to hold the popup back applies.</summary>
+    public bool CanShowSummaryAfterwards =>
+        CanChoosePopupSeconds && (PopupRespectsFullScreen || (IsSystemDoNotDisturbSupported && PopupRespectsSystemDoNotDisturb));
+
+    /// <summary>Notifications: no popup over full-screen applications and presentations.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanShowSummaryAfterwards))]
+    public partial bool PopupRespectsFullScreen { get; set; }
+
+    /// <summary>Notifications: no popup while the system's do not disturb is on. The stored value is kept where it is not supported.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanShowSummaryAfterwards))]
+    public partial bool PopupRespectsSystemDoNotDisturb { get; set; }
+
+    /// <summary>Notifications: one popup afterwards for what was held back.</summary>
+    [ObservableProperty]
+    public partial bool PopupSummaryAfterwards { get; set; }
 
     public bool CanTestNotification =>
         _notificationTester is not null && NotificationsEnabled && SelectedNotificationPopup?.Value is not (null or NotificationPopupMode.None);
@@ -479,9 +507,14 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public partial bool CloseToTray { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanChoosePopupSeconds), nameof(CanTestNotification))]
+    [NotifyPropertyChangedFor(nameof(CanChoosePopupSeconds), nameof(CanTestNotification),
+        nameof(CanFollowSystemDoNotDisturb), nameof(CanShowSummaryAfterwards))]
     [NotifyCanExecuteChangedFor(nameof(TestNotificationCommand))]
     public partial bool NotificationsEnabled { get; set; }
+
+    /// <summary>Reading: ask before opening a link without a warning (a link with a warning always asks).</summary>
+    [ObservableProperty]
+    public partial bool ConfirmOpenLinks { get; set; }
 
     [ObservableProperty]
     public partial bool HideNotificationDetails { get; set; }
@@ -573,6 +606,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
         SelectedNotificationPopup = NotificationPopupOptions.FirstOrDefault(o => o.Value == general.NotificationPopup) ?? NotificationPopupOptions[0];
         PopupSecondsOptions = BuildPopupSecondsOptions(general.NotificationPopupSeconds);
         SelectedPopupSeconds = PopupSecondsOptions.First(o => o.Value == Math.Max(0, general.NotificationPopupSeconds));
+        PopupRespectsFullScreen = general.NotificationPopupRespectsFullScreen;
+        PopupRespectsSystemDoNotDisturb = general.NotificationPopupRespectsSystemDoNotDisturb;
+        PopupSummaryAfterwards = general.NotificationPopupSummaryAfterwards;
         HideNotificationDetails = general.HideNotificationDetails;
         NotifyOnInitialSync = general.NotifyOnInitialSync;
         DoNotDisturbEnabled = general.DoNotDisturbFrom is not null && general.DoNotDisturbUntil is not null;
@@ -583,6 +619,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
         SelectedAccountColorStyle = AccountColorStyleOptions.FirstOrDefault(o => o.Value == general.AccountColorStyle) ?? AccountColorStyleOptions[0];
         SelectedMarkReadOnView = MarkReadOnViewOptions.FirstOrDefault(o => o.Value == general.MarkReadOnView) ?? MarkReadOnViewOptions[0];
         MarkReadOnServerOnView = general.MarkReadOnServerOnView;
+        ConfirmOpenLinks = general.ConfirmOpenLinks;
         SelectedTrayCountMode = TrayCountModeOptions.FirstOrDefault(o => o.Value == general.TrayCountMode) ?? TrayCountModeOptions[0];
         SelectedDeleteMode = DeleteModeOptions.FirstOrDefault(o => o.Value == general.DeleteMode) ?? DeleteModeOptions[0];
         ConfirmMoveToTrash = general.ConfirmMoveToTrash;
@@ -646,6 +683,9 @@ internal sealed partial class SettingsViewModel : ObservableObject
             NotificationsEnabled = NotificationsEnabled,
             NotificationPopup = SelectedNotificationPopup?.Value ?? NotificationPopupMode.Desktop,
             NotificationPopupSeconds = SelectedPopupSeconds?.Value ?? current.NotificationPopupSeconds,
+            NotificationPopupRespectsFullScreen = PopupRespectsFullScreen,
+            NotificationPopupRespectsSystemDoNotDisturb = PopupRespectsSystemDoNotDisturb,
+            NotificationPopupSummaryAfterwards = PopupSummaryAfterwards,
             HideNotificationDetails = HideNotificationDetails,
             NotifyOnInitialSync = NotifyOnInitialSync,
             DoNotDisturbFrom = DoNotDisturbEnabled && DoNotDisturbFrom is { } from ? TimeOnly.FromTimeSpan(Normalize(from)) : null,
@@ -656,6 +696,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             AccountColorStyle = SelectedAccountColorStyle?.Value ?? MessageListAccountColorStyle.Stripe,
             MarkReadOnView = SelectedMarkReadOnView?.Value ?? MarkReadOnViewMode.PreviewAndWindow,
             MarkReadOnServerOnView = MarkReadOnServerOnView,
+            ConfirmOpenLinks = ConfirmOpenLinks,
             TrayCountMode = SelectedTrayCountMode?.Value ?? TrayCountMode.New,
             DeleteMode = SelectedDeleteMode?.Value ?? DeleteMode.Immediate,
             ConfirmMoveToTrash = ConfirmMoveToTrash,
@@ -667,12 +708,19 @@ internal sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// General settings were saved elsewhere while this window is open (View > Account tabs). Unless the user changed the
-    /// layout here, the layout control and its baseline follow the saved value; other edits in the window stay as they are.
+    /// General settings were saved elsewhere while this window is open (View > Account tabs, the check box of the link
+    /// question). Unless the user changed the same setting here, the control and its baseline follow the saved value; other edits in the window stay as they are.
     /// </summary>
     internal void OnGeneralSettingsSavedElsewhere(GeneralSettings saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
+        if (_baseline is { } links && ConfirmOpenLinks == links.ConfirmOpenLinks)
+        {
+            _loaded = _loaded with { ConfirmOpenLinks = saved.ConfirmOpenLinks };
+            _baseline = links with { ConfirmOpenLinks = saved.ConfirmOpenLinks };
+            ConfirmOpenLinks = saved.ConfirmOpenLinks;
+        }
+
         if (SelectedNavigationLayout?.Value is { } shown && shown != _loadedNavigationLayout)
         {
             return;

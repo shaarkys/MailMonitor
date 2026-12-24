@@ -31,6 +31,7 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
     private readonly IDialogService _dialogs;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly ConfigurationUpdater _configuration;
     private CancellationTokenSource? _loadCancellation;
 
     public PreviewViewModel(
@@ -39,7 +40,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         IExternalLauncher launcher,
         IDialogService dialogs,
         TimeProvider timeProvider,
-        ILogger logger)
+        ILogger logger,
+        ConfigurationUpdater configuration)
     {
         ArgumentNullException.ThrowIfNull(providers);
         ArgumentNullException.ThrowIfNull(reader);
@@ -47,6 +49,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(timeProvider);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(configuration);
+        _configuration = configuration;
         _providers = providers;
         _reader = reader;
         _launcher = launcher;
@@ -299,7 +303,10 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         _ => Strings.Preview_Error_Generic,
     };
 
-    /// <summary>Opening a link always needs an explicit confirmation that shows the full destination.</summary>
+    /// <summary>
+    /// Opening a link needs a confirmation that shows the full destination. The user can turn that off for links without a
+    /// warning; the link list still shows where they lead. A link with a warning always asks.
+    /// </summary>
     internal async Task OpenLinkAsync(LinkItemViewModel link)
     {
         ArgumentNullException.ThrowIfNull(link);
@@ -309,13 +316,8 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var message = UiCulture.Format(
-            Strings.Link_ConfirmMessage,
-            inspection.SafeDisplayUrl,
-            inspection.DisplayHostAscii,
-            inspection.DisplayHostUnicode,
-            link.RisksText.Length > 0 ? link.RisksText : Strings.Common_None);
-        if (!await _dialogs.ConfirmAsync(Strings.Link_ConfirmTitle, message, Strings.Link_Open, isDestructive: false).ConfigureAwait(true))
+        var canSkip = inspection.Verdict == LinkVerdict.Allowed;
+        if ((!canSkip || await IsConfirmationWantedAsync().ConfigureAwait(true)) && !await ConfirmLinkAsync(link, canSkip).ConfigureAwait(true))
         {
             return;
         }
@@ -324,6 +326,51 @@ internal sealed partial class PreviewViewModel : ObservableObject, IDisposable
         {
             await _dialogs.ShowMessageAsync(Strings.Link_ConfirmTitle, Strings.Link_OpenFailed).ConfigureAwait(true);
         }
+    }
+
+    private async Task<bool> IsConfirmationWantedAsync()
+    {
+        try
+        {
+            return (await _configuration.LoadAsync(CancellationToken.None).ConfigureAwait(true)).General.ConfirmOpenLinks;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            PreviewLog.LinkSettingFailed(_logger, ex.GetType().Name);
+            return true;
+        }
+    }
+
+    private async Task<bool> ConfirmLinkAsync(LinkItemViewModel link, bool canSkip)
+    {
+        var inspection = link.Inspection;
+        var message = UiCulture.Format(
+            Strings.Link_ConfirmMessage,
+            inspection.SafeDisplayUrl,
+            inspection.DisplayHostAscii,
+            inspection.DisplayHostUnicode,
+            link.RisksText.Length > 0 ? link.RisksText : Strings.Common_None);
+        if (!canSkip)
+        {
+            return await _dialogs.ConfirmAsync(Strings.Link_ConfirmTitle, message, Strings.Link_Open, isDestructive: false).ConfigureAwait(true);
+        }
+
+        var (confirmed, skipInFuture) = await _dialogs
+            .ConfirmWithSkipAsync(Strings.Link_ConfirmTitle, message, Strings.Link_Open, Strings.Link_SkipConfirmation).ConfigureAwait(true);
+        if (confirmed && skipInFuture)
+        {
+            try
+            {
+                await _configuration.UpdateGeneralAsync(g => g with { ConfirmOpenLinks = false }, CancellationToken.None).ConfigureAwait(true);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // The link still opens; the question simply comes again next time.
+                PreviewLog.LinkSettingFailed(_logger, ex.GetType().Name);
+            }
+        }
+
+        return confirmed;
     }
 }
 
@@ -412,6 +459,9 @@ internal sealed partial class LinkItemViewModel
 
 internal static partial class PreviewLog
 {
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading or saving the link confirmation setting failed ({ErrorType})")]
+    public static partial void LinkSettingFailed(ILogger logger, string errorType);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Preview of a message of account {AccountId} failed ({ErrorType}, category {Category})")]
     public static partial void LoadFailed(ILogger logger, AccountId accountId, string errorType, ProviderErrorCategory? category);
 }

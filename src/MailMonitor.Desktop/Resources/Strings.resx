@@ -573,6 +573,15 @@ Warnings: {3}</value>
   <data name="Link_OpenFailed" xml:space="preserve">
     <value>The link could not be opened.</value>
   </data>
+  <data name="Link_SkipConfirmation" xml:space="preserve">
+    <value>Don't ask again for links without a warning</value>
+  </data>
+  <data name="Settings_ConfirmOpenLinks" xml:space="preserve">
+    <value>Ask before opening a link</value>
+  </data>
+  <data name="Settings_ConfirmOpenLinks_Help" xml:space="preserve">
+    <value>Suspicious links, for example with a misleading address, always ask.</value>
+  </data>
   <data name="Link_Warning" xml:space="preserve">
     <value>Check carefully before opening</value>
   </data>
@@ -4285,7 +4294,19 @@ Installed: {0} {1}</value>
     <value>None (tray icon only)</value>
   </data>
   <data name="Settings_NotificationPopup_Help" xml:space="preserve">
-    <value>The desktop popup also appears while the main window is hidden and does not take the keyboard focus. It is not shown while a full-screen application or presentation is running; those messages still count on the tray icon.</value>
+    <value>The desktop popup also appears while the main window is hidden and does not take the keyboard focus. Messages without a popup still count on the tray icon.</value>
+  </data>
+  <data name="Settings_PopupFullScreen" xml:space="preserve">
+    <value>Hide the popup during full-screen apps and presentations</value>
+  </data>
+  <data name="Settings_PopupSystemDnd" xml:space="preserve">
+    <value>Follow Windows Do not disturb</value>
+  </data>
+  <data name="Settings_PopupSystemDnd_Unsupported" xml:space="preserve">
+    <value>This version of Windows does not let apps read Do not disturb.</value>
+  </data>
+  <data name="Settings_PopupSummary" xml:space="preserve">
+    <value>Afterwards, show one popup for the messages that arrived meanwhile</value>
   </data>
   <data name="Settings_PopupSeconds" xml:space="preserve">
     <value>Show popup for</value>

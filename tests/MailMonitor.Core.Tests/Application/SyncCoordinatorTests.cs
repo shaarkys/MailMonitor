@@ -855,7 +855,7 @@ public sealed class SyncCoordinatorTests : IDisposable
         try
         {
             await TestWait.UntilAsync(() => Completed.Count == 1, "first scheduled cycle");
-            await TestWait.UntilAsync(() => provider.PushWaits == 1, "worker waiting for push");
+            await TestWait.UntilAsync(() => maxWaits.Count == 1, "worker waiting for push");
             Assert.Equal(account.PollInterval, maxWaits[0]);
 
             firstPush.SetResult(true);

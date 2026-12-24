@@ -26,6 +26,14 @@ internal sealed class AvaloniaDialogService : IDialogService, IClipboardService
         return await ShowAsync<bool>(dialog).ConfigureAwait(true);
     }
 
+    public async Task<(bool Confirmed, bool SkipInFuture)> ConfirmWithSkipAsync(string title, string message, string confirmText, string skipText)
+    {
+        var dialog = MessageDialog.CreateConfirmation(title, message, confirmText, isDestructive: false);
+        dialog.ShowSkipOption(skipText);
+        var confirmed = await ShowAsync<bool>(dialog).ConfigureAwait(true);
+        return (confirmed, confirmed && dialog.SkipInFuture);
+    }
+
     public async Task<UnsavedChangesChoice> AskUnsavedChangesAsync(string title, string message)
     {
         var dialog = MessageDialog.CreateUnsavedChanges(title, message, Strings.Unsaved_Save, Strings.Unsaved_Discard);

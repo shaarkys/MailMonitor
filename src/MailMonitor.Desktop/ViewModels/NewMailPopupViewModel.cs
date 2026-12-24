@@ -19,6 +19,9 @@ internal interface INewMailPopupActions
     void OpenMainWindow();
 
     Task MarkAllSeenAsync();
+
+    /// <summary>Those of the messages that need no announcement any more: read, deleted or moved away meanwhile.</summary>
+    Task<IReadOnlyCollection<MessageKey>> GetHandledAsync(IReadOnlyList<MessageKey> keys);
 }
 
 /// <summary>

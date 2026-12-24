@@ -52,7 +52,7 @@ internal sealed partial class NewMailNotificationService : INotificationService,
                 LogPopupOff(_logger);
                 break;
             case NotificationPopupMode.Desktop when content.NewMail is { } news:
-                _popup.Show(news, general.NotificationPopupSeconds);
+                _popup.Show(news, general);
                 break;
             default:
                 await _inApp.ShowAsync(content, cancellationToken).ConfigureAwait(false);
@@ -65,7 +65,7 @@ internal sealed partial class NewMailNotificationService : INotificationService,
         switch (mode)
         {
             case NotificationPopupMode.Desktop:
-                _popup.Show(CreateSample(hideDetails), seconds, isTest: true);
+                _popup.ShowTest(CreateSample(hideDetails), seconds);
                 break;
             case NotificationPopupMode.InWindow:
                 _inApp.ShowInformation(

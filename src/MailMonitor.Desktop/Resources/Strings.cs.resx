@@ -573,6 +573,15 @@ Varování: {3}</value>
   <data name="Link_OpenFailed" xml:space="preserve">
     <value>Odkaz se nepodařilo otevřít.</value>
   </data>
+  <data name="Link_SkipConfirmation" xml:space="preserve">
+    <value>Příště se u odkazů bez varování neptat</value>
+  </data>
+  <data name="Settings_ConfirmOpenLinks" xml:space="preserve">
+    <value>Před otevřením odkazu se zeptat</value>
+  </data>
+  <data name="Settings_ConfirmOpenLinks_Help" xml:space="preserve">
+    <value>U podezřelých odkazů, například se zavádějící adresou, se aplikace zeptá vždy.</value>
+  </data>
   <data name="Link_Warning" xml:space="preserve">
     <value>Před otevřením pečlivě zkontrolujte</value>
   </data>
@@ -4285,7 +4294,19 @@ Nainstalováno: {0} {1}</value>
     <value>Žádné (jen ikona v oznamovací oblasti)</value>
   </data>
   <data name="Settings_NotificationPopup_Help" xml:space="preserve">
-    <value>Oznámení v rohu plochy se zobrazí i při skrytém hlavním okně a nepřeruší psaní v jiné aplikaci. Když běží aplikace nebo prezentace na celé obrazovce, nezobrazí se; zprávy se přesto započítají na ikoně v oznamovací oblasti.</value>
+    <value>Oznámení v rohu plochy se zobrazí i při skrytém hlavním okně a nepřeruší psaní v jiné aplikaci. Zprávy bez oznámení se přesto započítají na ikoně v oznamovací oblasti.</value>
+  </data>
+  <data name="Settings_PopupFullScreen" xml:space="preserve">
+    <value>Nezobrazovat během aplikací a prezentací na celé obrazovce</value>
+  </data>
+  <data name="Settings_PopupSystemDnd" xml:space="preserve">
+    <value>Řídit se režimem Nerušit ve Windows</value>
+  </data>
+  <data name="Settings_PopupSystemDnd_Unsupported" xml:space="preserve">
+    <value>Tato verze Windows neumožňuje aplikacím zjistit režim Nerušit.</value>
+  </data>
+  <data name="Settings_PopupSummary" xml:space="preserve">
+    <value>Potom zobrazit jedno souhrnné oznámení o zprávách, které mezitím přišly</value>
   </data>
   <data name="Settings_PopupSeconds" xml:space="preserve">
     <value>Doba zobrazení</value>

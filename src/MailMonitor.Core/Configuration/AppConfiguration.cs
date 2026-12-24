@@ -163,6 +163,15 @@ public sealed record GeneralSettings
     /// <summary>Seconds until the desktop popup hides itself; 0 = it stays until it is closed.</summary>
     public int NotificationPopupSeconds { get; init; } = 10;
 
+    /// <summary>Hold the desktop popup back while a full-screen application or presentation is active.</summary>
+    public bool NotificationPopupRespectsFullScreen { get; init; } = true;
+
+    /// <summary>Hold the desktop popup back while the operating system's own "do not disturb" is on (where it can be read).</summary>
+    public bool NotificationPopupRespectsSystemDoNotDisturb { get; init; } = true;
+
+    /// <summary>Show one popup for the messages held back by the two settings above once the reason is over.</summary>
+    public bool NotificationPopupSummaryAfterwards { get; init; } = true;
+
     /// <summary>Hide subject and sender in OS notifications (lock-screen privacy).</summary>
     public bool HideNotificationDetails { get; init; }
 
@@ -196,6 +205,12 @@ public sealed record GeneralSettings
     /// mode. Off by default: viewing then changes only the local read state.
     /// </summary>
     public bool MarkReadOnServerOnView { get; init; }
+
+    /// <summary>
+    /// Ask before a link of a message is opened. When false only links without a warning open at once; a link with a warning
+    /// (for example a misleading address) always asks.
+    /// </summary>
+    public bool ConfirmOpenLinks { get; init; } = true;
 
     /// <summary>The count shown as a number on the tray icon.</summary>
     public TrayCountMode TrayCountMode { get; init; } = TrayCountMode.New;

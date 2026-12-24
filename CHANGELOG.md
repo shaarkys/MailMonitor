@@ -6,9 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The new-mail popup follows Windows Do not disturb (newer Windows 11 versions). When it ends, or a full-screen app closes, one popup sums up what arrived meanwhile. Settings > Notifications has an option for each, also for the full-screen rule that was always on.
+- The question before opening a link can be turned off, in the question itself or in Settings > Reading. Suspicious links always ask.
+
 ### Changed
 
+- Clicking the tray icon while the main window is in view puts it back into the tray. A window behind other programs comes to the front first.
 - New README with screenshots and a short guide to importing from PopMan.
+
+### Fixed
+
+- A server that did not answer in time was occasionally reported as a TLS failure instead of a timeout.
 
 ## [0.1.0-beta.1] - 2026-12-24
 

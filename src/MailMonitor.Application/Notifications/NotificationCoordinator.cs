@@ -324,7 +324,7 @@ public sealed partial class NotificationCoordinator : IHostedService
     /// True when the latest operation marked the message read or moved it out of view (trash, spam, another folder,
     /// archive, deletion) and the server confirmed it or will confirm it later. Failed and ambiguous operations do not count.
     /// </summary>
-    internal static bool IsHandledByOperation(LocalMessageState local) =>
+    public static bool IsHandledByOperation(LocalMessageState local) =>
         local.LastOperationState is OperationState.Confirmed or OperationState.Pending
         && local.LastOperationKind is MessageOperationKind.MarkRead or MessageOperationKind.MoveToTrash or MessageOperationKind.MoveToFolder
             or MessageOperationKind.ReportSpam or MessageOperationKind.Archive or MessageOperationKind.DeletePermanently;

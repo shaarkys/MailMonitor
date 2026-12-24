@@ -46,6 +46,7 @@ internal static class DesktopServiceCollectionExtensions
         services.AddSingleton<IUiDispatcher, AvaloniaUiDispatcher>();
         services.AddSingleton<InAppNotificationService>();
         services.AddSingleton<IFullScreenDetector, FullScreenDetector>();
+        services.AddSingleton<ISystemDoNotDisturb, SystemDoNotDisturb>();
         services.AddSingleton<NewMailPopupController>();
         services.AddSingleton<NewMailNotificationService>();
         services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<NewMailNotificationService>());

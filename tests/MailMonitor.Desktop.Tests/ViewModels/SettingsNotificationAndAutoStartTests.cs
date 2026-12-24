@@ -1,6 +1,7 @@
 using MailMonitor.Application.Abstractions;
 using MailMonitor.Core.Configuration;
 using MailMonitor.Core.Platform;
+using MailMonitor.Desktop.Platform;
 using MailMonitor.Desktop.Resources;
 using MailMonitor.Desktop.Services;
 using MailMonitor.Desktop.Tests.Support;
@@ -19,6 +20,7 @@ public sealed class SettingsNotificationAndAutoStartTests
     private readonly InMemoryConfigurationStore _store = new();
     private readonly IAutoStartService _autoStart = Substitute.For<IAutoStartService>();
     private readonly INotificationTester _tester = Substitute.For<INotificationTester>();
+    private readonly ISystemDoNotDisturb _systemDnd = Substitute.For<ISystemDoNotDisturb>();
     private AutoStartStatus _status = new(AutoStartState.Off);
 
     public SettingsNotificationAndAutoStartTests()
@@ -49,6 +51,41 @@ public sealed class SettingsNotificationAndAutoStartTests
 
         Assert.Equal(NotificationPopupMode.InWindow, _store.Current.General.NotificationPopup);
         Assert.Equal(0, _store.Current.General.NotificationPopupSeconds);
+    }
+
+    [Fact]
+    public async Task Hold_back_options_are_on_by_default_saved_and_follow_each_other()
+    {
+        _systemDnd.IsSupported.Returns(true);
+        var vm = await LoadAsync();
+        Assert.True(vm is { PopupRespectsFullScreen: true, PopupRespectsSystemDoNotDisturb: true, PopupSummaryAfterwards: true });
+        Assert.True(vm is { CanFollowSystemDoNotDisturb: true, CanShowSummaryAfterwards: true, HasUnsavedChanges: false });
+
+        vm.PopupRespectsFullScreen = false;
+        Assert.True(vm.HasUnsavedChanges);
+        Assert.True(vm.CanShowSummaryAfterwards);
+        vm.PopupRespectsSystemDoNotDisturb = false;
+        Assert.False(vm.CanShowSummaryAfterwards);
+        vm.PopupSummaryAfterwards = false;
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.True(_store.Current.General is
+        {
+            NotificationPopupRespectsFullScreen: false,
+            NotificationPopupRespectsSystemDoNotDisturb: false,
+            NotificationPopupSummaryAfterwards: false,
+        });
+    }
+
+    [Fact]
+    public async Task Without_system_support_the_option_is_disabled_and_its_value_kept()
+    {
+        var vm = await LoadAsync();
+        Assert.False(vm.CanFollowSystemDoNotDisturb);
+        vm.PopupRespectsFullScreen = false;
+        Assert.False(vm.CanShowSummaryAfterwards);
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.True(_store.Current.General.NotificationPopupRespectsSystemDoNotDisturb);
     }
 
     [Fact]
@@ -262,7 +299,8 @@ public sealed class SettingsNotificationAndAutoStartTests
             NullLogger<SettingsViewModel>.Instance,
             dialogs: Substitute.For<IDialogService>(),
             autoStart: _autoStart,
-            notificationTester: _tester);
+            notificationTester: _tester,
+            systemDoNotDisturb: _systemDnd);
         await vm.LoadAsync(Ct);
         return vm;
     }

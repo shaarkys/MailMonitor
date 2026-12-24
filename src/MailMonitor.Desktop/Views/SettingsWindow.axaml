@@ -103,7 +103,7 @@
               <PathIcon Data="{StaticResource Icon.WindowNew}" />
               <TextBlock Text="{loc:Str Settings_Section_Reading}" />
             </StackPanel>
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                 <ColumnDefinition Width="*" />
@@ -120,6 +120,10 @@
               <CheckBox Grid.Row="3" Grid.Column="1" Content="{loc:Str Settings_MarkReadOnServerOnView}"
                         IsChecked="{Binding MarkReadOnServerOnView}" IsEnabled="{Binding CanMarkReadOnServer}" />
               <TextBlock Grid.Row="4" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_MarkReadOnView_Help}" />
+              <StackPanel Grid.Row="5" Grid.Column="1" Spacing="2">
+                <CheckBox x:Name="ConfirmLinksBox" Content="{loc:Str Settings_ConfirmOpenLinks}" IsChecked="{Binding ConfirmOpenLinks}" />
+                <TextBlock Classes="caption" Margin="24,0,0,0" TextWrapping="Wrap" Text="{loc:Str Settings_ConfirmOpenLinks_Help}" />
+              </StackPanel>
             </Grid>
           </StackPanel>
         </Border>
@@ -213,7 +217,17 @@
                 <Button x:Name="TestNotificationButton" Command="{Binding TestNotificationCommand}" Content="{loc:Str Settings_TestNotification}"
                         AutomationProperties.Name="{loc:Str Settings_TestNotification}" />
               </StackPanel>
-              <TextBlock Grid.Row="3" Grid.Column="1" Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_NotificationPopup_Help}" />
+              <StackPanel Grid.Row="3" Grid.Column="1" Spacing="2">
+                <TextBlock Classes="caption" TextWrapping="Wrap" Text="{loc:Str Settings_NotificationPopup_Help}" />
+                <CheckBox x:Name="PopupFullScreenBox" Content="{loc:Str Settings_PopupFullScreen}" IsChecked="{Binding PopupRespectsFullScreen}"
+                          IsEnabled="{Binding CanChoosePopupSeconds}" />
+                <CheckBox x:Name="PopupSystemDndBox" Content="{loc:Str Settings_PopupSystemDnd}" IsChecked="{Binding PopupRespectsSystemDoNotDisturb}"
+                          IsEnabled="{Binding CanFollowSystemDoNotDisturb}" />
+                <TextBlock x:Name="PopupSystemDndNote" Classes="caption" Margin="24,0,0,4" TextWrapping="Wrap"
+                           IsVisible="{Binding !IsSystemDoNotDisturbSupported}" Text="{loc:Str Settings_PopupSystemDnd_Unsupported}" />
+                <CheckBox x:Name="PopupSummaryBox" Content="{loc:Str Settings_PopupSummary}" IsChecked="{Binding PopupSummaryAfterwards}"
+                          IsEnabled="{Binding CanShowSummaryAfterwards}" />
+              </StackPanel>
 
               <CheckBox Grid.Row="4" Grid.Column="1" Content="{loc:Str Settings_DndEnabled}" IsChecked="{Binding DoNotDisturbEnabled}"
                         IsEnabled="{Binding NotificationsEnabled}" />

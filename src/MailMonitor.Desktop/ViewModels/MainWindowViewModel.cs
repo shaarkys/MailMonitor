@@ -6,6 +6,7 @@ using Avalonia.Media.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MailMonitor.Application.Abstractions;
+using MailMonitor.Application.Notifications;
 using MailMonitor.Application.Accounts;
 using MailMonitor.Application.Rules;
 using MailMonitor.Application.Sync;
@@ -207,7 +208,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
         _importLauncher = importLauncher;
         _rules = rules;
 
-        Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger);
+        Preview = new PreviewViewModel(providers, messageReader, launcher, dialogs, timeProvider, logger, configuration);
         _searchDebouncer = new Debouncer(timeProvider, SearchDebounce, ReloadMessagesAsync, OnBackgroundFailure);
         _reloadDebouncer = new Debouncer(timeProvider, ReloadDebounce, ReloadMessagesAsync, OnBackgroundFailure);
         _previewDebouncer = new Debouncer(timeProvider, PreviewDebounce, _ =>
@@ -241,6 +242,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
 
     /// <summary>An account was removed or switched to another mailbox: nothing may keep showing its messages. Raised on the UI thread.</summary>
     public event EventHandler<AccountId>? AccountContentRemoved;
+
+    /// <summary>All new mail counts as seen (main window active, or "Mark all as seen"). Raised on the UI thread.</summary>
+    public event EventHandler? NewMailAcknowledged;
 
     public ObservableCollection<NavigationNodeViewModel> Navigation { get; } = [];
 
@@ -2334,6 +2338,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             _allAccountsNode.NewCount = 0;
             TotalNew = 0;
             AccountCounts = [.. AccountCounts.Select(c => c with { New = 0 })];
+            NewMailAcknowledged?.Invoke(this, EventArgs.Empty);
             _countsDebouncer.Trigger();
         });
     }
@@ -2556,7 +2561,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
             return false;
         }
 
-        var preview = new PreviewViewModel(_providers, _messageReader, _launcher, _dialogs, _time, _logger);
+        var preview = new PreviewViewModel(_providers, _messageReader, _launcher, _dialogs, _time, _logger, _configuration);
         var window = new MessageWindowViewModel(this, row, preview);
         _messageWindows[row.Key] = window;
         if (reuseReadingWindow)
@@ -2591,6 +2596,27 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IDisposabl
     /// Opens a message that need not be in the current list (new-mail popup) in a message window, in every open mode.
     /// False when it is no longer cached or no window could be opened.
     /// </summary>
+    internal async Task<IReadOnlyCollection<MessageKey>> GetHandledAsync(IReadOnlyList<MessageKey> keys, CancellationToken cancellationToken)
+    {
+        return await Task.Run(
+            async () =>
+            {
+                var handled = new HashSet<MessageKey>();
+                foreach (var key in keys)
+                {
+                    if (await _cache.GetAsync(key, cancellationToken).ConfigureAwait(false) is not { } cached
+                        || cached.IsEffectivelyRead
+                        || NotificationCoordinator.IsHandledByOperation(cached.Local))
+                    {
+                        handled.Add(key);
+                    }
+                }
+
+                return handled;
+            },
+            cancellationToken).ConfigureAwait(true);
+    }
+
     internal async Task<bool> OpenMessageByKeyAsync(MessageKey key, CancellationToken cancellationToken)
     {
         if (Messages.FirstOrDefault(r => r.Key == key) is { } shown)
