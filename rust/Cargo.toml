@@ -1,0 +1,60 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+repository = "https://github.com/shaarkys/MailMonitor"
+publish = false
+
+[workspace.dependencies]
+mailmonitor-core = { path = "crates/core" }
+mailmonitor-application = { path = "crates/application" }
+mailmonitor-security = { path = "crates/security" }
+mailmonitor-infrastructure = { path = "crates/infrastructure" }
+mailmonitor-providers = { path = "crates/providers" }
+mailmonitor-auth = { path = "crates/auth" }
+mailmonitor-setup = { path = "crates/setup" }
+ammonia = "4.2.8"
+async-trait = "0.1.95"
+base64 = "0.23.1"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
+fancy-regex = "0.22.0"
+getrandom = "0.4.4"
+mail-parser = "1.1.2"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["ring", "tls12"] }
+tokio-util = "0.7.20"
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", default-features = false, features = ["std", "fmt", "registry"] }
+unicode-normalization = "0.1"
+url = { version = "2.5.9", features = ["serde"] }
+uuid = { version = "1.30.0", features = ["v4", "serde"] }
+webview2-com = "0.39.1"
+windows = "0.101.0"
+zeroize = "1.9.2"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
+# Fast incremental test builds.
+[profile.dev]
+debug = "line-tables-only"
