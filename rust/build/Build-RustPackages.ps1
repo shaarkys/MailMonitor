@@ -71,7 +71,8 @@ function Invoke-Build {
     $saved = @{}
     # Paths in panic messages would contain the user name.
     $cargoHome = $env:CARGO_HOME ? $env:CARGO_HOME : (Join-Path $HOME '.cargo')
-    $remap = "--remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$workspace=."
+    # The generated window code lies in the target directory. The last matching prefix wins.
+    $remap = "--remap-path-prefix=$cargoHome=cargo --remap-path-prefix=$workspace=. --remap-path-prefix=$TargetDirectory=target"
     $revision = (& git -C $RepositoryRoot rev-parse HEAD 2>$null)
     $settings = @{ MAILMONITOR_VERSION = $Version; MAILMONITOR_SOURCE_REVISION = $revision; RUSTFLAGS = $remap }
     # RUSTFLAGS replaces the flags of .cargo/config.toml, so the static runtime is repeated.
