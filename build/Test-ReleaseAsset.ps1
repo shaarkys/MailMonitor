@@ -34,15 +34,20 @@ try {
         $roots = (Join-Path $portable $identity.SafeName), (Join-Path $package 'lib/app')
         if (-not (Test-Path -LiteralPath (Join-Path $roots[0] 'portable.flag'))) { throw "The portable ZIP for $rid has no portable.flag." }
 
-        $own = 1 # the setup program
         foreach ($root in $roots) {
-            foreach ($file in 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md', 'licenses/PACKAGES.txt') {
+            foreach ($file in "$($identity.AssemblyName).exe", 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md') {
                 if (-not (Test-Path -LiteralPath (Join-Path $root $file))) { throw "$file is missing in $(Split-Path -Leaf (Split-Path -Parent $root)) ($rid)." }
             }
-            # vpk adds "<title>_ExecutionStub.exe", an unsigned upstream launcher that is not built from this repository.
-            $own += @(Get-OwnBinary $root $identity.AssemblyName | Where-Object { $_ -notlike '*_ExecutionStub.exe' }).Count
+            $program = (Get-Item -LiteralPath (Join-Path $root "$($identity.AssemblyName).exe")).VersionInfo
+            if ($program.ProductName -cne $identity.ProductName -or $program.ProductVersion -cne $Version) { throw "The program for $rid has the wrong product name or version." }
+            $notices = Get-Content -LiteralPath (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Raw
+            foreach ($part in 'rustls', 'Slint', 'WebView2', 'Fluent UI System Icons') {
+                if (-not $notices.Contains($part)) { throw "THIRD-PARTY-NOTICES.md for $rid does not mention $part." }
+            }
         }
-        Write-Host "Assets for $rid are complete ($own own binaries)."
+        $sbom = Get-Content -LiteralPath (Join-Path $AssetDirectory (Get-SbomName $identity $Version $rid)) -Raw | ConvertFrom-Json -Depth 100
+        if ($sbom.metadata.component.version -cne $Version -or @($sbom.components).Count -lt 50) { throw "The SBOM for $rid is incomplete." }
+        Write-Host "Assets for $rid are complete."
     }
 }
 finally {

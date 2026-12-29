@@ -23,6 +23,7 @@ downloaded to your mail program.
 - **Rules.** Highlight, categorize, silence, flag, move or mark messages for deletion. A new rule first only simulates, so you can see what it would do.
 - **Easy start.** The account wizard finds the server settings. Accounts can be imported from Thunderbird and PopMan.
 - **Private.** No account with us, no cloud service, no telemetry. Passwords are encrypted by Windows and never written to settings or log files.
+- **Light.** A native program written in Rust: it starts in a fraction of a second and needs about 15 MB of memory in the tray ([measurements](docs/benchmarks.md)).
 - English and Czech, light and dark theme, optional start with Windows.
 
 It does not write or send mail: it works next to Outlook, Thunderbird or webmail and does not replace them.
@@ -50,11 +51,11 @@ The screenshots show made-up messages.
 | Any IMAP or POP3 mailbox with SSL/TLS or STARTTLS | User name and password. Unencrypted connections are not supported. |
 | Gmail | IMAP with an [app password](https://support.google.com/accounts/answer/185833) (needs 2-Step Verification in your Google account). |
 | Yahoo, iCloud, GMX, Fastmail, Seznam | Server settings are built in. Some of them also need an app password. |
-| Outlook.com, Microsoft 365 | Microsoft requires its own sign-in. It is built in, but for now you have to [register a client ID yourself](docs/authentication/developer-setup.md). |
+| Outlook.com, Microsoft 365 | Choose "Sign in with Microsoft"; you type your password only on Microsoft's own page. Versions up to 0.1.0-beta.6 and builds from source need [a client ID of your own](docs/authentication/developer-setup.md). Microsoft shows the application as "unverified", and a company or school may require its administrator's approval first. |
 
 ## Install
 
-Download one file from the [releases page](https://github.com/shaarkys/MailMonitor/releases). You need no administrator rights and no .NET.
+Download one file from the [releases page](https://github.com/shaarkys/MailMonitor/releases). It is about 25 MB (installer) or 15 MB (ZIP). You need no administrator rights and no other software.
 
 | File | Use |
 | --- | --- |
@@ -63,7 +64,9 @@ Download one file from the [releases page](https://github.com/shaarkys/MailMonit
 | `…-Portable.zip` | No installation: unpack and start. Settings stay in the folder. |
 
 The current version is a **beta**. It is [not digitally signed](docs/code-signing-policy.md), so Windows SmartScreen shows a warning; you can compare the file with the
-published SHA-256 checksums. Uninstall it in Windows Settings > Apps; your accounts and settings are kept. More: [Windows guide](docs/deployment/windows.md).
+published SHA-256 checksums. Uninstall it in Windows Settings > Apps; your accounts and settings are kept.
+
+**Coming from 0.1.0?** Close MailMonitor and install the new version over it. Accounts, rules and settings stay; some Microsoft accounts ask for one new sign-in. More: [Windows guide](docs/deployment/windows.md).
 
 **Known limits:** new versions are announced, but you download and install them yourself, and there is no Linux or macOS version.
 
@@ -77,16 +80,18 @@ new versions only when you choose that, or once a day if you turn it on. Details
 
 ## Build it yourself
 
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.405 or later) and Windows.
+You need Windows, [Rust](https://rustup.rs/) and the C++ build tools of Visual Studio.
 
 ```shell
-dotnet build MailMonitor.slnx
-dotnet test --solution MailMonitor.slnx
-dotnet run --project src/MailMonitor.Desktop -- --demo
+cd rust
+cargo build
+cargo test --workspace
 ```
 
-`--demo` adds accounts with made-up messages, so you can try the app without a mailbox. More in the [development guide](docs/development.md) and
-[CONTRIBUTING](CONTRIBUTING.md). Changes in each version: [CHANGELOG](CHANGELOG.md).
+To try the program without a mailbox, follow the [development guide](docs/development.md#try-it-without-touching-your-own-data): `--demo` adds
+accounts with made-up messages. See also [CONTRIBUTING](CONTRIBUTING.md) and the changes in each version in the [CHANGELOG](CHANGELOG.md).
+
+The earlier .NET version (up to 0.1.0-beta.6) is kept on the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet) and is no longer built.
 
 ## Support development
 

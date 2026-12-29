@@ -1,5 +1,8 @@
 # Data retention and deletion
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: design baseline, 2026-12-09. Phase 1 implements the local configuration, the SQLite cache, logging and the secret-store interfaces against synthetic data. Items marked *planned* are not implemented yet; check [../implementation-status.md](../implementation-status.md) for the current state. Related: [../privacy.md](../privacy.md) (data inventory), [credential-storage.md](credential-storage.md) (secrets), [threat-model.md](threat-model.md) (AS-5, RR-5).
 
 The remote mailbox is always authoritative. Deleting or rebuilding local data never changes anything on the mail server.

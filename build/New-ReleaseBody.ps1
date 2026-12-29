@@ -29,7 +29,7 @@ $($identity.ProductName) is a desktop mail monitor for Windows: it watches IMAP 
 | x64 (most PCs) | $(& $setup 'win-x64') | $(& $portable 'win-x64') |
 | ARM64 | $(& $setup 'win-arm64') | $(& $portable 'win-arm64') |
 
-Checksums: ``$($identity.SafeName)-$Version-SHA256SUMS.txt``. The ``.nupkg`` and ``releases.*.json`` files are for a future updater; you do not need them.
+Checksums: ``$($identity.SafeName)-$Version-SHA256SUMS.txt``. The ``.nupkg`` and ``releases.*.json`` files are for a future updater and ``SBOM`` lists the components used; you do not need them.
 Uninstall in Windows Settings > Apps. Your accounts and settings are kept.
 
 ## Changes

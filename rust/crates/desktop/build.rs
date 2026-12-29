@@ -19,7 +19,7 @@ fn read(path: &Path) -> BTreeMap<String, String> {
 
 /// Icon, version information and manifest of the program file.
 fn embed_windows_resources() {
-    const ICON: &str = "../../../src/MailMonitor.Desktop/Assets/MailMonitor.ico";
+    const ICON: &str = "resources/MailMonitor.ico";
     println!("cargo::rerun-if-changed={ICON}");
     println!("cargo::rerun-if-changed=app.manifest");
     println!("cargo::rerun-if-env-changed=MAILMONITOR_VERSION");
@@ -44,7 +44,7 @@ fn embed_windows_resources() {
 }
 
 fn main() {
-    let resources = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../../src/MailMonitor.Desktop/Resources");
+    let resources = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("resources");
     let (english, czech) = (read(&resources.join("Strings.resx")), read(&resources.join("Strings.cs.resx")));
     assert!(english.keys().eq(czech.keys()), "the English and Czech resources have different keys");
     let mut code = format!("pub static STRINGS: [(&str, &str, &str); {}] = [\n", english.len());

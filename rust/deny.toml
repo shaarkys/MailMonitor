@@ -26,7 +26,7 @@ allow = [
 ]
 confidence-threshold = 0.9
 # Slint may be used under its royalty-free licence in desktop applications of any licence; the About window shows the required
-# attribution (docs/adr/0019).
+# attribution (docs/adr/0020).
 exceptions = [
     { crate = "slint", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },
     { crate = "slint-build", allow = ["LicenseRef-Slint-Royalty-free-2.0"] },

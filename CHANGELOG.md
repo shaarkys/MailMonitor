@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- "Sign in with Microsoft" works without registering a client ID yourself: the download now contains the application's own one. Microsoft shows the application as "unverified", and a company or school may require its administrator's approval first.
+
+### Changed
+
+- MailMonitor is now a native program written in Rust. Compared with 0.1.0-beta.6 on the same computer, it needs about 15 MB of memory in the tray instead of 158 MB and starts in 0.2 instead of 2.8 seconds; the installer has 25 MB instead of 67 MB ([measurements](docs/benchmarks.md)). It has the same functions and uses the same accounts, rules, settings and stored messages: install it over the old version.
+- Some Microsoft accounts ask for one new sign-in after the update: those signed in through the browser, and probably personal ones.
+- Rules with regular expressions that use balancing groups or conditionals, two rare .NET features, are shown as invalid and never match.
+- "Group by folder" for All accounts shows the account behind the folder, such as "Inbox (Work)".
+- Sharper icons in the menus. The separators between the buttons are visible in the dark theme too.
+
+### Known limitations
+
+- New in this version and tested only with simulated servers: POP3 and Google sign-in. IMAP and Microsoft sign-in were tried with real accounts. If something fails, the previous version can be installed over this one.
+
 ## [0.1.0-beta.6] - 2026-12-24
 
 ### Changed

@@ -1,5 +1,8 @@
 # Provider contract
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](dependencies.md).
+
 Status: settled contract (Phase 1), 2026-12-09. Code: `src/MailMonitor.Core/Providers/*.cs`,
 `src/MailMonitor.Core/Messages/*.cs`, `src/MailMonitor.Core/Storage/IMailboxCache.cs`. Decision record:
 [ADR 0003](../adr/0003-provider-contract-and-message-identity.md). Capability details per provider:

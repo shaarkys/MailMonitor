@@ -2,6 +2,9 @@
 
 Status date: 2026-12-13. Phases follow [Instructions.MD](../Instructions.MD) §21. This backlog lists **planned work**. What is actually implemented and tested is recorded in [implementation-status.md](implementation-status.md); when the two disagree, the status document wins and this backlog must be corrected.
 
+**Since 2026-12-29 the program is written in Rust** ([ADR 0019](adr/0019-rust-version.md)). The phases below were written for the .NET version; finished items
+are kept as history and name its libraries. What works now, and what has to be tested, is in the status document.
+
 Legend:
 
 - **Priority:** P0 = needed before the phase can close; P1 = needed for the first production release; P2 = valuable, can follow.
@@ -27,11 +30,11 @@ Legend:
 
 | ID | Blocker | Needed for | Owner | Notes |
 | --- | --- | --- | --- | --- |
-| B1 | Microsoft Entra app registration (project-owned, multitenant + personal accounts) | Phase 3 standard mode | Project owner | Developers can use their own dev registration meanwhile ([authentication/microsoft.md](authentication/microsoft.md) §3). |
+| B1 | Microsoft Entra app registration (project-owned, multitenant + personal accounts) | Phase 3 standard mode | Project owner | Done 2026-12-25: the owner's registration is the repository variable `OAUTH_MICROSOFT_CLIENT_ID`, used from the next preview on. Builds from source still need their own ([authentication/microsoft.md](authentication/microsoft.md) §3). |
 | B2 | Google Cloud project and Desktop OAuth client | Phase 4 standard mode | Project owner | Developers use a Testing or Personal-audience project ([authentication/google.md](authentication/google.md) §5.2). Test-user grants expire after 7 days. |
 | B3 | Code signing | Stable releases, SmartScreen, updates installed from inside the app | Project owner | SignPath Foundation declined on 2026-12-24 (too little public visibility yet); the owner does not pursue it. Other ways: Microsoft Store (MSIX) or a purchased certificate ([ADR 0013](adr/0013-packaging-and-updates.md)). macOS signing and notarization (Apple Developer ID) in Phase 8. |
 | B5 | Dedicated test mail accounts (IMAP/POP3 servers, Outlook.com, Microsoft 365 test tenant, Gmail/Workspace test accounts) | Phases 2 to 4 validation | Project owner | Never use production mailboxes for unattended destructive tests. Local servers (GreenMail via Testcontainers) cover most of Phase 2. |
-| B6 | Microsoft publisher verification (legal entity, AI Cloud Partner Program account, verified domain) | Public release of Microsoft standard mode | Project owner | [authentication/microsoft.md](authentication/microsoft.md) §6.1. |
+| B6 | Microsoft publisher verification (legal entity, AI Cloud Partner Program account, verified domain) | "Verified" label; sign-in to many work and school accounts without administrator approval | Project owner | Previews ship unverified (owner's decision, 2026-12-25). Not possible with a personal tenant. [authentication/microsoft.md](authentication/microsoft.md) §6.1. |
 | B7 | Google brand and restricted-scope verification, privacy policy on a verified domain, likely CASA security assessment (annual) | Public release of Gmail standard mode | Project owner | [authentication/google.md](authentication/google.md) §5.3. CASA applicability for a backend-less client is UNVERIFIED. |
 | B8 | Final product name, homepage domain, support and security contact | Registrations (B1, B2, B6, B7), SECURITY.md, packaging identity | Project owner | Name and repository decided 2026-12-24 (MailMonitor, github.com/shaarkys/MailMonitor); a support contact is open. |
 | B9 | ~~Final application license and contribution terms~~ | Any public distribution | Project owner | **Decided 2026-12-23: MIT**, contributions under the same license. A DCO or CLA was not requested; still possible later. |
@@ -59,8 +62,6 @@ Decisions recommended in the research but not yet confirmed by the owner. Each a
 | D14 | Autoconfiguration: ISPDB lookup, `emailaddress=` parameter, server probing | ISPDB opt-in (default off), no address parameter by default, TLS-only probing on ([providers/autoconfig.md](providers/autoconfig.md) §7) | Phase 2 wizard |
 | D15 | Provider OAuth programs (Yahoo commercial access, Apple iCloud pilot, Fastmail scope) | App passwords only until decided ([providers/presets.md](providers/presets.md) §5) | Phase 2 presets |
 | D17 | Optional encrypted metadata database | Evaluate in Phase 9; standard SQLite is not encrypted and is documented as such | Phase 9 |
-
-Also reconcile: `Directory.Packages.props` pins `Microsoft.Extensions.Http.Resilience` and `Microsoft.Extensions.TimeProvider.Testing` at 10.11.1, while [dependencies.md](architecture/dependencies.md) §3 recommends 11.1.0. Record which is intended.
 
 ## Phase 0: research and architecture (Done)
 
@@ -195,9 +196,9 @@ through the same pipeline and one confirmation is a possible later design decisi
 | --- | --- | --- | --- | --- |
 | 7.1 | Security test suite (threat-model traceability, [security/threat-model.md](security/threat-model.md) §5) | P0 | Every §18 security test category covered | Phases 2 to 6 |
 | 7.2 | Performance measurement against spec §9 targets | P0 | Hardware, OS, build and workload documented; no unmeasured claims | Phases 2 to 6 |
-| 7.3 | Dependency vulnerability and license review, third-party notices, SBOM | P0 | Re-verification procedure in [dependencies.md](architecture/dependencies.md) §8 run. Status: license texts are collected at build time (2026-12-24); SBOM open | none |
+| 7.3 | Dependency vulnerability and license review, third-party notices, SBOM | P0 | Re-verification procedure in [dependencies.md](architecture/dependencies.md) §8 run. Status: done 2026-12-29: licence texts and an SBOM are made with every build | none |
 | 7.4 | Accessibility and localization review | P0 | Keyboard, screen reader, high DPI, Czech translation complete | 1.11 |
-| 7.5 | Windows x64 and ARM64 self-contained builds, per-user installer, portable ZIP | P0 | Installs without admin; uninstall leaves user data unless asked. Status: scripts implemented 2026-12-24, published as beta 1 and 2; the x64 installer is tested in the release workflow, ARM64 needs a real device | D7, B3 |
+| 7.5 | Windows x64 and ARM64 self-contained builds, per-user installer, portable ZIP | P0 | Installs without admin; uninstall leaves user data unless asked. Status: scripts implemented 2026-12-24, published as beta 1 and 2; both installers are tested in the release workflow | D7, B3 |
 | 7.6 | CI/CD workflows (GitHub Actions): build, test, audit, package | P0 | Runs on every change once the repository exists. Status: running since 2026-12-24 | 1.17 |
 | 7.7 | Release artifact validation (signatures, checksums, smoke install) | P0 | Automated in the release workflow and used for beta 1 and 2; signatures wait for a certificate | 7.5 |
 

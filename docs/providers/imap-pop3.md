@@ -1,5 +1,8 @@
 # IMAP and POP3 providers (MailKit)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: design reference, implemented in Phase 2 by `MailMonitor.Providers.MailKit` (IMAP and POP3 in one project, ADR 0002). See [§10](#10-implementation-status-phase-2) for the implementation status and the decisions taken during implementation.
 Verified against primary sources on 2026-12-09. Anything marked **UNVERIFIED** must be checked before you rely on it.
 

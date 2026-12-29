@@ -27,4 +27,4 @@ The application never falls back to it because an organization refused the sign-
   sign in once more after changing to the Rust version. Work accounts known to Windows should continue silently (not verified).
 - Checked on a real PC: the API is available, and the providers for work and personal accounts are found. Not checked: a real token,
   MFA, passwordless sign-in, Conditional Access, device compliance, sign-out and ARM64. The steps are in the
-  [test plan](../rust/status.md#what-has-to-be-tested-by-hand).
+  [test plan](../implementation-status.md#what-has-to-be-tested-by-hand).

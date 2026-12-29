@@ -1,5 +1,8 @@
 # Google OAuth for MailMonitor (Desktop / Installed App)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: research baseline, verified against primary sources on 2026-12-09 unless marked **UNVERIFIED**. Implementation (`src/MailMonitor.Authentication.Google`, 2026-12-13): see [§11](#11-implementation-mailmonitorauthenticationgoogle); unit-tested with fakes only, **no live Google flow has been run**.
 Scope: Google identity and authorization for Gmail / Google Workspace accounts. Gmail data access (API, IMAP, POP) is covered in [`docs/providers/gmail.md`](../providers/gmail.md).
 

@@ -445,7 +445,7 @@ mod tests {
 
     #[test]
     fn committed_executable_icon_has_every_size() {
-        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../src/MailMonitor.Desktop/Assets/MailMonitor.ico");
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../desktop/resources/MailMonitor.ico");
         let entries = parse_ico(&std::fs::read(path).unwrap());
         assert_eq!(ICO_SIZES.to_vec(), entries.iter().map(|e| e.0).collect::<Vec<_>>());
     }

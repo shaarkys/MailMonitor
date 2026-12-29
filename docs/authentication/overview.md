@@ -1,5 +1,8 @@
 # Authentication overview
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: architecture settled for Phase 1 (registry, audience guard, account binding); the shared token service and
 "Sign in with Microsoft" are implemented in `MailMonitor.Authentication` (Phase 3, 2026-12-13); Google (Phase 4) is
 in progress in `MailMonitor.Authentication.Google`. Date: 2026-12-13.

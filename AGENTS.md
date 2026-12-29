@@ -2,7 +2,7 @@
 
 These rules apply to every change in this repository, whether made by a person or by a coding agent. A nested `AGENTS.md` in a subdirectory may add rules for that subtree. Where a nested file conflicts with this one, the nested file wins for its subtree. [CLAUDE.md](CLAUDE.md) only adds tool-specific hints and must never contradict this file.
 
-The product specification is [Instructions.MD](Instructions.MD). Phase 0 research under [docs/](docs/) is authoritative for package versions, API facts, host names and OAuth scope strings. Do not assume an API, package, option or provider capability exists: verify it in the source, the installed package, or current official documentation first.
+The product specification is [Instructions.MD](Instructions.MD). The research under [docs/](docs/) is authoritative for API facts, host names and OAuth scope strings; names of packages and types in it can refer to the earlier .NET version. Do not assume an API, package, option or provider capability exists: verify it in the source, the installed package, or current official documentation first.
 
 ## 1. Before you change anything
 
@@ -13,118 +13,102 @@ The product specification is [Instructions.MD](Instructions.MD). Phase 0 researc
 
 ## 2. Architecture rules
 
-The solution is a modular monolith (`MailMonitor.slnx`). Dependency direction is strictly inward:
+The program is a Cargo workspace in `rust/` with one crate per layer. Dependencies point inward:
 
 ```text
-Desktop (composition root, Avalonia UI)
-  -> Application, Infrastructure, Security, Providers.*
-Application        -> Core
-Infrastructure     -> Core, Security
-Security           -> Core
-Providers.*        -> Core
-Core               -> (only Microsoft.Extensions.*.Abstractions)
+desktop (composition, Slint windows)  -> all others
+application                           -> core
+infrastructure, providers, auth, setup, platform -> core, partly security
+security                              -> core
+core                                  -> nothing else in the workspace
 ```
 
-- **Core** holds the domain model and contracts. It must not depend on UI, database, network, file-system or platform-specific code (spec §5). Only `*.Abstractions` packages are allowed there.
-- **Application** holds use cases and orchestration (sync coordination, operations). It depends on Core contracts only. No Avalonia, SQLite, HTTP or OS APIs.
-- **Infrastructure** implements persistence (versioned JSON configuration, SQLite cache), logging and app paths.
-- **Security** implements secret storage, log redaction, safe text extraction and safe link handling.
-- **Providers.\*** implement `IMailProvider` / `IMailProviderFactory`. Each provider is independently testable.
-- **Desktop** is the only place that wires everything together (DI) and the only project that references Avalonia.
-- Platform-specific code (credential vaults, tray, notifications, auto-start, single instance, brokers, updates) sits behind interfaces in Core (`Platform/`, `Security/`). Where a platform feature is missing, degrade gracefully and tell the user.
-- No circular references, no static mutable global state, no service locator. Use constructor injection.
-- Prefer a simple design. Add a project only when it clearly separates responsibilities.
+- **core** holds the domain model, the settings model and the contracts (traits). No UI, database, network, file-system or platform-specific code.
+- **application** holds use cases and orchestration (synchronization, operations, rules, notifications). No UI, SQLite, HTTP or OS APIs.
+- **infrastructure** implements persistence (versioned JSON settings, SQLite cache), logging and paths. **security** implements secret storage, redaction, certificate checks, safe text extraction and safe links. **providers** implements IMAP, POP3 and the demo provider, **auth** the sign-ins, **setup** discovery and import, **platform** the tray, popup, autostart and single instance.
+- **desktop** is the only crate that wires everything together (`composition.rs`, by hand, no container) and the only one that uses Slint.
+- Where a platform feature is missing, degrade gracefully and tell the user.
+- No mutable global state. Prefer a simple design; add a crate only when it clearly separates responsibilities.
 
-## 3. Contracts and where they live
+More: [docs/architecture/overview.md](docs/architecture/overview.md) and the working rules in [rust/CONTRACT.md](rust/CONTRACT.md).
 
-These contracts are shared by several projects. Treat them as stable. Changing one needs a reason, an update of every implementation and test, and an ADR when the change is material.
+The earlier .NET version is on the branch `dotnet` as a backup. It is not built, and changes do not go there.
 
-| Area | Location |
-| --- | --- |
-| Accounts (`AccountId`, `AccountSettings`, `ServerEndpoint`, `TransportSecurity`, `AccessMode`, `AccountRuntimeStatus`) | `src/MailMonitor.Core/Accounts/` |
-| Messages (`MessageKey`, `MessageSummary`, `MailFolder`) | `src/MailMonitor.Core/Messages/` |
-| Providers (`IMailProvider`, `IMailProviderFactory`, `ProviderCapabilities`, `SyncRequest`/`SyncResult`/`SyncResultKind`, `MessageOperationRequest`/`Result`, `OperationState`, `MailProviderException`) | `src/MailMonitor.Core/Providers/` |
-| Authentication (`OAuthProviderRegistration`, `OAuthResource`, `IOAuthProviderRegistry`, `AccessToken`, `IAccessTokenProvider`) | `src/MailMonitor.Core/Authentication/` |
-| Secrets (`SecretReference`, `ISecretStore`) | `src/MailMonitor.Core/Security/` |
-| Rules (`MailRule` and related types) | `src/MailMonitor.Core/Rules/` |
-| Configuration (`AppConfiguration`, `IConfigurationStore`, `UnsupportedConfigurationVersionException`) | `src/MailMonitor.Core/Configuration/` |
-| Storage (`IMailboxCache`, `MessageQuery`, `CachedMessage`, `LocalMessageState`) | `src/MailMonitor.Core/Storage/` |
-| Platform (`INotificationService`, `IAutoStartService`, `IExternalLauncher`, `IPlatformInfo`) | `src/MailMonitor.Core/Platform/` |
-| Application services (`IAccountService`, `ISyncCoordinator`, `IMessageOperationService`, `IMailProviderRegistry`) | `src/MailMonitor.Application/Abstractions/` |
+## 3. Contracts
 
-Semantics that implementations must honour (read the XML docs in the contract files):
+The contracts are the traits and types in `rust/crates/core/src/`. Treat them as stable. Changing one needs a reason, an update of every implementation and test, and an ADR when the change is material.
+
+Semantics that implementations must honour:
 
 - A message is identified by `MessageKey` (account ID plus provider-unique ID). Never identify a message by its RFC `Message-ID` header alone, and never by an IMAP or POP3 sequence number.
-- Nullable state on `MessageSummary` means "unknown". Do not invent a value.
-- `SyncResultKind.Partial` never implies deletion. Only `CompleteSnapshot` or explicit removals remove cached messages. `CursorInvalid` triggers a controlled full resynchronization.
+- Optional state of a message means "unknown". Do not invent a value.
+- A partial synchronization result never implies deletion. Only a complete snapshot or explicit removals remove cached messages. An invalid cursor triggers a controlled full resynchronization.
 - A cursor advances only in the same transaction that applied its changes.
-- `OperationState.Confirmed` only after server confirmation. Use `Ambiguous` when the outcome is unknown, and never blindly retry a destructive operation with an unknown outcome.
-- Operations never cross account boundaries. Read-only accounts reject every write locally (`Rejected`).
+- An operation is `Confirmed` only after server confirmation. Use `Ambiguous` when the outcome is unknown, and never blindly retry a destructive operation with an unknown outcome.
+- Operations never cross account boundaries. Read-only accounts reject every write locally.
 - Unsupported capabilities are hidden or disabled, never emulated in a misleading way.
+- File formats (settings, database, secrets, rule exports), the package id and the single-instance name are compatible with the versions already published. Existing user data must keep working.
 
 ## 4. Security rules (non-negotiable)
 
 - **No secrets outside the secret store.** Passwords, app passwords, access and refresh tokens, authorization codes, PKCE verifiers and client secrets of confidential clients must never appear in configuration JSON, SQLite, INI files, logs, exception messages, crash reports, diagnostic exports, environment variables used as storage, source code, test fixtures or Git. Configuration holds only `SecretReference` values.
-- **Fail closed.** If the OS vault is unavailable or locked, report it (`SecretStoreAvailability`, `AuthenticationStatus.CredentialStoreUnavailable`). Never fall back to plaintext or to an "unprotected file" option (for example MSAL's `WithUnprotectedFile`).
-- **No plaintext transports.** `TransportSecurity` has no plaintext value, and none may be added. Require TLS 1.2 or later, validate certificates and host names, never disable validation globally, and never auto-accept self-signed or expired certificates. Send no credentials before TLS is established.
+- **Fail closed.** If the OS vault is unavailable or locked, report it. Never fall back to plaintext or to an unprotected file.
+- **No plaintext transports.** The transport setting has no plaintext value, and none may be added. Require TLS 1.2 or later, validate certificates and host names, never disable validation globally, and never auto-accept self-signed or expired certificates. Send no credentials before TLS is established.
 - **OAuth:** authorization code with PKCE S256 only, system browser or platform broker, loopback redirect bound to the loopback interface only, `state` (and `nonce` where applicable) validated, no implicit, password (ROPC) or out-of-band flows, no embedded web views. Never collect Microsoft or Google passwords. Never reuse another application's OAuth client registration (including PopMan's).
-- **Token audience guard.** An `AccessToken` is bound to one `OAuthResource`. Attach it only to requests whose host is in that resource's `AllowedHosts`. Never follow redirects to foreign hosts with an `Authorization` header.
+- **Token audience guard.** An access token is bound to one resource. Attach it only to requests whose host that resource allows. Never follow redirects to foreign hosts with an `Authorization` header.
 - **Least privilege.** Request only the scopes listed in [docs/authentication/](docs/authentication/) for the selected `AccessMode`. No send scopes. Do not request `https://mail.google.com/` in standard mode.
-- **Untrusted input.** Treat email content, headers, attachment names, server and API responses, PopMan imports, rule imports, presets and autoconfiguration responses as hostile. Apply size, depth, count and time limits, use regex timeouts, and validate file names against path traversal.
+- **Untrusted input.** Treat email content, headers, attachment names, server and API responses, PopMan imports, rule imports, presets and autoconfiguration responses as hostile. Apply size, depth, count and time limits, limit the steps of regular expressions, and validate file names against path traversal.
 - **Safe preview.** Plain text by default; HTML only through the sanitizer and the isolated view of ADR 0017. No script execution, no remote fonts or styles, no automatic navigation. Remote images only when the user allowed them, through the downloader of ADR 0018. Show the real link target and allow only `http`/`https` after an explicit user action.
-- **Logging.** Use `ILogger` with structured templates. Never log the items above, full email bodies, attachment contents, sensitive URL parameters, or real email addresses unless an explicit diagnostic option allows it. Redact at the source. `AccessToken.ToString()` is redacted; do not work around it.
+- **Logging.** Use `tracing`. Never log the items above, full email bodies, attachment contents, sensitive URL parameters, or real email addresses unless an explicit diagnostic option allows it. Redact at the source, and keep the `Debug` output of secret types redacted.
 - **Destructive mail operations.** Move to Trash by default. Permanent deletion is never a default. Never expunge messages you did not select. POP3 deletion is reported as confirmed only after a successful `QUIT`.
-- Do not implement custom cryptography, OAuth, MIME or mail protocol code where an established library exists.
+- Do not implement custom cryptography, OAuth, MIME or mail protocol code where an established library exists. Exceptions need an ADR; the only ones are the IMAP and POP3 connection layer ([ADR 0021](docs/adr/0021-rust-mail-protocols.md)) and the call of the Windows account broker ([ADR 0022](docs/adr/0022-rust-microsoft-sign-in.md)).
 
 When a change touches authentication, secrets, transport, parsing of untrusted input or destructive operations, review it against [docs/security/threat-model.md](docs/security/threat-model.md) and [docs/security/oauth-security-checklist.md](docs/security/oauth-security-checklist.md), and update them if the threat picture changes.
 
 ## 5. Coding conventions
 
-- C# `latest`, nullable reference types enabled, file-scoped namespaces, implicit usings (see [.editorconfig](.editorconfig) and [Directory.Build.props](Directory.Build.props)).
-- **Zero warnings.** `TreatWarningsAsErrors=true` and `AnalysisLevel=latest-recommended`. Fix analyzer findings properly. Suppress only with a narrowly scoped `[SuppressMessage]` or `#pragma` and a comment that justifies it.
-- **Async everywhere for I/O.** Every async API takes a `CancellationToken`. Use `ConfigureAwait(false)` in library projects (everything except `MailMonitor.Desktop` UI code). Never block on async code (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`). Never do network, file or database work on the UI thread.
-- **Time:** inject `TimeProvider` for current time, timers and delays, so tests can use `FakeTimeProvider`. Do not call `DateTime.Now`, `DateTimeOffset.UtcNow` or `Task.Delay` without a `TimeProvider` in product code. Store timestamps in UTC and convert to local time only for display.
-- **Network and long-running work** must support cancellation, timeouts and bounded retries with exponential backoff and jitter. Honour `Retry-After`. Never retry without a limit.
-- **SQL:** parameterized statements only. Never build SQL from user, server or import data. Schema changes are versioned and migrated in transactions, with tests.
-- **Configuration:** versioned JSON via `System.Text.Json`. JSON files never contain comments. Do not silently reset configuration. Refuse to overwrite configuration written by a newer schema version.
-- **User-facing strings** go into localization resources (English and Czech), not into logic.
-- **Product name:** use the `ProductName` MSBuild property or the value derived from it. Do not hard-code "MailMonitor" in new user-facing text, paths or identifiers.
-- **Errors:** explicit error handling. Do not swallow exceptions; if one is intentionally ignored, log it at a suitable level with a reason. Keep exception messages free of secrets and message content.
-- Full implementations only. No placeholder methods or `TODO` stubs for features reported as complete.
-- Readable names. Comment only non-obvious decisions. Do not delete existing comments that are still accurate.
+- Stable Rust, the version in [rust/rust-toolchain.toml](rust/rust-toolchain.toml). Formatted with `cargo fmt`.
+- **Zero warnings** from `cargo clippy -- -D warnings`. Allow a lint only narrowly and with a reason.
+- **`unsafe` only for calls into Windows**, each block with a `// SAFETY:` comment. `core`, `application` and `providers` contain none.
+- **Never block the UI thread.** Network work is async on Tokio; SQLite, files and DPAPI run in `spawn_blocking`. Never hold a `RefCell` borrow across an `await`.
+- **Cancellation** is an explicit `CancellationToken`. Network and long-running work needs timeouts and bounded retries with backoff and jitter. Honour `Retry-After`.
+- **Time** comes from `core::clock::Clock`; delays use `tokio::time`, so that tests can control them. Store UTC, convert only for display.
+- **SQL:** parameterized statements only. Schema changes are versioned and migrated in transactions, with tests.
+- **Configuration:** versioned JSON without comments. Do not silently reset it, and never overwrite a file written by a newer schema version.
+- **Texts for users** go into `rust/crates/desktop/resources/Strings.resx` and `Strings.cs.resx` (the same keys in both), not into the code.
+- **Errors:** handle them explicitly. If one is ignored on purpose, log it with a reason. No `unwrap` on anything that comes from outside. Keep messages free of secrets and message content.
+- Full implementations only. No placeholders or `TODO` stubs for features reported as complete.
+- Readable names. Comment only non-obvious decisions. Do not delete comments that are still accurate.
 
-### Packages
+### Dependencies
 
-- Package versions are managed centrally in [Directory.Packages.props](Directory.Packages.props). A project's `PackageReference` has no `Version` attribute.
-- Do not add a package, or change a version, without updating [docs/architecture/dependencies.md](docs/architecture/dependencies.md) (version, license, advisories, reason). Write an ADR when the choice is material (new runtime dependency, new native component, security-relevant library, license impact).
-- Use stable releases only. No previews, betas or release candidates without explicit approval.
-- `NuGetAudit` runs on restore. A reported vulnerability is a build problem to resolve, not to suppress.
+- Versions are managed in `rust/Cargo.toml` and `rust/Cargo.lock`. Stable releases from crates.io only.
+- Do not add a crate, or change a major version, without updating [docs/architecture/dependencies.md](docs/architecture/dependencies.md). Write an ADR when the choice is material.
+- `cargo deny` and `cargo audit` run in CI. Resolve a reported vulnerability; do not suppress it.
 
 ## 6. Testing requirements
 
-- Test framework: xUnit v3 (`xunit.v3`) as self-hosted test executables on Microsoft.Testing.Platform, with NSubstitute and `FakeTimeProvider` (`Microsoft.Extensions.TimeProvider.Testing`). Headless UI tests use `Avalonia.Headless.XUnit`.
 - Every behaviour change needs tests that cover the failure paths too: invalid input, cancellation, timeouts, unavailable secret store, provider errors, ambiguous outcomes, read-only rejection, cross-account isolation.
-- Security-relevant code needs negative tests: secrets absent from logs, config and SQLite; TLS and downgrade rejection; malicious input; regex timeouts.
-- Tests must be deterministic. Use `FakeTimeProvider`, no real network, no real mail accounts, no sleeping.
+- Security-relevant code needs negative tests: secrets absent from logs, settings and SQLite; TLS and downgrade rejection; malicious input; limits for regular expressions.
+- Tests must be deterministic: no real network, no real accounts, no waiting for real time, and never the real data folders of the user.
 - Fixtures are synthetic only. Use reserved domains (`example.com`, `example.net`, `example.org`, `.invalid`). Never commit real PopMan configurations, real addresses, passwords or tokens.
-- Real-provider tests, when they exist, use dedicated test accounts and never run destructive operations unattended against production mailboxes.
+- Real-provider tests use dedicated test accounts and never run destructive operations unattended against production mailboxes.
 - All tests must pass before a change is considered done.
 
 ## 7. Build and test commands
 
-Use the .NET SDK selected by [global.json](global.json) (10.0.405, `rollForward: latestFeature`). On machines with a localized OS, set `DOTNET_CLI_UI_LANGUAGE=en` to get English tool output.
+In the folder `rust`:
 
 ```shell
-dotnet restore MailMonitor.slnx
-dotnet build MailMonitor.slnx
-dotnet test --solution MailMonitor.slnx
-dotnet test --project tests/MailMonitor.Core.Tests
-dotnet run --project src/MailMonitor.Desktop
+cargo build
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo deny check
+cargo audit
 ```
 
-When several agents work in the same tree at the same time, give each its own output folder so builds do not collide: add `--artifacts-path <private-directory>` to `build`, `test` and `run`. Do not run `dotnet clean` on a shared tree and do not delete another project's `bin/` or `obj/`. A compile error in a file you do not own is probably someone else's work in progress: leave it alone and retry later.
-
-Before you report a change as done, also check `dotnet build` output for zero warnings.
+When several agents work in the same tree at the same time, give each its own `--target-dir`. A compile error in a file you do not own is probably someone else's work in progress: leave it alone and retry later. To run the program, use a portable copy ([docs/development.md](docs/development.md)), never the user's own data.
 
 ## 8. Documentation requirements
 
@@ -139,12 +123,12 @@ Before you report a change as done, also check `dotnet build` output for zero wa
 - Do not commit, amend, rebase, reset, clean, push, force-push, create branches, tag, or open, merge or comment on pull requests or issues unless the user explicitly asks for that action.
 - Read-only inspection (`git status`, `git diff`, `git log`) is always fine.
 - Never discard or overwrite changes you did not make.
-- Never commit real PopMan configuration files (`PopMan.ini`, `Rules.txt`, black/white lists), real account data, mail content, tokens, passwords or OAuth client secrets. Local OAuth developer configuration (`*.local.json`, user-secrets) stays out of the repository.
+- Never commit real PopMan configuration files (`PopMan.ini`, `Rules.txt`, black/white lists), real account data, mail content, tokens, passwords or OAuth client secrets. Local OAuth developer configuration (`*.local.json`) stays out of the repository.
 - Do not run commands that affect remote systems, real mailboxes, published packages or releases without explicit authorization.
 
 ## 10. Definition of done
 
-A single change is done when it builds with zero warnings, all tests pass, new behaviour has tests (including failure paths), the security rules above are respected, and the status, backlog and changelog documents are updated.
+A single change is done when it builds without warnings, all tests pass, new behaviour has tests (including failure paths), the security rules above are respected, and the status, backlog and changelog documents are updated.
 
 The **initial production release** is done only when all of these hold (spec §23):
 

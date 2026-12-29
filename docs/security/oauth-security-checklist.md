@@ -1,5 +1,8 @@
 # OAuth and Transport Security Checklist
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: Phase 0 baseline. Verified against primary sources on 2026-12-09 (revised 2026-12-09 after fact-check: Google DPoP, Unix SO_REUSEADDR, RFC 9207 iss handling, WAM attribution).
 Owner area: security. Related: [threat-model.md](threat-model.md), [credential-storage.md](credential-storage.md).
 

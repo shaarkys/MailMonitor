@@ -1,9 +1,9 @@
 # ADR 0019: Rust version of the application
 
-- **Status:** Accepted (owner, 2026-12-29). Implemented on the branch `experimental/rust-migration`; the .NET version stays the released one until the
-  owner decides otherwise.
+- **Status:** Accepted (owner, 2026-12-29). On the same day the owner decided that the
+  Rust version replaces the .NET version from 0.2.0-beta.1 on. The .NET code is kept on the branch `dotnet` and is not built.
 - **Date:** 2026-12-29
-- **Related:** [status and parity matrix](../rust/status.md), [architecture](../rust/architecture.md), [benchmarks](../rust/benchmarks.md)
+- **Related:** [implementation status](../implementation-status.md), [architecture](../architecture/overview.md), [benchmarks](../benchmarks.md)
 
 ## Context
 

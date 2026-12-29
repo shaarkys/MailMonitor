@@ -1,5 +1,8 @@
 # Credential Storage Design (`ISecretStore`)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: Phase 0 design. Verified against primary sources on 2026-12-09.
 Related: [threat-model.md](threat-model.md), [oauth-security-checklist.md](oauth-security-checklist.md). Spec basis: Instructions.MD §11, §12 (credential handling), §13, §15.
 

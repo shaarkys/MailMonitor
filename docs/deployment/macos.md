@@ -1,5 +1,8 @@
 # Deployment: macOS
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: plan, 2026-12-09. **macOS is not supported yet.** The code base is cross-platform, but the app has not been built, run or tested on macOS. Do not claim macOS support until Phase 8 has completed native testing on each advertised architecture.
 
 ## 1. Target platforms

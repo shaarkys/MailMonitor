@@ -1,5 +1,8 @@
 # Gmail Provider (Gmail API, IMAP, POP)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: research baseline, verified against primary sources on 2026-12-09 unless marked **UNVERIFIED**.
 Authentication, scopes, verification and token handling: [`docs/authentication/google.md`](../authentication/google.md).
 Spec: `Instructions.MD` §7.2 (Gmail API preferred, history sync, labels, trash, dedupe), §7.3/7.4 (generic IMAP/POP), §16 (polling + incremental sync, no Pub/Sub required).

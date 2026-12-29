@@ -1,5 +1,8 @@
 # Microsoft provider: Graph v1.0 mail (preferred) and Outlook IMAP/POP + OAuth (alternative)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: research baseline, verified 2026-12-09 against learn.microsoft.com (links inline). **UNVERIFIED** marks items to confirm in a spike. Authentication, scopes and token handling: see `docs/authentication/microsoft.md`.
 
 Applies to personal Microsoft accounts (Outlook.com/Hotmail/Live) and Microsoft 365 / Exchange Online work/school accounts. Every Graph API listed below documents "Delegated (personal Microsoft account)" support unless noted.

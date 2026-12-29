@@ -11,7 +11,7 @@ use url::Url;
 
 const SUPPORTED_SCHEMA_VERSION: i64 = 1;
 const MAX_PRESET_BYTES: usize = 1024 * 1024;
-const EMBEDDED: &str = include_str!("../../../../../src/MailMonitor.Infrastructure/Resources/provider-presets.json");
+const EMBEDDED: &str = include_str!("../../resources/provider-presets.json");
 
 /// A preset whose identifier is not listed here is rejected.
 fn allowed_host_suffix(preset_id: &str) -> Option<&'static str> {

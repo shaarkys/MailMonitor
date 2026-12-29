@@ -1,5 +1,8 @@
 # Microsoft authentication (MSAL.NET, WAM, Entra registration)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: research baseline, verified 2026-12-09 against primary sources (links inline). Items marked **UNVERIFIED** could not be confirmed from a primary source and must be validated in a spike before being relied upon.
 
 Scope: personal Microsoft accounts (outlook.com, hotmail.com, live.com, msn.com) and Microsoft Entra ID work/school accounts (Microsoft 365 / Exchange Online), for:

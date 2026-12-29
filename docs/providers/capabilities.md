@@ -1,5 +1,8 @@
 # Provider capability matrix
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: settled flag semantics (Phase 1); per-provider rows describe the planned providers (IMAP/POP3 Phase 2, Graph
 Phase 3, Gmail API Phase 4) and are derived from the protocol research. Date: 2026-12-09.
 Contract: `ProviderCapabilities` in `src/MailMonitor.Core/Providers/ProviderCapabilities.cs`,

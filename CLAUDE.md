@@ -5,11 +5,11 @@ Follow [AGENTS.md](AGENTS.md) (authoritative). This file only adds Claude Code w
 ## Workflow hints
 
 - Start each session by reading `docs/implementation-status.md` and `docs/backlog.md`, then the spec sections and `docs/` research relevant to the task.
-- Read the contract files in `src/MailMonitor.Core/` and `src/MailMonitor.Application/Abstractions/` before implementing against them. Their XML docs define the semantics.
+- Read the contracts in `rust/crates/core/src/` and [rust/CONTRACT.md](rust/CONTRACT.md) before implementing against them.
 - Use the Grep, Glob and Read tools for searching and reading files instead of shell `grep`, `find` or `cat`.
-- The OS locale may be non-English. Set `DOTNET_CLI_UI_LANGUAGE=en` and `DOTNET_NOLOGO=1` before running `dotnet` so output is parseable.
-- If `dotnet` is not on `PATH`, look for a user-local SDK (Windows: `%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe`). See `docs/development.md`.
-- When subagents or parallel sessions build at the same time, give each one its own `--artifacts-path` (AGENTS.md §7).
+- If `cargo` is not on `PATH`, use `%USERPROFILE%\.cargo\bin\cargo.exe`.
+- The .NET SDK is needed only for packaging (`build/Build-Installer.ps1`). The scripts also find a user-local SDK.
+- When subagents or parallel sessions build at the same time, give each one its own `--target-dir` (AGENTS.md §7).
 - Prefer small, reviewable increments. Build and run the relevant tests after each one, and report real command output, not expectations.
 - Report results honestly: list what was built, what was run with its actual outcome, and what is incomplete or unverified.
 - Do not run `git` write commands unless the user asks for them in this session.

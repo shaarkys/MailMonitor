@@ -1,5 +1,8 @@
 # Account autoconfiguration (detection pipeline)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: design for "enter e-mail address → proposed account settings". Verified on 2026-12-09. Thunderbird's account-creation code is used as a **technical reference only** (comm-central `mail/components/accountcreation/modules/*.sys.mjs`, MPL-2.0). No code is copied.
 
 Goals:

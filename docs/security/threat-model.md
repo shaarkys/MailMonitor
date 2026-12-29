@@ -1,5 +1,8 @@
 # MailMonitor Threat Model (STRIDE)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: Phase 0 baseline, 2026-12-09. Review at every phase gate and whenever a provider, protocol, import format or update mechanism is added.
 Related: [oauth-security-checklist.md](oauth-security-checklist.md) (IDs A*, R*, M*, T*, S*, L*), [credential-storage.md](credential-storage.md). Spec basis: Instructions.MD §8.6, §10–§16, §18 (Security tests).
 

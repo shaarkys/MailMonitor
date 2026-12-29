@@ -1,5 +1,5 @@
-//! Measures reading messages and the message cache with synthetic data. `rust/bench/dotnet` does the same with the .NET version;
-//! both print the median of the rounds. Usage: `compare <empty folder>`; the .NET program then uses the same folder.
+//! Measures reading messages and the message cache with synthetic data and prints the median of the rounds. The results are in
+//! docs/benchmarks.md. Usage: `compare <empty folder>`.
 use mailmonitor_core::{
     CancellationToken,
     accounts::AccountId,

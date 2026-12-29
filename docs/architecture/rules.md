@@ -1,5 +1,8 @@
 # Rule execution
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](dependencies.md).
+
 How the rule engine (`src/MailMonitor.Core/Rules`) is run against the mailbox: spec 8.5 and Phase 6 (rule engine,
 simulation, notification suppression, destructive-action safeguards). The rule model and its JSON form are described in
 [configuration.md §3.7](configuration.md); execution settings in configuration.md §3.7.1; the cache tables in §8.4.

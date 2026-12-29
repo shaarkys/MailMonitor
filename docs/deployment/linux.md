@@ -1,5 +1,8 @@
 # Deployment: Linux
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: plan, 2026-12-09. **Linux is not supported yet.** The code base is cross-platform and may compile and start on Linux, but it has not been run or tested there. Do not claim Linux support until Phase 8 has completed native testing (spec §18: "Do not claim that a platform is supported solely because the application compiles for it"). Wine is never required.
 
 ## 1. Target platforms

@@ -14,35 +14,35 @@ Thank you for your interest in MailMonitor. The project is in beta. The rules be
 
 1. Create a topic branch from the default branch.
 2. Make small, focused commits. One logical change per commit, with a message that explains *why*.
-3. Build with zero warnings and run all tests locally (commands below).
+3. Run the checks locally (commands below).
 4. Update documentation, the implementation status, the backlog and the changelog in the same change.
 5. Open a pull request that describes the change, how it was tested, and any security impact.
 6. At least one maintainer review is required. Changes to authentication, secret storage, transport security, parsing of untrusted input or destructive mail operations need a security-focused review against the [threat model](docs/security/threat-model.md).
 
-CI builds the solution and runs all tests for every pull request. Only the maintainer publishes releases ([docs/deployment/releasing.md](docs/deployment/releasing.md)).
+CI runs these checks for every pull request. Only the maintainer publishes releases ([docs/deployment/releasing.md](docs/deployment/releasing.md)).
 
 ## Coding standards
 
 See [AGENTS.md](AGENTS.md) §2 to §5 for the full rules. In short:
 
-- Respect the dependency direction. `MailMonitor.Core` has no UI, database, network or platform dependencies.
-- Async APIs with `CancellationToken`, `ConfigureAwait(false)` in libraries, never block on async code.
-- Inject `TimeProvider` for time and delays.
-- Zero warnings (warnings are errors). Suppress analyzer findings only with a narrow, justified suppression.
-- Parameterized SQL only. Versioned configuration and schemas.
-- No secrets in configuration, logs, SQLite, exceptions or source. Fail closed when no secure store is available. No plaintext mail transports.
-- User-facing strings in localization resources (English and Czech).
-- Central package management: versions live only in `Directory.Packages.props`. New packages need an entry in [docs/architecture/dependencies.md](docs/architecture/dependencies.md) and, when material, an ADR.
+- Respect the dependency direction. The `core` crate has no UI, database, network or platform dependencies.
+- Never block the UI thread. Cancellation, timeouts and bounded retries for everything that uses the network.
+- No warnings from `cargo clippy`, formatted with `cargo fmt`. `unsafe` only for calls into Windows, with a `SAFETY` comment.
+- Parameterized SQL only. Versioned settings and schemas; data of published versions must keep working.
+- No secrets in settings, logs, SQLite, error messages or source. Fail closed when no secure store is available. No plaintext mail transports.
+- Texts for users in both resource files (English and Czech).
+- New crates need an entry in [docs/architecture/dependencies.md](docs/architecture/dependencies.md) and, when material, an ADR.
 
 ## Tests
 
-- Use xUnit v3 with NSubstitute and `FakeTimeProvider`. Tests must be deterministic and must not use the network or real accounts.
+- Tests must be deterministic and must not use the network or real accounts.
 - Cover failure paths, not only the happy path: invalid input, cancellation, timeouts, provider errors, ambiguous outcomes, read-only rejection, cross-account isolation, and secret-leak checks where relevant.
-- Commands:
+- Commands, in the folder `rust`:
 
   ```shell
-  dotnet build MailMonitor.slnx
-  dotnet test --solution MailMonitor.slnx
+  cargo fmt --all --check
+  cargo clippy --workspace --all-targets -- -D warnings
+  cargo test --workspace
   ```
 
 ## No real user data

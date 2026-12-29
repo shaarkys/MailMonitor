@@ -1,5 +1,8 @@
 # OAuth scope inventory
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: Phase 1 inventory, 2026-12-09. The scope sets are defined in the built-in registry
 `src/MailMonitor.Infrastructure/Resources/oauth-providers.json` (`resources[].scopes.readOnly` / `.manage`) and
 selected per account with `OAuthScopeSets.For(AccessMode)`. Architecture: [authentication/overview.md](../authentication/overview.md),

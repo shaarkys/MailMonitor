@@ -21,8 +21,8 @@ The checksum shows that the download is complete and unchanged. Unlike a signatu
 - The [release workflow](../.github/workflows/release.yml) builds them on GitHub's own computers from a tagged commit of the
   main branch. Files built on a private computer are never published.
 - [shaarkys](https://github.com/shaarkys) reviews every change proposed by others and is the only one who publishes versions.
-- Files of other projects, such as .NET and the installer framework Velopack, are shipped as their authors published them. Some
-  have their authors' signature, some have none. The complete list with licence texts is in the `licenses` folder of the application.
+- `Update.exe` and the setup program come from the installer framework Velopack. All libraries inside the program, with their licence texts, are
+  listed in `THIRD-PARTY-NOTICES.md` next to it.
 
 What the application sends and to whom: [privacy](privacy.md).
 

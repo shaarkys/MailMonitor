@@ -5,7 +5,6 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false # exit codes are checked explicitly (Invoke-Native)
 
 $script:RepositoryRoot = Split-Path -Parent $PSScriptRoot
-$script:DesktopProject = Join-Path $RepositoryRoot 'src/MailMonitor.Desktop/MailMonitor.Desktop.csproj'
 $script:DotNet = $null
 
 function Invoke-Native {
@@ -19,7 +18,7 @@ function Invoke-Native {
 }
 
 function Get-DotNet {
-    <# The dotnet host that has the SDK selected by global.json: from PATH, otherwise the user-local installation. #>
+    <# The dotnet host that has the SDK selected by global.json, for the packaging tool vpk: from PATH, otherwise the user-local installation. #>
     if ($script:DotNet) { return $script:DotNet }
 
     $candidates = @((Get-Command dotnet -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source)
@@ -59,23 +58,20 @@ function Test-Prerelease {
 
 function Get-ProductIdentity {
     <#
-      Product name, assembly name and package identifiers from the MSBuild properties.
+      Product name, program name and package identifiers. The program has the same names in rust/crates (build.rs, product.rs).
       Velopack installs into %LocalAppData%\<PackId> and deletes that folder on uninstall and upgrade; the application keeps
       its data in %LocalAppData%\<ProductName>. Equal names would destroy the user's data, so that is an error.
     #>
-    $output = & (Get-DotNet) msbuild $DesktopProject -nologo -getProperty:ProductName -getProperty:Company -getProperty:AssemblyName -getProperty:ProjectUrl
-    if ($LASTEXITCODE -ne 0) { throw "The product identity cannot be read from MSBuild (exit code $LASTEXITCODE)." }
-    $properties = ($output -join "`n" | ConvertFrom-Json).Properties
-
-    $safeName = $properties.ProductName -replace '[^A-Za-z0-9]', ''
+    $productName = 'MailMonitor'
+    $safeName = $productName -replace '[^A-Za-z0-9]', ''
     if (-not $safeName) { throw 'ProductName has no letter or digit that can be used in file names.' }
     $identity = [pscustomobject]@{
-        ProductName  = $properties.ProductName
+        ProductName  = $productName
         SafeName     = $safeName
         PackId       = "$safeName.App"
-        Authors      = $properties.Company
-        AssemblyName = $properties.AssemblyName
-        ProjectUrl   = $properties.ProjectUrl.TrimEnd('/')
+        Authors      = "$productName contributors"
+        AssemblyName = 'MailMonitor'
+        ProjectUrl   = 'https://github.com/shaarkys/MailMonitor'
     }
     Assert-PackIdIsSafe -PackId $identity.PackId -ProductName $identity.ProductName
     return $identity
@@ -96,21 +92,6 @@ function Get-ChannelName {
     return $Runtime
 }
 
-function Get-OwnBinary {
-    <# Relative paths of the binaries built from this repository, sorted. #>
-    param([Parameter(Mandatory)][string]$Directory, [Parameter(Mandatory)][string]$AssemblyName)
-
-    $root = (Resolve-Path -LiteralPath $Directory).Path
-    $names = @(Get-ChildItem -LiteralPath $root -Recurse -File |
-        Where-Object { $_.Name -like "$AssemblyName*" -and $_.Extension -in '.exe', '.dll' } |
-        ForEach-Object { [IO.Path]::GetRelativePath($root, $_.FullName).Replace('\', '/') } |
-        Sort-Object)
-    foreach ($required in "$AssemblyName.exe", "$AssemblyName.dll", "cs/$AssemblyName.resources.dll") {
-        if ($names -notcontains $required) { throw "The published application has no '$required'." }
-    }
-    return $names
-}
-
 function Get-SetupName {
     param([Parameter(Mandatory)]$Identity, [Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Runtime)
     return "$($Identity.SafeName)-$Version-$Runtime-Setup.exe"
@@ -121,11 +102,17 @@ function Get-PortableName {
     return "$($Identity.SafeName)-$Version-$Runtime-Portable.zip"
 }
 
+function Get-SbomName {
+    param([Parameter(Mandatory)]$Identity, [Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Runtime)
+    return "$($Identity.SafeName)-$Version-$Runtime-SBOM.cdx.json"
+}
+
 function Get-AssetName {
-    <# The files one architecture contributes to a release: setup program, portable ZIP, update package and feed. #>
+    <# The files one architecture contributes to a release: setup program, portable ZIP, SBOM, update package and feed. #>
     param([Parameter(Mandatory)]$Identity, [Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Runtime)
     $channel = Get-ChannelName $Runtime
     return (Get-SetupName $Identity $Version $Runtime), (Get-PortableName $Identity $Version $Runtime),
+        (Get-SbomName $Identity $Version $Runtime),
         "$($Identity.PackId)-$Version-$channel-full.nupkg", "releases.$channel.json"
 }
 

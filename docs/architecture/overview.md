@@ -1,213 +1,71 @@
 # Architecture overview
 
-Status: Phase 1 (application foundation), 2026-12-09. This document describes the intended architecture and marks
-what already exists. When this document and the code disagree, the code in `src/MailMonitor.Core` (contracts) is
-authoritative and this document must be corrected.
+MailMonitor is a Rust application for Windows that watches mail directly on the servers. It does not send mail, has no cloud
+service of its own and never uses an unencrypted connection ([ADR 0016](../adr/0016-no-plaintext-protocols.md)).
 
-## 1. Purpose
+The decisions and their reasons are in ADR [0019](../adr/0019-rust-version.md) to [0022](../adr/0022-rust-microsoft-sign-in.md). What
+works and what does not is in the [implementation status](../implementation-status.md). Behavior is described in more detail in
+[provider contract](provider-contract.md), [rules](rules.md) and [configuration](configuration.md). Those pages were written for the
+earlier .NET version (branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet)): the behavior is the same here, the names of types differ.
 
-MailMonitor is a lightweight, secure, cross-platform desktop application that **monitors, inspects,
-filters and manages incoming e-mail directly on mail servers** without downloading whole mailboxes. It is
-always running in the background, tray icon, notifications, a compact message table, local
-rules, and safe plain-text preview. Windows is the primary platform; Linux and macOS are secondary.
+## Crates
 
-## 2. Non-goals
+| Crate (`rust/crates/…`) | Responsibility | In the .NET version |
+|---|---|---|
+| `core` | Domain model, settings model, contracts (traits). No input or output. | `MailMonitor.Core` |
+| `application` | Accounts, synchronization, message operations, rules, notifications | `MailMonitor.Application` |
+| `security` | Secret store, redaction, TLS certificate check, link inspection, text extraction and HTML clean-up | `MailMonitor.Security` |
+| `infrastructure` | Paths, settings files, SQLite cache, logging, update check, picture download | `MailMonitor.Infrastructure` |
+| `providers` | IMAP, POP3 and demo provider | `MailMonitor.Provider.*` |
+| `auth` | Microsoft (Windows account broker, browser) and Google sign-in, token service | `MailMonitor.Authentication.*` |
+| `setup` | Account discovery; import from PopMan and Thunderbird | parts of `Infrastructure` |
+| `platform` | Tray, popup window, autostart, single instance, Do not disturb, installer hooks, launcher | parts of `Desktop` |
+| `desktop` | Windows (Slint), composition, program entry | `MailMonitor.Desktop` |
 
-- Not a full e-mail client: no composing or sending, no SMTP, no calendar/contacts/files.
-- No cloud backend, mailbox synchronization service, mandatory account, analytics, advertising or AI processing.
-- No webhooks or Pub/Sub; monitoring is local polling with incremental sync (plus IMAP IDLE).
-- No HTML rendering, remote content, script execution or attachment execution in v1.
-- No plaintext mail protocols ([ADR 0016](../adr/0016-no-plaintext-protocols.md)).
-- No reuse of third-party code without a license or of third-party OAuth registrations ([ADR 0012](../adr/0012-popman-migration-policy.md),
-  [ADR 0006](../adr/0006-authentication-architecture.md)).
+`core` depends on nothing else in the workspace, `application` only on `core`. The other libraries depend on `core` and partly on
+`security`. Only `desktop` knows all of them; services are connected by hand in `composition.rs`, without a container.
 
-## 3. Layered structure
+The texts of the user interface are read at build time from `rust/crates/desktop/resources/*.resx` (English and Czech, the same keys).
 
-```mermaid
-flowchart TB
-    subgraph Desktop["MailMonitor.Desktop (Avalonia, composition root)"]
-        Views["Views / XAML"] --> VMs["View models (CommunityToolkit.Mvvm)"]
-        Host["Generic host + DI registration"]
-    end
+## Dependencies
 
-    subgraph Application["MailMonitor.Application"]
-        AccountSvc["AccountService"]
-        SyncCoord["SyncCoordinator (hosted service)"]
-        OpSvc["MessageOperationService"]
-        ProvReg["MailProviderRegistry"]
-        Notify["Notification coordination"]
-    end
+See [dependencies.md](dependencies.md).
 
-    subgraph Core["MailMonitor.Core (contracts + domain model)"]
-        Contracts["IMailProvider, IMailProviderFactory, IMailboxCache,<br/>IConfigurationStore, ISecretStore, IAccessTokenProvider,<br/>IOAuthProviderRegistry, platform interfaces, rules model"]
-    end
+## Files
 
-    subgraph Libraries["Implementations"]
-        Infra["MailMonitor.Infrastructure<br/>(JSON config, SQLite cache, logging, OAuth registry loading, paths)"]
-        Sec["MailMonitor.Security<br/>(secret store, redaction, token audience guard, safe text/links)"]
-        Mock["MailMonitor.Providers.Mock"]
-        MailKitP["MailMonitor.Providers.MailKit (planned)"]
-        MsP["MailMonitor.Providers.Microsoft (planned)"]
-        GoP["MailMonitor.Providers.Google (planned)"]
-        Auth["MailMonitor.Authentication (planned)"]
-        Plat["Platform-specific projects (planned)"]
-    end
+Same folders as the .NET version. The formatted view keeps its browser profile in `FormattedView` inside the data folder; nothing of a message
+is stored there on purpose, and it can be deleted while the program is closed.
 
-    VMs --> Application
-    Host --> Application
-    Host --> Libraries
-    Application --> Core
-    Infra --> Core
-    Infra --> Sec
-    Sec --> Core
-    Mock --> Core
-    MailKitP --> Core
-    MsP --> Core
-    GoP --> Core
-    Auth --> Core
-    Plat --> Core
-```
+## Threads
 
-Arrows mean "references". Only Desktop references everything; nothing references Desktop.
+- The main thread runs the windows, the tray and the popup.
+- Two Tokio worker threads run the network and background work; SQLite, DPAPI and file access run on blocking threads.
+- `desktop/src/ui.rs` is the only bridge: background results come back to the main thread through it.
+- The program sleeps while nothing happens; there is no polling loop ([measurement](../benchmarks.md)).
 
-## 4. Projects, responsibilities and dependency rules
+## Security
 
-| Project | Responsibility | Status |
-| --- | --- | --- |
-| `MailMonitor.Core` | Domain model and contracts. Namespaces: `Accounts`, `Messages`, `Providers`, `Authentication`, `Security`, `Rules`, `Configuration`, `Storage`, `Platform`. Also the rule evaluator (pure logic). | Contracts settled |
-| `MailMonitor.Application` | Use cases and orchestration: `IAccountService`, `ISyncCoordinator`, `IMessageOperationService`, `IMailProviderRegistry` (contracts in `Application/Abstractions`). | In progress |
-| `MailMonitor.Security` | `ISecretStore` implementation, log redaction, token audience guard, link inspection, safe display text, attachment name sanitizing. | In progress |
-| `MailMonitor.Infrastructure` | `IConfigurationStore` (`settings.json`), `IMailboxCache` (SQLite), logging setup, OAuth registry loading, `AppPaths`. | In progress |
-| `MailMonitor.Providers.Mock` | Deterministic synthetic provider; no network. | In progress |
-| `MailMonitor.Desktop` | Avalonia UI, view models, localization (English, Czech), composition root; executable `MailMonitor`. | In progress |
-| `MailMonitor.Providers.MailKit` | IMAP + POP3 (Phase 2). | Planned |
-| `MailMonitor.Providers.Microsoft` | Graph (Phase 3). | Planned |
-| `MailMonitor.Providers.Google` | Gmail API (Phase 4). | Planned |
-| `MailMonitor.Authentication` | MSAL and native-app PKCE token providers (Phases 3–4). | Planned |
+| Rule | Where |
+|---|---|
+| TLS 1.2 or newer before any credential, no bypass for certificates | `security::server_chain`, `providers` transport |
+| Certificate chain with online revocation from Windows; unknown status fails | `security::server_chain` |
+| Secrets only in DPAPI files, bound to their reference; no plaintext fallback | `security::secrets` |
+| Every log line is redacted before it is written | `security::redaction`, `infrastructure::logging` |
+| HTML of messages is cleaned before the formatted view sees it; scripts, forms, frames and remote content never pass | `security::content` |
+| The formatted view shows a local document only and blocks every navigation and request | `desktop::webview` |
+| Pictures from the internet only on request, HTTPS, public addresses, size limits | `infrastructure::pictures` |
+| Tokens go only to the service they were issued for | `auth`, `providers` |
+| Permanent deletion needs a separate confirmation; read-only accounts refuse every change | `application::operations` |
+| Only selected and verified messages are removed on the server | `providers` ([ADR 0021](../adr/0021-rust-mail-protocols.md)) |
 
-Dependency rules ([ADR 0002](../adr/0002-modular-monolith-and-project-layout.md)):
+`unsafe` is allowed only for calls into Windows. Each block has a `SAFETY` comment; `core`, `application` and `providers` contain none.
 
-1. Core depends on nothing but `Microsoft.Extensions.Logging.Abstractions`; no UI, database, network or OS-specific code.
-2. Application depends on Core only and performs no direct I/O.
-3. Providers depend on Core only (never on Application, Infrastructure, Desktop or each other).
-4. Security depends on Core; Infrastructure depends on Core and Security.
-5. Desktop is the only composition root. All services are created through DI; there is no static mutable state.
-6. All time-dependent code uses an injected `TimeProvider`; all async APIs take a `CancellationToken`; library code uses
-   `ConfigureAwait(false)`.
+## Differences from the .NET version
 
-## 5. Runtime view
-
-```mermaid
-sequenceDiagram
-    participant Timer as SyncCoordinator (hosted, per-account workers)
-    participant Reg as MailProviderRegistry
-    participant Prov as IMailProvider (one per account)
-    participant Tok as IAccessTokenProvider
-    participant Cache as IMailboxCache (SQLite)
-    participant Notif as Notification coordination
-    participant UI as Desktop UI
-
-    Timer->>Reg: AcquireProvider(account)
-    Reg-->>Timer: lease on the provider (created on first use; disposed with the lease at cycle end)
-    Timer->>Cache: GetCursorAsync(account, scope)
-    Timer->>Prov: SynchronizeAsync(SyncRequest{FolderId, Cursor})
-    Prov->>Tok: GetTokenSilentAsync(account) (OAuth accounts only)
-    Prov-->>Timer: SyncResult (kind, upserts, removed, next cursor)
-    Timer->>Cache: ApplySyncResultAsync (one transaction)
-    Cache-->>Timer: SyncApplyResult (newly discovered keys)
-    Timer-->>Notif: SyncCompleted event (background thread)
-    Notif->>Cache: MarkNotifiedAsync(keys) (persistent dedupe)
-    Notif->>UI: New-mail popup via INotificationService
-    Timer-->>UI: StatusChanged event → marshal to UI thread
-```
-
-Components:
-
-- **Host.** The Desktop project builds a `Microsoft.Extensions.Hosting` generic host. Configuration is loaded through
-  `IConfigurationStore` before the UI is shown; a newer-schema configuration stops the app with an explanation
-  ([configuration.md §5](configuration.md#5-schema-versioning-and-migration)).
-- **SyncCoordinator** (`ISyncCoordinator`, a `BackgroundService`). One independent worker per enabled account;
-  bounded global concurrency (`GeneralSettings.MaxConcurrentSyncs`, default 4); never two overlapping cycles for one
-  account; per-account poll interval (minimum `AccountSettings.MinimumPollInterval`, 1 minute); exponential backoff with
-  full jitter for transient failures (base 30 s, cap 30 min) and `Retry-After` honoured; non-retryable categories
-  (authentication, policy, TLS, configuration, credential store) wait at least 30 minutes or until the user acts;
-  pause/resume; manual refresh (`RefreshAsync`). Per scope it loops `SynchronizeAsync` → `ApplySyncResultAsync`
-  while `HasMore`, recovers once from `CursorInvalid` with a full resync, and caps pages per cycle. Status is persisted
-  as `AccountRuntimeStatus` in the cache.
-- **MailProviderRegistry** (`IMailProviderRegistry`). Owns exactly one live `IMailProvider` per account, created by the
-  first `IMailProviderFactory` that supports the protocol and handed out as a `MailProviderLease`. A released or
-  replaced instance is disposed only after its last lease is disposed
-  ([provider-contract.md §1](provider-contract.md#1-lifecycle-and-threading)).
-- **Mailbox cache** (`IMailboxCache`). Metadata, local annotations, cursors, notification ledger, operation states,
-  runtime status ([configuration.md §8](configuration.md#8-cache-database)).
-- **Notification coordination** (Application, Phase 6). Subscribes to `SyncCompleted`; ignores initial syncs unless
-  `GeneralSettings.NotifyOnInitialSync`; applies rules (suppression), per-account settings, do-not-disturb and
-  aggregation; calls `MarkNotifiedAsync` so a message is announced at most once even across restarts; passes content
-  without subject/sender when `HideNotificationDetails` is on.
-- **Message operations** (`IMessageOperationService`). Rejects writes for read-only accounts, missing capabilities
-  and keys of other accounts before contacting the server; records pending/confirmed/failed/ambiguous states in the
-  cache; never removes a message whose remote operation did not succeed.
-- **UI.** Avalonia windows and view models read from the cache (`QueryAsync` with `MessageQuery`; filtering, and sorting
-  for the columns that have a `MessageSortField`, in SQLite; other columns sort the loaded rows, see ADR 0009) and react to coordinator events.
-
-## 6. Threading model
-
-- The UI thread only renders and handles input. Network, file system and database work runs on the thread pool through
-  async APIs; view models await services and marshal results back with `Dispatcher.UIThread`.
-- Events from Application services (`AccountsChanged`, `SyncCompleted`, `StatusChanged`) are raised **on background
-  threads**. Subscribers must marshal to the UI thread themselves. Handlers are invoked defensively: an exception in
-  one handler is logged and does not break the coordinator.
-- Providers serialize use of their protocol connections internally (MailKit clients are not thread-safe); callers may
-  call provider members concurrently. One provider instance per account.
-- The coordinator guarantees at most one cycle per account at a time and at most `MaxConcurrentSyncs` cycles overall.
-- Token refreshes are serialized per account by the token provider (single flight).
-- Interactive authentication is started only from a user action on the UI thread (WAM needs the parent window handle);
-  background code never opens sign-in UI.
-- No code blocks on async (`.Result`, `.Wait()`), and no synchronous I/O runs on the UI thread.
-
-## 7. Error handling
-
-| Layer | Mechanism |
-| --- | --- |
-| Providers | Throw `MailProviderException` with a sanitized `ProviderErrorCategory`; `IsTransient` only for `Network` and `Throttled`; `RetryAfter` carried through. Per-message write outcomes are reported in `MessageOperationResult`, not thrown. |
-| Authentication | `TokenAcquisitionException` with `TokenFailureKind`; maps to `AuthenticationStatus.InteractionRequired`, `BlockedByPolicy`, etc. Background sync stops for that account and the UI offers "Sign in again". |
-| Secret store | `SecretStoreException`; maps to `CredentialStoreUnavailable`. Never falls back to plaintext. |
-| Configuration | `UnsupportedConfigurationVersionException` for newer files (no writes afterwards); corrupt files are quarantined and the backup is used. |
-| Coordinator | Classifies failures, persists `AccountRuntimeStatus.LastError` (sanitized, length-limited), schedules backoff; one account's failure never affects other accounts. |
-| UI | Shows a localized message per `ProviderErrorCategory` (parsed from the stored `LastError` by `SyncCoordinator.TryParseLastError`); the sanitized detail appears only as secondary text in Diagnostics. Category-specific actions (sign in, enable IMAP, check certificate, ...) are planned with the real providers. Never shows stack traces or server text containing secrets. |
-
-Exception messages and log entries never contain passwords, tokens, authorization headers or message content
-([ADR 0011](../adr/0011-logging-and-redaction.md)).
-
-## 8. Cross-platform isolation
-
-| Concern | Interface (Core) | Windows | Linux | macOS |
-| --- | --- | --- | --- | --- |
-| Secret storage | `ISecretStore` | DPAPI-protected files via MSAL.Extensions `Storage` | libsecret (Secret Service) via `Storage` | Keychain via `Storage` |
-| Notifications | `INotificationService` | own popup window ([ADR 0014](../adr/0014-windows-notifications.md)) | D-Bus `org.freedesktop.Notifications` (Phase 8) | native (Phase 8) |
-| Autostart | `IAutoStartService` | per-user Run entry (no admin) | XDG autostart | Login item |
-| Opening links/files | `IExternalLauncher` | shell | `xdg-open` | `open` |
-| Platform info / tray | `IPlatformInfo` (`SupportsTrayIcon`) | Avalonia `TrayIcon` | needs a StatusNotifierItem host | Avalonia `TrayIcon` |
-| Authentication broker | inside `IAccessTokenProvider` | WAM | system browser (broker off in v1) | system browser (broker off in v1) |
-| Paths | `AppPaths` (Infrastructure) | `%APPDATA%`, `%LOCALAPPDATA%` | XDG base directories | `~/Library` |
-| Single instance | Desktop (BCL named mutex + named pipe) | `Local\` mutex | Unix domain socket | Unix domain socket |
-
-The table is the target design. In Phase 1 only the paths and the secret-store design are in implementation; the
-other platform integrations arrive in Phases 6 and 8. Where a capability is missing, the implementation reports
-`IsSupported = false` and the UI degrades with an explanation. A platform is "supported" only after native testing on it (spec §18).
-
-## 9. Where to find what
-
-| Topic | Document |
-| --- | --- |
-| Decisions | [ADR index](../adr/README.md) |
-| Installer, releases, code signing | [releasing.md](../deployment/releasing.md), [code-signing-policy.md](../code-signing-policy.md) |
-| Dependencies, versions, licenses | [dependencies.md](dependencies.md) |
-| Provider contract semantics | [provider-contract.md](provider-contract.md) |
-| Configuration and cache | [configuration.md](configuration.md) |
-| Authentication | [authentication/overview.md](../authentication/overview.md), [microsoft.md](../authentication/microsoft.md), [google.md](../authentication/google.md) |
-| Capabilities per provider | [providers/capabilities.md](../providers/capabilities.md) |
-| Protocol research | [imap-pop3.md](../providers/imap-pop3.md), [microsoft-graph.md](../providers/microsoft-graph.md), [gmail.md](../providers/gmail.md), [presets.md](../providers/presets.md), [autoconfig.md](../providers/autoconfig.md) |
-| Security | [threat-model.md](../security/threat-model.md), [credential-storage.md](../security/credential-storage.md), [oauth-security-checklist.md](../security/oauth-security-checklist.md), [oauth-scope-inventory.md](../security/oauth-scope-inventory.md) |
-| Settings import | [popman.md](../migration/popman.md), [thunderbird.md](../migration/thunderbird.md), [ADR 0012](../adr/0012-popman-migration-policy.md) |
-| Code: contracts | `src/MailMonitor.Core/**`, `src/MailMonitor.Application/Abstractions/**` |
+- Rules: regular expressions stop after 1,000,000 backtracking steps instead of 100 ms. Balancing groups and conditionals of .NET are
+  not supported; such a rule is reported as invalid and never matches.
+- Account discovery asks the resolver of Windows and does not use a proxy. The update check and the token requests do not use a proxy
+  either.
+- The certificate of a server is checked by Windows as before, but the TLS connection itself is made by rustls. Windows policies for
+  cipher suites and client certificates do not apply.
+- Copies of secrets in buffers of libraries (HTTP client, Windows Runtime strings) cannot be wiped.

@@ -1,5 +1,8 @@
 # Thunderbird to MailMonitor account import
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: implemented (Phase 5, settings import) on 2026-12-13. Static and unit-test verified with synthetic fixtures only.
 It has **not** been checked against profiles written by a real Thunderbird installation. The desktop import wizard
 is not built yet; the API is described in section 7.

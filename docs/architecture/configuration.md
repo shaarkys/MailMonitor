@@ -1,5 +1,8 @@
 # Configuration and local storage
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](dependencies.md).
+
 Status: schema version **1**, 2026-12-09. Decision record: [ADR 0004](../adr/0004-local-storage.md). Code:
 `src/MailMonitor.Core/Configuration/*.cs` (model), `src/MailMonitor.Infrastructure/Configuration/*.cs` (JSON store),
 `src/MailMonitor.Infrastructure/Paths/AppPaths.cs` (locations), `src/MailMonitor.Infrastructure/Storage/*.cs` (cache).

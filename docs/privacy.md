@@ -20,8 +20,8 @@ MailMonitor is **local-first** (spec §19):
 | --- | --- | --- | --- |
 | Account configuration: display name, provider, email address, user name, server host and port, TLS mode, monitored folders, intervals, notification preferences, colour, rule assignments | Versioned JSON configuration file in the app data directory | File-system permissions of your user profile. Not encrypted. | Contains no passwords or tokens, only opaque secret references. |
 | Rules, UI layout, general preferences | Same JSON configuration file | As above | Rules may contain addresses or keywords you entered. |
-| Passwords, app passwords, OAuth refresh tokens | OS credential vault: Windows Credential Manager or DPAPI (CurrentUser), macOS Keychain, Linux Secret Service; or an explicitly unlocked encrypted vault | Protected by the operating system or by your vault password | Never written to configuration, database or logs. See [security/credential-storage.md](security/credential-storage.md). |
-| Microsoft token cache (MSAL) | MSAL-managed cache protected by the OS (DPAPI on Windows, Keychain on macOS, Secret Service on Linux) | OS protected | On Windows with the WAM broker, refresh tokens are held by Windows itself. |
+| Passwords, app passwords, OAuth refresh tokens | Files in the app data directory, encrypted by Windows (DPAPI) for your user account | Protected by the operating system | Never written to configuration, database or logs. See [security/credential-storage.md](security/credential-storage.md). |
+| Microsoft sign-in | With the Windows account broker: held by Windows itself. With the browser: a refresh token, stored like passwords | OS protected | |
 | Access tokens, authorization codes, PKCE verifiers | Process memory only | Short-lived | Never persisted by MailMonitor. |
 | Message metadata: provider message ID, folder or label, subject, sender name and address, recipients where needed by rules, received time, size, read and flag state, attachment indicator | Local SQLite database in the app data directory | File-system permissions only. **The database is not encrypted.** | Needed for the message list, search, rules and change detection. |
 | Synchronization cursors (delta links, history IDs, UIDVALIDITY/modseq) | SQLite | As above | Opaque provider state. |
@@ -76,7 +76,7 @@ The system browser used for sign-in is a separate program with its own privacy s
 
 ## 4. Your control over data
 
-- **Remove an account:** stops monitoring, deletes the account's stored secrets, its MSAL account entry, its cached metadata and status, and its configuration entry. For Google you can also revoke the grant. Details: [security/data-retention.md](security/data-retention.md) §6.
+- **Remove an account:** stops monitoring, deletes the account's stored secrets, its Microsoft or Google sign-in, its cached metadata and status, and its configuration entry. For Google you can also revoke the grant. Details: [security/data-retention.md](security/data-retention.md) §6.
 - **Clear or rebuild the cache:** deletes local metadata. The server mailbox is not changed.
 - **Delete all local data:** removes configuration, cache, logs, backups and all secrets owned by the app.
 - **Export settings:** produces a file without credentials by default.

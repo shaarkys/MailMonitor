@@ -1,5 +1,8 @@
 # Provider presets (IMAP/POP3)
 
+> Written for the earlier .NET version. The rules and behavior described here also apply to the current program; names of .NET libraries, types
+> and source files refer to the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet). Current libraries: [dependencies](../architecture/dependencies.md).
+
 Status: verified preset data and the preset-bundle design. Verified on **2026-12-09** against official provider pages, which are cited per row. Third-party sites were used only to find official pages. Mozilla ISPDB data (https://autoconfig.thunderbird.net/v1.1/<domain>) was compared as a **cross-check only**; it is not a source of truth for us.
 
 Rules (spec §7.5):

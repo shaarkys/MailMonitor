@@ -1,4 +1,4 @@
-# Input of `cargo about`, which writes the licence texts of all crates in the program (see build/Build-RustPackages.ps1).
+# Input of `cargo about`, which writes the licence texts of all crates in the program (see ../build/Build-Installer.ps1).
 accepted = [
     "MIT",
     "MIT-0",
