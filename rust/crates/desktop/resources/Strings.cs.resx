@@ -4499,4 +4499,49 @@ Vrátit ji můžete v okně Účty v části Složky.</value>
   <data name="Settings_LoadRemotePictures_Help" xml:space="preserve">
     <value>Méně soukromí: odesílatelé uvidí, že jste zprávu otevřeli, kdy a z jaké IP adresy. Když je volba vypnutá, můžete obrázky načíst tlačítkem přímo v jednotlivé zprávě. V nevyžádané poště se nikdy nenačítají automaticky.</value>
   </data>
+  <data name="Command_OpenMailClient" xml:space="preserve">
+    <value>Otevřít _poštovní program</value>
+  </data>
+  <data name="Toolbar_MailClient" xml:space="preserve">
+    <value>Poštovní program</value>
+  </data>
+  <data name="Tip_MailClient" xml:space="preserve">
+    <value>Otevřít váš poštovní program (Ctrl+M)</value>
+  </data>
+  <data name="Settings_MailClient" xml:space="preserve">
+    <value>Poštovní program</value>
+  </data>
+  <data name="Settings_MailClient_Default" xml:space="preserve">
+    <value>Výchozí ve Windows</value>
+  </data>
+  <data name="Settings_MailClient_Other" xml:space="preserve">
+    <value>Jiný program</value>
+  </data>
+  <data name="Settings_MailClient_Path" xml:space="preserve">
+    <value>Cesta k poštovnímu programu</value>
+  </data>
+  <data name="Settings_MailClient_Help" xml:space="preserve">
+    <value>Spustí ho příkaz „Otevřít poštovní program“ na panelu nástrojů, v nabídce Soubor a v nabídce ikony na hlavním panelu (Ctrl+M).</value>
+  </data>
+  <data name="Settings_MailClient_Pick" xml:space="preserve">
+    <value>Vyberte poštovní program</value>
+  </data>
+  <data name="Settings_MailClient_PickType" xml:space="preserve">
+    <value>Programy</value>
+  </data>
+  <data name="Settings_Error_MailClient" xml:space="preserve">
+    <value>Jako poštovní program vyberte existující program (.exe).</value>
+  </data>
+  <data name="MailClient_Title" xml:space="preserve">
+    <value>Poštovní program</value>
+  </data>
+  <data name="MailClient_NoDefault" xml:space="preserve">
+    <value>Ve Windows není nastavený výchozí poštovní program. Vyberte ho v nastavení Windows v části Výchozí aplikace, nebo zadejte jiný program v Nastavení &gt; Čtení.</value>
+  </data>
+  <data name="MailClient_StartFailed" xml:space="preserve">
+    <value>Poštovní program se nepodařilo spustit:
+{0}
+
+Jiný můžete vybrat v Nastavení &gt; Čtení.</value>
+  </data>
 </root>

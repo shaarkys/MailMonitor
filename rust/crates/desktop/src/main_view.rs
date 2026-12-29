@@ -1618,6 +1618,7 @@ impl MainView {
             ("u", true, true) => Command::UnreadOnly,
             (",", true, false) => Command::Settings,
             ("n", true, false) => Command::AddAccount,
+            ("m", true, false) => Command::OpenMailClient,
             ("r", true, false) => Command::Rules,
             ("f", true, false) => {
                 if let Some(window) = self.window() {
@@ -1661,6 +1662,7 @@ impl MainView {
             Command::ImportPopman => self.import(ImportSourceKind::PopMan).await,
             Command::ImportThunderbird => self.import(ImportSourceKind::Thunderbird).await,
             Command::Accounts => accounts_window::show(app, None).await,
+            Command::OpenMailClient => self.open_mail_client().await,
             Command::Settings => settings_window::show(app).await,
             Command::Diagnostics => diagnostics::show(app).await,
             Command::About => about::show(app).await,
@@ -1816,6 +1818,20 @@ impl MainView {
             _ => "Updates_ServerError",
         };
         self.app.dialogs.message(tr("Updates_Title"), &trf(text, &[product::PRODUCT_NAME, product::version()])).await;
+    }
+
+    async fn open_mail_client(&self) {
+        let chosen = self.state.borrow().general.mail_client_path.clone().filter(|p| !p.trim().is_empty());
+        if self.app.services.launcher.open_mail_client(chosen.as_deref().map(std::path::Path::new)) {
+            return;
+        }
+        // The command is also in the tray menu; the message needs a visible owner.
+        self.show(false);
+        let text = match &chosen {
+            Some(program) => trf("MailClient_StartFailed", &[program]),
+            None => tr("MailClient_NoDefault").to_owned(),
+        };
+        self.app.dialogs.message(tr("MailClient_Title"), &text).await;
     }
 
     async fn show_update(&self, update: AvailableUpdate) {

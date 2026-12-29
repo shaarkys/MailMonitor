@@ -112,6 +112,9 @@ pub struct GeneralSettings {
     pub confirm_move_to_trash: bool,
     pub confirm_permanent_delete: bool,
     pub navigation_layout: NavigationLayout,
+    /// Program that "Open mail program" starts; `None` is the default one of the system. Written only when set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mail_client_path: Option<String>,
 }
 impl Default for GeneralSettings {
     fn default() -> Self {
@@ -151,6 +154,7 @@ impl Default for GeneralSettings {
             confirm_move_to_trash: true,
             confirm_permanent_delete: true,
             navigation_layout: NavigationLayout::SidePanel,
+            mail_client_path: Default::default(),
         }
     }
 }

@@ -7,6 +7,7 @@ import { Card, Note, Field, ValueField, Page, ButtonRow, StatusText } from "acco
 export struct SettingsFields {
     language: int, theme: int, compact: bool, color-style: int, layout: int,
     open-mode: int, mark-read: int, mark-on-server: bool, confirm-links: bool, formatted: bool, remote-pictures: bool,
+    mail-client: int, mail-client-path: string,
     delete-mode: int, confirm-trash: bool, confirm-permanent: bool,
     auto-start: bool, auto-start-minimized: bool, start-minimized: bool, minimize-to-tray: bool, close-to-tray: bool,
     notifications: bool, hide-details: bool, notify-initial: bool, popup: int, popup-seconds: int, sound: int,
@@ -23,7 +24,7 @@ export struct SettingsView {
 
 export struct SettingsPreviewRow { account: string, subject: string, color: color }
 
-export enum SettingsCommand { save, cancel, test-notification, play-sound, rules, oauth-registrations }
+export enum SettingsCommand { save, cancel, test-notification, play-sound, rules, oauth-registrations, browse-mail-client }
 
 /// Check box with a caption that wraps; clicking the caption works too.
 export component Choice inherits HorizontalLayout {
@@ -115,6 +116,7 @@ export component SettingsWindow inherits AppWindow {
     in property <[string]> layouts;
     in property <[string]> open-modes;
     in property <[string]> mark-read-modes;
+    in property <[string]> mail-clients;
     in property <[string]> delete-modes;
     in property <[string]> popups;
     in property <[string]> popup-seconds;
@@ -196,6 +198,17 @@ export component SettingsWindow inherits AppWindow {
                             Choice { text: Tr.t("Settings_LoadRemotePictures"); enabled: root.fields.formatted; checked <=> root.fields.remote-pictures; toggled => { root.edited(); } }
                             Indented { Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text-tone: Tone.muted; text: Tr.t("Settings_LoadRemotePictures_Help"); } }
                         }
+                    }
+                    Row {
+                        label: Tr.t("Settings_MailClient");
+                        label-offset: 6px;
+                        ComboBox { model: root.mail-clients; current-index <=> root.fields.mail-client; accessible-label: Tr.t("Settings_MailClient"); selected => { root.edited(); } }
+                        if root.fields.mail-client == 1: HorizontalLayout {
+                            spacing: 8px;
+                            LineEdit { horizontal-stretch: 1; min-width: 100px; text <=> root.fields.mail-client-path; accessible-label: Tr.t("Settings_MailClient_Path"); edited => { root.edited(); } accepted => { root.command(SettingsCommand.save); } }
+                            Button { text: Tr.t("Import_Browse"); clicked => { root.command(SettingsCommand.browse-mail-client); } }
+                        }
+                        Hint { text: Tr.t("Settings_MailClient_Help"); }
                     }
                 }
                 Card {

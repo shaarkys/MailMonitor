@@ -247,6 +247,7 @@ fn create_window(model: &SettingsModel) -> Result<SettingsWindow, slint::Platfor
     window.set_layouts(ui::texts(texts.layouts));
     window.set_open_modes(ui::texts(texts.open_modes));
     window.set_mark_read_modes(ui::texts(texts.mark_read));
+    window.set_mail_clients(ui::texts(texts.mail_clients));
     window.set_delete_modes(ui::texts(texts.delete_modes));
     window.set_popups(ui::texts(texts.popups));
     window.set_tray_counts(ui::texts(texts.tray_counts));
@@ -302,7 +303,7 @@ fn connect(model: &Rc<SettingsModel>, window: &SettingsWindow, close: Rc<dyn Fn(
         SettingsCommand::Cancel => close(),
         SettingsCommand::TestNotification => commands.test_notification(),
         SettingsCommand::PlaySound => commands.play_sound(),
-        SettingsCommand::Rules | SettingsCommand::OauthRegistrations => open(command),
+        SettingsCommand::Rules | SettingsCommand::OauthRegistrations | SettingsCommand::BrowseMailClient => open(command),
     });
 }
 
@@ -354,12 +355,20 @@ pub async fn show(app: &Rc<App>) {
             }
         }
     });
-    let owner = Rc::downgrade(app);
+    let (owner, picking) = (Rc::downgrade(app), model.clone());
     connect(&model, &window, close.clone(), move |command| {
         let Some(app) = owner.upgrade() else { return };
+        let model = picking.clone();
         ui::spawn(async move {
             match command {
                 SettingsCommand::Rules => rules_window::show(&app, None).await,
+                SettingsCommand::BrowseMailClient => {
+                    let (title, kind) = (tr("Settings_MailClient_Pick"), tr("Settings_MailClient_PickType"));
+                    if let Some(path) = app.dialogs.pick_file(title, kind, &["exe"]).await {
+                        model.form.borrow_mut().choose_mail_client(&path.to_string_lossy());
+                        model.notify();
+                    }
+                }
                 _ => oauth_registrations::show(&app).await,
             }
         });
@@ -698,6 +707,8 @@ mod tests {
                 f.start_minimized = true;
                 f.dnd = true;
                 f.color_style = 1;
+                f.mail_client = 1;
+                f.mail_client_path = r"C:\Program Files\Example\mail.exe".into();
             });
             crate::shots::take(&window, &format!("settings-tall-{suffix}"), 640, 2900);
             change(&model, |f| f.retention = 0);

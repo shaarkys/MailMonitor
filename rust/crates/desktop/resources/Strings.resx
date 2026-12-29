@@ -4499,4 +4499,49 @@ You can bring it back in Accounts &gt; Folders.</value>
   <data name="Settings_LoadRemotePictures_Help" xml:space="preserve">
     <value>Less private: senders can see that you opened a message, when, and your IP address. When this is off, you can load the pictures of a single message with a button in the message. Never automatic in junk folders.</value>
   </data>
+  <data name="Command_OpenMailClient" xml:space="preserve">
+    <value>Open _mail program</value>
+  </data>
+  <data name="Toolbar_MailClient" xml:space="preserve">
+    <value>Mail program</value>
+  </data>
+  <data name="Tip_MailClient" xml:space="preserve">
+    <value>Open your mail program (Ctrl+M)</value>
+  </data>
+  <data name="Settings_MailClient" xml:space="preserve">
+    <value>Mail program</value>
+  </data>
+  <data name="Settings_MailClient_Default" xml:space="preserve">
+    <value>Windows default</value>
+  </data>
+  <data name="Settings_MailClient_Other" xml:space="preserve">
+    <value>Another program</value>
+  </data>
+  <data name="Settings_MailClient_Path" xml:space="preserve">
+    <value>Path of the mail program</value>
+  </data>
+  <data name="Settings_MailClient_Help" xml:space="preserve">
+    <value>Started by "Open mail program" in the toolbar, the File menu and the tray menu (Ctrl+M).</value>
+  </data>
+  <data name="Settings_MailClient_Pick" xml:space="preserve">
+    <value>Select the mail program</value>
+  </data>
+  <data name="Settings_MailClient_PickType" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="Settings_Error_MailClient" xml:space="preserve">
+    <value>Choose an existing program (.exe) as the mail program.</value>
+  </data>
+  <data name="MailClient_Title" xml:space="preserve">
+    <value>Mail program</value>
+  </data>
+  <data name="MailClient_NoDefault" xml:space="preserve">
+    <value>Windows has no default mail program. Choose one in the Windows settings under Default apps, or set another program in Settings &gt; Reading.</value>
+  </data>
+  <data name="MailClient_StartFailed" xml:space="preserve">
+    <value>The mail program could not be started:
+{0}
+
+You can choose another one in Settings &gt; Reading.</value>
+  </data>
 </root>

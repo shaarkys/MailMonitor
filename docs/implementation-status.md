@@ -1,13 +1,13 @@
 # Implementation status
 
-Status date: 2026-12-29. MailMonitor is written in Rust since 0.2.0-beta.1. Versions up to 0.1.0-beta.6 were the .NET version; its code and its
+Status date: 2026-12-30. MailMonitor is written in Rust since 0.2.0-beta.1. Versions up to 0.1.0-beta.6 were the .NET version; its code and its
 status document are on the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/blob/dotnet/docs/implementation-status.md).
 
 - **Tests**: automated tests with synthetic data.
 - **Used**: seen working in the running program on Windows 11 x64. "Real" means with real accounts, reported by the owner on 2026-12-29;
   "demo" means with the demo accounts. "No" is not a known defect; it only says that nobody has checked it.
 
-**Not checked with real servers:** Google sign-in, sign-in under Conditional Access or with a security key, and POP3 since the fix below.
+**Not checked with real servers:** Google sign-in, sign-in under Conditional Access or with a security key, and deleting over POP3.
 
 ## Features
 
@@ -17,7 +17,7 @@ status document are on the branch [`dotnet`](https://github.com/shaarkys/MailMon
 | Accounts window: edit, password, folders, colour, sound, sign-in state | Yes | Yes | Opened | The colour is chosen from swatches |
 | Several accounts at once, retry, pause, refresh | Yes | Yes | Demo | |
 | IMAP: IDLE, UIDVALIDITY, QRESYNC, move, permanent deletion | Yes | Yes, loopback servers | Real: receiving, reading, moving to Trash, deleting | |
-| POP3: UIDL, TOP, deletion with verification | Yes | Yes, loopback servers | No | The first test with a real server failed at the sign-in. Fixed in 0.2.0-beta.1, not yet confirmed with that server. |
+| POP3: UIDL, TOP, deletion with verification | Yes | Yes, loopback servers | Real: sign-in and receiving | The sign-in that failed at first works since 0.2.0-beta.1. Deleting was not tried with a real server. |
 | Implicit TLS, STARTTLS, certificate check with revocation | Yes | Yes, synthetic chains | Real (with IMAP) | |
 | Microsoft sign-in (Windows account broker, browser) | Yes | Parts | Real | Not checked: work accounts with special requirements, see the manual tests |
 | Google sign-in | Yes | Yes, simulated answers | No | Only with an own registration; Gmail works with an app password |
@@ -31,6 +31,7 @@ status document are on the branch [`dotnet`](https://github.com/shaarkys/MailMon
 | New-mail popup, do not disturb, sounds | Yes | Yes | Popup | Popup never took the focus; sound not heard |
 | Tray icon with count, close and minimize to tray | Yes | Yes | Yes | |
 | Single instance, start with Windows, installer hooks | Yes | Yes | Single instance | |
+| Open the default or a chosen mail program | Yes | Yes | Chosen program | Store apps such as the new Outlook not tried |
 | Settings, live theme | Yes | Yes | Real | Do-not-disturb times are typed |
 | Import from PopMan and Thunderbird | Yes | Yes, synthetic files | First page | |
 | Diagnostics with redacted report, log files | Yes | Yes | Yes | |

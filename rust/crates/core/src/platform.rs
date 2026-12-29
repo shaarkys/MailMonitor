@@ -63,8 +63,12 @@ pub trait AutoStartService: Send + Sync {
     fn repair(&self) -> Result<bool, String>;
 }
 
-/// Opens an already validated http/https address or an `.eml` file.
+/// Opens an already validated http/https address, an `.eml` file or the user's mail program.
 pub trait ExternalLauncher: Send + Sync {
     fn open_url(&self, url: &url::Url) -> bool;
     fn open_file(&self, path: &std::path::Path) -> bool;
+    /// Starts `program`, or the default mail program of the system. False when there is none or it did not start.
+    fn open_mail_client(&self, _program: Option<&std::path::Path>) -> bool {
+        false
+    }
 }

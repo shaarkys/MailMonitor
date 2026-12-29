@@ -13,6 +13,8 @@ use mailmonitor_core::{
     },
     platform::{AutoStartState, AutoStartStatus},
 };
+use mailmonitor_platform::external_launcher::is_program;
+use std::path::Path;
 
 const MAX_CONCURRENT_SYNCS: i32 = 16;
 const MAX_RETENTION_DAYS: i32 = 3650;
@@ -45,6 +47,7 @@ pub struct OptionTexts {
     pub layouts: [&'static str; 2],
     pub open_modes: [&'static str; 3],
     pub mark_read: [&'static str; 3],
+    pub mail_clients: [&'static str; 2],
     pub delete_modes: [&'static str; 2],
     pub popups: [&'static str; 3],
     pub tray_counts: [&'static str; 4],
@@ -72,6 +75,7 @@ pub fn option_texts() -> OptionTexts {
             tr("Settings_MarkReadOnView_MessageWindow"),
             tr("Settings_MarkReadOnView_Never"),
         ],
+        mail_clients: [tr("Settings_MailClient_Default"), tr("Settings_MailClient_Other")],
         delete_modes: [tr("Settings_DeleteMode_Immediate"), tr("Settings_DeleteMode_Mark")],
         popups: [
             tr("Settings_NotificationPopup_Desktop"),
@@ -155,6 +159,7 @@ impl SettingsForm {
             _ => false,
         });
         let sound = sounds::resolve(g.default_sound_name.as_deref());
+        let mail_client = g.mail_client_path.as_deref().unwrap_or_default().trim();
         let fields = SettingsFields {
             language: language.unwrap_or(0) as i32,
             theme: index(&THEMES, &g.theme),
@@ -167,6 +172,8 @@ impl SettingsForm {
             confirm_links: g.confirm_open_links,
             formatted: g.show_formatted_messages,
             remote_pictures: g.load_remote_pictures,
+            mail_client: i32::from(!mail_client.is_empty()),
+            mail_client_path: mail_client.into(),
             delete_mode: index(&DELETE_MODES, &g.delete_mode),
             confirm_trash: g.confirm_move_to_trash,
             confirm_permanent: g.confirm_permanent_delete,
@@ -302,6 +309,16 @@ impl SettingsForm {
             || (self.fields.dnd && self.do_not_disturb().is_none())
     }
 
+    /// The chosen mail program; empty while none was picked. Windows copies paths in quotes.
+    fn mail_client(&self) -> Option<&str> {
+        (self.fields.mail_client == 1).then(|| self.fields.mail_client_path.trim().trim_matches('"').trim())
+    }
+
+    pub fn choose_mail_client(&mut self, path: &str) {
+        self.fields.mail_client = 1;
+        self.fields.mail_client_path = path.into();
+    }
+
     fn do_not_disturb(&self) -> Option<(NaiveTime, NaiveTime)> {
         Some((parse_time(&self.fields.dnd_from)?, parse_time(&self.fields.dnd_until)?))
     }
@@ -314,6 +331,13 @@ impl SettingsForm {
             if !(1..=max).contains(&value) {
                 return Err(trf(text, &["1", &max.to_string()]));
             }
+        }
+        // A program that was removed later does not keep the other settings from being saved.
+        if let Some(program) = self.mail_client()
+            && self.loaded.mail_client_path.as_deref() != Some(program)
+            && !is_program(Path::new(program))
+        {
+            return Err(tr("Settings_Error_MailClient").into());
         }
         match self.do_not_disturb() {
             None if self.fields.dnd => Err(tr("Settings_Error_DndMissing").into()),
@@ -360,6 +384,7 @@ impl SettingsForm {
             tray_count_mode: at(&TRAY_COUNTS, f.tray_count),
             max_concurrent_syncs: f.concurrent,
             cache_retention_days: f.retention,
+            mail_client_path: self.mail_client().map(str::to_owned),
             ..current.clone()
         }
     }
@@ -452,6 +477,7 @@ mod tests {
             tray_count_mode: TrayCountMode::None,
             max_concurrent_syncs: 2,
             cache_retention_days: 90,
+            mail_client_path: Some(r"C:\Mail\mail.exe".into()),
             ..Default::default()
         };
         let edited = form(|g| *g = changed.clone());
@@ -559,6 +585,33 @@ mod tests {
         for text in ["", "24:00", "12:60", "-1:00", "1:2:3", "+7", ":"] {
             assert_eq!(parse_time(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn another_mail_program_has_to_exist() {
+        let _language = crate::strings::test_language(crate::strings::Language::English);
+        let mut form = form(|_| {});
+        let stored = |form: &SettingsForm| form.general(&form.loaded).mail_client_path;
+        form.fields.mail_client = 1;
+        for path in ["", "mail.exe", r"C:\missing\mail.exe"] {
+            form.fields.mail_client_path = path.into();
+            assert!(form.is_dirty());
+            assert_eq!(form.validate().unwrap_err(), tr("Settings_Error_MailClient"), "{path}");
+        }
+        let program = std::env::current_exe().unwrap().to_str().unwrap().to_owned();
+        form.fields.mail_client_path = format!(" \"{program}\" ").into();
+        assert!(form.validate().is_ok());
+        assert_eq!(stored(&form), Some(program));
+        // Back to the default: the path does not matter any more.
+        form.fields.mail_client = 0;
+        form.fields.mail_client_path = "nonsense".into();
+        assert!(form.validate().is_ok() && !form.is_dirty());
+        assert_eq!(stored(&form), None);
+        form.choose_mail_client(r"D:\picked.exe");
+        assert_eq!(stored(&form).as_deref(), Some(r"D:\picked.exe"));
+
+        let removed = form_with(|g| g.mail_client_path = Some(r"C:\missing\mail.exe".into()), ALL);
+        assert!(removed.fields.mail_client == 1 && removed.validate().is_ok() && !removed.is_dirty());
     }
 
     #[test]

@@ -87,7 +87,7 @@ export enum Command {
     add-account, save-eml, import-popman, import-thunderbird, accounts, settings, exit, open-window, mark-read, mark-unread, toggle-flag,
     delete, delete-permanently, delete-marked, unmark-all, headers, copy-sender, copy-subject, toggle-preview, message-actions, unread-only,
     account-tabs, diagnostics, refresh-selected, refresh-all, toggle-pause, rules, create-rule, about, check-updates, show-update,
-    exclude-folder, clear-search, dismiss-warning, add-demo,
+    exclude-folder, clear-search, dismiss-warning, add-demo, open-mail-client,
 }
 
 /// Whether a command is available and why not.
@@ -502,7 +502,7 @@ component CommandBar inherits Rectangle {
     background: Theme.pane;
     height: Theme.compact ? 36px : 44px;
     // The labels disappear step by step when the window is narrow; the icons stay.
-    private property <int> level: self.width > 1300px ? 0 : self.width > 1210px ? 1 : self.width > 1120px ? 2 : self.width > 1000px ? 3 : self.width > 740px ? 4 : 5;
+    private property <int> level: self.width > 1450px ? 0 : self.width > 1246px ? 1 : self.width > 1156px ? 2 : self.width > 1036px ? 3 : self.width > 776px ? 4 : 5;
     HorizontalLayout {
         padding-left: 6px;
         padding-right: 8px;
@@ -520,6 +520,7 @@ component CommandBar inherits Rectangle {
                 FlatButton { icon: @image-url("icons/Refresh.svg"); text: root.level < 5 ? Tr.t("Toolbar_Refresh") : ""; name: Tr.t("Toolbar_Refresh"); tip: Tr.t("Tip_RefreshSelected"); clicked => { Main.run(Command.refresh-selected, false); } }
                 FlatButton { icon: @image-url("icons/Sync.svg"); text: root.level < 4 ? Tr.t("Toolbar_RefreshAll") : ""; name: Tr.t("Toolbar_RefreshAll"); tip: Tr.t("Tip_RefreshAll"); clicked => { Main.run(Command.refresh-all, false); } }
                 FlatButton { icon: Main.paused ? @image-url("icons/Play.svg") : @image-url("icons/Pause.svg"); text: root.level < 4 ? Main.pause-text : ""; name: Main.pause-text; tip: Tr.t("Tip_TogglePause"); clicked => { Main.run(Command.toggle-pause, false); } }
+                FlatButton { icon: @image-url("icons/Mail.svg"); text: root.level < 1 ? Tr.t("Toolbar_MailClient") : ""; name: Tr.t("Toolbar_MailClient"); tip: Tr.t("Tip_MailClient"); clicked => { Main.run(Command.open-mail-client, false); } }
                 CommandSeparator { }
                 FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: Main.read.tip; enabled: Main.read.enabled; clicked => { Main.run(Command.mark-read, false); } }
                 FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: Main.unread.tip; enabled: Main.unread.enabled; clicked => { Main.run(Command.mark-unread, false); } }
@@ -538,9 +539,8 @@ component CommandBar inherits Rectangle {
             alignment: center;
             HorizontalLayout {
                 search := LineEdit {
-                    min-width: 160px;
-                    preferred-width: 260px;
-                    max-width: 260px;
+                    // Gives way to the buttons in a narrow window.
+                    width: clamp(root.width - 480px, 160px, 260px);
                     height: 26px;
                     font-size: Theme.font;
                     placeholder-text: Tr.t("Search_Watermark");
@@ -656,6 +656,7 @@ export component MainWindow inherits AppWindow {
             title: Tr.t("Menu_File");
             MenuItem { title: Tr.t("Command_AddAccount"); icon: @image-url("icons/menu/Add.svg"); shortcut: @keys(Control + N); activated => { Main.run(Command.add-account, false); } }
             MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/menu/Save.svg"); shortcut: @keys(Control + S); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
+            MenuItem { title: Tr.t("Command_OpenMailClient"); icon: @image-url("icons/menu/Mail.svg"); shortcut: @keys(Control + M); activated => { Main.run(Command.open-mail-client, false); } }
             if Main.can-import: MenuSeparator { }
             if Main.can-import: MenuItem { title: Tr.t("Menu_ImportPopMan"); icon: @image-url("icons/menu/Open.svg"); activated => { Main.run(Command.import-popman, false); } }
             if Main.can-import: MenuItem { title: Tr.t("Menu_ImportThunderbird"); icon: @image-url("icons/menu/Open.svg"); activated => { Main.run(Command.import-thunderbird, false); } }

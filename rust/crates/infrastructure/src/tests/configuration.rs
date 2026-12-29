@@ -555,6 +555,21 @@ async fn later_values_round_trip_by_name() {
     }
 }
 
+/// The key is written only when a program was chosen, so that other files stay as they were.
+#[tokio::test]
+async fn the_mail_program_is_optional() {
+    let s = Setup::new();
+    s.store().save(&AppConfiguration::default()).await.unwrap();
+    assert!(!s.read().contains("mailClientPath"));
+    let loaded = s.load_changed(|document| document["general"]["mailClientPath"] = Value::Null).await;
+    assert_eq!(loaded.general.mail_client_path, None);
+
+    let mut configuration = AppConfiguration::default();
+    configuration.general.mail_client_path = Some(r"C:\Mail\mail.exe".into());
+    s.store().save(&configuration).await.unwrap();
+    assert_eq!(s.store().load().await.unwrap(), configuration);
+}
+
 /// An invalid file is never half applied: it is moved aside and the defaults are used.
 #[tokio::test]
 async fn unknown_or_numeric_names_are_not_loaded_silently() {

@@ -275,6 +275,7 @@ fn on_tray_event(event: TrayEvent) {
         TrayEvent::DoubleClick => {}
         TrayEvent::Menu(id) => match id.as_str() {
             "open" => shell.show_main_window(),
+            "mail-client" => shell.view.run(Command::OpenMailClient, false),
             "refresh" => shell.view.run(Command::RefreshAll, false),
             "seen" => {
                 let view = shell.view.clone();
@@ -335,6 +336,7 @@ impl Shell {
         let item = |id, text: &str| TrayMenuEntry::Item { id, text: native_menu_text(text), enabled: true };
         let menu = [
             item("open", tr("Tray_Open")),
+            item("mail-client", tr("Command_OpenMailClient")),
             item("refresh", tr("Tray_RefreshAll")),
             item("seen", tr("Tray_MarkAllSeen")),
             item("delete-marked", tr("Command_DeleteMarked")),
