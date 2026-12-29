@@ -1,6 +1,8 @@
 # MailMonitor
 
-[![CI](https://github.com/shaarkys/MailMonitor/actions/workflows/ci.yml/badge.svg)](https://github.com/shaarkys/MailMonitor/actions/workflows/ci.yml)
+> **This is the old .NET version (up to 0.1.0-beta.6), kept only as a backup.** MailMonitor is now written in Rust; the current
+> source code is on the [`main` branch](https://github.com/shaarkys/MailMonitor/tree/main). Nothing is built, tested or released from this branch.
+
 [![Release](https://img.shields.io/github/v/release/shaarkys/MailMonitor?include_prereleases)](https://github.com/shaarkys/MailMonitor/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
