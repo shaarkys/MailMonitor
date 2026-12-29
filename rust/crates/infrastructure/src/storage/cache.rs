@@ -476,13 +476,14 @@ impl MailboxCache for SqliteMailboxCache {
     }
 
     async fn statistics(&self) -> StorageResult<CacheStatistics> {
-        let file = self.0.file().to_owned();
         self.0
-            .read(move |connection| {
+            .read(|connection| {
+                // Unlike the length of the file, the page count includes what is still in the write-ahead log.
+                let pragma = |name| connection.pragma_query_value(None, name, |row| row.get::<_, i64>(0));
                 let sql = "SELECT COUNT(*) FROM messages WHERE removed_utc IS NULL;";
                 Ok(CacheStatistics {
                     message_count: connection.query_row(sql, [], |row| row.get(0))?,
-                    database_size_bytes: std::fs::metadata(file).map_or(0, |m| i64::try_from(m.len()).unwrap_or(i64::MAX)),
+                    database_size_bytes: pragma("page_count")?.saturating_mul(pragma("page_size")?),
                     schema_version: schema_version(connection)?,
                     sqlite_version: rusqlite::version().to_owned(),
                 })
