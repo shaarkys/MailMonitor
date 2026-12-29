@@ -52,7 +52,9 @@ impl FileLog {
     }
 
     fn accepts(&self, level: Level, target: &str) -> bool {
-        level <= self.level && (level <= Level::WARN || target.starts_with("mailmonitor"))
+        // The program itself is called `MailMonitor`, the libraries `mailmonitor_*`.
+        let own = target.get(..11).is_some_and(|t| t.eq_ignore_ascii_case("mailmonitor"));
+        level <= self.level && (level <= Level::WARN || own)
     }
 
     fn write(&self, now: DateTime<Utc>, level: Level, target: &str, message: &str) {
@@ -279,10 +281,12 @@ mod tests {
             trace!("own trace");
             debug!(target: "hyper::client", "library detail");
             warn!(target: "hyper::client", "library warning");
+            info!(target: "MailMonitor::shell", "program detail");
         });
         log(&temp, LevelFilter::OFF, str::to_owned, || error!("switched off"));
         let text = read_all(&temp);
         assert!(text.contains("[VRB]") && text.contains("own trace") && text.contains("library warning"), "{text}");
+        assert!(text.contains("program detail"));
         assert!(!text.contains("library detail") && !text.contains("switched off"), "{text}");
     }
 
