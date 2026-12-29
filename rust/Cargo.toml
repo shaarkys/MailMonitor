@@ -18,6 +18,7 @@ mailmonitor-infrastructure = { path = "crates/infrastructure" }
 mailmonitor-providers = { path = "crates/providers" }
 mailmonitor-auth = { path = "crates/auth" }
 mailmonitor-setup = { path = "crates/setup" }
+mailmonitor-platform = { path = "crates/platform" }
 ammonia = "4.2.8"
 async-trait = "0.1.95"
 base64 = "0.23.1"

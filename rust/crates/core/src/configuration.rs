@@ -161,6 +161,7 @@ pub struct UpdateSettings {
     pub check_automatically: bool,
     pub include_prereleases: bool,
     pub source: String,
+    #[serde(with = "crate::serde_util::date_time_offset")]
     pub last_automatic_check_utc: Option<DateTime<Utc>>,
 }
 impl Default for UpdateSettings {
