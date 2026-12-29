@@ -56,6 +56,10 @@ lto = "fat"
 codegen-units = 1
 strip = "symbols"
 
+# Mostly generated window code: size matters, speed does not.
+[profile.release.package.mailmonitor-desktop]
+opt-level = "z"
+
 # Fast incremental test builds.
 [profile.dev]
 debug = "line-tables-only"

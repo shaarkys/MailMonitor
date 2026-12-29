@@ -45,6 +45,7 @@ application downloads and unpacks nothing, so the four arguments are answered in
 - Rust and .NET versions share settings, database, secrets, single-instance name, autostart entry and installer package id. One can
   replace the other in both directions.
 - The workspace has its own dependency checks (`cargo deny`, `cargo audit`), licence bundle and SBOM.
-- `chrono` is marked unmaintained (RUSTSEC-2026-0543) without a known defect. Slint depends on it too, so replacing it in our code
-  would not remove it. Recorded as an exception in `rust/deny.toml`.
+- `cargo audit` finds no vulnerability (2026-12-29). It reports seven crates as unmaintained, without a known defect. Only `chrono` is part of
+  the Windows program; `pin-utils` is used while building, and `bincode`, `ttf-parser`, `zbus_names`, `zvariant` and `zvariant_derive` only on
+  other systems. Slint depends on `chrono` too, so replacing it in our code would not remove it.
 - `ring` was chosen over `aws-lc-rs` because it builds without extra tools and is smaller. It has no post-quantum key exchange.

@@ -81,7 +81,7 @@ function Invoke-Build {
         $settings.CC_aarch64_pc_windows_gnullvm = 'aarch64-w64-mingw32-clang'
         $settings.AR_aarch64_pc_windows_gnullvm = 'llvm-ar'
         $settings.CARGO_TARGET_AARCH64_PC_WINDOWS_GNULLVM_LINKER = 'aarch64-w64-mingw32-clang'
-        $settings.WINDRES_aarch64_pc_windows_gnullvm = 'aarch64-w64-mingw32-windres'
+        $settings.WINDRES = 'aarch64-w64-mingw32-windres'
         $settings.RUSTFLAGS += ' -Ctarget-feature=+crt-static'
     }
     foreach ($name in $settings.Keys) { $saved[$name] = [Environment]::GetEnvironmentVariable($name); [Environment]::SetEnvironmentVariable($name, $settings[$name]) }
@@ -136,7 +136,7 @@ function Write-Sbom([string]$Path) {
     }
     finally { Pop-Location }
     # The tool describes every workspace member; only the program is wanted.
-    Get-ChildItem -Path (Join-Path $workspace 'crates/*') -Filter "$product-sbom-$Runtime.json" -File |
+    Get-ChildItem -Path (Join-Path $workspace "crates/*/$product-sbom-$Runtime.json") -File |
         Where-Object FullName -NE (Get-Item -LiteralPath $written).FullName | Remove-Item
     # Local paths (and with them the user name) do not belong into a published file.
     $text = [IO.File]::ReadAllText($written)
@@ -144,7 +144,11 @@ function Write-Sbom([string]$Path) {
     $uri = 'file:///' + $workspace.Replace('\', '/')
     $text = $text.Replace($uri, 'file:///rust', [StringComparison]::OrdinalIgnoreCase)
     if ($text.Contains($HOME.Replace('\', '/'), [StringComparison]::OrdinalIgnoreCase)) { throw 'The SBOM contains the path of the user profile.' }
-    [IO.File]::WriteAllText($Path, $text)
+    # The version of the package, not of the crate.
+    $sbom = $text | ConvertFrom-Json -Depth 100 -DateKind String
+    $sbom.metadata.component.name = $product
+    $sbom.metadata.component.version = $Version
+    [IO.File]::WriteAllText($Path, ($sbom | ConvertTo-Json -Depth 100))
 }
 
 function Invoke-Pack {

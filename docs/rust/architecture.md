@@ -24,6 +24,27 @@ works and what does not is in [status.md](status.md). The documents about the .N
 
 The texts of the user interface are read at build time from `src/MailMonitor.Desktop/Resources/*.resx`, so both versions share them.
 
+## Direct dependencies
+
+Versions as in `rust/Cargo.lock` on 2026-12-29. The complete list with licences is `THIRD-PARTY-NOTICES.md` in every package; the SBOM beside
+the packages names every crate. `cargo deny check` accepts only licences compatible with MIT and crates from crates.io.
+
+| Purpose | Crates |
+|---|---|
+| User interface | slint 1.19.1, tray-icon 0.29.0, tiny-skia 0.12.0 (tray image), rfd 0.18.0 (file dialogs), arboard 3.7.0 (clipboard) |
+| Formatted view | webview2-com 0.39.1, which brings its own `windows` 0.62.2 |
+| Windows | windows 0.101.0 |
+| Network and sign-in | tokio 1.55.1, tokio-rustls 0.26.6, rustls 0.23.49, ring 0.17.14, hyper 1.13.1, oauth2 5.0.0, x509-parser 0.18.1; rustls-platform-verifier 0.7.1 outside Windows |
+| Mail | imap-proto 0.17.0, mail-parser 1.1.2, stringprep 0.1.5, html5ever 0.40.1 |
+| Data | rusqlite 0.44.0 with SQLite, serde 1.0.230, chrono 0.4.46, uuid 1.30.0, url 2.5.9 |
+| Rules | regex 1.13.2, fancy-regex 0.22.0 |
+| Other | tracing 0.1.45, zeroize 1.9.2, thiserror 2 |
+
+## Files
+
+Same folders as the .NET version. The formatted view keeps its browser profile in `FormattedView` inside the data folder; nothing of a message
+is stored there on purpose, and it can be deleted while the program is closed.
+
 ## Threads
 
 - The main thread runs the windows, the tray and the popup.
