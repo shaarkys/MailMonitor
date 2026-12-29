@@ -265,6 +265,34 @@ async fn a_lost_quit_answer_is_confirmed_only_when_it_can_be_verified() {
 }
 
 #[tokio::test]
+async fn a_lost_quit_answer_stays_ambiguous_when_the_new_listing_is_not_complete() {
+    let options = Pop3Options { drop_after_quit_commit: true, hide_from_uidl_after_commit: Some("b"), ..Default::default() };
+    let f = Fixture::with(options).await;
+    for uid in ["a", "b", "c"] {
+        f.server.add(uid, message(uid));
+    }
+    assert_eq!(states(&f.delete(&["a"]).await), [OperationState::Ambiguous]);
+    assert_eq!(f.server.uids(), ["b", "c"]);
+    assert_eq!(f.server.count("DELE"), 1);
+}
+
+#[tokio::test]
+async fn a_refused_quit_stays_ambiguous_when_the_new_listing_contradicts_itself() {
+    for options in [
+        Pop3Options { quit_fails: true, stat_is_zero_after_refused_quit: true, ..Default::default() },
+        Pop3Options { quit_fails: true, wrong_uid_after_refused_quit: Some(("a", "b")), ..Default::default() },
+    ] {
+        let f = Fixture::with(options).await;
+        for uid in ["a", "b", "c"] {
+            f.server.add(uid, message(uid));
+        }
+        assert_eq!(states(&f.delete(&["a"]).await), [OperationState::Ambiguous]);
+        assert_eq!(f.server.uids(), ["a", "b", "c"]);
+        assert_eq!(f.server.count("DELE"), 1);
+    }
+}
+
+#[tokio::test]
 async fn an_unknown_uidl_is_not_found_and_nothing_is_deleted() {
     let f = Fixture::new().await;
     f.server.add("a", message("A"));

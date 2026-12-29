@@ -9,6 +9,7 @@ use url::Url;
 /// 1x1 PNG.
 const PNG: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+// No time limit: a debug build on a busy PC is slow, and the limit has its own tests.
 fn read_with_picture(html: &str, picture_type: &str, picture: &str) -> SafeMessageView {
     let mime = [
         "From: a@example.com",
@@ -30,7 +31,9 @@ fn read_with_picture(html: &str, picture_type: &str, picture: &str) -> SafeMessa
         "",
     ]
     .join("\r\n");
-    SafeMessageReader::new().read(mime.as_bytes(), &SafeReadOptions::default(), &CancellationToken::new()).unwrap()
+    SafeMessageReader::new()
+        .read(mime.as_bytes(), &SafeReadOptions { timeout: None, ..SafeReadOptions::default() }, &CancellationToken::new())
+        .unwrap()
 }
 
 fn read(html: &str) -> SafeMessageView {

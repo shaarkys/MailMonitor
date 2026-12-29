@@ -44,6 +44,10 @@ pub struct ImapOptions {
     pub omit_from_copyuid: Option<u32>,
     /// Sends an envelope that breaks the grammar for this UID.
     pub broken_envelope: Option<u32>,
+    /// Answers a command starting with the first text with the second one as a line without end.
+    pub flood: Option<(&'static str, &'static str)>,
+    /// The same instead of the `+` for a literal.
+    pub flood_literal: Option<&'static str>,
 }
 
 impl Default for ImapOptions {
@@ -70,6 +74,8 @@ impl Default for ImapOptions {
             inject_before_tls: None,
             omit_from_copyuid: None,
             broken_envelope: None,
+            flood: None,
+            flood_literal: None,
         }
     }
 }
@@ -293,14 +299,25 @@ fn tokens(input: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Vec<Token> {
     result
 }
 
+/// Until the client closes the connection.
+async fn flood(c: &mut Connection, line: &str) -> io::Result<()> {
+    let block = format!("{line}\r\n").repeat(500);
+    loop {
+        c.send(block.as_bytes()).await?;
+    }
+}
+
 /// Reads a command; a literal becomes a quoted string.
-async fn read_command(c: &mut Connection) -> io::Result<String> {
+async fn read_command(c: &mut Connection, instead_of_literal: Option<&str>) -> io::Result<String> {
     let mut command = String::new();
     loop {
         let line = c.line().await?;
         let literal = line.strip_suffix('}').and_then(|l| l.rsplit_once('{')).and_then(|(l, n)| Some((l, n.parse().ok()?)));
         let Some((before, length)) = literal else { return Ok(command + &line) };
         command.push_str(before);
+        if let Some(line) = instead_of_literal {
+            flood(c, line).await?;
+        }
         c.say("+ Ready for literal data").await?;
         let data = c.exactly(length).await?;
         command.push_str(&quote(&String::from_utf8_lossy(&data)));
@@ -518,7 +535,8 @@ async fn serve(mut c: Connection, data: &Mutex<Data>, mut changed: watch::Receiv
     let greeting = state.capabilities(&data.lock().unwrap().options);
     c.say(&format!("* OK [CAPABILITY {greeting}] Fake IMAP ready")).await?;
     loop {
-        let line = read_command(&mut c).await?;
+        let instead_of_literal = data.lock().unwrap().options.flood_literal;
+        let line = read_command(&mut c, instead_of_literal).await?;
         let (tag, rest) = line.split_once(' ').unwrap_or((&line, ""));
         c.record(rest);
         let options = data.lock().unwrap().options.clone();
@@ -527,6 +545,9 @@ async fn serve(mut c: Connection, data: &Mutex<Data>, mut changed: watch::Receiv
                 data.lock().unwrap().options.drop_before = None;
             }
             return dropped();
+        }
+        if let Some((_, line)) = options.flood.filter(|(command, _)| starts(rest, Some(command))) {
+            flood(&mut c, line).await?;
         }
         let words = tokens(&mut rest.chars().peekable());
         let command = words.first().map(|w| w.text().to_ascii_uppercase()).unwrap_or_default();

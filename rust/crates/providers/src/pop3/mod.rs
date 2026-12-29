@@ -503,10 +503,13 @@ impl Pop3Provider {
             return;
         }
         let never = CancellationToken::new();
-        let remaining = self.run(state, &never, async |_, session| session.client.uids(&never).await).await;
-        match remaining {
-            Ok(remaining) => {
-                let remaining: HashSet<String> = remaining.into_iter().collect();
+        let remaining = self.run(state, &never, async |_, session| session.client.complete_uids(&never).await);
+        match remaining.await {
+            Ok(None) => {
+                warn!(account = %self.id(), "POP3: the listing after the deletion is not complete; the outcome is ambiguous");
+                operation.ambiguous(marked, "QUIT was sent, but the server's list of the remaining messages is not complete.");
+            }
+            Ok(Some(remaining)) => {
                 let (present, gone): (Vec<_>, Vec<_>) =
                     marked.iter().cloned().partition(|k| remaining.contains(&k.provider_message_id));
                 operation.confirm(&gone);

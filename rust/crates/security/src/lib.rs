@@ -6,6 +6,8 @@ pub mod content;
 pub mod links;
 pub mod redaction;
 pub mod secrets;
+#[cfg(windows)]
+pub mod server_chain;
 pub mod text;
 pub mod tokens;
 

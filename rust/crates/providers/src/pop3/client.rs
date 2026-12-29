@@ -2,6 +2,7 @@
 //!
 //! Every answer has a size limit that is checked while the data arrives. The answer to `QUIT` is reported, because the server
 //! deletes messages only when it accepts that command.
+use super::is_valid_uid;
 use crate::{
     auth::{self, Credentials, ProviderContext},
     errors::{Refusal, WireError, WireResult},
@@ -12,6 +13,7 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use mailmonitor_core::CancellationToken;
 use mailmonitor_core::authentication::OAuthResource;
 use mailmonitor_core::providers::ProviderErrorCategory as Category;
+use std::collections::HashSet;
 use std::time::Duration;
 use tracing::info;
 use zeroize::Zeroizing;
@@ -208,6 +210,15 @@ impl Pop3Client {
     /// Unique identifiers from `UIDL` in the order of the message numbers.
     pub async fn uids(&mut self, cancel: &CancellationToken) -> WireResult<Vec<String>> {
         if self.count == 0 { Ok(vec![]) } else { self.listing("UIDL", cancel).await }
+    }
+
+    /// Asks for `UIDL` even when `STAT` counted no message, and returns the identifiers only when both answers agree and every
+    /// identifier is usable and unique. Only such a listing proves that a message is gone.
+    pub async fn complete_uids(&mut self, cancel: &CancellationToken) -> WireResult<Option<HashSet<String>>> {
+        let listed = self.listing("UIDL", cancel).await?;
+        let count = listed.len();
+        let unique: HashSet<String> = listed.into_iter().filter(|uid| is_valid_uid(uid)).collect();
+        Ok((count == self.count as usize && unique.len() == count).then_some(unique))
     }
 
     /// The numbers must be 1, 2, 3 and so on: a gap would attach a value to the wrong message.

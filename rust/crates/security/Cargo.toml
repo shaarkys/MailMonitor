@@ -36,6 +36,8 @@ windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Cr
 
 [dev-dependencies]
 ammonia.workspace = true
+rcgen = "0.14"
 serde_json.workspace = true
 tempfile = "3.27.0"
+time = "0.3"
 tokio = { workspace = true, features = ["test-util"] }

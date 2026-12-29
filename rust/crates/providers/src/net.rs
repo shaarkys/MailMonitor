@@ -20,13 +20,12 @@ pub struct Transport {
     stream: Stream,
     buffer: Vec<u8>,
     start: usize,
-    received: u64,
     pub timeout: Duration,
 }
 
 impl Transport {
     pub fn new(stream: Stream, timeout: Duration) -> Self {
-        Self { stream, buffer: Vec::new(), start: 0, received: 0, timeout }
+        Self { stream, buffer: Vec::new(), start: 0, timeout }
     }
 
     /// TLS 1.2 or 1.3 is active. The client configuration allows no other version.
@@ -45,11 +44,6 @@ impl Transport {
 
     pub fn buffered(&self) -> &[u8] {
         &self.buffer[self.start..]
-    }
-
-    /// Total number of bytes received.
-    pub fn received(&self) -> u64 {
-        self.received
     }
 
     pub fn consume(&mut self, count: usize) {
@@ -84,7 +78,6 @@ impl Transport {
             Stream::Plain(stream) => stream.read_buf(&mut self.buffer).await?,
             Stream::Tls(stream) => stream.read_buf(&mut self.buffer).await?,
         };
-        self.received += count as u64;
         if count == 0 { Err(WireError::Closed) } else { Ok(()) }
     }
 

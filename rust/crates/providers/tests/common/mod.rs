@@ -89,11 +89,17 @@ pub fn root() -> CertificateDer<'static> {
 
 /// A loopback certificate issued by the private root, valid from and to these days relative to today.
 pub fn leaf(from: i64, to: i64) -> &'static TestCertificate {
+    leaf_with(from, to, None)
+}
+
+/// The same with the address of a revocation list.
+pub fn leaf_with(from: i64, to: i64, crl: Option<String>) -> &'static TestCertificate {
     let mut params = params("MailMonitor Test Leaf", &["localhost", HOST], (from, to));
     params.is_ca = IsCa::ExplicitNoCa;
     params.key_usages = vec![KeyUsagePurpose::DigitalSignature];
     params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
     params.use_authority_key_identifier_extension = true;
+    params.crl_distribution_points = crl.map(|uri| rcgen::CrlDistributionPoint { uris: vec![uri] }).into_iter().collect();
     let key = KeyPair::generate().unwrap();
     let certificate = params.signed_by(&key, &ROOT.1).unwrap();
     let certificate = TestCertificate { der: certificate.der().clone(), key: PrivateKeyDer::Pkcs8(key.serialize_der().into()) };
@@ -133,6 +139,8 @@ pub fn options() -> ProviderOptions {
         connect_timeout: Duration::from_secs(20),
         operation_timeout: Duration::from_secs(20),
         additional_trusted_roots: vec![LOOPBACK.der.clone()],
+        // The invented root has no revocation server.
+        check_certificate_revocation: false,
         ..ProviderOptions::default()
     }
 }

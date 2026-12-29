@@ -786,3 +786,49 @@ async fn a_server_that_ends_idle_at_once_is_not_polled() {
     assert_eq!(f.wait(LONG).await.unwrap_err().category, Category::Protocol);
     assert_eq!(f.server.count("IDLE"), 1);
 }
+
+// ---------------------------------------------------------------- hostile servers
+
+const NOISE: &str = "* OK";
+
+async fn assert_flood_is_refused(server: ImapOptions, password: &str) {
+    let harness = Harness::with_password(password).await;
+    let server = FakeImap::start(TlsMode::Implicit, server, None).await;
+    let account = harness.account(MailProtocol::Imap, server.port, TransportSecurity::ImplicitTls);
+    let provider = harness.provider(&account);
+    let result = tokio::time::timeout(Duration::from_secs(10), async { provider.test_connection(&never()).await }).await;
+    let result = result.expect("the client reads without end").unwrap();
+    assert_eq!(result.error_category, Some(Category::LimitExceeded), "{:?}", result.detail);
+}
+
+#[tokio::test]
+async fn endless_lines_before_and_during_the_sign_in_are_refused() {
+    for command in ["CAPABILITY", "AUTHENTICATE"] {
+        assert_flood_is_refused(ImapOptions { flood: Some((command, NOISE)), ..Default::default() }, PASSWORD).await;
+    }
+    let login = ImapOptions { flood: Some(("LOGIN", NOISE)), sasl_plain: false, ..Default::default() };
+    assert_flood_is_refused(login, PASSWORD).await;
+}
+
+#[tokio::test]
+async fn endless_lines_instead_of_the_agreement_to_a_literal_are_refused() {
+    // Cannot be quoted, so it is sent as a literal.
+    let literal = ImapOptions { flood_literal: Some(NOISE), sasl_plain: false, ..Default::default() };
+    assert_flood_is_refused(literal, "p\u{e4}ssword").await;
+}
+
+#[tokio::test]
+async fn endless_lines_instead_of_the_agreement_to_idle_are_refused() {
+    let f = pushing(ImapOptions::default(), options()).await;
+    f.server.change(|o| o.flood = Some(("IDLE", NOISE)));
+    assert_eq!(f.wait(LONG).await.unwrap_err().category, Category::LimitExceeded);
+    assert_eq!(f.server.count("IDLE"), 1);
+}
+
+#[tokio::test]
+async fn endless_lines_with_a_response_code_are_refused() {
+    let f = Fixture::with(ImapOptions { flood: Some(("LIST", "* OK [X] y")), ..Default::default() }).await;
+    let request = SyncRequest { folder_id: None, cursor: None, initial_message_limit: 10 };
+    let error = f.provider.synchronize(&request, &never()).await.unwrap_err();
+    assert_eq!(error.category, Category::LimitExceeded);
+}

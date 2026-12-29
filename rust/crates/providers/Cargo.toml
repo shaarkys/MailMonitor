@@ -22,7 +22,6 @@ mailmonitor-core.workspace = true
 mailmonitor-security.workspace = true
 ring = "0.17.14"
 rustls.workspace = true
-rustls-platform-verifier.workspace = true
 sha2.workspace = true
 stringprep = "0.1.5"
 tokio.workspace = true
@@ -33,7 +32,11 @@ uuid.workspace = true
 x509-parser = "0.18.0"
 zeroize.workspace = true
 
+[target.'cfg(not(windows))'.dependencies]
+rustls-platform-verifier.workspace = true
+
 [dev-dependencies]
 rcgen = "0.14"
+rustls-platform-verifier.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 tracing-subscriber.workspace = true

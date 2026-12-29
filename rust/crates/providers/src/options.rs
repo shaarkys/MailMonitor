@@ -16,6 +16,10 @@ pub struct ProviderOptions {
     /// Trust anchors for servers of a private CA. They are used only when the operating system rejects a certificate for
     /// nothing but its chain. A wrong host name or an expired certificate is never accepted.
     pub additional_trusted_roots: Vec<CertificateDer<'static>>,
+    /// Checks every certificate but the root for revocation online and refuses an unknown answer. Only tests with invented
+    /// roots, which have no revocation server, may turn this off; there is no user setting. It is always on for certificates
+    /// that the roots of the operating system vouch for. No effect outside Windows, see `tls`.
+    pub check_certificate_revocation: bool,
     /// How long one IDLE command may run before it is sent again; at most 25 minutes are used.
     pub idle_refresh_interval: Duration,
     /// How much longer than planned an IDLE may take before the connection counts as dead.
@@ -51,6 +55,7 @@ impl Default for ProviderOptions {
             connect_timeout: 2 * MINUTE,
             operation_timeout: 2 * MINUTE,
             additional_trusted_roots: vec![],
+            check_certificate_revocation: true,
             idle_refresh_interval: 9 * MINUTE,
             idle_watchdog_grace: 2 * MINUTE,
             pop3_header_fallback_max_bytes: 256 * 1024,

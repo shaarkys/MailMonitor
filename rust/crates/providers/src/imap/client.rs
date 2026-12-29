@@ -21,11 +21,19 @@ use std::time::Duration;
 use tracing::info;
 use zeroize::Zeroizing;
 
-/// Largest single response and largest answer to one command.
+/// Largest single response and largest answer to one command, everything the server sends on its own included.
 const MAX_RESPONSE: usize = 64 * 1024 * 1024;
 const MAX_ANSWER: usize = 256 * 1024 * 1024;
 /// Before the sign-in only short answers are plausible.
 const MAX_GREETING: usize = 64 * 1024;
+const MAX_SIGN_IN: usize = 256 * 1024;
+/// All responses while the server is expected to answer with `+`, and all responses during one IDLE.
+const MAX_INTERJECTIONS: usize = 4 * 1024 * 1024;
+/// Entries kept from one answer. A tiny response takes much more memory than it has bytes.
+const MAX_LINES: usize = 1000;
+const MAX_FOLDERS: usize = 100_000;
+const MAX_ITEMS: usize = 1_000_000;
+const MAX_UIDS: usize = 16_000_000;
 const MAX_SASL_ROUNDS: usize = 8;
 /// How long the server may take to answer `DONE` after a cancellation.
 const CANCEL_GRACE: Duration = Duration::from_secs(10);
@@ -84,7 +92,7 @@ pub struct Answer {
     pub vanished: Vec<RangeInclusive<u32>>,
     pub namespace: Option<String>,
     pub qresync: bool,
-    /// Status lines: untagged ones and at the end the tagged one.
+    /// Status lines: untagged ones with a response code and at the end the tagged one.
     pub lines: Vec<StatusLine>,
     pub unreadable: Vec<&'static str>,
 }
@@ -92,6 +100,12 @@ pub struct Answer {
 impl Answer {
     pub fn code(&self, name: &str) -> Option<&str> {
         self.lines.iter().rev().find_map(|l| l.code(name))
+    }
+    fn is_too_long(&self) -> bool {
+        self.lines.len() > MAX_LINES
+            || self.folders.len() > MAX_FOLDERS
+            || self.messages.len() + self.vanished.len() + self.unreadable.len() > MAX_ITEMS
+            || self.search.as_ref().is_some_and(|uids| uids.len() > MAX_UIDS)
     }
     fn number<T: std::str::FromStr>(&self, name: &str) -> Option<T> {
         self.code(name)?.trim().parse().ok()
@@ -114,6 +128,10 @@ pub struct ImapClient {
     capabilities: HashSet<String>,
     next_tag: u32,
     usable: bool,
+    /// Before it the limits are small.
+    signed_in: bool,
+    /// How many bytes of responses are still accepted, see [`Self::allow`].
+    budget: usize,
     /// Number of messages in the open folder.
     exists: u32,
     /// Counts every report of a changed folder: new and removed messages and changed flags.
@@ -154,6 +172,8 @@ impl ImapClient {
                         capabilities: HashSet::new(),
                         next_tag: 0,
                         usable: true,
+                        signed_in: false,
+                        budget: 0,
                         exists: 0,
                         changes: 0,
                         alerts: vec![],
@@ -215,12 +235,14 @@ impl ImapClient {
         if self.capabilities.is_empty() {
             self.run(Command::new("CAPABILITY"), cancel).await?;
         }
+        self.signed_in = true;
         info!(account = %ctx.id(), mechanism = name, "authenticated");
         Ok(())
     }
 
     async fn authenticate(&mut self, sasl: &mut Sasl, initial: bool, cancel: &CancellationToken) -> WireResult<()> {
         self.usable = false;
+        self.allow(MAX_SIGN_IN);
         let tag = self.tag();
         let mut line = Zeroizing::new(format!("{tag} AUTHENTICATE {}", sasl.name()));
         if initial && sasl.has_initial_response() {
@@ -269,7 +291,6 @@ impl ImapClient {
         self.usable = false;
         let tag = self.tag();
         let mut answer = Answer::default();
-        let mut budget = MAX_ANSWER;
         let last = command.0.len() - 1;
         for (index, piece) in command.0.iter().enumerate() {
             let mut data = Zeroizing::new(Vec::with_capacity(piece.len() + 16));
@@ -285,6 +306,7 @@ impl ImapClient {
             if index == last {
                 break;
             }
+            self.allow(MAX_INTERJECTIONS);
             loop {
                 match self.event(&tag, &mut answer, max_response, cancel).await? {
                     Event::Continue(_) => break,
@@ -296,8 +318,8 @@ impl ImapClient {
                 }
             }
         }
+        self.allow(MAX_ANSWER);
         loop {
-            let before = self.transport.received();
             match self.event(&tag, &mut answer, max_response, cancel).await? {
                 Event::Untagged => {}
                 Event::Continue(_) => return Err(WireError::Garbage),
@@ -305,10 +327,6 @@ impl ImapClient {
                     self.finish(line, &mut answer)?;
                     return Ok(answer);
                 }
-            }
-            budget = budget.saturating_sub(usize::try_from(self.transport.received() - before).unwrap_or(usize::MAX));
-            if budget == 0 {
-                return Err(WireError::TooLarge);
             }
         }
     }
@@ -328,9 +346,22 @@ impl ImapClient {
         Err(WireError::Refused(Refusal { bad, code: line.code.to_ascii_uppercase(), text: line.text }))
     }
 
+    /// Sets how much the server may send from now on until the next call.
+    fn allow(&mut self, bytes: usize) {
+        self.budget = if self.signed_in { bytes } else { bytes.min(MAX_SIGN_IN) };
+    }
+
+    /// The next complete response, if there is one in the buffer. Every response is taken here and counts against the budget.
+    fn next_frame(&mut self, max: usize) -> WireResult<Option<Vec<u8>>> {
+        let max = if self.signed_in { max } else { max.min(MAX_GREETING) };
+        let frame = take_frame(&mut self.transport, &mut self.scan, max.min(self.budget))?;
+        self.budget -= frame.as_ref().map_or(0, Vec::len).min(self.budget);
+        Ok(frame)
+    }
+
     async fn event(&mut self, tag: &str, answer: &mut Answer, max: usize, cancel: &CancellationToken) -> WireResult<Event> {
         let mut frame = loop {
-            if let Some(frame) = take_frame(&mut self.transport, &mut self.scan, max)? {
+            if let Some(frame) = self.next_frame(max)? {
                 break frame;
             }
             self.transport.fill(cancel).await?;
@@ -353,8 +384,10 @@ impl ImapClient {
             if line.status == Status::Bye {
                 return Err(WireError::Closed);
             }
-            answer.lines.push(line);
-            return Ok(Event::Untagged);
+            if !line.code.is_empty() {
+                answer.lines.push(line);
+            }
+            return if answer.is_too_long() { Err(WireError::TooLarge) } else { Ok(Event::Untagged) };
         }
         match parse_data(frame) {
             Data::Exists(count) => self.set_exists(count),
@@ -384,7 +417,7 @@ impl ImapClient {
             Data::Fetch(None) => self.changes += 1,
             Data::Other => {}
         }
-        Ok(Event::Untagged)
+        if answer.is_too_long() { Err(WireError::TooLarge) } else { Ok(Event::Untagged) }
     }
 
     fn note(&mut self, line: &StatusLine) {
@@ -486,6 +519,7 @@ impl ImapClient {
         let never = CancellationToken::new();
         let before = self.changes;
         let mut answer = Answer::default();
+        self.allow(MAX_INTERJECTIONS);
         self.transport.write(format!("{tag} IDLE\r\n").as_bytes(), cancel).await?;
         loop {
             match self.event(&tag, &mut answer, MAX_RESPONSE, cancel).await? {
@@ -500,7 +534,7 @@ impl ImapClient {
         let end = tokio::time::sleep(round);
         tokio::pin!(end);
         while self.changes == before {
-            if let Some(mut frame) = take_frame(&mut self.transport, &mut self.scan, MAX_RESPONSE)? {
+            if let Some(mut frame) = self.next_frame(MAX_RESPONSE)? {
                 if let Event::Tagged(line) = self.handle(&tag, &mut frame, &mut answer)? {
                     // The server ended the IDLE by itself.
                     self.finish(line, &mut answer)?;

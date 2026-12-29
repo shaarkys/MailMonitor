@@ -200,6 +200,52 @@ async fn a_valid_certificate_of_a_trusted_additional_root_is_accepted() {
     }
 }
 
+/// The check is on by default and an unknown answer is an error.
+#[cfg(windows)]
+#[tokio::test]
+async fn a_certificate_with_unknown_revocation_status_is_rejected_although_its_root_is_trusted() {
+    let harness = Harness::new().await;
+    for protocol in PROTOCOLS {
+        let server = start(protocol, TlsMode::Implicit, Some(leaf(-1, 30)), true).await;
+        let options = ProviderOptions { additional_trusted_roots: vec![root()], ..ProviderOptions::default() };
+        let account = harness.account(protocol, server.port, TransportSecurity::ImplicitTls);
+
+        let result = harness.factory(options).create(&account).unwrap().test_connection(&never()).await.unwrap();
+
+        assert_eq!(result.error_category, Some(Category::TlsFailure));
+        let reason = parse_certificate_rejection(result.detail.as_deref().unwrap()).unwrap().reason;
+        assert!(reason.contains("RevocationStatusUnknown"), "{reason}");
+        assert!(reason.contains("It could not be checked online whether a certificate was revoked"), "{reason}");
+        assert!(!server.got_credentials());
+    }
+}
+
+/// The revocation server is local, accepts the connection and stays silent.
+#[cfg(windows)]
+#[tokio::test]
+async fn cancelling_does_not_wait_for_the_revocation_check() {
+    let harness = Harness::new().await;
+    let silent = tokio::net::TcpListener::bind((HOST, 0)).await.unwrap();
+    let address = format!("http://{}/{}.crl", silent.local_addr().unwrap(), uuid::Uuid::new_v4());
+    let server = start(MailProtocol::Imap, TlsMode::Implicit, Some(leaf_with(-1, 30, Some(address))), true).await;
+    let options = ProviderOptions { additional_trusted_roots: vec![root()], ..ProviderOptions::default() };
+    let account = harness.account(MailProtocol::Imap, server.port, TransportSecurity::ImplicitTls);
+    let provider = harness.factory(options).create(&account).unwrap();
+    let cancel = never();
+
+    let (result, waited) = tokio::join!(provider.test_connection(&cancel), async {
+        // The check is running and holds this connection.
+        let connection = tokio::time::timeout(Duration::from_secs(10), silent.accept()).await.expect("no revocation request");
+        let started = std::time::Instant::now();
+        cancel.cancel();
+        (connection, started)
+    });
+
+    assert!(result.unwrap_err().is_cancelled());
+    assert!(waited.1.elapsed() < Duration::from_secs(1), "{:?}", waited.1.elapsed());
+    assert!(!server.got_credentials());
+}
+
 #[tokio::test]
 async fn a_wrong_host_name_fails_even_when_the_root_is_trusted() {
     let harness = Harness::new().await;

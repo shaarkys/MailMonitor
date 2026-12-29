@@ -26,6 +26,12 @@ pub struct Pop3Options {
     pub login_delay: Option<u32>,
     pub drop_on_top: HashSet<&'static str>,
     pub quit_fails: bool,
+    /// Left out of the complete UIDL listing once something was deleted; STAT still counts it.
+    pub hide_from_uidl_after_commit: Option<&'static str>,
+    /// After a refused `QUIT`: STAT counts nothing although the messages are still there.
+    pub stat_is_zero_after_refused_quit: bool,
+    /// After a refused `QUIT`: UIDL shows the first identifier as the second one.
+    pub wrong_uid_after_refused_quit: Option<(&'static str, &'static str)>,
     /// Sent together with the answer to `STLS`, before the handshake.
     pub inject_before_tls: Option<&'static str>,
 }
@@ -48,6 +54,9 @@ impl Default for Pop3Options {
             login_delay: None,
             drop_on_top: HashSet::new(),
             quit_fails: false,
+            hide_from_uidl_after_commit: None,
+            stat_is_zero_after_refused_quit: false,
+            wrong_uid_after_refused_quit: None,
             inject_before_tls: None,
         }
     }
@@ -60,6 +69,7 @@ struct Data {
     options: Pop3Options,
     maildrop: Vec<Mail>,
     committed: bool,
+    quit_refused: bool,
 }
 
 pub struct FakePop3 {
@@ -195,12 +205,14 @@ async fn serve(mut c: Connection, data: &Mutex<Data>) -> io::Result<()> {
             ("STAT", Some(mails)) => {
                 let live = || mails.iter().enumerate().filter(|(i, _)| !deleted.contains(&(i + 1)));
                 let size: usize = live().map(|(_, m)| m.1.len()).sum();
-                c.say(&format!("+OK {} {size}", live().count())).await?;
+                let nothing = options.stat_is_zero_after_refused_quit && data.lock().unwrap().quit_refused;
+                c.say(&if nothing { "+OK 0 0".to_owned() } else { format!("+OK {} {size}", live().count()) }).await?;
             }
             ("LIST" | "UIDL", Some(mails)) if command == "LIST" || options.uidl => {
                 let value = |mail: &Mail| {
                     if command == "UIDL" {
-                        mail.0.clone()
+                        let wrong = options.wrong_uid_after_refused_quit.filter(|_| data.lock().unwrap().quit_refused);
+                        wrong.filter(|(from, _)| *from == mail.0).map_or(mail.0.clone(), |(_, to)| to.to_owned())
                     } else {
                         options.announced_sizes.get(mail.0.as_str()).copied().unwrap_or(mail.1.len() as u64).to_string()
                     }
@@ -210,7 +222,10 @@ async fn serve(mut c: Connection, data: &Mutex<Data>) -> io::Result<()> {
                     c.say(&answer).await?;
                 } else {
                     let live = mails.iter().enumerate().filter(|(i, _)| !deleted.contains(&(i + 1)));
-                    let lines: String = live.map(|(i, m)| format!("{} {}\r\n", i + 1, value(m))).collect();
+                    let hidden =
+                        options.hide_from_uidl_after_commit.filter(|_| command == "UIDL" && data.lock().unwrap().committed);
+                    let shown = live.filter(|(_, m)| Some(m.0.as_str()) != hidden);
+                    let lines: String = shown.enumerate().map(|(i, (_, m))| format!("{} {}\r\n", i + 1, value(m))).collect();
                     c.say(&format!("+OK\r\n{lines}.")).await?;
                 }
             }
@@ -245,6 +260,7 @@ async fn serve(mut c: Connection, data: &Mutex<Data>) -> io::Result<()> {
                     return dropped();
                 }
                 if options.quit_fails {
+                    data.lock().unwrap().quit_refused = true;
                     return c.say("-ERR some deleted messages not removed").await;
                 }
                 {
