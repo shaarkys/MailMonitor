@@ -11,4 +11,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+chrono.workspace = true
 mailmonitor-core.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util = { workspace = true, features = ["rt"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
