@@ -55,6 +55,15 @@ export component PreviewPane inherits Rectangle {
     background: Theme.content;
     accessible-role: groupbox;
     accessible-label: Tr.t("Preview_Name");
+    clip: true;
+    // Both columns get their width from the pane and never from their content: a long line would push the button for pictures
+    // and the links out of the window.
+    private property <bool> has-side: Preview.attachments.length > 0 || Preview.links.length > 0;
+    private property <length> side-width: root.has-side ? clamp(root.width * 0.36, 130px, 252px) : 0px;
+    private property <length> main-width: max(0px, root.width - 24px - (root.has-side ? root.side-width + 12px : 0px));
+    // In a low pane the less important lines make room for the message.
+    private property <bool> low: root.height < 230px;
+    private property <bool> very-low: root.height < 170px;
     if !Preview.has-message: HorizontalLayout {
         alignment: center;
         spacing: 6px;
@@ -62,16 +71,22 @@ export component PreviewPane inherits Rectangle {
         Label { text: Preview.placeholder; tone: Tone.muted; }
     }
     if Preview.has-message: HorizontalLayout {
+        // Placed by hand so that the content does not influence the width it depends on.
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
         padding: 8px;
         padding-left: 12px;
         padding-right: 12px;
         spacing: 12px;
         VerticalLayout {
+            width: root.main-width;
             spacing: 2px;
-            horizontal-stretch: 1;
             HorizontalLayout {
                 spacing: 8px;
-                Selectable { text: Preview.subject; font-weight: 600; font-size: 14px; }
+                if root.low: Line { text: Preview.subject; font-weight: 600; font-size: 14px; }
+                if !root.low: Selectable { text: Preview.subject; font-weight: 600; font-size: 14px; }
                 if Preview.can-show-formatted: VerticalLayout {
                     alignment: start;
                     FlatButton {
@@ -85,17 +100,18 @@ export component PreviewPane inherits Rectangle {
                     }
                 }
             }
-            Selectable { text: Preview.from; }
-            if Preview.to != "": Selectable { text: Preview.to; tone: Tone.muted; }
-            Label { text: Preview.date; tone: Tone.muted; }
-            if Preview.rules != "" || Preview.categories.length > 0: HorizontalLayout {
+            if root.low: Line { text: Preview.from; horizontal-stretch: 0; }
+            if !root.low: Selectable { text: Preview.from; }
+            if Preview.to != "" && !root.low: Selectable { text: Preview.to; tone: Tone.muted; }
+            if !root.very-low: Line { text: Preview.date; tone: Tone.muted; horizontal-stretch: 0; }
+            if !root.low && (Preview.rules != "" || Preview.categories.length > 0): HorizontalLayout {
                 spacing: 6px;
-                alignment: start;
                 if Preview.has-highlight: VerticalLayout { alignment: center; Rectangle { width: 4px; height: 14px; border-radius: 2px; background: Preview.highlight; } }
                 if Preview.rules != "": HorizontalLayout {
+                    horizontal-stretch: 1;
                     spacing: 4px;
                     VerticalLayout { alignment: center; Icon { source: @image-url("icons/Filter.svg"); size: Theme.small-icon; tone: Tone.muted; } }
-                    Label { text: Preview.rules; tone: Tone.muted; Tooltip { text: @markdown("\{Preview.rules-tip}"); } }
+                    Line { text: Preview.rules; tone: Tone.muted; Tooltip { text: @markdown("\{Preview.rules-tip}"); } }
                 }
                 for category in Preview.categories: Chip { text: category; }
             }
@@ -121,20 +137,22 @@ export component PreviewPane inherits Rectangle {
             }
             if Preview.formatted-visible: FormattedHost { vertical-stretch: 1; min-height: 40px; bottom: root.absolute-position.y + root.height; }
         }
-        if Preview.attachments.length > 0 || Preview.links.length > 0: Rectangle {
-            width: 252px;
+        if root.has-side: Rectangle {
+            width: root.side-width;
+            clip: true;
             VerticalSeparator { x: 0; }
             ScrollView {
                 x: 12px;
                 width: parent.width - 12px;
                 VerticalLayout {
+                    width: parent.visible-width;
                     spacing: 4px;
                     alignment: start;
                     padding-right: 10px;
                     if Preview.attachments.length > 0: HorizontalLayout {
                         spacing: 5px;
                         VerticalLayout { alignment: center; Icon { source: @image-url("icons/Attach.svg"); size: Theme.small-icon; } }
-                        Heading { text: Tr.t("Preview_Attachments"); }
+                        Heading { text: Tr.t("Preview_Attachments"); overflow: elide; horizontal-stretch: 1; min-width: 0px; }
                     }
                     for a in Preview.attachments: Selectable { text: a.text; tone: a.dangerous ? Tone.error : Tone.normal; }
                     if Preview.links.length > 0: HorizontalLayout {

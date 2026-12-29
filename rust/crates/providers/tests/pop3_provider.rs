@@ -89,6 +89,17 @@ fn big() -> String {
     message_with("Big", USER, &"x".repeat(4 * 1024 * 1024))
 }
 
+/// Some servers accept no message in the AUTH command itself; the fake server refuses it as they do.
+#[tokio::test]
+async fn sasl_plain_waits_for_the_challenge_before_it_sends_the_password() {
+    let f = Fixture::with(Pop3Options { sasl_plain: true, ..Default::default() }).await;
+    f.server.add("a", message("One"));
+    assert_eq!(ids(&f.sync().await), ["a"]);
+    let commands = f.server.transcript();
+    assert!(commands.iter().any(|c| c.command == "AUTH PLAIN"));
+    assert!(!commands.iter().any(|c| c.is("USER") || c.is("PASS")));
+}
+
 #[tokio::test]
 async fn sync_lists_uidl_values_with_headers_and_unknown_read_state() {
     let f = Fixture::new().await;

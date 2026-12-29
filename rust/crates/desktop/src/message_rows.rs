@@ -238,6 +238,15 @@ pub struct Sort {
 pub struct Grouping {
     pub account: bool,
     pub folder: bool,
+    /// The list shows several accounts, so a folder alone does not say whose it is.
+    pub several_accounts: bool,
+}
+
+#[derive(Clone, Copy)]
+enum Group {
+    Account,
+    Folder,
+    FolderOfAccount,
 }
 
 enum Line {
@@ -310,7 +319,12 @@ impl State {
             self.lines.extend(all.into_iter().map(Line::Message));
             return;
         }
-        for (title, members) in self.groups(&all, self.grouping.account) {
+        let outer = match self.grouping {
+            Grouping { account: true, .. } => Group::Account,
+            Grouping { several_accounts: true, .. } => Group::FolderOfAccount,
+            _ => Group::Folder,
+        };
+        for (title, members) in self.groups(&all, outer) {
             let path = title.clone();
             let open = !self.collapsed.contains(&path);
             self.lines.push(Line::Group { path: path.clone(), title, count: members.len(), nested: false });
@@ -321,7 +335,7 @@ impl State {
                 self.lines.extend(members.into_iter().map(Line::Message));
                 continue;
             }
-            for (title, members) in self.groups(&members, false) {
+            for (title, members) in self.groups(&members, Group::Folder) {
                 let path = format!("{path}\n{title}");
                 let open = !self.collapsed.contains(&path);
                 self.lines.push(Line::Group { path, title, count: members.len(), nested: true });
@@ -333,14 +347,19 @@ impl State {
     }
 
     /// Groups in the order of their first message.
-    fn groups(&self, rows: &[usize], by_account: bool) -> Vec<(String, Vec<usize>)> {
-        let mut positions: HashMap<&str, usize> = HashMap::new();
+    fn groups(&self, rows: &[usize], kind: Group) -> Vec<(String, Vec<usize>)> {
+        let mut positions: HashMap<(&str, &str), usize> = HashMap::new();
         let mut result: Vec<(String, Vec<usize>)> = vec![];
         for &index in rows {
             let row = &self.rows[index];
-            let title: &str = if by_account { &row.account.name } else { &row.folder };
-            let position = *positions.entry(title).or_insert_with(|| {
-                result.push((title.to_owned(), vec![]));
+            let key: (&str, &str) = match kind {
+                Group::Account => (&row.account.name, ""),
+                Group::Folder => (&row.folder, ""),
+                Group::FolderOfAccount => (&row.folder, &row.account.name),
+            };
+            let position = *positions.entry(key).or_insert_with(|| {
+                let title = if key.1.is_empty() { key.0.to_owned() } else { format!("{} ({})", key.0, key.1) };
+                result.push((title, vec![]));
                 result.len() - 1
             });
             result[position].1.push(index);
@@ -733,14 +752,18 @@ pub(crate) mod tests {
     fn groups_open_close_and_nest() {
         let _language = test_language(Language::English);
         let l = list(vec![row(1, "1", "a"), row(2, "2", "b"), row(1, "3", "c")]);
-        l.set_grouping(Grouping { account: true, folder: false });
+        l.set_grouping(Grouping { account: true, ..Default::default() });
         assert_eq!(subjects(&l), ["[Account 1 (2)]", "a", "c", "[Account 2 (1)]", "b"]);
         assert!(!l.toggle_group(1));
         assert!(l.toggle_group(0));
         assert_eq!(subjects(&l), ["[Account 1 (2)]", "[Account 2 (1)]", "b"]);
-        l.set_grouping(Grouping { account: true, folder: true });
+        l.set_grouping(Grouping { account: true, folder: true, several_accounts: true });
         assert!(l.toggle_group(0));
         assert_eq!(subjects(&l)[..3], ["[Account 1 (2)]", "[Inbox (2)]", "a"]);
+        l.set_grouping(Grouping { folder: true, several_accounts: true, ..Default::default() });
+        assert_eq!(subjects(&l), ["[Inbox (Account 1) (2)]", "a", "c", "[Inbox (Account 2) (1)]", "b"]);
+        l.set_grouping(Grouping { folder: true, ..Default::default() });
+        assert_eq!(subjects(&l), ["[Inbox (3)]", "a", "b", "c"]);
     }
 
     #[test]

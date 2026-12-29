@@ -1,5 +1,5 @@
 // Separate window with one message: the commands of the main window for this message and the same safe preview.
-import { Tr, Theme, Tone, Icon, Label, Line, FlatButton, Separator, VerticalSeparator, AppWindow } from "common.slint";
+import { Tr, Theme, Tone, Icon, Label, Line, FlatButton, Separator, CommandSeparator, AppWindow } from "common.slint";
 import { PreviewPane } from "preview.slint";
 import { Availability } from "main.slint";
 
@@ -58,12 +58,12 @@ export component MessageWindow inherits AppWindow {
                             spacing: 2px;
                             FlatButton { icon: @image-url("icons/ArrowUp.svg"); text: root.level < 1 ? Tr.t("MessageWindow_Previous") : ""; name: Tr.t("MessageWindow_Previous"); tip: Tr.t("MessageWindow_PreviousTip"); enabled: root.has-previous; clicked => { root.run(MessageCommand.previous); } }
                             FlatButton { icon: @image-url("icons/ArrowDown.svg"); text: root.level < 1 ? Tr.t("MessageWindow_Next") : ""; name: Tr.t("MessageWindow_Next"); tip: Tr.t("MessageWindow_NextTip"); enabled: root.has-next; clicked => { root.run(MessageCommand.next); } }
-                            VerticalSeparator { }
+                            CommandSeparator { }
                             FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: root.read.tip; enabled: root.read.enabled; clicked => { root.run(MessageCommand.mark-read); } }
                             FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: root.unread.tip; enabled: root.unread.enabled; clicked => { root.run(MessageCommand.mark-unread); } }
                             FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: root.flag.tip; enabled: root.flag.enabled; clicked => { root.run(MessageCommand.toggle-flag); } }
                             FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 3 ? root.delete-text : ""; name: root.delete-text; tip: root.remove.tip; enabled: root.remove.enabled; clicked(shift) => { root.run(shift ? MessageCommand.delete-permanently : MessageCommand.delete); } }
-                            VerticalSeparator { }
+                            CommandSeparator { }
                             FlatButton { icon: @image-url("icons/Filter.svg"); text: root.level < 1 ? Tr.t("Toolbar_CreateRule") : ""; name: Tr.t("Toolbar_CreateRule"); tip: Tr.t("Tip_CreateRule"); clicked => { root.run(MessageCommand.create-rule); } }
                             FlatButton { icon: @image-url("icons/Code.svg"); text: root.level < 2 ? Tr.t("Toolbar_Headers") : ""; name: Tr.t("Toolbar_Headers"); tip: root.headers.tip; enabled: root.headers.enabled; clicked => { root.run(MessageCommand.headers); } }
                             FlatButton { icon: @image-url("icons/Save.svg"); text: root.level < 2 ? Tr.t("Toolbar_SaveEml") : ""; name: Tr.t("Toolbar_SaveEml"); tip: root.eml.tip; enabled: root.eml.enabled; clicked => { root.run(MessageCommand.save-eml); } }

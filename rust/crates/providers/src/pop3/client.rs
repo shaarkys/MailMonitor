@@ -22,8 +22,6 @@ const MAX_LINE: usize = 8 * 1024;
 const MAX_CAPABILITIES: u64 = 64 * 1024;
 /// For `LIST` and `UIDL`: more than 500,000 messages.
 const MAX_LISTING: u64 = 48 * 1024 * 1024;
-/// RFC 2449: a command line has at most 255 octets.
-const MAX_COMMAND: usize = 255;
 const MAX_SASL_ROUNDS: usize = 8;
 
 /// What the server says about itself in `CAPA`; empty when it does not know that command.
@@ -160,19 +158,14 @@ impl Pop3Client {
     }
 
     async fn sasl(&mut self, ctx: &ProviderContext, sasl: &mut Sasl, cancel: &CancellationToken) -> WireResult<()> {
-        let mut line = Zeroizing::new(format!("AUTH {}", sasl.name()));
+        // The first message always waits for the empty challenge. The older RFC 1734 knows nothing else, and some servers
+        // (pop3.centrum.cz) refuse `AUTH PLAIN <message>` with "too many arguments".
         let mut held = None;
         if sasl.has_initial_response() {
             let first = sasl.respond(b"").await.map_err(|_| auth::not_confirmed())?;
-            let first = Zeroizing::new(STANDARD.encode(&*first));
-            if line.len() + 1 + first.len() + 2 <= MAX_COMMAND {
-                *line = format!("{} {}", *line, *first);
-            } else {
-                held = Some(first);
-            }
+            held = Some(Zeroizing::new(STANDARD.encode(&*first)));
         }
-        line.push_str("\r\n");
-        self.transport.write(line.as_bytes(), cancel).await?;
+        self.command(&format!("AUTH {}", sasl.name()), cancel).await?;
         for _ in 0..MAX_SASL_ROUNDS {
             let answer = self.transport.read_line(64 * 1024, cancel).await?;
             if let Some(challenge) = continuation(&answer) {

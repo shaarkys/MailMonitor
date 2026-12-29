@@ -109,7 +109,9 @@ fn main() -> ExitCode {
         );
     }
 
-    let mut guard = match SingleInstanceGuard::acquire(product::PRODUCT_NAME) {
+    // Development builds can run beside an installed copy.
+    let test_instance = if cfg!(debug_assertions) { std::env::var("MAILMONITOR_TEST_INSTANCE").ok() } else { None };
+    let mut guard = match SingleInstanceGuard::acquire(test_instance.as_deref().unwrap_or(product::PRODUCT_NAME)) {
         Ok(guard) => guard,
         Err(error) => {
             tracing::error!(error, "The check for a running instance failed");

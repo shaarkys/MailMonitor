@@ -1,6 +1,6 @@
 // Main window: menu, command bar, account navigation (tree or tabs), message list, preview and status bar.
 import { ListView, ScrollView, LineEdit, ComboBox, Button } from "std-widgets.slint";
-import { Tr, Theme, Tone, Tones, Icon, IconKey, Icons, Label, Line, Heading, Badge, FlatButton, Banner, Separator, VerticalSeparator, AppWindow } from "common.slint";
+import { Tr, Theme, Tone, Tones, Icon, IconKey, Icons, Label, Line, Heading, Badge, FlatButton, Banner, Separator, VerticalSeparator, CommandSeparator, AppWindow } from "common.slint";
 import { Preview, PreviewPane } from "preview.slint";
 
 export enum NavKind { all, account, folder, placeholder }
@@ -179,7 +179,7 @@ component NavMenu inherits ContextMenuArea {
     function send(command: NavCommand) { Main.nav-command(root.index, root.tabs, command); }
     enabled: root.item.kind != NavKind.placeholder;
     Menu {
-        MenuItem { title: Tr.t("Command_CheckNow"); icon: @image-url("icons/Refresh.svg"); enabled: root.item.can-check; activated => { root.send(NavCommand.check); } }
+        MenuItem { title: Tr.t("Command_CheckNow"); icon: @image-url("icons/menu/Refresh.svg"); enabled: root.item.can-check; activated => { root.send(NavCommand.check); } }
         if root.item.kind == NavKind.all: MenuSeparator { }
         if root.item.kind == NavKind.all: MenuItem { title: Tr.t("View_GroupByAccount"); checkable: true; checked: root.item.by-account; activated => { root.send(NavCommand.by-account); } }
         if root.item.kind == NavKind.all: MenuItem { title: Tr.t("View_GroupByFolder"); checkable: true; checked: root.item.by-folder; activated => { root.send(NavCommand.by-folder); } }
@@ -193,8 +193,8 @@ component NavMenu inherits ContextMenuArea {
         if root.item.kind == NavKind.account: MenuItem { title: Tr.t("View_ReadFilter_Read"); checkable: true; checked: root.item.read-filter == 2; activated => { root.send(NavCommand.filter-read); } }
         if root.item.kind == NavKind.account && root.item.folder-options: MenuItem { title: Tr.t("View_FlaggedOnly"); checkable: true; checked: root.item.flagged-only; activated => { root.send(NavCommand.flagged); } }
         if root.item.kind == NavKind.account: MenuSeparator { }
-        if root.item.kind == NavKind.account: MenuItem { title: Tr.t("Command_AccountSettings"); icon: @image-url("icons/Settings.svg"); activated => { root.send(NavCommand.settings); } }
-        if root.item.kind == NavKind.folder && root.item.can-exclude: MenuItem { title: Tr.t("Command_ExcludeFolder"); icon: @image-url("icons/Filter.svg"); activated => { root.send(NavCommand.exclude); } }
+        if root.item.kind == NavKind.account: MenuItem { title: Tr.t("Command_AccountSettings"); icon: @image-url("icons/menu/Settings.svg"); activated => { root.send(NavCommand.settings); } }
+        if root.item.kind == NavKind.folder && root.item.can-exclude: MenuItem { title: Tr.t("Command_ExcludeFolder"); icon: @image-url("icons/menu/FolderProhibited.svg"); activated => { root.send(NavCommand.exclude); } }
     }
 }
 
@@ -439,23 +439,23 @@ component HeaderCell inherits Rectangle {
 component MessageMenu inherits ContextMenuArea {
     enabled: false;
     Menu {
-        MenuItem { title: Tr.t("Command_OpenInWindow"); icon: @image-url("icons/WindowNew.svg"); enabled: Main.has-single; activated => { Main.run(Command.open-window, false); } }
-        MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); icon: @image-url("icons/Filter.svg"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
+        MenuItem { title: Tr.t("Command_OpenInWindow"); icon: @image-url("icons/menu/WindowNew.svg"); enabled: Main.has-single; activated => { Main.run(Command.open-window, false); } }
+        MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); icon: @image-url("icons/menu/Filter.svg"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
         MenuSeparator { }
-        MenuItem { title: Tr.t("Command_MarkRead"); icon: @image-url("icons/MailRead.svg"); enabled: Main.read.enabled; activated => { Main.run(Command.mark-read, false); } }
-        MenuItem { title: Tr.t("Command_MarkUnread"); icon: @image-url("icons/MailUnread.svg"); enabled: Main.unread.enabled; activated => { Main.run(Command.mark-unread, false); } }
-        MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/Flag.svg"); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
-        MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
-        if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
-        if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
+        MenuItem { title: Tr.t("Command_MarkRead"); icon: @image-url("icons/menu/MailRead.svg"); enabled: Main.read.enabled; activated => { Main.run(Command.mark-read, false); } }
+        MenuItem { title: Tr.t("Command_MarkUnread"); icon: @image-url("icons/menu/MailUnread.svg"); enabled: Main.unread.enabled; activated => { Main.run(Command.mark-unread, false); } }
+        MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/menu/Flag.svg"); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
+        MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/menu/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
+        if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/menu/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
+        if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/menu/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
         MenuSeparator { }
-        MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/Code.svg"); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
-        MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/Save.svg"); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
-        MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/Copy.svg"); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }
-        MenuItem { title: Tr.t("Command_CopySubject"); enabled: Main.has-single; activated => { Main.run(Command.copy-subject, false); } }
-        if Main.can-exclude-folder: MenuItem { title: Main.exclude-text; icon: @image-url("icons/Folder.svg"); activated => { Main.run(Command.exclude-folder, false); } }
+        MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/menu/Code.svg"); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
+        MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/menu/Save.svg"); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
+        MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/menu/Copy.svg"); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }
+        MenuItem { title: Tr.t("Command_CopySubject"); icon: @image-url("icons/menu/Copy.svg"); enabled: Main.has-single; activated => { Main.run(Command.copy-subject, false); } }
+        if Main.can-exclude-folder: MenuItem { title: Main.exclude-text; icon: @image-url("icons/menu/FolderProhibited.svg"); activated => { Main.run(Command.exclude-folder, false); } }
         MenuSeparator { }
-        MenuItem { title: Tr.t("Command_RefreshSelected"); icon: @image-url("icons/Refresh.svg"); activated => { Main.run(Command.refresh-selected, false); } }
+        MenuItem { title: Tr.t("Command_RefreshSelected"); icon: @image-url("icons/menu/Refresh.svg"); activated => { Main.run(Command.refresh-selected, false); } }
     }
 }
 
@@ -502,7 +502,7 @@ component CommandBar inherits Rectangle {
     background: Theme.pane;
     height: Theme.compact ? 36px : 44px;
     // The labels disappear step by step when the window is narrow; the icons stay.
-    private property <int> level: self.width > 1230px ? 0 : self.width > 1080px ? 2 : self.width > 960px ? 3 : self.width > 700px ? 4 : 5;
+    private property <int> level: self.width > 1300px ? 0 : self.width > 1210px ? 1 : self.width > 1120px ? 2 : self.width > 1000px ? 3 : self.width > 740px ? 4 : 5;
     HorizontalLayout {
         padding-left: 6px;
         padding-right: 8px;
@@ -515,20 +515,21 @@ component CommandBar inherits Rectangle {
                 x: 0;
                 y: (parent.height - self.preferred-height) / 2;
                 height: self.preferred-height;
+                alignment: start;
                 spacing: 2px;
                 FlatButton { icon: @image-url("icons/Refresh.svg"); text: root.level < 5 ? Tr.t("Toolbar_Refresh") : ""; name: Tr.t("Toolbar_Refresh"); tip: Tr.t("Tip_RefreshSelected"); clicked => { Main.run(Command.refresh-selected, false); } }
                 FlatButton { icon: @image-url("icons/Sync.svg"); text: root.level < 4 ? Tr.t("Toolbar_RefreshAll") : ""; name: Tr.t("Toolbar_RefreshAll"); tip: Tr.t("Tip_RefreshAll"); clicked => { Main.run(Command.refresh-all, false); } }
                 FlatButton { icon: Main.paused ? @image-url("icons/Play.svg") : @image-url("icons/Pause.svg"); text: root.level < 4 ? Main.pause-text : ""; name: Main.pause-text; tip: Tr.t("Tip_TogglePause"); clicked => { Main.run(Command.toggle-pause, false); } }
-                VerticalSeparator { }
+                CommandSeparator { }
                 FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: Main.read.tip; enabled: Main.read.enabled; clicked => { Main.run(Command.mark-read, false); } }
                 FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: Main.unread.tip; enabled: Main.unread.enabled; clicked => { Main.run(Command.mark-unread, false); } }
                 FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: Main.flag.tip; enabled: Main.flag.enabled; clicked => { Main.run(Command.toggle-flag, false); } }
                 FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 3 ? Main.delete-text : ""; name: Main.delete-text; tip: Main.remove.tip; enabled: Main.remove.enabled; clicked(shift) => { Main.run(Command.delete, shift); } }
                 if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 3 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); clicked => { Main.run(Command.delete-marked, false); } }
-                VerticalSeparator { }
+                CommandSeparator { }
                 FlatButton { icon: @image-url("icons/Code.svg"); text: root.level < 2 ? Tr.t("Toolbar_Headers") : ""; name: Tr.t("Toolbar_Headers"); tip: Main.headers.tip; enabled: Main.headers.enabled; clicked => { Main.run(Command.headers, false); } }
                 FlatButton { icon: @image-url("icons/Save.svg"); text: root.level < 2 ? Tr.t("Toolbar_SaveEml") : ""; name: Tr.t("Toolbar_SaveEml"); tip: Main.eml.tip; enabled: Main.eml.enabled; clicked => { Main.run(Command.save-eml, false); } }
-                VerticalSeparator { }
+                CommandSeparator { }
                 FlatButton { icon: @image-url("icons/PanelBottom.svg"); text: root.level < 1 ? Tr.t("Toolbar_Preview") : ""; name: Tr.t("Toolbar_Preview"); tip: Tr.t("Tip_TogglePreview"); checkable: true; checked: Main.preview-visible; clicked => { Main.run(Command.toggle-preview, false); } }
                 FlatButton { icon: @image-url("icons/Filter.svg"); text: root.level < 1 ? Tr.t("Filter_UnreadOnly") : ""; name: Tr.t("Filter_UnreadOnly"); tip: Tr.t("Tip_UnreadOnly"); checkable: true; checked: Main.unread-only; clicked => { Main.run(Command.unread-only, false); } }
             }
@@ -614,7 +615,7 @@ component MessageActions inherits Rectangle {
     background: Theme.pane;
     height: Theme.compact ? 32px : 38px;
     clip: true;
-    private property <int> level: self.width > 900px ? 0 : self.width > 720px ? 2 : self.width > 480px ? 3 : 4;
+    private property <int> level: self.width > 920px ? 0 : self.width > 740px ? 2 : self.width > 500px ? 3 : 4;
     HorizontalLayout {
         x: 0;
         width: self.preferred-width;
@@ -624,11 +625,11 @@ component MessageActions inherits Rectangle {
         alignment: start;
         FlatButton { icon: @image-url("icons/WindowNew.svg"); text: root.level < 1 ? Tr.t("Toolbar_OpenInWindow") : ""; name: Tr.t("Toolbar_OpenInWindow"); tip: Tr.t("Tip_OpenInWindow"); enabled: Main.has-single; clicked => { Main.run(Command.open-window, false); } }
         FlatButton { icon: @image-url("icons/Filter.svg"); text: root.level < 1 ? Tr.t("Toolbar_CreateRule") : ""; name: Tr.t("Toolbar_CreateRule"); tip: Tr.t("Tip_CreateRule"); enabled: Main.has-single; clicked => { Main.run(Command.create-rule, false); } }
-        VerticalSeparator { }
+        CommandSeparator { }
         FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: Main.read.tip; enabled: Main.read.enabled; clicked => { Main.run(Command.mark-read, false); } }
         FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: Main.unread.tip; enabled: Main.unread.enabled; clicked => { Main.run(Command.mark-unread, false); } }
         FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: Main.flag.tip; enabled: Main.flag.enabled; clicked => { Main.run(Command.toggle-flag, false); } }
-        VerticalSeparator { }
+        CommandSeparator { }
         FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 4 ? Main.delete-text : ""; name: Main.delete-text; tip: Main.remove.tip; enabled: Main.remove.enabled; clicked(shift) => { Main.run(Command.delete, shift); } }
         if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 4 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); clicked => { Main.run(Command.delete-marked, false); } }
     }
@@ -642,6 +643,9 @@ export component MainWindow inherits AppWindow {
     min-width: 640px;
     min-height: 400px;
     private property <bool> dark: Theme.dark;
+    // The wanted sizes are kept; in a small window the panes give way to the message list.
+    private property <length> preview-height: min(Main.preview-height, max(80px, root.height - 260px));
+    private property <length> navigation-width: min(Main.navigation-width, max(140px, root.width - 420px));
     changed dark => { Main.theme-changed(); }
     public function focus-list() { list.focus-list(); }
     public function focus-search() { commands.focus-search(); }
@@ -650,36 +654,36 @@ export component MainWindow inherits AppWindow {
     MenuBar {
         Menu {
             title: Tr.t("Menu_File");
-            MenuItem { title: Tr.t("Command_AddAccount"); icon: @image-url("icons/Add.svg"); shortcut: @keys(Control + N); activated => { Main.run(Command.add-account, false); } }
-            MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/Save.svg"); shortcut: @keys(Control + S); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
+            MenuItem { title: Tr.t("Command_AddAccount"); icon: @image-url("icons/menu/Add.svg"); shortcut: @keys(Control + N); activated => { Main.run(Command.add-account, false); } }
+            MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/menu/Save.svg"); shortcut: @keys(Control + S); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
             if Main.can-import: MenuSeparator { }
-            if Main.can-import: MenuItem { title: Tr.t("Menu_ImportPopMan"); icon: @image-url("icons/Open.svg"); activated => { Main.run(Command.import-popman, false); } }
-            if Main.can-import: MenuItem { title: Tr.t("Menu_ImportThunderbird"); activated => { Main.run(Command.import-thunderbird, false); } }
+            if Main.can-import: MenuItem { title: Tr.t("Menu_ImportPopMan"); icon: @image-url("icons/menu/Open.svg"); activated => { Main.run(Command.import-popman, false); } }
+            if Main.can-import: MenuItem { title: Tr.t("Menu_ImportThunderbird"); icon: @image-url("icons/menu/Open.svg"); activated => { Main.run(Command.import-thunderbird, false); } }
             MenuSeparator { }
-            MenuItem { title: Tr.t("Command_Accounts"); icon: @image-url("icons/People.svg"); activated => { Main.run(Command.accounts, false); } }
-            MenuItem { title: Tr.t("Command_Settings"); icon: @image-url("icons/Settings.svg"); activated => { Main.run(Command.settings, false); } }
+            MenuItem { title: Tr.t("Command_Accounts"); icon: @image-url("icons/menu/People.svg"); activated => { Main.run(Command.accounts, false); } }
+            MenuItem { title: Tr.t("Command_Settings"); icon: @image-url("icons/menu/Settings.svg"); activated => { Main.run(Command.settings, false); } }
             MenuSeparator { }
-            MenuItem { title: Tr.t("Command_Exit"); icon: @image-url("icons/SignOut.svg"); activated => { Main.run(Command.exit, false); } }
+            MenuItem { title: Tr.t("Command_Exit"); icon: @image-url("icons/menu/SignOut.svg"); activated => { Main.run(Command.exit, false); } }
         }
         Menu {
             title: Tr.t("Menu_Message");
-            MenuItem { title: Tr.t("Command_OpenInWindow"); icon: @image-url("icons/WindowNew.svg"); enabled: Main.has-single; activated => { Main.run(Command.open-window, false); } }
+            MenuItem { title: Tr.t("Command_OpenInWindow"); icon: @image-url("icons/menu/WindowNew.svg"); enabled: Main.has-single; activated => { Main.run(Command.open-window, false); } }
             MenuSeparator { }
-            MenuItem { title: Tr.t("Command_MarkRead"); icon: @image-url("icons/MailRead.svg"); shortcut: @keys(Control + Q); enabled: Main.read.enabled; activated => { Main.run(Command.mark-read, false); } }
-            MenuItem { title: Tr.t("Command_MarkUnread"); icon: @image-url("icons/MailUnread.svg"); shortcut: @keys(Control + U); enabled: Main.unread.enabled; activated => { Main.run(Command.mark-unread, false); } }
-            MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/Flag.svg"); shortcut: @keys(Control + Shift + G); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
-            MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
-            if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
-            if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
-            if Main.show-delete-marked: MenuItem { title: Tr.t("Command_UnmarkAll"); activated => { Main.run(Command.unmark-all, false); } }
+            MenuItem { title: Tr.t("Command_MarkRead"); icon: @image-url("icons/menu/MailRead.svg"); shortcut: @keys(Control + Q); enabled: Main.read.enabled; activated => { Main.run(Command.mark-read, false); } }
+            MenuItem { title: Tr.t("Command_MarkUnread"); icon: @image-url("icons/menu/MailUnread.svg"); shortcut: @keys(Control + U); enabled: Main.unread.enabled; activated => { Main.run(Command.mark-unread, false); } }
+            MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/menu/Flag.svg"); shortcut: @keys(Control + Shift + G); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
+            MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/menu/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
+            if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/menu/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
+            if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/menu/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
+            if Main.show-delete-marked: MenuItem { title: Tr.t("Command_UnmarkAll"); icon: @image-url("icons/menu/Undo.svg"); activated => { Main.run(Command.unmark-all, false); } }
             MenuSeparator { }
-            MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/Code.svg"); shortcut: @keys(Control + H); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
-            MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/Copy.svg"); shortcut: @keys(Control + Shift + C); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }
-            MenuItem { title: Tr.t("Command_CopySubject"); shortcut: @keys(Control + Shift + T); enabled: Main.has-single; activated => { Main.run(Command.copy-subject, false); } }
+            MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/menu/Code.svg"); shortcut: @keys(Control + H); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
+            MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/menu/Copy.svg"); shortcut: @keys(Control + Shift + C); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }
+            MenuItem { title: Tr.t("Command_CopySubject"); icon: @image-url("icons/menu/Copy.svg"); shortcut: @keys(Control + Shift + T); enabled: Main.has-single; activated => { Main.run(Command.copy-subject, false); } }
         }
         Menu {
             title: Tr.t("Menu_View");
-            MenuItem { title: Tr.t("Command_TogglePreview"); icon: @image-url("icons/PanelBottom.svg"); shortcut: @keys(F8); activated => { Main.run(Command.toggle-preview, false); } }
+            MenuItem { title: Tr.t("Command_TogglePreview"); icon: @image-url("icons/menu/PanelBottom.svg"); shortcut: @keys(F8); activated => { Main.run(Command.toggle-preview, false); } }
             MenuItem { title: Tr.t("Command_MessageActions"); checkable: true; checked: Main.actions-visible; enabled: Main.preview-visible; activated => { Main.run(Command.message-actions, false); } }
             MenuItem { title: Tr.t("Command_UnreadOnly"); checkable: true; checked: Main.unread-only; shortcut: @keys(Control + Shift + U); activated => { Main.run(Command.unread-only, false); } }
             MenuItem { title: Tr.t("Command_AccountTabs"); checkable: true; checked: Main.tabs-layout; activated => { Main.run(Command.account-tabs, false); } }
@@ -688,23 +692,23 @@ export component MainWindow inherits AppWindow {
                 for choice[i] in Main.column-choices: MenuItem { title: choice.title; checkable: true; checked: choice.visible; activated => { Main.toggle-column(i); } }
             }
             MenuSeparator { }
-            MenuItem { title: Tr.t("Command_Diagnostics"); icon: @image-url("icons/Pulse.svg"); activated => { Main.run(Command.diagnostics, false); } }
+            MenuItem { title: Tr.t("Command_Diagnostics"); icon: @image-url("icons/menu/Pulse.svg"); activated => { Main.run(Command.diagnostics, false); } }
         }
         Menu {
             title: Tr.t("Menu_Monitoring");
-            MenuItem { title: Tr.t("Command_RefreshSelected"); icon: @image-url("icons/Refresh.svg"); shortcut: @keys(F5); activated => { Main.run(Command.refresh-selected, false); } }
-            MenuItem { title: Tr.t("Command_RefreshAll"); icon: @image-url("icons/Sync.svg"); shortcut: @keys(Shift + F5); activated => { Main.run(Command.refresh-all, false); } }
-            MenuItem { title: Main.pause-menu-text; icon: @image-url("icons/Pause.svg"); shortcut: @keys(Control + P); activated => { Main.run(Command.toggle-pause, false); } }
+            MenuItem { title: Tr.t("Command_RefreshSelected"); icon: @image-url("icons/menu/Refresh.svg"); shortcut: @keys(F5); activated => { Main.run(Command.refresh-selected, false); } }
+            MenuItem { title: Tr.t("Command_RefreshAll"); icon: @image-url("icons/menu/Sync.svg"); shortcut: @keys(Shift + F5); activated => { Main.run(Command.refresh-all, false); } }
+            MenuItem { title: Main.pause-menu-text; icon: @image-url("icons/menu/Pause.svg"); shortcut: @keys(Control + P); activated => { Main.run(Command.toggle-pause, false); } }
         }
         Menu {
             title: Tr.t("Menu_Tools");
-            MenuItem { title: Tr.t("Command_Rules"); icon: @image-url("icons/Filter.svg"); shortcut: @keys(Control + R); activated => { Main.run(Command.rules, false); } }
-            MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
+            MenuItem { title: Tr.t("Command_Rules"); icon: @image-url("icons/menu/Filter.svg"); shortcut: @keys(Control + R); activated => { Main.run(Command.rules, false); } }
+            MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); icon: @image-url("icons/menu/Filter.svg"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
         }
         Menu {
             title: Tr.t("Menu_Help");
-            MenuItem { title: Main.about-text; icon: @image-url("icons/Info.svg"); activated => { Main.run(Command.about, false); } }
-            MenuItem { title: Tr.t("Command_CheckForUpdates"); icon: @image-url("icons/ArrowDown.svg"); activated => { Main.run(Command.check-updates, false); } }
+            MenuItem { title: Main.about-text; icon: @image-url("icons/menu/Info.svg"); activated => { Main.run(Command.about, false); } }
+            MenuItem { title: Tr.t("Command_CheckForUpdates"); icon: @image-url("icons/menu/ArrowDown.svg"); activated => { Main.run(Command.check-updates, false); } }
         }
     }
 
@@ -712,6 +716,11 @@ export component MainWindow inherits AppWindow {
     scope := FocusScope {
         capture-key-pressed(event) => { Main.shortcut(event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject }
         VerticalLayout {
+            // Placed by hand so that the size of the window does not depend on the panes that depend on it.
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
             commands := CommandBar { }
             if Main.warning != "": Banner {
                 text: Main.warning;
@@ -720,7 +729,7 @@ export component MainWindow inherits AppWindow {
             HorizontalLayout {
                 vertical-stretch: 1;
                 if !Main.tabs-layout: Rectangle {
-                    width: Main.navigation-width;
+                    width: root.navigation-width;
                     background: Theme.pane;
                     navigation := FocusScope {
                         key-pressed(event) => { Main.nav-key(event.text) ? accept : reject }
@@ -735,12 +744,13 @@ export component MainWindow inherits AppWindow {
                     VerticalSeparator { }
                     TouchArea {
                         mouse-cursor: ew-resize;
-                        moved => { if self.pressed { Main.navigation-width = clamp(Main.navigation-width + self.mouse-x - self.pressed-x, 140px, max(140px, root.width - 420px)); } }
+                        moved => { if self.pressed { Main.navigation-width = clamp(root.navigation-width + self.mouse-x - self.pressed-x, 140px, max(140px, root.width - 420px)); } }
                         pointer-event(event) => { if event.kind == PointerEventKind.up { Main.panes-changed(); } }
                     }
                 }
                 VerticalLayout {
-                    horizontal-stretch: 1;
+                    // Exactly the rest of the window: with the width of its content the right part would leave a small window.
+                    width: root.width - (Main.tabs-layout ? 0px : root.navigation-width + 5px);
                     if Main.tabs-layout: Rectangle {
                         height: 34px;
                         background: Theme.pane;
@@ -784,13 +794,13 @@ export component MainWindow inherits AppWindow {
                         Separator { y: 2px; }
                         TouchArea {
                             mouse-cursor: ns-resize;
-                            moved => { if self.pressed { Main.preview-height = clamp(Main.preview-height - self.mouse-y + self.pressed-y, 80px, max(80px, root.height - 260px)); } }
+                            moved => { if self.pressed { Main.preview-height = clamp(root.preview-height - self.mouse-y + self.pressed-y, 80px, max(80px, root.height - 260px)); } }
                             pointer-event(event) => { if event.kind == PointerEventKind.up { Main.panes-changed(); } }
                         }
                     }
                     // Hidden while the pane is very low.
-                    if Main.preview-visible && Main.actions-visible && Main.has-accounts && Main.preview-height >= 130px: MessageActions { }
-                    if Main.preview-visible && Main.has-accounts: PreviewPane { height: Main.preview-height; }
+                    if Main.preview-visible && Main.actions-visible && Main.has-accounts && root.preview-height >= 130px: MessageActions { }
+                    if Main.preview-visible && Main.has-accounts: PreviewPane { height: root.preview-height; }
                 }
             }
             StatusBar { }

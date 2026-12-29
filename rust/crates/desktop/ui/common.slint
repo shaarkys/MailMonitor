@@ -148,6 +148,13 @@ export component VerticalSeparator inherits Rectangle {
     width: 1px;
 }
 
+/// Between groups of buttons in a command bar; stronger than the lines between panes, which hardly show in the dark theme.
+export component CommandSeparator inherits Rectangle {
+    width: 9px;
+    vertical-stretch: 0;
+    Rectangle { width: 1px; height: 20px; background: Theme.dark ? #606060 : #b8b8b8; }
+}
+
 export component Badge inherits Rectangle {
     in property <string> text;
     height: 16px;

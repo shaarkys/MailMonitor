@@ -961,4 +961,46 @@ mod tests {
         assert!(item.dangerous && item.text.ends_with(tr("Attachment_Dangerous")) && !item.text.contains('\n'));
         assert!(!attachment_item(&info("a.pdf", false)).text.contains(tr("Attachment_Dangerous")));
     }
+
+    /// A window with a blocked picture, attachments and links; nothing of it may leave the pane.
+    #[test]
+    #[ignore = "writes pictures"]
+    fn pictures() {
+        use slint::ComponentHandle;
+        crate::shots::prepare();
+        let _language = test_language(Language::Czech);
+        let window = crate::ui::MessageWindow::new().unwrap();
+        let preview = window.global::<Preview>();
+        preview.set_has_message(true);
+        preview.set_subject(
+            "Letn\u{ed} v\u{fd}prodej: a\u{17e} \u{2212}50 % na v\u{161}echno z cel\u{e9} nab\u{ed}dky do konce t\u{fd}dne"
+                .into(),
+        );
+        preview.set_from("Od: Obchod P\u{159}\u{ed}klad <newsletter@obchod.example.com>".into());
+        preview.set_to("Komu: jan.novak@example.org".into());
+        preview.set_date("29.12.2026 0:53".into());
+        preview.set_body("Text zpr\u{e1}vy. ".repeat(60).into());
+        preview.set_rules("Pravidla: Newslettery, Obchody, D\u{16f}le\u{17e}it\u{e9} zpr\u{e1}vy z cel\u{e9} firmy".into());
+        preview.set_blocked(count("Preview_BlockedResources", 12, &[]).into());
+        preview.set_can_load_pictures(true);
+        preview.set_can_show_formatted(true);
+        preview.set_attachments(ui::model(vec![AttachmentItem {
+            text: "cenik-zima-2027-kompletni-verze.pdf (1,2 MB)".into(),
+            dangerous: false,
+        }]));
+        preview.set_links(ui::model(
+            (1..6)
+                .map(|n| LinkItem {
+                    text: format!("Nab\u{ed}dka {n}").into(),
+                    host: "www.obchod.example.com".into(),
+                    verdict: "Bez podez\u{159}en\u{ed}".into(),
+                    can_open: true,
+                    ..Default::default()
+                })
+                .collect::<Vec<_>>(),
+        ));
+        for (width, height) in [(900, 400), (620, 400), (480, 400), (480, 320), (900, 230), (640, 250)] {
+            crate::shots::take(&window, &format!("preview-{width}x{height}"), width, height);
+        }
+    }
 }

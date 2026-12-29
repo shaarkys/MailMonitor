@@ -182,14 +182,11 @@ async fn serve(mut c: Connection, data: &Mutex<Data>) -> io::Result<()> {
                     c.say("-ERR [AUTH] Authentication failed").await?;
                 }
             }
-            ("AUTH", None) if parts.len() >= 2 => {
-                let response = match parts.get(2) {
-                    Some(response) => (*response).to_owned(),
-                    None => {
-                        c.say("+ ").await?;
-                        c.line().await?
-                    }
-                };
+            // RFC 1734: the message of the client is no argument of the command.
+            ("AUTH", None) if parts.len() > 2 => c.say("-ERR too many arguments").await?,
+            ("AUTH", None) if parts.len() == 2 => {
+                c.say("+ ").await?;
+                let response = c.line().await?;
                 let good = match parts[1] {
                     "PLAIN" => check_plain(&response),
                     "XOAUTH2" => check_xoauth2(&response),

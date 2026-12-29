@@ -1189,6 +1189,7 @@ impl MainView {
             let grouping = Grouping {
                 account: all && navigation.by_account,
                 folder: if all { navigation.by_folder } else { account.is_some_and(|a| a.grouped_by_folder()) },
+                several_accounts: all,
             };
             let column = !grouping.folder && account.is_some_and(|a| a.is_flat() || (navigation.tabs && a.mixes_folders()));
             let labels: Vec<AccountId> = if all && grouping.folder {
