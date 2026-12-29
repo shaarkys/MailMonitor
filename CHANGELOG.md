@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.2] - 2026-12-30
+
+### Added
+
+- "Open mail program" in the toolbar, the File menu and the tray menu (Ctrl+M) starts the default mail program of Windows. Settings > Reading can name another program.
+
+### Changed
+
+- The search box becomes narrower in small windows, so that all toolbar buttons stay visible.
+
+### Known limitations
+
+- Google sign-in is tested only with simulated servers. POP3 sign-in and receiving were confirmed with a real server; deleting over POP3 was not.
+
 ## [0.2.0-beta.1] - 2026-12-29
 
 ### Added
