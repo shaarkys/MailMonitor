@@ -320,6 +320,7 @@ mod imp {
                         if !by_user && (address.starts_with("data:") || address == "about:blank") {
                             if let Some(me) = me.upgrade() {
                                 me.navigation.set(number(|v| args.NavigationId(v))?);
+                                me.page_loaded.set(false);
                             }
                             return Ok(());
                         }
@@ -417,6 +418,16 @@ mod imp {
                             && !me.page_loaded.get()
                             && !flag(|v| args.IsSuccess(v))?
                         {
+                            let mut status = COREWEBVIEW2_WEB_ERROR_STATUS::default();
+                            args.WebErrorStatus(&mut status)?;
+                            // The next page replaced this one before it was there.
+                            if matches!(
+                                status,
+                                COREWEBVIEW2_WEB_ERROR_STATUS_CONNECTION_ABORTED
+                                    | COREWEBVIEW2_WEB_ERROR_STATUS_OPERATION_CANCELED
+                            ) {
+                                return Ok(());
+                            }
                             me.fail("The page could not be shown");
                         }
                         Ok(())

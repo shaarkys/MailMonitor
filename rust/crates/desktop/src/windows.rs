@@ -285,7 +285,10 @@ impl Windows {
     }
 
     pub fn close_all(&self) {
-        while let Some(id) = self.entries.borrow().last().map(|e| e.id) {
+        loop {
+            // Not `while let`: it would hold the borrow while the window closes.
+            let last = self.entries.borrow().last().map(|e| e.id);
+            let Some(id) = last else { break };
             self.close(id);
         }
     }

@@ -11,8 +11,8 @@ use mailmonitor_core::{
     configuration::sounds,
     messages::{FolderKind, MailFolder},
     rules::{
-        MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleExecutionMode, RuleField, RuleGroupMode, RuleOperator,
-        evaluator::RuleEvaluatorOptions, validator::validate_detailed,
+        MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleExecutionMode, RuleField, RuleGroupMode,
+        RuleOperator, evaluator::RuleEvaluatorOptions, validator::validate_detailed,
     },
 };
 use mailmonitor_security::text::clean_single_line;
@@ -67,7 +67,14 @@ fn operators_for(kind: FieldType) -> Vec<Operator> {
     use RuleOperator::*;
     match kind {
         FieldType::Number => {
-            vec![(GreaterThan, false), (LessThan, false), (GreaterOrEqual, false), (LessOrEqual, false), (Equals, false), (Equals, true)]
+            vec![
+                (GreaterThan, false),
+                (LessThan, false),
+                (GreaterOrEqual, false),
+                (LessOrEqual, false),
+                (Equals, false),
+                (Equals, true),
+            ]
         }
         FieldType::Boolean => vec![(IsTrue, false), (IsFalse, false)],
         FieldType::Text => {
@@ -405,8 +412,12 @@ impl Editor {
         if context.report_spam || moving.is_some_and(|a| a.kind == RuleActionKind::ReportSpam) {
             destructive.push(Some(RuleActionKind::ReportSpam));
         }
-        let categories: Vec<_> =
-            rule.actions.iter().filter(|a| a.kind == RuleActionKind::AssignCategory).map(|a| a.argument.clone().unwrap_or_default()).collect();
+        let categories: Vec<_> = rule
+            .actions
+            .iter()
+            .filter(|a| a.kind == RuleActionKind::AssignCategory)
+            .map(|a| a.argument.clone().unwrap_or_default())
+            .collect();
         let sound = argument(find(RuleActionKind::PlaySound)).unwrap_or_default();
         let fields = RuleFields {
             name: rule.name.as_str().into(),
@@ -461,9 +472,6 @@ impl Editor {
     }
     pub fn is_new(&self) -> bool {
         self.is_new
-    }
-    pub fn is_enabled(&self) -> bool {
-        self.enabled
     }
     pub fn is_dirty(&self) -> bool {
         self.dirty
@@ -527,7 +535,8 @@ impl Editor {
         }
         self.touched |= fields.root_mode != old.root_mode;
         if fields.sound != old.sound {
-            self.sound = usize::try_from(fields.sound - 1).ok().and_then(|i| sounds::ALL.get(i)).copied().unwrap_or_default().into();
+            self.sound =
+                usize::try_from(fields.sound - 1).ok().and_then(|i| sounds::ALL.get(i)).copied().unwrap_or_default().into();
         }
         self.fields = fields;
         self.refresh();
@@ -688,7 +697,11 @@ impl Editor {
             }
         };
         add(f.protect, RuleActionKind::Protect, None);
-        add(f.highlight, RuleActionKind::Highlight, Some(palette::normalize(Some(&f.color)).unwrap_or_else(|| f.color.trim().into())));
+        add(
+            f.highlight,
+            RuleActionKind::Highlight,
+            Some(palette::normalize(Some(&f.color)).unwrap_or_else(|| f.color.trim().into())),
+        );
         for category in split_categories(&f.categories) {
             add(f.categorize, RuleActionKind::AssignCategory, Some(category));
         }
@@ -1101,7 +1114,8 @@ mod tests {
         editor.change(|f| f.selected_accounts = 1);
         editor.toggle_account(1, true);
         assert_eq!(editor.folder_account().unwrap().display_name, "Work");
-        let folder = |id: &str, kind| MailFolder { id: id.into(), display_name: format!("Folder {id}"), kind, ..Default::default() };
+        let folder =
+            |id: &str, kind| MailFolder { id: id.into(), display_name: format!("Folder {id}"), kind, ..Default::default() };
         editor.set_folders(Some(vec![folder("2", FolderKind::Folder), folder("1", FolderKind::Folder)]));
         assert_eq!(editor.folder_names(), ["Folder 1", "Folder 2"]);
         editor.pick_folder(1);

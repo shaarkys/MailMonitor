@@ -5,8 +5,8 @@ use crate::strings::{find, tr, trf};
 use mailmonitor_core::{
     import::ImportNotice,
     rules::{
-        RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleEvaluationWarning, RuleField, RuleGroupMode, RuleHistoryOutcome,
-        RuleOperator, RuleWarningKind, transfer::RuleTransferNotice,
+        RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleEvaluationWarning, RuleField, RuleGroupMode,
+        RuleHistoryOutcome, RuleOperator, RuleWarningKind, transfer::RuleTransferNotice,
     },
 };
 use mailmonitor_security::text::clean_single_line;
@@ -167,7 +167,8 @@ pub fn history_reason(reason: Option<&str>) -> String {
 }
 
 pub fn transfer_notice(notice: &RuleTransferNotice) -> String {
-    let mut text = find(&format!("RuleTransfer_Notice_{}", notice.code.as_str())).unwrap_or(tr("RuleTransfer_Notice_Other")).to_owned();
+    let mut text =
+        find(&format!("RuleTransfer_Notice_{}", notice.code.as_str())).unwrap_or(tr("RuleTransfer_Notice_Other")).to_owned();
     let argument = clean_single_line(notice.argument.as_deref().unwrap_or_default(), 160);
     if !argument.is_empty() {
         text = trf("Import_Notice_WithArgument", &[&text, &argument]);
@@ -290,7 +291,10 @@ mod tests {
             groups: vec![nested, RuleConditionGroup::default()],
             ..Default::default()
         };
-        assert_eq!(conditions(&root, 300), "Subject does not contain \"a b\" and (none of (Header X-Spam is \"yes\" or Is read: no))");
+        assert_eq!(
+            conditions(&root, 300),
+            "Subject does not contain \"a b\" and (none of (Header X-Spam is \"yes\" or Is read: no))"
+        );
         assert_eq!(conditions(&root, 10), "Subject d…");
         assert_eq!(conditions(&RuleConditionGroup::default(), 300), tr("Rules_NoConditions"));
         assert_eq!(operator(RuleOperator::LessThan, true), "not (is less than)");
