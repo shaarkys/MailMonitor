@@ -57,18 +57,15 @@ impl NewMailNotificationService {
     }
 
     /// Shows sample content the way the (not yet saved) settings say. The sample contains no real data.
-    #[allow(dead_code)] // for the settings window
     pub fn show_test(&self, mode: NotificationPopupMode, seconds: i32, hide_details: bool) {
         let _ = self.requests.try_send(Request::Test { mode, seconds, hide_details });
     }
 
-    #[allow(dead_code)] // for the settings window
     pub fn supports_sound(&self) -> bool {
         SystemSoundPlayer.is_supported()
     }
 
     /// Plays a sound at once, for the choice in the settings.
-    #[allow(dead_code)] // for the settings window
     pub fn play_sound(&self, name: &str) {
         SystemSoundPlayer.play(name);
     }

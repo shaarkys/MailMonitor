@@ -29,7 +29,11 @@ mod oauth_store;
 mod planner;
 mod popup;
 mod preview;
+mod rules_editor;
+mod rules_paste;
+mod rules_text;
 mod rules_window;
+mod settings_form;
 mod settings_window;
 mod shell;
 #[cfg(test)]
@@ -86,7 +90,12 @@ fn main() -> ExitCode {
         }
     };
 
-    match FileLog::new(&paths, options.log_level.as_tracing().into(), mailmonitor_security::redaction::redact, Arc::new(SystemClock)) {
+    match FileLog::new(
+        &paths,
+        options.log_level.as_tracing().into(),
+        mailmonitor_security::redaction::redact,
+        Arc::new(SystemClock),
+    ) {
         // The redacting file is the only place where log lines go.
         Ok(log) => {
             let _ = tracing::subscriber::set_global_default(tracing_subscriber::registry().with(log));
@@ -95,7 +104,9 @@ fn main() -> ExitCode {
     }
     log_panics();
     if installed && paths.executable_directory().join(PORTABLE_FLAG_FILE).exists() {
-        tracing::warn!("{PORTABLE_FLAG_FILE} is ignored in an installed copy: uninstalling would delete the data in the program folder");
+        tracing::warn!(
+            "{PORTABLE_FLAG_FILE} is ignored in an installed copy: uninstalling would delete the data in the program folder"
+        );
     }
 
     let mut guard = match SingleInstanceGuard::acquire(product::PRODUCT_NAME) {

@@ -60,7 +60,10 @@ impl ConfigurationUpdater {
         Ok((saved.general, saved.updates))
     }
 
-    pub async fn update_rules(&self, change: impl FnOnce(&AppConfiguration) -> Vec<MailRule>) -> Result<Vec<MailRule>, ConfigurationError> {
+    pub async fn update_rules(
+        &self,
+        change: impl FnOnce(&AppConfiguration) -> Vec<MailRule>,
+    ) -> Result<Vec<MailRule>, ConfigurationError> {
         Ok(self.update(|c| c.rules = change(c)).await?.rules)
     }
 

@@ -4,7 +4,10 @@ use crate::strings::tr;
 use mailmonitor_application::{ApplicationResult, accounts::AccountService};
 use mailmonitor_core::{
     accounts::{AccessMode, AccountId, AccountSettings, MailProtocol, palette},
-    rules::{MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleExecutionMode, RuleField, RuleGroupMode, RuleOperator},
+    rules::{
+        MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleExecutionMode, RuleField, RuleGroupMode,
+        RuleOperator,
+    },
 };
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
@@ -19,7 +22,7 @@ fn account(name: &str, preset: &str, access_mode: AccessMode, color: &str) -> Ac
         preset_id: Some(preset.into()),
         access_mode,
         color: Some(color.into()),
-        poll_interval: Duration::from_secs(120).into(),
+        poll_interval: Duration::from_secs(120),
         ..AccountSettings::new(AccountId::new_random(), name, MailProtocol::Mock)
     }
 }
@@ -29,8 +32,11 @@ pub async fn seed_accounts(accounts: &AccountService) -> ApplicationResult<usize
     if !accounts.get_accounts().await?.is_empty() {
         return Ok(0);
     }
-    let demo =
-        [("Demo_Personal", DEFAULT, AccessMode::Manage), ("Demo_Work", FLAKY, AccessMode::Manage), ("Demo_Large", LARGE, AccessMode::ReadOnly)];
+    let demo = [
+        ("Demo_Personal", DEFAULT, AccessMode::Manage),
+        ("Demo_Work", FLAKY, AccessMode::Manage),
+        ("Demo_Large", LARGE, AccessMode::ReadOnly),
+    ];
     let mut used: Vec<&str> = vec![];
     for (name, preset, mode) in demo {
         let color = palette::next_color(used.iter().map(|c| Some(*c)));
@@ -40,16 +46,15 @@ pub async fn seed_accounts(accounts: &AccountService) -> ApplicationResult<usize
     Ok(demo.len())
 }
 
-/// Adds one more demo account with the first colour that no account uses.
-pub async fn add_account(accounts: &AccountService) -> ApplicationResult<AccountSettings> {
-    let existing = accounts.get_accounts().await?;
-    let color = palette::next_color(existing.iter().map(|a| a.color.as_deref()));
-    accounts.add(account(tr("Demo_NewAccountName"), DEFAULT, AccessMode::Manage, color), &CancellationToken::new()).await
-}
-
 /// Example rules for freshly created demo accounts; they match the synthetic senders of the mock provider.
 pub fn rules() -> Vec<MailRule> {
-    fn rule(number: u8, order: i32, name: &str, mode: RuleExecutionMode, conditions: &[(RuleField, RuleOperator, &str)]) -> MailRule {
+    fn rule(
+        number: u8,
+        order: i32,
+        name: &str,
+        mode: RuleExecutionMode,
+        conditions: &[(RuleField, RuleOperator, &str)],
+    ) -> MailRule {
         // Well-known ids, the same as in the .NET version.
         let id = Uuid::from_u128(0x6d3f1f0e_2b7a_4c1e_9a51_0c4d2e7b9a00 + u128::from(number));
         let condition = |&(field, operator, value): &(RuleField, RuleOperator, &str)| RuleCondition {
@@ -60,8 +65,11 @@ pub fn rules() -> Vec<MailRule> {
             case_sensitive: false,
             negate: false,
         };
-        let conditions =
-            RuleConditionGroup { mode: RuleGroupMode::Any, conditions: conditions.iter().map(condition).collect(), ..Default::default() };
+        let conditions = RuleConditionGroup {
+            mode: RuleGroupMode::Any,
+            conditions: conditions.iter().map(condition).collect(),
+            ..Default::default()
+        };
         MailRule { order, mode, conditions, ..MailRule::new(id, tr(name)) }
     }
     let action = |kind, argument: Option<&str>| RuleAction { kind, argument: argument.map(str::to_owned) };
@@ -109,7 +117,10 @@ pub fn rules() -> Vec<MailRule> {
                 2,
                 "Demo_Rule_Invoices",
                 RuleExecutionMode::Active,
-                &[(RuleField::Subject, RuleOperator::Contains, "Invoice"), (RuleField::Subject, RuleOperator::Contains, "Faktura")],
+                &[
+                    (RuleField::Subject, RuleOperator::Contains, "Invoice"),
+                    (RuleField::Subject, RuleOperator::Contains, "Faktura"),
+                ],
             )
         },
     ]
@@ -126,7 +137,9 @@ mod tests {
         assert_eq!(rules[0].id.to_string(), "6d3f1f0e-2b7a-4c1e-9a51-0c4d2e7b9a02");
         for rule in rules {
             assert!(!rule.destructive_actions_authorized);
-            assert!(rule.mode == RuleExecutionMode::Simulation || !rule.actions.iter().any(|a| a.kind == RuleActionKind::MoveToTrash));
+            assert!(
+                rule.mode == RuleExecutionMode::Simulation || !rule.actions.iter().any(|a| a.kind == RuleActionKind::MoveToTrash)
+            );
         }
     }
 }

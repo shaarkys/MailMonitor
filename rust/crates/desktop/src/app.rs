@@ -5,8 +5,8 @@ use crate::{
     oauth_store::OAuthRegistrationStore, update_monitor::UpdateMonitor, windows::Windows,
 };
 use mailmonitor_application::{
-    accounts::AccountService, configuration::ConfigurationWriteGate, notifications::NotificationCoordinator, operations::MessageOperationService, providers::MailProviderRegistry, rules::RuleProcessingService,
-    sync::SyncCoordinator,
+    accounts::AccountService, configuration::ConfigurationWriteGate, notifications::NotificationCoordinator,
+    operations::MessageOperationService, providers::MailProviderRegistry, rules::RuleProcessingService, sync::SyncCoordinator,
 };
 use mailmonitor_auth::{GoogleBroadScopeConsent, OAuthTokenService};
 use mailmonitor_core::{

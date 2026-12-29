@@ -23,7 +23,8 @@ fn embed_windows_resources() {
     println!("cargo::rerun-if-changed={ICON}");
     println!("cargo::rerun-if-changed=app.manifest");
     println!("cargo::rerun-if-env-changed=MAILMONITOR_VERSION");
-    let version = env::var("MAILMONITOR_VERSION").ok().filter(|v| !v.is_empty()).unwrap_or(env::var("CARGO_PKG_VERSION").unwrap());
+    let version =
+        env::var("MAILMONITOR_VERSION").ok().filter(|v| !v.is_empty()).unwrap_or(env::var("CARGO_PKG_VERSION").unwrap());
     let mut numbers = version.split(['-', '+']).next().unwrap().split('.').map(|n| n.parse::<u64>().expect("a version number"));
     let mut next = || numbers.next().unwrap_or(0);
     let number = next() << 48 | next() << 32 | next() << 16;
@@ -54,7 +55,8 @@ fn main() {
     fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("strings.rs"), code).unwrap();
 
     let config = slint_build::CompilerConfiguration::new()
-        .with_edition((1, 19)).with_style("fluent".into())
+        .with_edition((1, 19))
+        .with_style("fluent".into())
         .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
     slint_build::compile_with_config("ui/app.slint", config).expect("the user interface compiles");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {

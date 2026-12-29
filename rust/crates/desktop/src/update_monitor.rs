@@ -28,7 +28,8 @@ pub struct UpdateMonitor {
 
 /// A last check in the future (the clock was changed) counts as due.
 fn is_due(settings: &UpdateSettings, now: DateTime<Utc>) -> bool {
-    settings.check_automatically && settings.last_automatic_check_utc.is_none_or(|last| last > now || now - last >= CHECK_INTERVAL)
+    settings.check_automatically
+        && settings.last_automatic_check_utc.is_none_or(|last| last > now || now - last >= CHECK_INTERVAL)
 }
 
 impl UpdateMonitor {

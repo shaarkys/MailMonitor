@@ -69,7 +69,8 @@ pub struct Columns {
 
 impl Default for Columns {
     fn default() -> Self {
-        let items = DEFINITIONS.iter().map(|d| State { definition: d, width: d.width, visible: d.visible, squeezed: false }).collect();
+        let items =
+            DEFINITIONS.iter().map(|d| State { definition: d, width: d.width, visible: d.visible, squeezed: false }).collect();
         Self { items, available: 0.0, folder_forced: false }
     }
 }

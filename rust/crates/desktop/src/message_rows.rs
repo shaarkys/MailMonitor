@@ -174,10 +174,12 @@ impl MessageRow {
             None => (IconKey::Question, tr(texts[1])),
             Some(false) => (IconKey::None, tr(texts[2])),
         };
-        let (flag, flag_tip) = known(summary.is_flagged, IconKey::FlagFilled, ["Flag_Flagged", "Flag_Unknown", "Flag_NotFlagged"]);
+        let (flag, flag_tip) =
+            known(summary.is_flagged, IconKey::FlagFilled, ["Flag_Flagged", "Flag_Unknown", "Flag_NotFlagged"]);
         let (attachment, attachment_tip) =
             known(summary.has_attachments, IconKey::Attachment, ["Attachment_Has", "Attachment_Unknown", "Attachment_None"]);
-        let mut name = vec![self.read_tip().to_owned(), sender.clone(), subject.clone(), received.clone(), self.account.name.to_string()];
+        let mut name =
+            vec![self.read_tip().to_owned(), sender.clone(), subject.clone(), received.clone(), self.account.name.to_string()];
         if self.marked() {
             name.push(tr("Row_MarkedForDeletion").to_owned());
         }
@@ -436,10 +438,6 @@ impl MessageList {
         }
     }
 
-    pub fn len(&self) -> usize {
-        self.state.borrow().rows.len()
-    }
-
     /// Messages in the order shown on the screen, including those in closed groups.
     pub fn keys(&self) -> Vec<MessageKey> {
         self.state.borrow().rows.iter().map(|r| r.key().clone()).collect()
@@ -460,7 +458,8 @@ impl MessageList {
     /// The message before or after another one on the screen.
     pub fn adjacent(&self, key: &MessageKey, offset: isize) -> Option<MessageRow> {
         let state = self.state.borrow();
-        let shown: Vec<usize> = state.lines.iter().filter_map(|l| if let Line::Message(i) = l { Some(*i) } else { None }).collect();
+        let shown: Vec<usize> =
+            state.lines.iter().filter_map(|l| if let Line::Message(i) = l { Some(*i) } else { None }).collect();
         let position = shown.iter().position(|i| state.rows[*i].key() == key)?;
         let target = position.checked_add_signed(offset)?;
         shown.get(target).map(|i| state.rows[*i].clone())
@@ -695,7 +694,10 @@ pub(crate) mod tests {
         assert_eq!(r.row(look(RowTint, false), false, false).background.alpha(), 0x1F);
         assert_eq!(r.row(look(RowTint, true), false, false).background.alpha(), 0x29);
         r.message.local.highlight_color = Some("#C62828".into());
-        assert_eq!(r.row(look(None, false), false, false).background, highlight_tint(Color::from_rgb_u8(0xC6, 0x28, 0x28), false));
+        assert_eq!(
+            r.row(look(None, false), false, false).background,
+            highlight_tint(Color::from_rgb_u8(0xC6, 0x28, 0x28), false)
+        );
         r.message.local.highlight_color = Some("javascript".into());
         assert!(!r.row(look(Stripe, false), false, false).has_highlight);
     }

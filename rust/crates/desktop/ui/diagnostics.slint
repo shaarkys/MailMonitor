@@ -1,1 +1,103 @@
-// Not implemented yet.
+// Diagnostics: versions, storage, the state of every account and the folders; copies a report without personal data.
+import { Button, ScrollView, StandardTableView } from "std-widgets.slint";
+import { Tr, Theme, Tone, Icon, Heading, Hint, Selectable, AppWindow } from "common.slint";
+import { Card, ButtonRow } from "account-parts.slint";
+
+export enum DiagnosticsCommand { refresh, copy, done }
+
+export struct DiagnosticsView {
+    system: string,
+    cache: string,
+    secrets: string,
+    paths: string,
+    status: string,
+    busy: bool,
+}
+
+export component DiagnosticsWindow inherits AppWindow {
+    in property <DiagnosticsView> view;
+    in property <[[StandardListViewItem]]> rows;
+    in-out property <[TableColumn]> columns;
+    callback command(DiagnosticsCommand);
+    callback sort(column: int, descending: bool);
+
+    title: Tr.t("Diagnostics_Title");
+    preferred-width: 960px;
+    preferred-height: 620px;
+    min-width: 600px;
+    min-height: 420px;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape || event.text == Key.Return { root.command(DiagnosticsCommand.done); return accept; }
+            if event.text == Key.F5 { root.command(DiagnosticsCommand.refresh); return accept; }
+            reject
+        }
+        VerticalLayout {
+            // Scrolls only when the window is too low for everything.
+            ScrollView {
+                horizontal-scrollbar-policy: always-off;
+                vertical-stretch: 1;
+                content := VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    width: parent.visible-width;
+                    height: max(parent.visible-height, content.min-height);
+                    HorizontalLayout {
+                        spacing: 12px;
+                        vertical-stretch: 0;
+                        Card {
+                            icon: @image-url("icons/Info.svg");
+                            title: Tr.t("Diagnostics_Section_System");
+                            preferred-width: 100px;
+                            horizontal-stretch: 1;
+                            Selectable { text: root.view.system; }
+                            Rectangle { vertical-stretch: 1; }
+                        }
+                        Card {
+                            icon: @image-url("icons/Database.svg");
+                            title: Tr.t("Diagnostics_Section_Storage");
+                            preferred-width: 100px;
+                            horizontal-stretch: 1;
+                            Selectable { text: root.view.cache; }
+                            Selectable { text: root.view.secrets; }
+                            Rectangle { vertical-stretch: 1; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        vertical-stretch: 0;
+                        VerticalLayout { alignment: center; Icon { source: @image-url("icons/People.svg"); tone: Tone.accent; } }
+                        Heading { text: Tr.t("Diagnostics_Section_Accounts"); horizontal-stretch: 1; }
+                    }
+                    StandardTableView {
+                        vertical-stretch: 1;
+                        min-height: 130px;
+                        columns <=> root.columns;
+                        rows: root.rows;
+                        sort-ascending(index) => { root.sort(index, false); }
+                        sort-descending(index) => { root.sort(index, true); }
+                    }
+                    Card {
+                        icon: @image-url("icons/Folder.svg");
+                        title: Tr.t("Diagnostics_Section_Paths");
+                        Selectable { text: root.view.paths; }
+                    }
+                }
+            }
+            ButtonRow {
+                Hint { text: root.view.status; horizontal-stretch: 1; min-width: 0px; accessible-role: text; }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button { text: Tr.t("Diagnostics_Refresh"); icon: @image-url("icons/Refresh.svg"); colorize-icon: true; enabled: !root.view.busy; clicked => { root.command(DiagnosticsCommand.refresh); } }
+                        Button { text: Tr.t("Diagnostics_Copy"); icon: @image-url("icons/Copy.svg"); colorize-icon: true; enabled: !root.view.busy; clicked => { root.command(DiagnosticsCommand.copy); } }
+                        Button { text: Tr.t("Common_Close"); clicked => { root.command(DiagnosticsCommand.done); } }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -201,7 +201,8 @@ mod tests {
     fn requests_are_grouped_by_account_without_duplicates() {
         let _guard = test_language(Language::English);
         let (a, b) = (account(MailProtocol::Imap, AccessMode::Manage), account(MailProtocol::Imap, AccessMode::Manage));
-        let keys = [MessageKey::new(a.id, "1"), MessageKey::new(b.id, "1"), MessageKey::new(a.id, "2"), MessageKey::new(a.id, "1")];
+        let keys =
+            [MessageKey::new(a.id, "1"), MessageKey::new(b.id, "1"), MessageKey::new(a.id, "2"), MessageKey::new(a.id, "1")];
         let requests = build_requests(&keys, MoveToTrash);
         assert_eq!(requests.len(), 2);
         assert_eq!(requests[0].messages, [keys[0].clone(), keys[2].clone()]);

@@ -176,12 +176,16 @@ impl Windows {
         if let Some((_, owner, owner_window)) = owner {
             let placed = options.placed;
             let weak = component.as_weak();
-            ui::when_native(move || weak.upgrade(), |w| native::handle(w.window()), move |window, handle| {
-                native::set_owner(handle, Some(owner));
-                if !placed {
-                    center(window.window(), owner_window.window());
-                }
-            });
+            ui::when_native(
+                move || weak.upgrade(),
+                |w| native::handle(w.window()),
+                move |window, handle| {
+                    native::set_owner(handle, Some(owner));
+                    if !placed {
+                        center(window.window(), owner_window.window());
+                    }
+                },
+            );
         }
         id
     }
@@ -261,14 +265,23 @@ impl Windows {
 
     /// Shows the windows again that `hide_owned` has hidden.
     pub fn show_hidden(self: &Rc<Self>) {
-        let main = self.entries.borrow().iter().find(|e| e.kind == Some(WindowKind::Main)).and_then(|e| native::handle(e.window.window()));
+        let main = self
+            .entries
+            .borrow()
+            .iter()
+            .find(|e| e.kind == Some(WindowKind::Main))
+            .and_then(|e| native::handle(e.window.window()));
         let hidden: Vec<_> =
             self.entries.borrow_mut().iter_mut().filter_map(|e| Some((e.window.clone(), e.hidden_at.take()?))).collect();
         for (window, position) in hidden {
             window.window().set_position(position);
             window.show();
             let window = Rc::downgrade(&window);
-            ui::when_native(move || window.upgrade(), |w| native::handle(w.window()), move |_, handle| native::set_owner(handle, main));
+            ui::when_native(
+                move || window.upgrade(),
+                |w| native::handle(w.window()),
+                move |_, handle| native::set_owner(handle, main),
+            );
         }
     }
 

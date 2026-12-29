@@ -135,7 +135,9 @@ pub fn error_category(value: ProviderErrorCategory) -> &'static str {
 pub fn account_error(last_error: Option<&str>) -> &'static str {
     match last_error.filter(|e| !e.trim().is_empty()) {
         None => "",
-        Some(error) => error_category(try_parse_last_error(Some(error)).map_or(ProviderErrorCategory::Unknown, |(category, _)| category)),
+        Some(error) => {
+            error_category(try_parse_last_error(Some(error)).map_or(ProviderErrorCategory::Unknown, |(category, _)| category))
+        }
     }
 }
 
@@ -185,7 +187,9 @@ mod tests {
     #[test]
     fn every_error_category_has_a_text() {
         use ProviderErrorCategory::*;
-        for category in [Network, TlsFailure, AuthenticationFailed, PolicyBlocked, Throttled, Protocol, NotFound, NotSupported, LimitExceeded] {
+        for category in
+            [Network, TlsFailure, AuthenticationFailed, PolicyBlocked, Throttled, Protocol, NotFound, NotSupported, LimitExceeded]
+        {
             assert!(find(&format!("Error_Category_{category:?}")).is_some(), "{category:?}");
         }
     }

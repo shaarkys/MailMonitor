@@ -380,10 +380,10 @@ impl RegistrationsModel {
 
     async fn save(&self, fields: RegistrationFields, secret: Zeroizing<String>) {
         let snapshot = self.store.registry.snapshot();
-        let (id, secret_stored) = match &mut self.state.borrow_mut().edit {
+        let id = match &mut self.state.borrow_mut().edit {
             Some(edit) => {
                 edit.fields = fields.clone();
-                (edit.id.clone(), edit.secret_stored)
+                edit.id.clone()
             }
             None => return,
         };
@@ -402,7 +402,9 @@ impl RegistrationsModel {
         let google = fields.provider == 1;
         let secret = match secret.trim() {
             typed if google && !typed.is_empty() => Some(typed),
-            _ if fields.remove_secret || !google && secret_stored => Some(""),
+            // Also for a new registration (an old one with the same name may have left a secret), and even when the store could not
+            // tell whether there is one: a secret must never reach another provider.
+            _ if fields.remove_secret || !google || id.is_none() => Some(""),
             _ => None,
         };
         match self.store.save(registration, secret).await {

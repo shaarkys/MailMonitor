@@ -529,8 +529,8 @@ impl Editor {
                 *new = new.chars().take(max).collect::<String>().into();
             }
         }
-        if fields.destructive != old.destructive {
-            // Allowing "move to Trash" never allows "report as spam".
+        if fields.destructive != old.destructive || fields.folder != old.folder {
+            // Allowing "move to Trash" never allows "report as spam", and one target folder never allows another.
             fields.authorized = false;
         }
         self.touched |= fields.root_mode != old.root_mode;
@@ -1082,6 +1082,9 @@ mod tests {
 
         editor.choose_moving(Some(RuleActionKind::ReportSpam));
         assert!(!editor.fields().authorized && !editor.build().destructive_actions_authorized);
+        editor.change(|f| f.authorized = true);
+        editor.change(|f| f.folder = "another folder".into());
+        assert!(!editor.fields().authorized);
         editor.change(|f| f.authorized = true);
         editor.choose_moving(None);
         assert!(!editor.build().destructive_actions_authorized);

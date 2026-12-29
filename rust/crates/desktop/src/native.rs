@@ -22,8 +22,8 @@ mod imp {
             Input::KeyboardAndMouse::EnableWindow,
             Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
             WindowsAndMessaging::{
-                GWLP_HWNDPARENT, GetForegroundWindow, IsIconic, SIZE_MINIMIZED, SW_RESTORE, SetForegroundWindow, SetWindowLongPtrW, ShowWindow,
-                WM_ACTIVATE, WM_NCDESTROY, WM_QUERYENDSESSION, WM_SIZE,
+                GWLP_HWNDPARENT, GetForegroundWindow, IsIconic, SIZE_MINIMIZED, SW_RESTORE, SetForegroundWindow,
+                SetWindowLongPtrW, ShowWindow, WM_ACTIVATE, WM_NCDESTROY, WM_QUERYENDSESSION, WM_SIZE,
             },
         },
     };

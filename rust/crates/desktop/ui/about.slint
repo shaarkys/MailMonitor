@@ -1,1 +1,102 @@
-// Not implemented yet.
+// About: product, version, environment, data folder, licences and the Slint notice that its licence requires.
+import { AboutSlint, Button } from "std-widgets.slint";
+import { Tr, Theme, Tone, Label, Heading, Selectable, Icon, AppWindow } from "common.slint";
+import { Card, Note, ButtonRow, StatusText } from "account-parts.slint";
+
+export enum AboutCommand { notices, website, done }
+
+export struct AboutView {
+    product: string,
+    title: string,
+    version: string,
+    revision: string,
+    runtime: string,
+    system: string,
+    folder: string,
+    folder-mode: string,
+    notices: bool,
+    website: string,
+}
+
+component Fact inherits HorizontalLayout {
+    in property <image> icon;
+    spacing: 12px;
+    vertical-stretch: 0;
+    VerticalLayout { alignment: start; padding-top: 1px; Icon { source: root.icon; tone: Tone.muted; size: Theme.small-icon; } }
+    VerticalLayout { horizontal-stretch: 1; spacing: 2px; @children }
+}
+
+export component AboutWindow inherits AppWindow {
+    in property <AboutView> view;
+    in property <string> error;
+    callback command(AboutCommand);
+
+    title: view.title;
+    width: 560px;
+    height: content.preferred-height;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape || event.text == Key.Return { root.command(AboutCommand.done); return accept; }
+            reject
+        }
+        content := VerticalLayout {
+            VerticalLayout {
+                padding: 20px;
+                padding-top: 16px;
+                padding-bottom: 16px;
+                spacing: 12px;
+                HorizontalLayout {
+                    spacing: 14px;
+                    VerticalLayout { alignment: start; Image { source: @image-url("app.png"); width: 48px; height: 48px; accessible-role: none; } }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Heading { text: root.view.product; font-size: 20px; accessible-role: text; }
+                        Rectangle {
+                            Selectable { text: root.view.version; }
+                            if root.view.revision != "": Tooltip { text: @markdown("\{root.view.revision}"); }
+                        }
+                    }
+                }
+                Card {
+                    Fact { icon: @image-url("icons/Code.svg"); Selectable { text: root.view.runtime; } }
+                    Fact { icon: @image-url("icons/Desktop.svg"); Selectable { text: root.view.system; } }
+                    Fact {
+                        icon: @image-url("icons/Folder.svg");
+                        Label { text: Tr.t("About_DataFolder") + " · " + root.view.folder-mode; wrap: word-wrap; }
+                        Selectable { text: root.view.folder; tone: Tone.muted; }
+                    }
+                    Fact { icon: @image-url("icons/Shield.svg"); Label { text: Tr.t("About_License"); wrap: word-wrap; } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            if root.view.notices: Button { text: Tr.t("About_ThirdPartyNotices"); icon: @image-url("icons/Info.svg"); colorize-icon: true; clicked => { root.command(AboutCommand.notices); } }
+                            if root.view.website != "": Button {
+                                text: Tr.t("About_ProjectWebsite");
+                                icon: @image-url("icons/Link.svg");
+                                colorize-icon: true;
+                                accessible-description: root.view.website;
+                                clicked => { root.command(AboutCommand.website); }
+                                Tooltip { text: @markdown("\{root.view.website}"); }
+                            }
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                    AboutSlint { width: 120px; height: 92px; }
+                }
+            }
+            ButtonRow {
+                StatusText { text: root.error; error: true; }
+                VerticalLayout { alignment: center; Button { text: Tr.t("Common_Close"); primary: true; clicked => { root.command(AboutCommand.done); } } }
+            }
+        }
+    }
+}

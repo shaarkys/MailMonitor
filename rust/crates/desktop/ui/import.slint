@@ -1,1 +1,250 @@
-// Not implemented yet.
+// Import from PopMan or Thunderbird: source, preview and result. Nothing is written before "Import".
+import { Button } from "std-widgets.slint";
+import { Tr, Theme, Tone, IconKey, Icons, Icon, Label, Heading, Hint, Chip, Banner, Separator, AppWindow } from "common.slint";
+import { Card, Note, Busy, Page, SelectionList, MasterRow, Pill, ButtonRow, StatusText } from "account-parts.slint";
+import { Choice } from "settings.slint";
+
+export struct ImportNoticeItem { text: string, icon: IconKey, tone: Tone }
+export struct ImportLocationItem { title: string, path: string }
+export struct ImportAccountItem {
+    name: string,
+    caption: string,
+    needs-password: bool,
+    needs-sign-in: bool,
+    upgraded: bool,
+    duplicate: bool,
+    review: bool,
+    alternative: string,
+    notices: [ImportNoticeItem],
+    selected: bool,
+    use-alternative: bool,
+}
+export struct ImportRuleItem { name: string, duplicate: bool, notices: [ImportNoticeItem], selected: bool }
+
+export enum ImportPage { source, preview, result }
+
+export struct ImportView {
+    page: ImportPage,
+    title: string,
+    source-title: string,
+    source-help: string,
+    step: string,
+    next: string,
+    can-next: bool,
+    busy: bool,
+    status: string,
+    error: string,
+    location: int,
+    no-locations: bool,
+    has-settings: bool,
+    summary: string,
+}
+
+export enum ImportCommand { browse, back, next, open-accounts, cancel }
+
+component Notices inherits VerticalLayout {
+    in property <[ImportNoticeItem]> items;
+    spacing: 3px;
+    vertical-stretch: 0;
+    for item in root.items: Note { icon: Icons.get(item.icon); tone: item.tone; text: item.text; }
+}
+
+export component ImportWindow inherits AppWindow {
+    in property <ImportView> view;
+    in property <[ImportLocationItem]> locations;
+    in property <[ImportNoticeItem]> discovery-notices;
+    in property <[ImportAccountItem]> accounts;
+    in property <[ImportRuleItem]> rules;
+    in property <[ImportNoticeItem]> plan-notices;
+    in property <[ImportNoticeItem]> settings-notices;
+    in property <[ImportNoticeItem]> unsupported;
+    in property <[string]> attention;
+    in property <[ImportNoticeItem]> result-notices;
+    in-out property <bool> apply-settings;
+    callback command(ImportCommand);
+    callback choose-location(int);
+    callback select-account(int, bool);
+    callback select-alternative(int, bool);
+    callback select-rule(int, bool);
+    callback select-settings(bool);
+
+    title: view.title;
+    preferred-width: 860px;
+    preferred-height: 680px;
+    min-width: 680px;
+    min-height: 520px;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.command(ImportCommand.cancel); return accept; }
+            if event.text == Key.Return && root.view.can-next { root.command(ImportCommand.next); return accept; }
+            reject
+        }
+        VerticalLayout {
+            Rectangle {
+                background: Theme.pane;
+                vertical-stretch: 0;
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.border; }
+                HorizontalLayout {
+                    padding: 24px;
+                    padding-top: 16px;
+                    padding-bottom: 14px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        Heading { text: root.view.title; font-size: 20px; wrap: word-wrap; accessible-role: text; }
+                        Hint { text: Tr.t("Import_Subtitle"); }
+                    }
+                    VerticalLayout { alignment: start; padding-top: 4px; Label { text: root.view.step; tone: Tone.muted; } }
+                }
+            }
+
+            Rectangle {
+                background: Theme.content;
+                vertical-stretch: 1;
+                if root.view.page == ImportPage.source: Page {
+                    inset: 24px;
+                    Card {
+                        icon: @image-url("icons/Folder.svg");
+                        title: root.view.source-title;
+                        Hint { text: root.view.source-help; }
+                        if !root.view.no-locations: list := SelectionList {
+                            label: root.view.source-title;
+                            count: root.locations.length;
+                            selected: root.view.location;
+                            vertical-stretch: 0;
+                            select(index) => { root.choose-location(index); }
+                            VerticalLayout {
+                                spacing: 2px;
+                                for location[index] in root.locations: MasterRow {
+                                    selected: index == root.view.location;
+                                    focused: list.has-focus;
+                                    name: location.title;
+                                    select => { root.choose-location(index); list.focus(); }
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 2px;
+                                        Heading { text: location.title; wrap: word-wrap; }
+                                        if location.path != "": Hint { text: location.path; wrap: char-wrap; }
+                                    }
+                                }
+                            }
+                        }
+                        if root.view.no-locations: Hint { text: Tr.t("Import_NoLocations"); }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button { text: Tr.t("Import_Browse"); icon: @image-url("icons/Open.svg"); colorize-icon: true; enabled: !root.view.busy; clicked => { root.command(ImportCommand.browse); } }
+                        }
+                        if root.discovery-notices.length > 0: Notices { items: root.discovery-notices; }
+                    }
+                    Card {
+                        icon: @image-url("icons/Shield.svg");
+                        title: Tr.t("Import_Safety_Title");
+                        Hint { text: Tr.t("Import_Safety_Text"); }
+                    }
+                }
+
+                if root.view.page == ImportPage.preview: Page {
+                    inset: 24px;
+                    Banner { icon: @image-url("icons/Info.svg"); text: Tr.t("Import_Preview_Banner"); border-radius: 6px; vertical-stretch: 0; }
+                    if root.plan-notices.length > 0: Card { Notices { items: root.plan-notices; } }
+                    Card {
+                        icon: @image-url("icons/Person.svg");
+                        title: Tr.t("Import_Preview_Accounts");
+                        if root.accounts.length == 0: Hint { text: Tr.t("Import_Preview_NoAccounts"); }
+                        for account[index] in root.accounts: VerticalLayout {
+                            spacing: 8px;
+                            vertical-stretch: 0;
+                            Separator { }
+                            Choice {
+                                text: account.name;
+                                font-weight: 600;
+                                checked: account.selected;
+                                toggled(on) => { root.select-account(index, on); }
+                                Hint { text: account.caption; }
+                                if account.duplicate: Hint { text: Tr.t("Import_AddAsNew"); }
+                                if account.needs-password || account.needs-sign-in || account.upgraded || account.duplicate || account.review: HorizontalLayout {
+                                    alignment: start;
+                                    spacing: 6px;
+                                    if account.needs-password: Pill { text: Tr.t("Import_Badge_Password"); }
+                                    if account.needs-sign-in: Pill { text: Tr.t("Import_Badge_SignIn"); }
+                                    if account.review: Pill { text: Tr.t("Import_Badge_Review"); }
+                                    if account.upgraded: Chip { text: Tr.t("Import_Badge_TlsUpgraded"); }
+                                    if account.duplicate: Chip { text: Tr.t("Import_Badge_Duplicate"); }
+                                }
+                                if account.alternative != "": Choice {
+                                    text: account.alternative;
+                                    enabled: account.selected;
+                                    checked: account.use-alternative;
+                                    toggled(on) => { root.select-alternative(index, on); }
+                                }
+                                if account.notices.length > 0: Notices { items: account.notices; }
+                            }
+                        }
+                    }
+                    if root.rules.length > 0: Card {
+                        icon: @image-url("icons/Filter.svg");
+                        title: Tr.t("Import_Preview_Rules");
+                        Hint { text: Tr.t("Import_Preview_RulesHelp"); }
+                        for rule[index] in root.rules: Choice {
+                            text: rule.name;
+                            font-weight: 600;
+                            checked: rule.selected;
+                            toggled(on) => { root.select-rule(index, on); }
+                            if rule.duplicate: Hint { text: Tr.t("Import_AddAsNew"); }
+                            if rule.notices.length > 0: Notices { items: rule.notices; }
+                        }
+                    }
+                    if root.view.has-settings: Card {
+                        icon: @image-url("icons/Settings.svg");
+                        title: Tr.t("Import_Preview_Settings");
+                        Choice {
+                            text: Tr.t("Import_Preview_SettingsApply");
+                            checked <=> root.apply-settings;
+                            toggled(on) => { root.select-settings(on); }
+                            if root.settings-notices.length > 0: Notices { items: root.settings-notices; }
+                        }
+                    }
+                    if root.unsupported.length > 0: Card {
+                        icon: @image-url("icons/DismissCircle.svg");
+                        title: Tr.t("Import_Preview_Unsupported");
+                        Notices { items: root.unsupported; }
+                    }
+                }
+
+                if root.view.page == ImportPage.result: Page {
+                    inset: 24px;
+                    Card {
+                        icon: @image-url("icons/CheckmarkCircle.svg");
+                        title: Tr.t("Import_Result_Title");
+                        Label { text: root.view.summary; wrap: word-wrap; }
+                    }
+                    if root.attention.length > 0: Card {
+                        icon: @image-url("icons/Key.svg");
+                        title: Tr.t("Import_Result_AttentionTitle");
+                        Hint { text: Tr.t("Import_Result_AttentionHelp"); }
+                        for text in root.attention: Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: text; }
+                    }
+                    if root.result-notices.length > 0: Card { Notices { items: root.result-notices; } }
+                }
+            }
+
+            ButtonRow {
+                if root.view.busy: Busy { text: root.view.status; horizontal-stretch: 1; }
+                if !root.view.busy: StatusText { text: root.view.error; error: true; }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if root.view.page == ImportPage.preview: Button { text: Tr.t("Wizard_Back"); enabled: !root.view.busy; clicked => { root.command(ImportCommand.back); } }
+                        if root.view.page == ImportPage.result && root.attention.length > 0: Button { text: Tr.t("Import_OpenAccounts"); icon: @image-url("icons/People.svg"); colorize-icon: true; clicked => { root.command(ImportCommand.open-accounts); } }
+                        Button { text: root.view.next; primary: true; enabled: root.view.can-next; clicked => { root.command(ImportCommand.next); } }
+                        if root.view.page != ImportPage.result: Button { text: Tr.t("Common_Cancel"); clicked => { root.command(ImportCommand.cancel); } }
+                    }
+                }
+            }
+        }
+    }
+}

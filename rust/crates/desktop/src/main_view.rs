@@ -3,20 +3,21 @@
 //! The view outlives its window: in the tray only this state stays in memory, the window is created again when it is shown.
 
 use crate::{
-    account_wizard, about, accounts_window,
+    about, account_wizard, accounts_window,
     app::App,
     columns::{Columns, canonical_id},
     demo, diagnostics, display,
     host::{AllowsPictures, LocalFuture, MessageWindowActions, MessageWindowOptions, MessageWindowView},
-    import_window, message_window,
+    import_window,
     message_rows::{AccountLook, Appearance, Grouping, MessageList, MessageRow, Sort, Step},
+    message_window,
     native::{self, WindowEvent},
     navigation::{Folders, MAX_LISTED_MESSAGES, Navigation, Node, Selected, compare_messages, folder_label},
     planner::{self, OperationAvailability},
     preview::PreviewController,
     rules_window::{self, RuleSeed},
     settings_window,
-    strings::{count, tr, trf},
+    strings::{self, count, tr, trf},
     ui::{self, Availability, Command, Debouncer, Main, MainWindow, NavCommand, Theme},
     windows::{ShowOptions, WindowKind},
 };
@@ -28,7 +29,10 @@ use mailmonitor_application::{
 };
 use mailmonitor_core::{
     accounts::{AccountId, AccountSettings, AccountViewSettings, FolderDisplayMode, MailProtocol, ReadStateFilter},
-    configuration::{DeleteMode, GeneralSettings, MarkReadOnViewMode, MessageOpenMode, NavigationLayout, TrayCountMode, UiPreferences, WindowPlacement},
+    configuration::{
+        DeleteMode, GeneralSettings, MarkReadOnViewMode, MessageOpenMode, NavigationLayout, TrayCountMode, UiPreferences,
+        WindowPlacement,
+    },
     import::ImportSourceKind,
     messages::{MailFolder, MessageKey},
     providers::{MessageOperationKind as Kind, OperationState, ProviderCapabilities, ProviderErrorCategory},
@@ -240,7 +244,12 @@ impl MainView {
         }
     }
 
-    fn debounce<F: Future<Output = ()> + 'static>(&self, timer: &Debouncer, delay: Duration, task: impl FnOnce(Rc<Self>) -> F + 'static) {
+    fn debounce<F: Future<Output = ()> + 'static>(
+        &self,
+        timer: &Debouncer,
+        delay: Duration,
+        task: impl FnOnce(Rc<Self>) -> F + 'static,
+    ) {
         let me = self.me.clone();
         timer.run(delay, move || {
             if let Some(me) = me.upgrade() {
@@ -267,7 +276,11 @@ impl MainView {
 
     // ----- Start and end -----
 
-    pub async fn initialize(&self, shell: Rc<dyn ShellActions>, configuration: &mailmonitor_core::configuration::AppConfiguration) {
+    pub async fn initialize(
+        &self,
+        shell: Rc<dyn ShellActions>,
+        configuration: &mailmonitor_core::configuration::AppConfiguration,
+    ) {
         *self.shell.borrow_mut() = Some(shell);
         let (general, preferences) = (&configuration.general, &configuration.ui);
         {
@@ -328,7 +341,9 @@ impl MainView {
                 }
             });
         }
-        follow(&self.me, services.accounts.subscribe_accounts_changed(), |me, _| me.start(|me| async move { me.accounts_changed().await }));
+        follow(&self.me, services.accounts.subscribe_accounts_changed(), |me, _| {
+            me.start(|me| async move { me.accounts_changed().await })
+        });
         follow(&self.me, services.sync.events().subscribe_status_changed(), |me, status| {
             if let Some(status) = status {
                 if let Some(account) = me.navigation.borrow_mut().account_mut(status.account_id) {
@@ -393,28 +408,33 @@ impl MainView {
             }
             false
         });
-        let options = ShowOptions { kind: Some(WindowKind::Main), independent: true, placed, guard: Some(guard), ..Default::default() };
+        let options =
+            ShowOptions { kind: Some(WindowKind::Main), independent: true, placed, guard: Some(guard), ..Default::default() };
         self.app.windows.show(&window, options);
         if minimized {
             window.window().set_minimized(true);
         }
         let (weak, me) = (window.as_weak(), self.me.clone());
-        ui::when_native(move || weak.upgrade(), |w| native::handle(w.window()), move |_, handle| {
-            let active = native::is_foreground(handle);
-            let events = me.clone();
-            native::watch(handle, move |event| {
-                let me = events.clone();
-                ui::later(move || {
-                    if let Some(me) = me.upgrade() {
-                        me.window_event(event);
-                    }
+        ui::when_native(
+            move || weak.upgrade(),
+            |w| native::handle(w.window()),
+            move |_, handle| {
+                let active = native::is_foreground(handle);
+                let events = me.clone();
+                native::watch(handle, move |event| {
+                    let me = events.clone();
+                    ui::later(move || {
+                        if let Some(me) = me.upgrade() {
+                            me.window_event(event);
+                        }
+                    });
                 });
-            });
-            if let Some(me) = me.upgrade() {
-                me.window_event(WindowEvent::Active(active));
-                me.app.windows.show_hidden();
-            }
-        });
+                if let Some(me) = me.upgrade() {
+                    me.window_event(WindowEvent::Active(active));
+                    me.app.windows.show_hidden();
+                }
+            },
+        );
         window.invoke_focus_list();
         self.show_preview();
     }
@@ -463,9 +483,10 @@ impl MainView {
         if let Some(height) = stored.preview_pane_height.filter(|h| (60.0..=2000.0).contains(h)) {
             main.set_preview_height(height as f32);
         }
-        let place = stored.window_x.zip(stored.window_y).filter(|(x, y)| {
-            x.abs() <= 100_000.0 && y.abs() <= 100_000.0 && native::is_on_screen(*x as i32, *y as i32)
-        });
+        let place = stored
+            .window_x
+            .zip(stored.window_y)
+            .filter(|(x, y)| x.abs() <= 100_000.0 && y.abs() <= 100_000.0 && native::is_on_screen(*x as i32, *y as i32));
         if let Some((x, y)) = place {
             window.window().set_position(PhysicalPosition::new(x as i32, y as i32));
         }
@@ -600,7 +621,7 @@ impl MainView {
         let main = window.global::<Main>();
         main.set_rows(ModelRc::from(self.list.clone()));
         main.set_can_import(true);
-        main.set_about_text(trf("Command_About", &[product::PRODUCT_NAME]).into());
+        main.set_about_text(strings::format(&strings::without_access_key(tr("Command_About")), &[product::PRODUCT_NAME]).into());
         main.set_search(self.state.borrow().search.as_str().into());
         self.apply_appearance();
         self.push_columns();
@@ -651,7 +672,9 @@ impl MainView {
                 }
             }
         }
-        update(main.get_navigation(), if navigation.tabs { vec![] } else { navigation.tree(style, dark) }, |m| main.set_navigation(m));
+        update(main.get_navigation(), if navigation.tabs { vec![] } else { navigation.tree(style, dark) }, |m| {
+            main.set_navigation(m)
+        });
         update(main.get_tabs(), if navigation.tabs { navigation.tab_items(style, dark) } else { vec![] }, |m| main.set_tabs(m));
         main.set_selected_tab(navigation.selected_tab() as i32);
         main.set_tabs_layout(navigation.tabs);
@@ -701,7 +724,11 @@ impl MainView {
         main.set_delete_text(menu_text(tr(if marks { "Toolbar_MarkForDeletion" } else { "Toolbar_Trash" })));
         let excludable = self.excludable(&selection);
         main.set_can_exclude_folder(excludable.is_some());
-        main.set_exclude_text(excludable.map(|r| menu_text(&trf("Command_ExcludeNamedFolder", &[&r.folder_name().replace('_', "__")]))).unwrap_or_default());
+        main.set_exclude_text(
+            excludable
+                .map(|r| menu_text(&trf("Command_ExcludeNamedFolder", &[&r.folder_name().replace('_', "__")])))
+                .unwrap_or_default(),
+        );
     }
 
     fn push_status(&self) {
@@ -724,8 +751,12 @@ impl MainView {
         main.set_count_text(state.count_text.as_str().into());
         main.set_cache_text(state.cache_text.as_str().into());
         main.set_show_delete_marked(state.marked > 0 || state.general.delete_mode == DeleteMode::MarkForDeletion);
-        main.set_delete_marked_text(self.delete_marked_text(state.marked).into());
-        main.set_marked_text(if state.marked > 0 { count("Status_Marked", state.marked as u64, &[]).into() } else { Default::default() });
+        main.set_delete_marked_text(self.delete_marked_text(state.marked));
+        main.set_marked_text(if state.marked > 0 {
+            count("Status_Marked", state.marked as u64, &[]).into()
+        } else {
+            Default::default()
+        });
         main.set_monitoring_text(
             tr(if navigation.accounts.is_empty() {
                 "Status_NoAccounts"
@@ -737,11 +768,17 @@ impl MainView {
             .into(),
         );
         let errors = navigation.accounts.iter().filter(|a| a.is_error()).count();
-        main.set_errors_text(if errors > 0 { count("Status_AccountErrors", errors as u64, &[]).into() } else { Default::default() });
+        main.set_errors_text(if errors > 0 {
+            count("Status_AccountErrors", errors as u64, &[]).into()
+        } else {
+            Default::default()
+        });
         let last = navigation.accounts.iter().filter_map(|a| a.last_success).max();
         main.set_last_sync_text(trf("Status_LastSync", &[&display::date_time_or_never(last)]).into());
         let update = self.app.services.updates.available();
-        main.set_update_text(update.map(|u| trf("Updates_StatusAvailable", &[&u.version.to_string()]).into()).unwrap_or_default());
+        main.set_update_text(
+            update.map(|u| trf("Updates_StatusAvailable", &[&u.version.to_string()]).into()).unwrap_or_default(),
+        );
     }
 
     fn delete_marked_text(&self, marked: usize) -> SharedString {
@@ -965,7 +1002,8 @@ impl MainView {
         };
         let Some(current) = nodes.iter().position(|n| *n == Node::Select(selected.clone())) else { return false };
         let is = |k: Key| key == SharedString::from(k).as_str();
-        let selectable = |range: &mut dyn Iterator<Item = usize>| range.filter(|i| matches!(nodes[*i], Node::Select(_))).next();
+        let selectable =
+            |mut range: &mut dyn Iterator<Item = usize>| Iterator::find(&mut range, |i| matches!(nodes[*i], Node::Select(_)));
         let target = if is(Key::UpArrow) {
             selectable(&mut (0..current).rev())
         } else if is(Key::DownArrow) {
@@ -1048,7 +1086,10 @@ impl MainView {
             Selected::All => {
                 let (by_account, by_folder) = {
                     let navigation = self.navigation.borrow();
-                    (navigation.by_account ^ (command == NavCommand::ByAccount), navigation.by_folder ^ (command == NavCommand::ByFolder))
+                    (
+                        navigation.by_account ^ (command == NavCommand::ByAccount),
+                        navigation.by_folder ^ (command == NavCommand::ByFolder),
+                    )
                 };
                 {
                     let mut navigation = self.navigation.borrow_mut();
@@ -1107,8 +1148,13 @@ impl MainView {
         let id = settings.id;
         match self.app.services.accounts.update(settings, &CancellationToken::new()).await {
             Ok(updated) => {
-                let accounts =
-                    self.navigation.borrow().accounts.iter().map(|a| if a.id() == id { updated.clone() } else { a.settings.clone() }).collect();
+                let accounts = self
+                    .navigation
+                    .borrow()
+                    .accounts
+                    .iter()
+                    .map(|a| if a.id() == id { updated.clone() } else { a.settings.clone() })
+                    .collect();
                 self.take_accounts(accounts);
                 true
             }
@@ -1181,7 +1227,8 @@ impl MainView {
             Ok(folders) => {
                 let mut state = self.state.borrow_mut();
                 state.outside_junk.insert(id, monitored::find_folders_outside_junk(&folders));
-                let labels = folders.iter().take(monitored::MAX_FOLDERS * 5).map(|f| (f.id.clone(), folder_label(f).into())).collect();
+                let labels =
+                    folders.iter().take(monitored::MAX_FOLDERS * 5).map(|f| (f.id.clone(), folder_label(f).into())).collect();
                 state.folder_labels.insert(id, labels);
                 Some(folders)
             }
@@ -1213,8 +1260,10 @@ impl MainView {
     async fn exclude_folder(&self, id: AccountId, folder: String, name: String) {
         let Some(settings) = self.settings(id) else { return };
         // Folders chosen one by one are excluded without their subfolders.
-        let message = if monitored::uses_all_folders(&settings) { "ExcludeFolder_Message" } else { "ExcludeFolder_MessageSingle" };
-        if !self.app.dialogs.confirm(tr("ExcludeFolder_Title"), &trf(message, &[&name]), tr("ExcludeFolder_Confirm"), false).await {
+        let message =
+            if monitored::uses_all_folders(&settings) { "ExcludeFolder_Message" } else { "ExcludeFolder_MessageSingle" };
+        if !self.app.dialogs.confirm(tr("ExcludeFolder_Title"), &trf(message, &[&name]), tr("ExcludeFolder_Confirm"), false).await
+        {
             return;
         }
         let Some(changed) = self.settings(id).and_then(|s| monitored::exclude(&s, &folder)) else { return };
@@ -1550,7 +1599,11 @@ impl MainView {
         }
         let command = match (key.to_lowercase().as_str(), control, shift) {
             _ if is(Key::F5) => {
-                if control || shift { Command::RefreshAll } else { Command::RefreshSelected }
+                if control || shift {
+                    Command::RefreshAll
+                } else {
+                    Command::RefreshSelected
+                }
             }
             _ if is(Key::F8) && !control && !shift => Command::TogglePreview,
             ("p", true, false) => Command::TogglePause,
@@ -1677,7 +1730,10 @@ impl MainView {
                 self.push_navigation();
                 self.request_tab_folders();
                 self.apply_folder_view();
-                self.change_general(|g| g.navigation_layout = if tabs { NavigationLayout::Tabs } else { NavigationLayout::SidePanel }).await;
+                self.change_general(|g| {
+                    g.navigation_layout = if tabs { NavigationLayout::Tabs } else { NavigationLayout::SidePanel }
+                })
+                .await;
             }
             Command::RefreshSelected => {
                 let account = self.navigation.borrow().selected.account().or_else(|| selection.first().map(|r| r.account_id()));
@@ -1687,7 +1743,11 @@ impl MainView {
             Command::TogglePause => {
                 if !self.navigation.borrow().accounts.is_empty() {
                     let sync = &app.services.sync;
-                    if sync.is_paused() { sync.resume() } else { sync.pause() }
+                    if sync.is_paused() {
+                        sync.resume()
+                    } else {
+                        sync.pause()
+                    }
                     self.push_status();
                 }
             }
@@ -1724,7 +1784,8 @@ impl MainView {
     async fn new_rule(&self, row: &MessageRow) {
         let summary = &row.message.summary;
         let sender = summary.from.as_ref().map(|f| f.address.clone());
-        rules_window::show(&self.app, Some(RuleSeed { account_id: row.account_id(), sender, subject: summary.subject.clone() })).await;
+        rules_window::show(&self.app, Some(RuleSeed { account_id: row.account_id(), sender, subject: summary.subject.clone() }))
+            .await;
     }
 
     async fn import(&self, source: ImportSourceKind) {
@@ -2018,7 +2079,8 @@ impl MainView {
         let is_read_state = matches!(kind, Kind::MarkRead | Kind::MarkUnread);
         let read = kind == Kind::MarkRead;
         // POP3, read-only and disabled accounts keep the read state only on this computer.
-        let (local, server): (Vec<_>, Vec<_>) = keys.iter().cloned().partition(|k| is_read_state && !self.uses_server_read_state(k.account_id));
+        let (local, server): (Vec<_>, Vec<_>) =
+            keys.iter().cloned().partition(|k| is_read_state && !self.uses_server_read_state(k.account_id));
         if !local.is_empty() {
             if self.set_local_read(&local, read).await { confirmed += local.len() } else { failed += local.len() }
         }
@@ -2104,7 +2166,10 @@ impl MainView {
         let candidate = {
             let mut state = self.state.borrow_mut();
             state.mark_read_candidate = None;
-            if state.general.mark_read_on_view != MarkReadOnViewMode::PreviewAndWindow || !state.preview_visible || self.window().is_none() {
+            if state.general.mark_read_on_view != MarkReadOnViewMode::PreviewAndWindow
+                || !state.preview_visible
+                || self.window().is_none()
+            {
                 return;
             }
             match self.list.selection().as_slice() {
@@ -2360,15 +2425,19 @@ impl MainView {
         let id = message.summary.key.account_id;
         let folders = message.summary.folder_ids;
         let Some(settings) = self.settings(id) else { return false };
-        if settings.protocol == MailProtocol::Pop3 || (!folders.is_empty() && folders.iter().all(|f| f.eq_ignore_ascii_case(INBOX_SCOPE_ID))) {
+        if settings.protocol == MailProtocol::Pop3
+            || (!folders.is_empty() && folders.iter().all(|f| f.eq_ignore_ascii_case(INBOX_SCOPE_ID)))
+        {
             return true;
         }
-        let known = |me: &Self| me.state.borrow().outside_junk.get(&id).is_some_and(|k| folders.iter().all(|f| k.contains_key(f)));
+        let known =
+            |me: &Self| me.state.borrow().outside_junk.get(&id).is_some_and(|k| folders.iter().all(|f| k.contains_key(f)));
         // A folder can be created or renamed after the list was loaded.
         if !known(self) && self.load_folders(id).await.is_none() {
             return false;
         }
-        !folders.is_empty() && self.state.borrow().outside_junk.get(&id).is_some_and(|k| folders.iter().all(|f| k.get(f) == Some(&true)))
+        !folders.is_empty()
+            && self.state.borrow().outside_junk.get(&id).is_some_and(|k| folders.iter().all(|f| k.get(f) == Some(&true)))
     }
 }
 

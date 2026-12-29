@@ -87,11 +87,16 @@ function Invoke-Build {
     Push-Location $workspace
     try {
         Invoke-Native cargo @('build', '--release', '--locked', '--package', 'mailmonitor-desktop', '--target', $triple, '--target-dir', $TargetDirectory)
-        Invoke-Native cargo @('about', 'generate', '--locked', '--fail', '--output-file', (Join-Path $publishDirectory 'THIRD-PARTY-LICENSES-RUST.txt'), 'about.hbs')
+        # Help > About shows this file. The icons are the only component shared with the .NET version.
+        $notices = Join-Path $publishDirectory 'THIRD-PARTY-NOTICES.md'
+        Invoke-Native cargo @('about', 'generate', '--locked', '--fail', '--output-file', $notices, 'about.hbs')
+        $icons = [regex]::Match((Get-Content -LiteralPath (Join-Path $RepositoryRoot 'THIRD-PARTY-NOTICES.md') -Raw), '(?s)## Fluent UI System Icons.*?(?=\n## )')
+        if (-not $icons.Success) { throw 'THIRD-PARTY-NOTICES.md has no section about the icons.' }
         # Slint publishes its licence text only in its repository, not in the crates.
         $slint = Get-Content -LiteralPath (Join-Path $workspace 'licenses/LicenseRef-Slint-Royalty-free-2.0.md') -Raw
-        Add-Content -LiteralPath (Join-Path $publishDirectory 'THIRD-PARTY-LICENSES-RUST.txt') -Encoding utf8NoBOM -Value (
-            "`n------------------------------------------------------------------------------`nSlint (slint and i-slint-* crates), https://slint.dev`n`n$slint")
+        $line = '-' * 78
+        Add-Content -LiteralPath $notices -Encoding utf8NoBOM -Value (
+            "`n$line`nSlint (slint and i-slint-* crates), https://slint.dev`n`n$slint`n$line`n$($icons.Value)")
     }
     finally {
         Pop-Location
@@ -103,7 +108,6 @@ function Invoke-Build {
     $loader = Join-Path $binaries 'WebView2Loader.dll'
     if ($Toolchain -eq 'gnullvm' -and (Test-Path -LiteralPath $loader)) { Copy-Item -LiteralPath $loader -Destination $publishDirectory }
     Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'LICENSE') -Destination (Join-Path $publishDirectory 'LICENSE.txt')
-    Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'THIRD-PARTY-NOTICES.md') -Destination $publishDirectory
     Write-OAuthRegistration
     Assert-Program
 }

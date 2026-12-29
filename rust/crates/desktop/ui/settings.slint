@@ -1,1 +1,337 @@
-// Not implemented yet.
+// General settings. Nothing is applied before Save, except the samples.
+import { Button, CheckBox, ComboBox, LineEdit, SpinBox } from "std-widgets.slint";
+import { Tr, Theme, Tone, Label, Line, Hint, AppWindow } from "common.slint";
+import { Card, Note, Field, ValueField, Page, ButtonRow, StatusText } from "account-parts.slint";
+
+/// Everything the user edits; the numbers of boxes are positions in their lists.
+export struct SettingsFields {
+    language: int, theme: int, compact: bool, color-style: int, layout: int,
+    open-mode: int, mark-read: int, mark-on-server: bool, confirm-links: bool, formatted: bool, remote-pictures: bool,
+    delete-mode: int, confirm-trash: bool, confirm-permanent: bool,
+    auto-start: bool, auto-start-minimized: bool, start-minimized: bool, minimize-to-tray: bool, close-to-tray: bool,
+    notifications: bool, hide-details: bool, notify-initial: bool, popup: int, popup-seconds: int, sound: int,
+    popup-full-screen: bool, popup-system-dnd: bool, popup-summary: bool, dnd: bool, dnd-from: string, dnd-until: string, tray-count: int,
+    concurrent: int, retention: int, check-updates: bool, prereleases: bool,
+}
+
+/// What follows from the fields and the abilities of the system.
+export struct SettingsView {
+    restart: bool, can-mark-on-server: bool, preview-stripe: bool, preview-tint: bool, preview-edge: bool,
+    auto-start-supported: bool, can-auto-start: bool, auto-start-note: string,
+    can-seconds: bool, can-test: bool, can-sound: bool, can-play: bool, system-dnd-supported: bool, can-summary: bool,
+}
+
+export struct SettingsPreviewRow { account: string, subject: string, color: color }
+
+export enum SettingsCommand { save, cancel, test-notification, play-sound, rules, oauth-registrations }
+
+/// Check box with a caption that wraps; clicking the caption works too.
+export component Choice inherits HorizontalLayout {
+    in property <string> text;
+    in property <int> font-weight: 400;
+    in property <bool> enabled: true;
+    in-out property <bool> checked;
+    callback toggled(bool);
+    spacing: 8px;
+    vertical-stretch: 0;
+    VerticalLayout {
+        alignment: start;
+        CheckBox { checked <=> root.checked; enabled: root.enabled; accessible-label: root.text; toggled => { root.toggled(self.checked); } }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: start;
+        padding-top: 2px;
+        spacing: 3px;
+        Rectangle {
+            vertical-stretch: 0;
+            opacity: root.enabled ? 1 : 0.5;
+            VerticalLayout { Label { text: root.text; font-weight: root.font-weight; wrap: word-wrap; accessible-role: none; } }
+            TouchArea { enabled: root.enabled; clicked => { root.checked = !root.checked; root.toggled(root.checked); } }
+        }
+        @children
+    }
+}
+
+component Row inherits Field {
+    label-width: 170px;
+}
+
+/// Explanation below an indented check box.
+component Indented inherits HorizontalLayout {
+    in property <length> depth: 26px;
+    vertical-stretch: 0;
+    padding-left: root.depth;
+    VerticalLayout { horizontal-stretch: 1; spacing: 4px; @children }
+}
+
+/// The colour style in a small message list.
+component ColorPreview inherits Rectangle {
+    in property <[SettingsPreviewRow]> rows;
+    in property <SettingsView> view;
+    background: Theme.content;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: 4px;
+    clip: true;
+    vertical-stretch: 0;
+    accessible-role: groupbox;
+    accessible-label: Tr.t("Settings_Preview");
+    VerticalLayout {
+        padding: 1px;
+        HorizontalLayout {
+            padding: 4px;
+            padding-left: 9px;
+            Line { width: 130px; text: Tr.t("Column_Account"); tone: Tone.muted; font-size: 11px; }
+            Line { text: Tr.t("Column_Subject"); tone: Tone.muted; font-size: 11px; }
+        }
+        for item in root.rows: Rectangle {
+            height: 24px;
+            background: root.view.preview-tint ? item.color.with-alpha(Theme.dark ? 0.16 : 0.12) : transparent;
+            if root.view.preview-edge: Rectangle { x: 0px; width: 3px; background: item.color; }
+            HorizontalLayout {
+                padding-left: 9px;
+                padding-right: 6px;
+                HorizontalLayout {
+                    width: 130px;
+                    spacing: 6px;
+                    if root.view.preview-stripe: VerticalLayout { alignment: center; Rectangle { width: 4px; height: 12px; border-radius: 2px; background: item.color; } }
+                    Line { text: item.account; }
+                }
+                Line { text: item.subject; }
+            }
+        }
+    }
+}
+
+export component SettingsWindow inherits AppWindow {
+    in-out property <SettingsFields> fields;
+    in property <SettingsView> view;
+    in property <string> error;
+    in property <bool> saving;
+    in property <[string]> languages;
+    in property <[string]> themes;
+    in property <[string]> color-styles;
+    in property <[string]> layouts;
+    in property <[string]> open-modes;
+    in property <[string]> mark-read-modes;
+    in property <[string]> delete-modes;
+    in property <[string]> popups;
+    in property <[string]> popup-seconds;
+    in property <[string]> sounds;
+    in property <[string]> tray-counts;
+    in property <[SettingsPreviewRow]> preview;
+    callback edited();
+    callback command(SettingsCommand);
+
+    title: Tr.t("Settings_Title");
+    preferred-width: 640px;
+    preferred-height: 680px;
+    min-width: 520px;
+    min-height: 420px;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.command(SettingsCommand.cancel); return accept; }
+            if event.text == Key.Return || (event.text == "s" && event.modifiers.control) { root.command(SettingsCommand.save); return accept; }
+            reject
+        }
+        VerticalLayout {
+            Page {
+                inset: 16px;
+                Card {
+                    icon: @image-url("icons/Color.svg");
+                    title: Tr.t("Settings_Section_Appearance");
+                    Row {
+                        label: Tr.t("Settings_Language");
+                        label-offset: 6px;
+                        ComboBox { model: root.languages; current-index <=> root.fields.language; accessible-label: Tr.t("Settings_Language"); selected => { root.edited(); } }
+                        if root.view.restart: Note { text: Tr.t("Settings_RestartNotice"); }
+                    }
+                    Row {
+                        label: Tr.t("Settings_Theme");
+                        label-offset: 6px;
+                        ComboBox { model: root.themes; current-index <=> root.fields.theme; accessible-label: Tr.t("Settings_Theme"); selected => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_CompactMode"); checked <=> root.fields.compact; toggled => { root.edited(); } }
+                    }
+                    Row {
+                        label: Tr.t("Settings_AccountColorStyle");
+                        label-offset: 6px;
+                        ComboBox { model: root.color-styles; current-index <=> root.fields.color-style; accessible-label: Tr.t("Settings_AccountColorStyle"); selected => { root.edited(); } }
+                        Hint { text: Tr.t("Settings_AccountColorStyle_Help"); }
+                        ColorPreview { rows: root.preview; view: root.view; }
+                    }
+                    Row {
+                        label: Tr.t("Settings_NavigationLayout");
+                        label-offset: 6px;
+                        ComboBox { model: root.layouts; current-index <=> root.fields.layout; accessible-label: Tr.t("Settings_NavigationLayout"); selected => { root.edited(); } }
+                        Hint { text: Tr.t("Settings_NavigationLayout_Help"); }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/WindowNew.svg");
+                    title: Tr.t("Settings_Section_Reading");
+                    Row {
+                        label: Tr.t("Settings_OpenMode");
+                        label-offset: 6px;
+                        ComboBox { model: root.open-modes; current-index <=> root.fields.open-mode; accessible-label: Tr.t("Settings_OpenMode"); selected => { root.edited(); } }
+                        Hint { text: Tr.t("Settings_OpenMode_Help"); }
+                    }
+                    Row {
+                        label: Tr.t("Settings_MarkReadOnView");
+                        label-offset: 6px;
+                        ComboBox { model: root.mark-read-modes; current-index <=> root.fields.mark-read; accessible-label: Tr.t("Settings_MarkReadOnView"); selected => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_MarkReadOnServerOnView"); enabled: root.view.can-mark-on-server; checked <=> root.fields.mark-on-server; toggled => { root.edited(); } }
+                        Hint { text: Tr.t("Settings_MarkReadOnView_Help"); }
+                    }
+                    Row {
+                        Choice { text: Tr.t("Settings_ConfirmOpenLinks"); checked <=> root.fields.confirm-links; toggled => { root.edited(); } }
+                        Indented { Hint { text: Tr.t("Settings_ConfirmOpenLinks_Help"); } }
+                    }
+                    Row {
+                        Choice { text: Tr.t("Settings_ShowFormatted"); checked <=> root.fields.formatted; toggled => { root.edited(); } }
+                        Indented {
+                            Hint { text: Tr.t("Settings_ShowFormatted_Help"); }
+                            Choice { text: Tr.t("Settings_LoadRemotePictures"); enabled: root.fields.formatted; checked <=> root.fields.remote-pictures; toggled => { root.edited(); } }
+                            Indented { Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text-tone: Tone.muted; text: Tr.t("Settings_LoadRemotePictures_Help"); } }
+                        }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/Delete.svg");
+                    title: Tr.t("Settings_Section_Deleting");
+                    Row {
+                        label: Tr.t("Settings_DeleteMode");
+                        label-offset: 6px;
+                        ComboBox { model: root.delete-modes; current-index <=> root.fields.delete-mode; accessible-label: Tr.t("Settings_DeleteMode"); selected => { root.edited(); } }
+                        Hint { text: Tr.t("Settings_DeleteMode_Help"); }
+                        Choice { text: Tr.t("Settings_ConfirmMoveToTrash"); checked <=> root.fields.confirm-trash; toggled => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_ConfirmPermanentDelete"); checked <=> root.fields.confirm-permanent; toggled => { root.edited(); } }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/Desktop.svg");
+                    title: Tr.t("Settings_Section_Window");
+                    Row {
+                        if root.view.auto-start-supported: Choice { text: Tr.t("Settings_AutoStart"); enabled: root.view.can-auto-start; checked <=> root.fields.auto-start; toggled => { root.edited(); } }
+                        // "Start minimized" applies to every start: the own choice is kept, but shown as on and locked.
+                        if root.view.auto-start-supported: Indented {
+                            if root.fields.start-minimized: Choice { text: Tr.t("Settings_AutoStart_Minimized"); enabled: false; checked: true; }
+                            if !root.fields.start-minimized: Choice { text: Tr.t("Settings_AutoStart_Minimized"); enabled: root.fields.auto-start; checked <=> root.fields.auto-start-minimized; toggled => { root.edited(); } }
+                            if root.fields.auto-start && root.fields.start-minimized: Hint { text: Tr.t("Settings_AutoStart_MinimizedAlways"); }
+                            if root.view.auto-start-note != "": Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text-tone: Tone.muted; text: root.view.auto-start-note; }
+                        }
+                        Choice { text: Tr.t("Settings_StartMinimized"); checked <=> root.fields.start-minimized; toggled => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_MinimizeToTray"); checked <=> root.fields.minimize-to-tray; toggled => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_CloseToTray"); checked <=> root.fields.close-to-tray; toggled => { root.edited(); } }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/Alert.svg");
+                    title: Tr.t("Settings_Section_Notifications");
+                    Row {
+                        Choice { text: Tr.t("Settings_NotificationsEnabled"); checked <=> root.fields.notifications; toggled => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_HideDetails"); enabled: root.fields.notifications; checked <=> root.fields.hide-details; toggled => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_NotifyInitial"); enabled: root.fields.notifications; checked <=> root.fields.notify-initial; toggled => { root.edited(); } }
+                    }
+                    Row {
+                        label: Tr.t("Settings_NotificationPopup");
+                        label-offset: 6px;
+                        ComboBox { model: root.popups; enabled: root.fields.notifications; current-index <=> root.fields.popup; accessible-label: Tr.t("Settings_NotificationPopup"); selected => { root.edited(); } }
+                    }
+                    Row {
+                        label: Tr.t("Settings_PopupSeconds");
+                        label-offset: 6px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            ComboBox { horizontal-stretch: 1; min-width: 100px; model: root.popup-seconds; enabled: root.view.can-seconds; current-index <=> root.fields.popup-seconds; accessible-label: Tr.t("Settings_PopupSeconds"); selected => { root.edited(); } }
+                            Button { text: Tr.t("Settings_TestNotification"); enabled: root.view.can-test; clicked => { root.command(SettingsCommand.test-notification); } }
+                        }
+                    }
+                    Row {
+                        label: Tr.t("Settings_Sound");
+                        label-offset: 6px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            ComboBox { horizontal-stretch: 1; min-width: 100px; model: root.sounds; enabled: root.view.can-sound; current-index <=> root.fields.sound; accessible-label: Tr.t("Settings_Sound"); selected => { root.edited(); } }
+                            Button { text: Tr.t("Settings_PlaySound"); enabled: root.view.can-play; clicked => { root.command(SettingsCommand.play-sound); } }
+                        }
+                    }
+                    Row {
+                        Hint { text: Tr.t("Settings_NotificationPopup_Help"); }
+                        Choice { text: Tr.t("Settings_PopupFullScreen"); enabled: root.fields.notifications; checked <=> root.fields.popup-full-screen; toggled => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_PopupSystemDnd"); enabled: root.fields.notifications && root.view.system-dnd-supported; checked <=> root.fields.popup-system-dnd; toggled => { root.edited(); } }
+                        if !root.view.system-dnd-supported: Indented { Hint { text: Tr.t("Settings_PopupSystemDnd_Unsupported"); } }
+                        Choice { text: Tr.t("Settings_PopupSummary"); enabled: root.view.can-summary; checked <=> root.fields.popup-summary; toggled => { root.edited(); } }
+                    }
+                    Row {
+                        Choice { text: Tr.t("Settings_DndEnabled"); enabled: root.fields.notifications; checked <=> root.fields.dnd; toggled => { root.edited(); } }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Label { text: Tr.t("Settings_DndFrom"); tone: Tone.muted; }
+                            LineEdit { width: 80px; placeholder-text: "22:00"; enabled: root.fields.dnd; text <=> root.fields.dnd-from; accessible-label: Tr.t("Settings_DndFrom"); edited => { root.edited(); } accepted => { root.command(SettingsCommand.save); } }
+                            Label { text: Tr.t("Settings_DndUntil"); tone: Tone.muted; }
+                            LineEdit { width: 80px; placeholder-text: "07:00"; enabled: root.fields.dnd; text <=> root.fields.dnd-until; accessible-label: Tr.t("Settings_DndUntilLabel"); edited => { root.edited(); } accepted => { root.command(SettingsCommand.save); } }
+                        }
+                        Hint { text: Tr.t("Settings_DndHelp"); }
+                    }
+                    Row {
+                        label: Tr.t("Settings_TrayCount");
+                        label-offset: 6px;
+                        ComboBox { model: root.tray-counts; current-index <=> root.fields.tray-count; accessible-label: Tr.t("Settings_TrayCount"); selected => { root.edited(); } }
+                        Hint { text: Tr.t("Settings_TrayCount_Help"); }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/Database.svg");
+                    title: Tr.t("Settings_Section_Advanced");
+                    Row {
+                        label: Tr.t("Settings_MaxConcurrent");
+                        label-offset: 6px;
+                        HorizontalLayout { alignment: start; SpinBox { width: 130px; minimum: 1; maximum: 16; value <=> root.fields.concurrent; accessible-label: Tr.t("Settings_MaxConcurrent"); edited => { root.edited(); } } }
+                    }
+                    Row {
+                        label: Tr.t("Settings_Retention");
+                        label-offset: 6px;
+                        HorizontalLayout { alignment: start; SpinBox { width: 130px; minimum: 1; maximum: 3650; value <=> root.fields.retention; accessible-label: Tr.t("Settings_Retention"); edited => { root.edited(); } } }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/ArrowDown.svg");
+                    title: Tr.t("Settings_Section_Updates");
+                    ValueField { label: Tr.t("Settings_Updates_Source"); text: Tr.t("Updates_Source_GitHubReleases"); }
+                    Row {
+                        Choice { text: Tr.t("Settings_Updates_CheckAutomatically"); checked <=> root.fields.check-updates; toggled => { root.edited(); } }
+                        Choice { text: Tr.t("Settings_Updates_IncludePrereleases"); checked <=> root.fields.prereleases; toggled => { root.edited(); } }
+                        Note { text: Tr.t("Settings_Updates_Help"); }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/Filter.svg");
+                    title: Tr.t("Settings_Section_Rules");
+                    Hint { text: Tr.t("Settings_RulesHelp"); }
+                    HorizontalLayout { alignment: start; Button { text: Tr.t("Settings_OpenRules"); clicked => { root.command(SettingsCommand.rules); } } }
+                }
+                Card {
+                    icon: @image-url("icons/Key.svg");
+                    title: Tr.t("OAuthSettings_Section");
+                    Hint { text: Tr.t("OAuthSettings_SectionHelp"); }
+                    HorizontalLayout { alignment: start; Button { text: Tr.t("OAuthSettings_Open"); clicked => { root.command(SettingsCommand.oauth-registrations); } } }
+                }
+            }
+            ButtonRow {
+                StatusText { text: root.error; error: true; }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Button { text: Tr.t("Common_Save"); primary: true; enabled: !root.saving; clicked => { root.command(SettingsCommand.save); } }
+                        Button { text: Tr.t("Common_Cancel"); clicked => { root.command(SettingsCommand.cancel); } }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -90,7 +90,8 @@ pub fn create_services(infrastructure: Infrastructure) -> Result<Services, Error
         sync_gate.clone(),
         events.clone(),
     );
-    let operations = Arc::new(MessageOperationService::new(accounts.clone(), providers.clone(), cache.clone(), &events, sync_gate));
+    let operations =
+        Arc::new(MessageOperationService::new(accounts.clone(), providers.clone(), cache.clone(), &events, sync_gate));
     let rules = RuleProcessingService::new(RuleProcessingDependencies {
         configuration_store: store.clone(),
         cache: cache.clone(),

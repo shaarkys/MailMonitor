@@ -2,9 +2,9 @@
 
 use crate::{
     app::App,
-    composition,
-    demo, locale,
+    composition, demo,
     host::{LocalFuture, PopupActions},
+    locale,
     main_view::{MainView, ShellActions},
     popup::PopupController,
     strings::{self, count, tr, trf},
@@ -149,7 +149,9 @@ async fn start_core(paths: AppPaths, options: StartupOptions) -> Result<(), Star
         tracing::info!(created, "Demo mode");
         if created > 0 {
             // Only together with new demo accounts, never in an existing configuration.
-            let seed = |c: &mailmonitor_core::configuration::AppConfiguration| if c.rules.is_empty() { demo::rules() } else { c.rules.clone() };
+            let seed = |c: &mailmonitor_core::configuration::AppConfiguration| {
+                if c.rules.is_empty() { demo::rules() } else { c.rules.clone() }
+            };
             services.configuration.update_rules(seed).await.map_err(general_failure)?;
         }
     }
@@ -308,9 +310,12 @@ impl Shell {
 
     fn tray_clicked(&self) {
         let window = self.app.windows.main_state();
-        let action = self.click.borrow_mut().on_click(Instant::now(), window.is_some_and(|w| !w.minimized), self.app.windows.has_owned(), || {
-            window.and_then(|w| w.handle).is_some_and(window::is_covered_by_another_program)
-        });
+        let action = self.click.borrow_mut().on_click(
+            Instant::now(),
+            window.is_some_and(|w| !w.minimized),
+            self.app.windows.has_owned(),
+            || window.and_then(|w| w.handle).is_some_and(window::is_covered_by_another_program),
+        );
         match action {
             TrayClickAction::Show => self.show_main_window(),
             TrayClickAction::Hide => self.hide_main_window(),
@@ -423,7 +428,11 @@ impl ShellActions for Shell {
             &native_menu_text(&trf("Command_DeleteMarked", &[&summary.marked.to_string()])),
             summary.marked > 0,
         );
-        tray.set_menu_item("pause", &native_menu_text(tr(if summary.paused { "Command_Resume" } else { "Command_Pause" })), summary.has_accounts);
+        tray.set_menu_item(
+            "pause",
+            &native_menu_text(tr(if summary.paused { "Command_Resume" } else { "Command_Pause" })),
+            summary.has_accounts,
+        );
         tray.set_menu_item("refresh", &native_menu_text(tr("Tray_RefreshAll")), summary.has_accounts);
     }
     fn account_removed(&self, account: AccountId) {

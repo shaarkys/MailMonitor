@@ -199,7 +199,12 @@ mod tests {
                     let key = part.split('"').next().unwrap();
                     let known = |k: &str| STRINGS.binary_search_by(|(name, _, _)| (*name).cmp(k)).is_ok();
                     let plural = start.starts_with("count") && known(&format!("{key}_One"));
-                    if key.contains('_') && key.chars().next().is_some_and(char::is_uppercase) && !key.contains('{') && !known(key) && !plural {
+                    if key.contains('_')
+                        && key.chars().next().is_some_and(char::is_uppercase)
+                        && !key.contains('{')
+                        && !known(key)
+                        && !plural
+                    {
                         missing.push(format!("{}: {key}", file.display()));
                     }
                 }

@@ -97,7 +97,9 @@ impl Dialogs {
     }
 
     pub async fn ask_unsaved(&self, title: &str, message: &str) -> UnsavedChanges {
-        self.ask(Question { title, message, confirm: tr("Unsaved_Save"), discard: tr("Unsaved_Discard"), ..Default::default() }).await.0
+        self.ask(Question { title, message, confirm: tr("Unsaved_Save"), discard: tr("Unsaved_Discard"), ..Default::default() })
+            .await
+            .0
     }
 
     pub async fn message(&self, title: &str, message: &str) {

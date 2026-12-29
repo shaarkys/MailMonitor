@@ -28,8 +28,8 @@ mod native {
         Win32::{
             Foundation::SYSTEMTIME,
             Globalization::{
-                CompareStringEx, DATE_SHORTDATE, GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, GetUserDefaultUILanguage, LCIDToLocaleName, LOCALE_SDECIMAL,
-                NORM_LINGUISTIC_CASING, TIME_NOSECONDS,
+                CompareStringEx, DATE_SHORTDATE, GetDateFormatEx, GetLocaleInfoEx, GetTimeFormatEx, GetUserDefaultUILanguage,
+                LCIDToLocaleName, LOCALE_SDECIMAL, NORM_LINGUISTIC_CASING, TIME_NOSECONDS,
             },
         },
         core::PCWSTR,

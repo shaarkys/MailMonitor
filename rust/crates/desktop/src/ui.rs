@@ -73,9 +73,6 @@ impl Debouncer {
     pub fn cancel(&self) {
         self.0.stop();
     }
-    pub fn is_pending(&self) -> bool {
-        self.0.running()
-    }
 }
 
 pub fn color_scheme(general: &GeneralSettings) -> ColorScheme {
