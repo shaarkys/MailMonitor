@@ -419,6 +419,10 @@ impl MainView {
             move || weak.upgrade(),
             |w| native::handle(w.window()),
             move |_, handle| {
+                // After it was minimized into the tray, Windows shows the new window behind those of other programs.
+                if !minimized {
+                    native::activate(handle);
+                }
                 let active = native::is_foreground(handle);
                 let events = me.clone();
                 native::watch(handle, move |event| {

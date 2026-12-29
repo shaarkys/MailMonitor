@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The search box becomes narrower in small windows, so that all toolbar buttons stay visible.
 
+### Fixed
+
+- A click on the new-mail popup or the tray icon brings the main window to the front, also after it was minimized into the tray. It could stay behind the windows of other programs.
+
 ### Known limitations
 
 - Google sign-in is tested only with simulated servers. POP3 sign-in and receiving were confirmed with a real server; deleting over POP3 was not.
