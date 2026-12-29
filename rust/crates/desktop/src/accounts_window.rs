@@ -1056,7 +1056,7 @@ mod tests {
             let second = model.state.borrow().editors[1].id();
             model.set_selected(Some(second));
             take("oauth", 2300);
-            crate::shots::take(&window, &format!("accounts-small-{suffix}"), 720, 480);
+            crate::shots::take(&window, &format!("accounts-small-{suffix}"), 860, 480);
             window.hide().unwrap();
         }
     }

@@ -169,7 +169,7 @@ export component ColorPicker inherits HorizontalLayout {
         touch := TouchArea { clicked => { parent.choose(); } }
         Tooltip { text: @markdown("\{item.name}"); }
     }
-    Label { text: root.selected; tone: Tone.muted; horizontal-stretch: 1; }
+    Label { text: root.selected; tone: Tone.muted; horizontal-stretch: 1; min-width: 0px; overflow: elide; }
 }
 
 /// Check boxes of folders.

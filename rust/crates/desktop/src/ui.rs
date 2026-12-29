@@ -100,7 +100,7 @@ macro_rules! app_windows {
                 use slint::ComponentHandle as _;
                 let texts = self.global::<$crate::ui::Tr>();
                 texts.on_t(|key| $crate::strings::without_access_key($crate::strings::tr(&key)).into());
-                texts.on_f(|key, argument| $crate::strings::trf(&key, &[&argument]).into());
+                texts.on_f(|key, argument| $crate::strings::format(&$crate::strings::without_access_key($crate::strings::tr(&key)), &[&argument]).into());
                 self.apply_theme(general);
             }
             fn apply_theme(&self, general: &mailmonitor_core::configuration::GeneralSettings) {

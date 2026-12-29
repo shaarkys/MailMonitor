@@ -228,18 +228,13 @@ pub fn sort_folders(folders: &mut [MailFolder]) {
 }
 
 pub fn folder_checks(folders: &[FolderChoice]) -> Vec<FolderCheck> {
-    let icon = |role| match role {
-        FolderRole::Inbox => IconKey::Inbox,
-        FolderRole::Trash => IconKey::Delete,
-        FolderRole::Archive => IconKey::Archive,
-        FolderRole::Junk => IconKey::Junk,
-        FolderRole::Sent => IconKey::Sent,
-        FolderRole::Drafts => IconKey::Drafts,
-        FolderRole::None | FolderRole::All => IconKey::Folder,
-    };
     folders
         .iter()
-        .map(|f| FolderCheck { name: folder_label(&f.folder).into(), icon: icon(f.folder.role), selected: f.selected })
+        .map(|f| FolderCheck {
+            name: folder_label(&f.folder).into(),
+            icon: crate::navigation::folder_icon(f.folder.role),
+            selected: f.selected,
+        })
         .collect()
 }
 

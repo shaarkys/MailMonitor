@@ -9,8 +9,8 @@ use crate::{
 use mailmonitor_application::{accounts::connection_policy::is_different_mailbox, sync::monitored_folder_selection as monitored};
 use mailmonitor_core::{
     accounts::{
-        AccessMode, AccountConnectionState, AccountId, AccountRuntimeStatus, AccountSettings, FolderDisplayMode, MailProtocol, ReadStateFilter,
-        palette,
+        AccessMode, AccountConnectionState, AccountId, AccountRuntimeStatus, AccountSettings, FolderDisplayMode, MailProtocol,
+        ReadStateFilter, palette,
     },
     configuration::{MessageListAccountColorStyle, NavigationSelection},
     messages::{FolderRole, MailFolder},
@@ -34,7 +34,7 @@ pub fn folder_label(folder: &MailFolder) -> String {
     }
 }
 
-fn folder_icon(role: FolderRole) -> IconKey {
+pub fn folder_icon(role: FolderRole) -> IconKey {
     match role {
         FolderRole::Inbox => IconKey::Inbox,
         FolderRole::Trash => IconKey::Delete,
@@ -261,7 +261,9 @@ impl Navigation {
             Selected::Account(id) | Selected::Folder(id, _) => match self.account(*id) {
                 None => Selected::All,
                 Some(account) => match (&self.selected, &account.folders) {
-                    (Selected::Folder(_, scope), Folders::Loaded(folders)) if folders.iter().any(|f| f.scope == *scope) => self.selected.clone(),
+                    (Selected::Folder(_, scope), Folders::Loaded(folders)) if folders.iter().any(|f| f.scope == *scope) => {
+                        self.selected.clone()
+                    }
                     _ => Selected::Account(*id),
                 },
             },
@@ -393,14 +395,15 @@ impl Navigation {
             limit: MAX_LISTED_MESSAGES,
             ..Default::default()
         };
-        let with_filter = |accounts: Vec<AccountId>, folder_id: Option<String>, (read, flagged): (ReadStateFilter, bool)| MessageQuery {
-            accounts,
-            folder_id,
-            unread_only: read == ReadStateFilter::UnreadOnly,
-            read_messages_only: read == ReadStateFilter::ReadOnly,
-            flagged_only: flagged,
-            ..template.clone()
-        };
+        let with_filter =
+            |accounts: Vec<AccountId>, folder_id: Option<String>, (read, flagged): (ReadStateFilter, bool)| MessageQuery {
+                accounts,
+                folder_id,
+                unread_only: read == ReadStateFilter::UnreadOnly,
+                read_messages_only: read == ReadStateFilter::ReadOnly,
+                flagged_only: flagged,
+                ..template.clone()
+            };
         let filter = |account: Option<&AccountSettings>| {
             let view = account.map(|a| a.view.clone()).unwrap_or_default();
             (if unread_only { ReadStateFilter::UnreadOnly } else { view.read_filter }, view.flagged_only)
@@ -452,7 +455,10 @@ mod tests {
     use crate::strings::{Language, test_language};
 
     fn account(n: u128) -> AccountSettings {
-        AccountSettings { sort_order: n as i32, ..AccountSettings::new(AccountId(uuid::Uuid::from_u128(n)), format!("A{n}"), MailProtocol::Imap) }
+        AccountSettings {
+            sort_order: n as i32,
+            ..AccountSettings::new(AccountId(uuid::Uuid::from_u128(n)), format!("A{n}"), MailProtocol::Imap)
+        }
     }
 
     fn folder(id: &str, role: FolderRole) -> MailFolder {
@@ -501,7 +507,11 @@ mod tests {
         settings.monitor_all_folders = true;
         let mut n = navigation(vec![settings]);
         n.accounts[0].expanded = true;
-        n.accounts[0].set_folders(&[folder("Work", FolderRole::None), folder("INBOX", FolderRole::Inbox), folder("Old", FolderRole::Archive)]);
+        n.accounts[0].set_folders(&[
+            folder("Work", FolderRole::None),
+            folder("INBOX", FolderRole::Inbox),
+            folder("Old", FolderRole::Archive),
+        ]);
         let tree = n.tree(MessageListAccountColorStyle::Stripe, false);
         assert_eq!(tree.len(), n.nodes().len());
         assert_eq!(tree.iter().skip(2).map(|i| i.name.to_string()).collect::<Vec<_>>(), ["Inbox", "Archive", "Work"]);

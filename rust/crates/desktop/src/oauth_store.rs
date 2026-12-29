@@ -11,7 +11,6 @@ use mailmonitor_core::{
 use mailmonitor_infrastructure::oauth::OAuthRegistry;
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
-use tokio::sync::broadcast;
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
@@ -27,7 +26,6 @@ pub struct OAuthRegistrationStore {
     configuration: Arc<ConfigurationUpdater>,
     secrets: Arc<dyn SecretStore>,
     pub registry: Arc<OAuthRegistry>,
-    changed: broadcast::Sender<()>,
 }
 
 /// Reference of the client secret of a registration; the same as in the .NET version. Not secret.
@@ -45,12 +43,7 @@ fn is_same(registration: &OAuthProviderRegistration, id: &str) -> bool {
 
 impl OAuthRegistrationStore {
     pub fn new(configuration: Arc<ConfigurationUpdater>, secrets: Arc<dyn SecretStore>, registry: Arc<OAuthRegistry>) -> Self {
-        Self { configuration, secrets, registry, changed: broadcast::channel(4).0 }
-    }
-
-    /// Tells when changed registrations have been loaded into the registry.
-    pub fn subscribe_changed(&self) -> broadcast::Receiver<()> {
-        self.changed.subscribe()
+        Self { configuration, secrets, registry }
     }
 
     /// The user registrations as stored (without client secrets).
@@ -122,7 +115,6 @@ impl OAuthRegistrationStore {
     async fn update(&self, change: impl FnOnce(&mut Vec<OAuthProviderRegistration>)) -> Result<(), ConfigurationError> {
         let saved = self.configuration.update(|c| change(&mut c.custom_oauth_registrations)).await?;
         self.reload_registry(&saved).await;
-        let _ = self.changed.send(());
         Ok(())
     }
 }
