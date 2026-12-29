@@ -1,0 +1,60 @@
+{
+  "format": "rules-export",
+  "version": 1,
+  "exportedUtc": "2026-12-09T08:00:00.123Z",
+  "rules": [
+    {
+      "id": "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+      "name": "Spam filter",
+      "isEnabled": true,
+      "mode": "Active",
+      "destructiveActionsAuthorized": true,
+      "order": 5,
+      "stopProcessing": true,
+      "accountScope": [
+        "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b"
+      ],
+      "conditions": {
+        "mode": "Any",
+        "conditions": [
+          {
+            "field": "Header",
+            "operator": "Contains",
+            "value": "yes",
+            "headerName": "X-Spam",
+            "caseSensitive": false,
+            "negate": true
+          }
+        ],
+        "groups": [
+          {
+            "mode": "All",
+            "conditions": [
+              {
+                "field": "SizeBytes",
+                "operator": "GreaterThan",
+                "value": "1000000",
+                "headerName": null,
+                "caseSensitive": false,
+                "negate": false
+              }
+            ],
+            "groups": [],
+            "negate": false
+          }
+        ],
+        "negate": true
+      },
+      "actions": [
+        {
+          "kind": "Highlight",
+          "argument": "#FF0000"
+        },
+        {
+          "kind": "MoveToTrash",
+          "argument": null
+        }
+      ]
+    }
+  ]
+}

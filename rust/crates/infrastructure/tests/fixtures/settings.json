@@ -1,0 +1,284 @@
+{
+  "schemaVersion": 1,
+  "general": {
+    "language": "cs",
+    "theme": "Dark",
+    "compactMode": false,
+    "accountColorStyle": "Stripe",
+    "startMinimized": true,
+    "minimizeToTray": true,
+    "closeToTray": true,
+    "startWithOperatingSystem": false,
+    "notificationsEnabled": true,
+    "notificationPopup": "InWindow",
+    "notificationPopupSeconds": 10,
+    "notificationPopupRespectsFullScreen": true,
+    "notificationPopupRespectsSystemDoNotDisturb": true,
+    "notificationPopupSummaryAfterwards": true,
+    "hideNotificationDetails": false,
+    "notifyOnInitialSync": false,
+    "defaultSoundName": "chime",
+    "doNotDisturbFrom": "22:30:00",
+    "doNotDisturbUntil": "06:15:05.2500000",
+    "maxConcurrentSyncs": 2,
+    "cacheRetentionDays": 30,
+    "maxDestructiveRuleActionsPerRun": 25,
+    "messageOpenMode": "DoubleClickOpensWindow",
+    "markReadOnView": "PreviewAndWindow",
+    "markReadOnServerOnView": false,
+    "confirmOpenLinks": true,
+    "showFormattedMessages": false,
+    "loadRemotePictures": false,
+    "groupAllAccountsByAccount": false,
+    "groupAllAccountsByFolder": false,
+    "trayCountMode": "NewAndUnread",
+    "deleteMode": "MarkForDeletion",
+    "confirmMoveToTrash": true,
+    "confirmPermanentDelete": true,
+    "navigationLayout": "Tabs"
+  },
+  "ui": {
+    "windowWidth": 1024.5,
+    "windowHeight": 768,
+    "windowX": -10,
+    "windowY": 0.1,
+    "windowMaximized": false,
+    "navigationPaneWidth": null,
+    "previewPaneHeight": null,
+    "previewPaneVisible": true,
+    "messageActionsVisible": true,
+    "columns": [
+      {
+        "id": "Subject",
+        "displayIndex": 1,
+        "width": 300,
+        "isVisible": true
+      },
+      {
+        "id": "Size",
+        "displayIndex": 2,
+        "width": 80.25,
+        "isVisible": false
+      }
+    ],
+    "sortColumn": "Received",
+    "sortDescending": true,
+    "messageWindow": {
+      "x": 1,
+      "y": null,
+      "width": null,
+      "height": null,
+      "maximized": true
+    },
+    "unreadOnly": false,
+    "selectedNavigation": {
+      "accountId": "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "folderId": "INBOX"
+    }
+  },
+  "accounts": [
+    {
+      "id": "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "displayName": "Pr\u00E1ce \u003CIMAP\u003E \u0026 \u0022v\u00EDce\u0022 \u002B \u0027x\u0027 \uD83D\uDE00",
+      "protocol": "Imap",
+      "presetId": "custom",
+      "emailAddress": "user@example.org",
+      "userName": "user",
+      "server": {
+        "host": "imap.example.org",
+        "port": 993,
+        "security": "ImplicitTls"
+      },
+      "authentication": {
+        "kind": "Password",
+        "passwordReference": "secret:0123456789abcdef0123456789abcdef",
+        "oAuth": null
+      },
+      "accessMode": "Manage",
+      "isEnabled": false,
+      "monitoredFolders": [
+        "INBOX",
+        "Lists\\Dev\t\u0060"
+      ],
+      "monitorAllFolders": false,
+      "allFolders": {
+        "includeTrash": false,
+        "includeJunk": false,
+        "includeDrafts": false,
+        "includeSent": false
+      },
+      "excludedFolders": [
+        "Lists/Old"
+      ],
+      "view": {
+        "folderDisplay": "FolderTree",
+        "readFilter": "All",
+        "flaggedOnly": false,
+        "groupByFolder": true
+      },
+      "pollInterval": "1.02:03:04.5000000",
+      "notifications": {
+        "enabled": false,
+        "soundName": ""
+      },
+      "color": "#FF8800",
+      "sortOrder": 3,
+      "ruleIds": [
+        "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f"
+      ]
+    },
+    {
+      "id": "9b8a7c6d5e4f40312a1b0c9d8e7f6a5b",
+      "displayName": "Gmail",
+      "protocol": "GmailApi",
+      "presetId": null,
+      "emailAddress": "someone@example.com",
+      "userName": null,
+      "server": null,
+      "authentication": {
+        "kind": "OAuth2",
+        "passwordReference": null,
+        "oAuth": {
+          "registrationId": "google",
+          "mode": "Advanced",
+          "providerAccountId": "1234567890"
+        }
+      },
+      "accessMode": "ReadOnly",
+      "isEnabled": true,
+      "monitoredFolders": [],
+      "monitorAllFolders": false,
+      "allFolders": {
+        "includeTrash": false,
+        "includeJunk": false,
+        "includeDrafts": false,
+        "includeSent": false
+      },
+      "excludedFolders": [],
+      "view": {
+        "folderDisplay": "FolderTree",
+        "readFilter": "All",
+        "flaggedOnly": false,
+        "groupByFolder": false
+      },
+      "pollInterval": "00:05:00",
+      "notifications": {
+        "enabled": true,
+        "soundName": null
+      },
+      "color": null,
+      "sortOrder": 0,
+      "ruleIds": []
+    }
+  ],
+  "rules": [
+    {
+      "id": "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+      "name": "Spam filter",
+      "isEnabled": true,
+      "mode": "Active",
+      "destructiveActionsAuthorized": true,
+      "order": 5,
+      "stopProcessing": true,
+      "accountScope": [
+        "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b"
+      ],
+      "conditions": {
+        "mode": "Any",
+        "conditions": [
+          {
+            "field": "Header",
+            "operator": "Contains",
+            "value": "yes",
+            "headerName": "X-Spam",
+            "caseSensitive": false,
+            "negate": true
+          }
+        ],
+        "groups": [
+          {
+            "mode": "All",
+            "conditions": [
+              {
+                "field": "SizeBytes",
+                "operator": "GreaterThan",
+                "value": "1000000",
+                "headerName": null,
+                "caseSensitive": false,
+                "negate": false
+              }
+            ],
+            "groups": [],
+            "negate": false
+          }
+        ],
+        "negate": true
+      },
+      "actions": [
+        {
+          "kind": "Highlight",
+          "argument": "#FF0000"
+        },
+        {
+          "kind": "MoveToTrash",
+          "argument": null
+        }
+      ]
+    }
+  ],
+  "ruleExecution": {
+    "allowBodyFetchForRules": true,
+    "maxBodyFetchBytes": 262144,
+    "maxBodyTextChars": 65536,
+    "maxBodyFetchesPerCycle": 50
+  },
+  "updates": {
+    "checkAutomatically": true,
+    "includePrereleases": false,
+    "source": "GitHubReleases",
+    "lastAutomaticCheckUtc": "2026-12-09T10:00:00.12+00:00"
+  },
+  "customOAuthRegistrations": [
+    {
+      "id": "my-idp",
+      "displayName": "My IdP",
+      "clientKind": "NativeAppPkce",
+      "clientId": "client-123",
+      "clientSecret": null,
+      "authority": null,
+      "tenant": null,
+      "accountTypes": "Personal",
+      "authorizationEndpoint": "https://idp.example.org/authorize",
+      "tokenEndpoint": "https://idp.example.org/token",
+      "revocationEndpoint": null,
+      "redirectUris": [
+        "http://127.0.0.1/"
+      ],
+      "resources": [
+        {
+          "id": "imap",
+          "protocols": [
+            "Imap"
+          ],
+          "allowedHosts": [
+            "imap.example.org"
+          ],
+          "scopes": {
+            "readOnly": [
+              "mail.read"
+            ],
+            "manage": [
+              "mail.read",
+              "mail.write"
+            ]
+          },
+          "requiresBroadScope": true
+        }
+      ],
+      "emailDomains": [
+        "example.org"
+      ],
+      "isBuiltIn": false
+    }
+  ]
+}

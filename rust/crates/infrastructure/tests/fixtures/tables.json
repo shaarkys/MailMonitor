@@ -1,0 +1,373 @@
+{
+  "schema": [
+    [
+      "index",
+      "ix_message_scopes_message",
+      "message_scopes",
+      "CREATE INDEX ix_message_scopes_message ON message_scopes (account_id, provider_id)"
+    ],
+    [
+      "index",
+      "ix_messages_account_received",
+      "messages",
+      "CREATE INDEX ix_messages_account_received ON messages (account_id, received_utc)"
+    ],
+    [
+      "index",
+      "ix_messages_from",
+      "messages",
+      "CREATE INDEX ix_messages_from ON messages (from_address COLLATE NOCASE)"
+    ],
+    [
+      "index",
+      "ix_messages_marked",
+      "messages",
+      "CREATE INDEX ix_messages_marked ON messages (account_id) WHERE marked_for_delete = 1"
+    ],
+    [
+      "index",
+      "ix_messages_new",
+      "messages",
+      "CREATE INDEX ix_messages_new ON messages (account_id) WHERE is_new = 1"
+    ],
+    [
+      "index",
+      "ix_messages_received",
+      "messages",
+      "CREATE INDEX ix_messages_received ON messages (received_utc)"
+    ],
+    [
+      "index",
+      "ix_messages_removed",
+      "messages",
+      "CREATE INDEX ix_messages_removed ON messages (removed_utc)"
+    ],
+    [
+      "index",
+      "ix_messages_size",
+      "messages",
+      "CREATE INDEX ix_messages_size ON messages (size_bytes)"
+    ],
+    [
+      "index",
+      "ix_messages_subject",
+      "messages",
+      "CREATE INDEX ix_messages_subject ON messages (subject COLLATE NOCASE)"
+    ],
+    [
+      "index",
+      "ix_notified_time",
+      "notified",
+      "CREATE INDEX ix_notified_time ON notified (notified_utc)"
+    ],
+    [
+      "index",
+      "ix_rule_action_ledger_account",
+      "rule_action_ledger",
+      "CREATE INDEX ix_rule_action_ledger_account ON rule_action_ledger (account_id)"
+    ],
+    [
+      "index",
+      "ix_rule_action_ledger_time",
+      "rule_action_ledger",
+      "CREATE INDEX ix_rule_action_ledger_time ON rule_action_ledger (recorded_utc)"
+    ],
+    [
+      "index",
+      "ix_rule_annotations_hash",
+      "rule_annotations",
+      "CREATE INDEX ix_rule_annotations_hash ON rule_annotations (rule_set_hash)"
+    ],
+    [
+      "index",
+      "ix_rule_history_account",
+      "rule_history",
+      "CREATE INDEX ix_rule_history_account ON rule_history (account_id, id)"
+    ],
+    [
+      "index",
+      "ix_rule_history_rule",
+      "rule_history",
+      "CREATE INDEX ix_rule_history_rule ON rule_history (rule_id, id)"
+    ],
+    [
+      "index",
+      "ix_rule_history_time",
+      "rule_history",
+      "CREATE INDEX ix_rule_history_time ON rule_history (time_utc)"
+    ],
+    [
+      "table",
+      "account_status",
+      "account_status",
+      "CREATE TABLE account_status (\n    account_id TEXT NOT NULL PRIMARY KEY,\n    state INTEGER NOT NULL,\n    authentication INTEGER NOT NULL,\n    last_attempt_utc INTEGER NULL,\n    last_success_utc INTEGER NULL,\n    next_scheduled_utc INTEGER NULL,\n    last_error TEXT NULL,\n    consecutive_failures INTEGER NOT NULL DEFAULT 0,\n    updated_utc INTEGER NOT NULL\n)"
+    ],
+    [
+      "table",
+      "cursors",
+      "cursors",
+      "CREATE TABLE cursors (\n    account_id TEXT NOT NULL,\n    scope_id TEXT NOT NULL,\n    cursor TEXT NOT NULL,\n    updated_utc INTEGER NOT NULL,\n    PRIMARY KEY (account_id, scope_id)\n)"
+    ],
+    [
+      "table",
+      "message_scopes",
+      "message_scopes",
+      "CREATE TABLE message_scopes (\n    account_id TEXT NOT NULL,\n    scope_id TEXT NOT NULL,\n    provider_id TEXT NOT NULL,\n    PRIMARY KEY (account_id, scope_id, provider_id),\n    FOREIGN KEY (account_id, provider_id) REFERENCES messages (account_id, provider_id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "messages",
+      "messages",
+      "CREATE TABLE messages (\n    account_id TEXT NOT NULL,\n    provider_id TEXT NOT NULL CHECK (length(provider_id) BETWEEN 1 AND 4096),\n    subject TEXT NOT NULL DEFAULT \u0027\u0027,\n    from_name TEXT NULL,\n    from_address TEXT NULL,\n    to_json TEXT NOT NULL DEFAULT \u0027[]\u0027,\n    received_utc INTEGER NOT NULL,\n    size_bytes INTEGER NULL,\n    size_approx INTEGER NOT NULL DEFAULT 0,\n    is_read INTEGER NULL,\n    is_flagged INTEGER NULL,\n    has_attachments INTEGER NULL,\n    internet_message_id TEXT NULL,\n    headers_json TEXT NOT NULL DEFAULT \u0027{}\u0027,\n    folder_ids_json TEXT NOT NULL DEFAULT \u0027[]\u0027,\n    search_text TEXT NOT NULL DEFAULT \u0027\u0027,\n    first_seen_utc INTEGER NOT NULL,\n    last_seen_utc INTEGER NOT NULL,\n    removed_utc INTEGER NULL,\n    local_json TEXT NULL,\n    last_op_kind INTEGER NULL,\n    last_op_state INTEGER NULL, local_read INTEGER NULL, is_new INTEGER NOT NULL DEFAULT 0, marked_for_delete INTEGER NOT NULL DEFAULT 0,\n    PRIMARY KEY (account_id, provider_id)\n)"
+    ],
+    [
+      "table",
+      "notified",
+      "notified",
+      "CREATE TABLE notified (\n    account_id TEXT NOT NULL,\n    provider_id TEXT NOT NULL,\n    notified_utc INTEGER NOT NULL,\n    PRIMARY KEY (account_id, provider_id)\n)"
+    ],
+    [
+      "table",
+      "rule_action_ledger",
+      "rule_action_ledger",
+      "CREATE TABLE rule_action_ledger (\n    rule_id TEXT NOT NULL,\n    rule_hash TEXT NOT NULL,\n    account_id TEXT NOT NULL,\n    provider_id TEXT NOT NULL,\n    action INTEGER NOT NULL,\n    disposition INTEGER NOT NULL,\n    detail TEXT NOT NULL DEFAULT \u0027\u0027,\n    recorded_utc INTEGER NOT NULL,\n    PRIMARY KEY (rule_id, rule_hash, account_id, provider_id, action, disposition, detail)\n)"
+    ],
+    [
+      "table",
+      "rule_annotations",
+      "rule_annotations",
+      "CREATE TABLE rule_annotations (\n    account_id TEXT NOT NULL,\n    provider_id TEXT NOT NULL,\n    rule_set_hash TEXT NOT NULL,\n    highlight_color TEXT NULL,\n    categories_json TEXT NULL,\n    matched_rule_ids_json TEXT NULL,\n    matched_rule_names_json TEXT NULL,\n    suppress_notification INTEGER NOT NULL DEFAULT 0,\n    sound_requested INTEGER NOT NULL DEFAULT 0,\n    sound_name TEXT NULL,\n    evaluated_utc INTEGER NOT NULL,\n    PRIMARY KEY (account_id, provider_id),\n    FOREIGN KEY (account_id, provider_id) REFERENCES messages (account_id, provider_id) ON DELETE CASCADE\n)"
+    ],
+    [
+      "table",
+      "rule_history",
+      "rule_history",
+      "CREATE TABLE rule_history (\n    id INTEGER PRIMARY KEY AUTOINCREMENT,\n    time_utc INTEGER NOT NULL,\n    rule_id TEXT NOT NULL,\n    rule_name TEXT NOT NULL,\n    account_id TEXT NOT NULL,\n    provider_id TEXT NOT NULL,\n    action INTEGER NOT NULL,\n    action_argument TEXT NULL,\n    outcome INTEGER NOT NULL,\n    reason TEXT NULL,\n    subject TEXT NULL\n)"
+    ],
+    [
+      "table",
+      "schema_version",
+      "schema_version",
+      "CREATE TABLE schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL)"
+    ]
+  ],
+  "account_status": [
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      3,
+      2,
+      1796803260123,
+      null,
+      null,
+      "Chyba s\u00EDt\u011B",
+      2,
+      1796803260123
+    ]
+  ],
+  "cursors": [
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX",
+      "cursor-2",
+      1796803260123
+    ],
+    [
+      "9b8a7c6d5e4f40312a1b0c9d8e7f6a5b",
+      "inbox",
+      "c2",
+      1796803200123
+    ]
+  ],
+  "message_scopes": [
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX",
+      "INBOX\n1\n1"
+    ],
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX",
+      "INBOX\n1\n3"
+    ],
+    [
+      "9b8a7c6d5e4f40312a1b0c9d8e7f6a5b",
+      "inbox",
+      "uidl"
+    ]
+  ],
+  "messages": [
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX\n1\n1",
+      "\u017DLU\u0164OU\u010CK\u00DD K\u016E\u0147 \u039F\u0394\u039F\u03A3 \u0130 \u1E9E",
+      "\u017Dofie \u03A9",
+      "Boss@Example.COM",
+      "[{\u0022name\u0022:\u0022Me\u0022,\u0022address\u0022:\u0022me@example.org\u0022},{\u0022address\u0022:\u0022x\\u002By@example.org\u0022}]",
+      1796802900123,
+      100,
+      1,
+      0,
+      1,
+      null,
+      "\u003C\u017DLU\u0164OU\u010CK\u00DD K\u016E\u0147 \u039F\u0394\u039F\u03A3 \u0130 \u1E9E@example.org\u003E",
+      "{\u0022list-id\u0022:[\u0022\\u003Ca\\u003E\u0022,\u0022b\u0022],\u0022x-spam\u0022:[\u0022no\u0022]}",
+      "[\u0022INBOX\u0022,\u0022D\\u016Fle\\u017Eit\\u00E9\u0022]",
+      "\u017Elu\u0165ou\u010Dk\u00FD k\u016F\u0148 \u03BF\u03B4\u03BF\u03C3 \u0130 \u00DF\n\u017Eofie \u03C9\nboss@example.com",
+      1796803200123,
+      1796803200123,
+      null,
+      null,
+      null,
+      null,
+      null,
+      1,
+      0
+    ],
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX\n1\n2",
+      "Second",
+      "\u017Dofie \u03A9",
+      "Boss@Example.COM",
+      "[{\u0022name\u0022:\u0022Me\u0022,\u0022address\u0022:\u0022me@example.org\u0022},{\u0022address\u0022:\u0022x\\u002By@example.org\u0022}]",
+      1796802900123,
+      100,
+      1,
+      1,
+      1,
+      null,
+      "\u003CSecond@example.org\u003E",
+      "{\u0022list-id\u0022:[\u0022\\u003Ca\\u003E\u0022,\u0022b\u0022],\u0022x-spam\u0022:[\u0022no\u0022]}",
+      "[\u0022INBOX\u0022,\u0022D\\u016Fle\\u017Eit\\u00E9\u0022]",
+      "second\n\u017Eofie \u03C9\nboss@example.com",
+      1796803200123,
+      1796803200123,
+      1796803260123,
+      null,
+      null,
+      null,
+      null,
+      0,
+      0
+    ],
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX\n1\n3",
+      "Third",
+      "\u017Dofie \u03A9",
+      "Boss@Example.COM",
+      "[{\u0022name\u0022:\u0022Me\u0022,\u0022address\u0022:\u0022me@example.org\u0022},{\u0022address\u0022:\u0022x\\u002By@example.org\u0022}]",
+      1796802900123,
+      100,
+      1,
+      null,
+      1,
+      null,
+      "\u003CThird@example.org\u003E",
+      "{\u0022list-id\u0022:[\u0022\\u003Ca\\u003E\u0022,\u0022b\u0022],\u0022x-spam\u0022:[\u0022no\u0022]}",
+      "[\u0022INBOX\u0022,\u0022D\\u016Fle\\u017Eit\\u00E9\u0022]",
+      "third\n\u017Eofie \u03C9\nboss@example.com",
+      1796803200123,
+      1796803200123,
+      null,
+      "{\u0022highlightColor\u0022:\u0022#010203\u0022,\u0022categories\u0022:[\u0022pr\\u00E1ce\u0022]}",
+      2,
+      3,
+      1,
+      0,
+      1
+    ],
+    [
+      "9b8a7c6d5e4f40312a1b0c9d8e7f6a5b",
+      "uidl",
+      "",
+      null,
+      null,
+      "[]",
+      -62135596800000,
+      null,
+      0,
+      null,
+      null,
+      null,
+      null,
+      "{}",
+      "[]",
+      "\n\n",
+      1796803200123,
+      1796803200123,
+      null,
+      null,
+      null,
+      null,
+      null,
+      1,
+      0
+    ]
+  ],
+  "notified": [
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX\n1\n1",
+      1796803260123
+    ]
+  ],
+  "rule_action_ledger": [
+    [
+      "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+      "content-hash",
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "\u0001content:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      6,
+      0,
+      "",
+      1796803260123
+    ],
+    [
+      "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+      "content-hash",
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX\n1\n1",
+      4,
+      2,
+      "ReadOnlyAccount",
+      1796803260123
+    ]
+  ],
+  "rule_annotations": [
+    [
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX\n1\n1",
+      "hash",
+      "#FF8800",
+      "[\u0022Work\u0022,\u0022Ahoj \\u011B\\u0161\\u010D\\u0159\u0022]",
+      "[\u00226f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f\u0022]",
+      "[\u0022Boss\u0022]",
+      1,
+      1,
+      "soft",
+      1796803260123
+    ]
+  ],
+  "rule_history": [
+    [
+      1,
+      1796803260123,
+      "6f1c2d3e-4b5a-4c6d-8e7f-9a0b1c2d3e4f",
+      "Boss",
+      "3f2a9c0e6b1d4e7f8a9b0c1d2e3f4a5b",
+      "INBOX\n1\n1",
+      6,
+      null,
+      2,
+      "ReadOnlyAccount",
+      "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+    ]
+  ],
+  "schema_version": [
+    [
+      1,
+      4
+    ]
+  ]
+}

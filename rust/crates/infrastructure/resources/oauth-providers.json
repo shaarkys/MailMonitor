@@ -1,0 +1,78 @@
+{
+  "providers": [
+    {
+      "id": "microsoft",
+      "displayName": "Microsoft (Outlook.com, Microsoft 365)",
+      "clientKind": "Msal",
+      "clientId": null,
+      "authority": "https://login.microsoftonline.com/common",
+      "accountTypes": "Both",
+      "redirectUris": [
+        "http://localhost",
+        "ms-appx-web://microsoft.aad.brokerplugin/{clientId}"
+      ],
+      "resources": [
+        {
+          "id": "graph",
+          "protocols": [ "MicrosoftGraph" ],
+          "allowedHosts": [ "graph.microsoft.com" ],
+          "scopes": {
+            "readOnly": [ "https://graph.microsoft.com/Mail.Read" ],
+            "manage": [ "https://graph.microsoft.com/Mail.ReadWrite" ]
+          }
+        },
+        {
+          "id": "outlook-imap",
+          "protocols": [ "Imap" ],
+          "allowedHosts": [ "outlook.office365.com" ],
+          "scopes": {
+            "readOnly": [ "https://outlook.office.com/IMAP.AccessAsUser.All" ],
+            "manage": [ "https://outlook.office.com/IMAP.AccessAsUser.All" ]
+          }
+        },
+        {
+          "id": "outlook-pop",
+          "protocols": [ "Pop3" ],
+          "allowedHosts": [ "outlook.office365.com" ],
+          "scopes": {
+            "readOnly": [ "https://outlook.office.com/POP.AccessAsUser.All" ],
+            "manage": [ "https://outlook.office.com/POP.AccessAsUser.All" ]
+          }
+        }
+      ],
+      "emailDomains": [ "outlook.com", "hotmail.com", "live.com", "msn.com" ]
+    },
+    {
+      "id": "google",
+      "displayName": "Google (Gmail, Google Workspace)",
+      "clientKind": "NativeAppPkce",
+      "clientId": null,
+      "authorizationEndpoint": "https://accounts.google.com/o/oauth2/v2/auth",
+      "tokenEndpoint": "https://oauth2.googleapis.com/token",
+      "revocationEndpoint": "https://oauth2.googleapis.com/revoke",
+      "redirectUris": [ "http://127.0.0.1" ],
+      "resources": [
+        {
+          "id": "gmail-api",
+          "protocols": [ "GmailApi" ],
+          "allowedHosts": [ "gmail.googleapis.com" ],
+          "scopes": {
+            "readOnly": [ "https://www.googleapis.com/auth/gmail.readonly" ],
+            "manage": [ "https://www.googleapis.com/auth/gmail.modify" ]
+          }
+        },
+        {
+          "id": "gmail-imap-pop",
+          "protocols": [ "Imap", "Pop3" ],
+          "allowedHosts": [ "imap.gmail.com", "pop.gmail.com" ],
+          "scopes": {
+            "readOnly": [ "https://mail.google.com/" ],
+            "manage": [ "https://mail.google.com/" ]
+          },
+          "requiresBroadScope": true
+        }
+      ],
+      "emailDomains": [ "gmail.com", "googlemail.com" ]
+    }
+  ]
+}

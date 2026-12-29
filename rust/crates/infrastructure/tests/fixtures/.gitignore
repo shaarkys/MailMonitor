@@ -1,0 +1,2 @@
+# The repository ignores databases; this one is a synthetic test file.
+!cache.db
