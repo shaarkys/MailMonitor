@@ -3020,14 +3020,18 @@ dependencies = [
  "raw-window-handle",
  "rfd",
  "roxmltree",
+ "sha2 0.11.3",
  "slint",
  "slint-build",
+ "thiserror 2.0.27",
  "tokio",
  "tokio-util",
  "tracing",
+ "tracing-subscriber",
  "url",
  "uuid",
  "windows 0.101.0",
+ "zeroize",
 ]
 
 [[package]]
