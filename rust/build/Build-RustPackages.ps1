@@ -95,9 +95,11 @@ function Invoke-Build {
         if (-not $icons.Success) { throw 'THIRD-PARTY-NOTICES.md has no section about the icons.' }
         # Slint publishes its licence text only in its repository, not in the crates.
         $slint = Get-Content -LiteralPath (Join-Path $workspace 'licenses/LicenseRef-Slint-Royalty-free-2.0.md') -Raw
+        # The WebView2 loader is part of the program (x64) or lies beside it (ARM64); its licence is only in the NuGet package.
+        $webView = Get-Content -LiteralPath (Join-Path $workspace 'licenses/Microsoft.Web.WebView2.txt') -Raw
         $line = '-' * 78
         Add-Content -LiteralPath $notices -Encoding utf8NoBOM -Value (
-            "`n$line`nSlint (slint and i-slint-* crates), https://slint.dev`n`n$slint`n$line`n$($icons.Value)")
+            "`n$line`nSlint (slint and i-slint-* crates), https://slint.dev`n`n$slint`n$line`nMicrosoft Edge WebView2 loader, https://aka.ms/webview`n`n$webView`n$line`n$($icons.Value)")
     }
     finally {
         Pop-Location
@@ -105,9 +107,13 @@ function Invoke-Build {
     }
     $binaries = Join-Path $TargetDirectory "$triple/release"
     Copy-Item -LiteralPath (Join-Path $binaries "$product.exe") -Destination $publishDirectory
-    # The GNU toolchain cannot link the WebView2 loader statically.
-    $loader = Join-Path $binaries 'WebView2Loader.dll'
-    if ($Toolchain -eq 'gnullvm' -and (Test-Path -LiteralPath $loader)) { Copy-Item -LiteralPath $loader -Destination $publishDirectory }
+    if ($Toolchain -eq 'gnullvm') {
+        # The GNU toolchain cannot link the WebView2 loader statically; without the file the program does not start.
+        $loader = Get-ChildItem -Path (Join-Path $binaries 'build') -Recurse -File -Filter 'WebView2Loader.dll' |
+            Where-Object { $_.Directory.Name -eq 'arm64' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        if (-not $loader) { throw 'WebView2Loader.dll for ARM64 was not found in the build folder.' }
+        Copy-Item -LiteralPath $loader.FullName -Destination $publishDirectory
+    }
     Copy-Item -LiteralPath (Join-Path $RepositoryRoot 'LICENSE') -Destination (Join-Path $publishDirectory 'LICENSE.txt')
     Write-OAuthRegistration
     Assert-Program
@@ -123,7 +129,12 @@ function Assert-Program {
     $bytes = [IO.File]::ReadAllBytes($path)
     $machine = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 4)
     if ($machine -ne ($Runtime -eq 'win-x64' ? 0x8664 : 0xAA64)) { throw "$product.exe is built for another processor (0x$($machine.ToString('X4')))." }
-    if ([Text.Encoding]::Latin1.GetString($bytes).Contains($HOME, [StringComparison]::OrdinalIgnoreCase)) { throw "$product.exe contains the path of the user's profile." }
+    # The name appears in the import table only when the loader is not linked statically.
+    $text = [Text.Encoding]::Latin1.GetString($bytes)
+    if ($text.Contains('WebView2Loader.dll') -and -not (Test-Path -LiteralPath (Join-Path $publishDirectory 'WebView2Loader.dll'))) {
+        throw 'The program needs WebView2Loader.dll, but the package does not contain it.'
+    }
+    if ($text.Contains($HOME, [StringComparison]::OrdinalIgnoreCase)) { throw "$product.exe contains the path of the user's profile." }
 }
 
 function Write-Sbom([string]$Path) {

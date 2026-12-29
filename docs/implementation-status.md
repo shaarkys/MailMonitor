@@ -10,6 +10,11 @@ real IMAP, POP3 and Gmail (IMAP, app password) accounts (reported 2026-12-24); o
 real server" were written before that and refer to systematic tests. The owner also reads a
 Microsoft 365 mailbox (reported 2026-12-24). Not yet used for real: Google OAuth sign-in, Linux and macOS.
 
+## Experimental Rust version (2026-12-29)
+
+A second implementation in Rust lies in `rust/` on the branch `experimental/rust-migration`. This document describes only the .NET
+version. See [rust/status.md](rust/status.md) and [rust/benchmarks.md](rust/benchmarks.md).
+
 ## Formatted view and folders (2026-12-24)
 
 | Area | Status | Notes |

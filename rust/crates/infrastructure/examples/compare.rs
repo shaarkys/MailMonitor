@@ -83,7 +83,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 is_read: Some(n % 3 != 0),
                 folder_ids: vec!["INBOX".into()],
                 internet_message_id: Some(format!("<{n}@example.org>")),
-                ..MessageSummary::new(MessageKey::new(account, &format!("INBOX|1|{n}")))
+                ..MessageSummary::new(MessageKey::new(account, format!("INBOX|1|{n}")))
             });
             let result =
                 SyncResult { upserts: upserts.collect(), has_more: true, ..SyncResult::new(SyncResultKind::Incremental) };

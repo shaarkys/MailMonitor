@@ -50,7 +50,7 @@ is stored there on purpose, and it can be deleted while the program is closed.
 - The main thread runs the windows, the tray and the popup.
 - Two Tokio worker threads run the network and background work; SQLite, DPAPI and file access run on blocking threads.
 - `desktop/src/ui.rs` is the only bridge: background results come back to the main thread through it.
-- The program sleeps while nothing happens; there is no polling loop.
+- The program sleeps while nothing happens; there is no polling loop ([measurement](benchmarks.md)).
 
 ## Security
 
