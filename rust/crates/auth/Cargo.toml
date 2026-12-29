@@ -12,3 +12,42 @@ workspace = true
 
 [dependencies]
 mailmonitor-core.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["client", "http1"] }
+hyper-util = { version = "0.1.22", default-features = false, features = ["tokio"] }
+# Request building, PKCE and response parsing; the built-in HTTP clients are off (see `http.rs`).
+oauth2 = { version = "5.0.0", default-features = false }
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle = "2.6.1"
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+zeroize.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "Foundation_Collections",
+    "Foundation_Metadata",
+    "Security_Authentication_Web_Core",
+    "Security_Credentials",
+    "UI_ApplicationSettings",
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_System_WinRT",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber.workspace = true
