@@ -1,0 +1,437 @@
+// Wizard that finds, tests and adds a mail account.
+import { Button, CheckBox, ComboBox, LineEdit, SpinBox } from "std-widgets.slint";
+import { Tr, Theme, Tone, Icon, Label, Line, Heading, Hint, Badge, FlatButton, Separator, Selectable, AppWindow } from "common.slint";
+import {
+    Card, Note, Busy, Field, ValueField, TestView, TestResult, ColorPicker, ColorChoice, FolderChecks, FolderCheck, Page, SelectionList,
+    MasterRow, StatusText, ButtonRow, Pill, Warning
+} from "account-parts.slint";
+
+export enum WizardPage { address, results, settings, sign-in, test, folders, finish }
+export enum WizardCommand { next, back, stop, cancel, manual, help, oauth, registrations, retry }
+
+export struct CandidateItem {
+    protocol: string, endpoint: string, caption: string, problem: string, usable: bool, recommended: bool, unverified: bool, outside: bool,
+    accessible-name: string,
+}
+
+/// Everything the user enters (without the password).
+export struct WizardFields {
+    email: string, your-name: string, allow-ispdb: bool, candidate: int,
+    oauth-protocol: int, registration: int, acknowledged: bool,
+    protocol: int, host: string, port: int, security: int, user: string, authentication: int,
+    access: int, poll: int, name: string, color: string, notifications: bool,
+}
+
+export struct WizardView {
+    page: WizardPage, title: string, subtitle: string, step: string, next: string, can-next: bool, can-back: bool,
+    busy: bool, busy-text: string, error: string, pop3-warning: bool, help-link: bool,
+    provider: string, method: string, no-usable: bool,
+    oauth-button: string, oauth-ready: bool, oauth-advanced: string, oauth-explanation: string, oauth-host: string, oauth-settings: bool,
+    password-label: string, host-hint: string, minimum-poll: string,
+    sign-in-provider: string, sign-in-registration: string, sign-in-mode: string, sign-in-host: string, token-hosts: string,
+    broad-scope: bool, signed-in: string,
+    test-help: bool, folder-notice: string, summary: string,
+}
+
+export component AccountWizardWindow inherits AppWindow {
+    in property <WizardView> view;
+    in-out property <WizardFields> fields;
+    in-out property <string> password;
+    in-out property <bool> revealed;
+    in-out property <bool> show-log;
+    in property <[CandidateItem]> candidates;
+    in property <[string]> notes;
+    in property <[string]> log;
+    in property <[string]> oauth-protocols;
+    in property <[string]> registrations;
+    in property <[FolderCheck]> folders;
+    in property <TestResult> test;
+    in property <[ColorChoice]> colors;
+    in property <[string]> protocols;
+    in property <[string]> securities;
+    in property <[string]> authentications;
+    in property <[string]> access-modes;
+    callback edited();
+    callback password-edited();
+    callback folder-toggled(int, bool);
+    callback command(WizardCommand);
+    property <bool> active: !view.busy;
+    function next() { if root.view.can-next { root.command(WizardCommand.next); } }
+
+    title: Tr.t("Wizard_WindowTitle");
+    preferred-width: 800px;
+    preferred-height: 660px;
+    min-width: 640px;
+    min-height: 520px;
+    forward-focus: email-focus;
+
+    // Focuses the first field of the address page; that page comes first.
+    email-focus := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.command(WizardCommand.cancel); return accept; }
+            if event.text == Key.Return { root.next(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            Rectangle {
+                background: Theme.pane;
+                vertical-stretch: 0;
+                HorizontalLayout {
+                    padding: 16px;
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        spacing: 4px;
+                        horizontal-stretch: 1;
+                        Label { text: root.view.title; font-size: Theme.font * 1.45; font-weight: 600; wrap: word-wrap; }
+                        Hint { text: root.view.subtitle; }
+                    }
+                    VerticalLayout { alignment: start; Hint { text: root.view.step; wrap: no-wrap; } }
+                }
+            }
+            Separator { }
+            Rectangle {
+                background: Theme.content;
+                vertical-stretch: 1;
+                // A new page starts at the top.
+                if root.view.page == WizardPage.address: Page {
+                    Card {
+                        icon: @image-url("icons/Mail.svg");
+                        title: Tr.t("Wizard_Section_Address");
+                        Field {
+                            label: Tr.t("Wizard_EmailAddress");
+                            label-offset: 6px;
+                            LineEdit {
+                                text <=> root.fields.email; placeholder-text: "name@example.com"; enabled: root.active;
+                                accessible-label: Tr.t("Wizard_EmailAddress");
+                                edited => { root.edited(); }
+                                accepted => { root.next(); }
+                                init => { self.focus(); }
+                            }
+                        }
+                        Field {
+                            label: Tr.t("Wizard_YourName");
+                            label-offset: 6px;
+                            LineEdit {
+                                text <=> root.fields.your-name; placeholder-text: Tr.t("Wizard_Optional"); enabled: root.active;
+                                accessible-label: Tr.t("Wizard_YourName");
+                                edited => { root.edited(); }
+                                accepted => { root.next(); }
+                            }
+                        }
+                    }
+                    Card {
+                        icon: @image-url("icons/Shield.svg");
+                        title: Tr.t("Wizard_Section_Privacy");
+                        Label { text: Tr.t("Wizard_Privacy_Text"); wrap: word-wrap; }
+                        Note { icon: @image-url("icons/Database.svg"); text: Tr.t("Wizard_Privacy_Presets"); }
+                        Note { icon: @image-url("icons/Globe.svg"); text: Tr.t("Wizard_Privacy_Domain"); }
+                        Note { icon: @image-url("icons/Server.svg"); text: Tr.t("Wizard_Privacy_Mx"); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: start;
+                                ispdb := CheckBox { checked <=> root.fields.allow-ispdb; enabled: root.active; accessible-label: Tr.t("Wizard_AllowIspdb"); toggled => { root.edited(); } }
+                            }
+                            // The text of a check box does not wrap.
+                            Label {
+                                text: Tr.t("Wizard_AllowIspdb"); wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center;
+                                TouchArea { enabled: root.active; clicked => { ispdb.checked = !ispdb.checked; root.edited(); } }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        FlatButton { icon: @image-url("icons/Edit.svg"); text: Tr.t("Wizard_ConfigureManually"); enabled: root.active; clicked => { root.command(WizardCommand.manual); } }
+                    }
+                }
+                if root.view.page == WizardPage.results: Page {
+                    if root.view.provider != "": Card {
+                        HorizontalLayout {
+                            spacing: 12px;
+                            VerticalLayout { alignment: center; Icon { source: @image-url("icons/CheckmarkCircle.svg"); size: 28px; tone: Tone.accent; } }
+                            VerticalLayout {
+                                spacing: 4px;
+                                horizontal-stretch: 1;
+                                Heading { text: root.view.provider; font-size: Theme.font * 1.2; wrap: word-wrap; }
+                                Hint { text: root.view.method; }
+                            }
+                        }
+                    }
+                    if root.view.oauth-button != "": Card {
+                        icon: @image-url("icons/Key.svg");
+                        title: Tr.t("Wizard_Section_OAuth");
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Button { icon: @image-url("icons/Person.svg"); colorize-icon: true; text: root.view.oauth-button; primary: true; enabled: root.active && root.view.oauth-ready; clicked => { root.command(WizardCommand.oauth); } }
+                            if root.view.oauth-advanced != "": Button { icon: @image-url("icons/Warning.svg"); colorize-icon: true; text: root.view.oauth-advanced; enabled: root.active; clicked => { root.command(WizardCommand.oauth); } }
+                        }
+                        Note { text: root.view.oauth-explanation; }
+                        if root.view.oauth-host != "": Note { icon: @image-url("icons/Globe.svg"); text: root.view.oauth-host; }
+                        if root.view.oauth-settings: HorizontalLayout {
+                            alignment: start;
+                            FlatButton { icon: @image-url("icons/Settings.svg"); text: Tr.t("Wizard_OAuth_AdvancedLink"); enabled: root.active; clicked => { root.command(WizardCommand.registrations); } }
+                        }
+                    }
+                    Card {
+                        icon: @image-url("icons/Server.svg");
+                        title: Tr.t("Wizard_Section_Methods");
+                        if root.view.no-usable: Warning { text: Tr.t("Wizard_NoUsableCandidate"); }
+                        if root.candidates.length > 0: list := SelectionList {
+                            function choose(index: int) { root.fields.candidate = index; root.edited(); }
+                            label: Tr.t("Wizard_Section_Methods");
+                            count: root.candidates.length;
+                            selected: root.fields.candidate;
+                            select(index) => { self.choose(index); }
+                            VerticalLayout {
+                                spacing: 2px;
+                                for item[index] in root.candidates: MasterRow {
+                                    selected: index == root.fields.candidate;
+                                    focused: list.has-focus;
+                                    name: item.accessible-name;
+                                    opacity: item.usable ? 1 : 0.65;
+                                    select => { list.focus(); list.choose(index); }
+                                    VerticalLayout { alignment: center; Icon { source: @image-url("icons/Server.svg"); tone: Tone.muted; } }
+                                    VerticalLayout {
+                                        spacing: 1px;
+                                        horizontal-stretch: 1;
+                                        Line { text: item.protocol + "  " + item.endpoint; font-weight: 600; }
+                                        Line { text: item.caption; tone: Tone.muted; }
+                                        if item.problem != "": Hint { text: item.problem; }
+                                        if item.outside: Label { text: Tr.t("Wizard_HostOutsideDomain"); tone: Tone.warning; wrap: word-wrap; }
+                                    }
+                                    if item.recommended: VerticalLayout { alignment: center; Badge { text: Tr.t("Wizard_Recommended"); } }
+                                    if item.unverified: VerticalLayout { alignment: center; Pill { text: Tr.t("Wizard_Unverified"); } }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            FlatButton { icon: @image-url("icons/Edit.svg"); text: Tr.t("Wizard_ConfigureManually"); enabled: root.active; clicked => { root.command(WizardCommand.manual); } }
+                            if root.view.help-link: FlatButton { icon: @image-url("icons/Open.svg"); text: Tr.t("Wizard_OpenHelp"); clicked => { root.command(WizardCommand.help); } }
+                        }
+                    }
+                    if root.notes.length > 0: Card {
+                        icon: @image-url("icons/Info.svg");
+                        title: Tr.t("Wizard_Section_Notes");
+                        for note in root.notes: HorizontalLayout {
+                            spacing: 8px;
+                            VerticalLayout { alignment: start; Label { text: "•"; tone: Tone.muted; } }
+                            Label { text: note; wrap: word-wrap; horizontal-stretch: 1; }
+                        }
+                    }
+                    if root.log.length > 0: VerticalLayout {
+                        spacing: 4px;
+                        HorizontalLayout {
+                            alignment: start;
+                            FlatButton {
+                                icon: @image-url("icons/Globe.svg"); text: Tr.t("Wizard_Section_Log") + (root.show-log ? "  ▴" : "  ▾"); name: Tr.t("Wizard_Section_Log");
+                                checkable: true; checked: root.show-log;
+                                clicked => { root.show-log = !root.show-log; }
+                            }
+                        }
+                        if root.show-log: VerticalLayout {
+                            padding-left: 12px;
+                            spacing: 4px;
+                            for line in root.log: Selectable { text: line; tone: Tone.muted; }
+                        }
+                    }
+                }
+                if root.view.page == WizardPage.settings: Page {
+                    if root.view.pop3-warning: Warning { title: Tr.t("Wizard_Pop3Warning_Title"); text: Tr.t("Wizard_Pop3Warning_Text"); }
+                    Card {
+                        icon: @image-url("icons/Server.svg");
+                        title: Tr.t("Wizard_Section_Server");
+                        Field {
+                            label: Tr.t("Wizard_Protocol");
+                            label-offset: 6px;
+                            ComboBox { model: root.protocols; current-index <=> root.fields.protocol; accessible-label: Tr.t("Wizard_Protocol"); selected => { root.edited(); } }
+                        }
+                        Field {
+                            label: Tr.t("Wizard_Host");
+                            label-offset: 6px;
+                            LineEdit { text <=> root.fields.host; placeholder-text: "imap.example.com"; accessible-label: Tr.t("Wizard_Host"); edited => { root.edited(); } accepted => { root.next(); } }
+                            if root.view.host-hint != "": Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: root.view.host-hint; }
+                        }
+                        Field {
+                            label: Tr.t("Wizard_Port");
+                            label-offset: 6px;
+                            HorizontalLayout { alignment: start; SpinBox { width: 130px; minimum: 1; maximum: 65535; value <=> root.fields.port; accessible-label: Tr.t("Wizard_Port"); edited => { root.edited(); } } }
+                        }
+                        Field {
+                            label: Tr.t("Wizard_Security");
+                            label-offset: 6px;
+                            ComboBox { model: root.securities; current-index <=> root.fields.security; accessible-label: Tr.t("Wizard_Security"); selected => { root.edited(); } }
+                            Note { icon: @image-url("icons/LockClosed.svg"); text: Tr.t("Wizard_SecurityHelp"); }
+                        }
+                    }
+                    Card {
+                        icon: @image-url("icons/Key.svg");
+                        title: Tr.t("Wizard_Section_SignIn");
+                        Field {
+                            label: Tr.t("Wizard_UserName");
+                            label-offset: 6px;
+                            LineEdit { text <=> root.fields.user; accessible-label: Tr.t("Wizard_UserName"); edited => { root.edited(); } accepted => { root.next(); } }
+                        }
+                        Field {
+                            label: Tr.t("Wizard_Authentication");
+                            label-offset: 6px;
+                            ComboBox { model: root.authentications; current-index <=> root.fields.authentication; accessible-label: Tr.t("Wizard_Authentication"); selected => { root.edited(); } }
+                        }
+                        Field {
+                            label: root.view.password-label;
+                            label-offset: 6px;
+                            HorizontalLayout {
+                                spacing: 4px;
+                                LineEdit {
+                                    horizontal-stretch: 1;
+                                    input-type: root.revealed ? InputType.text : InputType.password;
+                                    text <=> root.password;
+                                    accessible-label: root.view.password-label;
+                                    edited => { root.password-edited(); }
+                                    accepted => { root.next(); }
+                                }
+                                FlatButton { icon: @image-url("icons/Eye.svg"); name: Tr.t("Wizard_ShowPassword"); tip: Tr.t("Wizard_ShowPassword"); checkable: true; checked: root.revealed; clicked => { root.revealed = !root.revealed; } }
+                            }
+                            Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("Wizard_PasswordHelp"); }
+                        }
+                    }
+                    Card {
+                        icon: @image-url("icons/Timer.svg");
+                        title: Tr.t("Wizard_Section_Monitoring");
+                        Field {
+                            label: Tr.t("Accounts_AccessMode");
+                            label-offset: 6px;
+                            ComboBox { model: root.access-modes; current-index <=> root.fields.access; accessible-label: Tr.t("Accounts_AccessMode"); selected => { root.edited(); } }
+                            Hint { text: Tr.t("Accounts_AccessModeHelp"); }
+                        }
+                        Field {
+                            label: Tr.t("Accounts_PollInterval");
+                            label-offset: 6px;
+                            HorizontalLayout { alignment: start; SpinBox { width: 130px; minimum: 1; maximum: 1440; value <=> root.fields.poll; accessible-label: Tr.t("Accounts_PollInterval"); edited => { root.edited(); } } }
+                            if root.view.minimum-poll != "": Hint { text: root.view.minimum-poll; }
+                        }
+                    }
+                }
+                if root.view.page == WizardPage.sign-in: Page {
+                    if root.view.pop3-warning: Warning { title: Tr.t("Wizard_Pop3Warning_Title"); text: Tr.t("Wizard_Pop3Warning_Text"); }
+                    Card {
+                        icon: @image-url("icons/Key.svg");
+                        title: root.view.sign-in-provider;
+                        Field {
+                            label: Tr.t("Wizard_Protocol");
+                            label-offset: 6px;
+                            ComboBox { model: root.oauth-protocols; current-index <=> root.fields.oauth-protocol; enabled: root.active; accessible-label: Tr.t("Wizard_Protocol"); selected => { root.edited(); } }
+                        }
+                        Field {
+                            label: Tr.t("Wizard_SignIn_Registration");
+                            label-offset: root.registrations.length > 1 ? 6px : 0px;
+                            if root.registrations.length > 1: ComboBox { model: root.registrations; current-index <=> root.fields.registration; enabled: root.active; accessible-label: Tr.t("Wizard_SignIn_Registration"); selected => { root.edited(); } }
+                            if root.registrations.length <= 1: Label { text: root.view.sign-in-registration; wrap: word-wrap; }
+                            Hint { text: root.view.sign-in-mode; }
+                        }
+                        ValueField { label: Tr.t("Wizard_SignIn_RequestHost"); text: root.view.sign-in-host; }
+                        ValueField {
+                            label: Tr.t("Wizard_SignIn_TokenHosts");
+                            text: root.view.token-hosts;
+                            Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("Wizard_SignIn_PrivacyHelp"); }
+                        }
+                    }
+                    if root.view.broad-scope: Warning {
+                        title: Tr.t("Wizard_SignIn_BroadScopeTitle");
+                        text: Tr.t("Wizard_SignIn_BroadScopeText");
+                        HorizontalLayout {
+                            spacing: 8px;
+                            VerticalLayout { alignment: start; broad := CheckBox { checked <=> root.fields.acknowledged; enabled: root.active; accessible-label: Tr.t("Wizard_SignIn_BroadScopeConfirm"); toggled => { root.edited(); } } }
+                            Label {
+                                text: Tr.t("Wizard_SignIn_BroadScopeConfirm"); wrap: word-wrap; horizontal-stretch: 1;
+                                TouchArea { enabled: root.active; clicked => { broad.checked = !broad.checked; root.edited(); } }
+                            }
+                        }
+                    }
+                    Card {
+                        icon: @image-url("icons/Timer.svg");
+                        title: Tr.t("Wizard_Section_Monitoring");
+                        Field {
+                            label: Tr.t("Accounts_AccessMode");
+                            label-offset: 6px;
+                            ComboBox { model: root.access-modes; current-index <=> root.fields.access; enabled: root.active; accessible-label: Tr.t("Accounts_AccessMode"); selected => { root.edited(); } }
+                            Hint { text: Tr.t("Accounts_AccessModeHelp"); }
+                        }
+                        Field {
+                            label: Tr.t("Accounts_PollInterval");
+                            label-offset: 6px;
+                            HorizontalLayout { alignment: start; SpinBox { width: 130px; minimum: 1; maximum: 1440; value <=> root.fields.poll; enabled: root.active; accessible-label: Tr.t("Accounts_PollInterval"); edited => { root.edited(); } } }
+                        }
+                    }
+                    if root.view.signed-in != "": Card { Note { icon: @image-url("icons/CheckmarkCircle.svg"); tone: Tone.success; text: root.view.signed-in; } }
+                }
+                if root.view.page == WizardPage.test: Page {
+                    if root.view.pop3-warning: Warning { title: Tr.t("Wizard_Pop3Warning_Title"); text: Tr.t("Wizard_Pop3Warning_Text"); }
+                    if root.view.busy: Card { Busy { text: Tr.t("Wizard_TestRunning"); } }
+                    if root.test.shown: TestView { value: root.test; }
+                    if root.test.shown && !root.test.success: HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        FlatButton { icon: @image-url("icons/Refresh.svg"); text: Tr.t("Wizard_Retry"); enabled: root.active; clicked => { root.command(WizardCommand.retry); } }
+                        if root.view.test-help: FlatButton { icon: @image-url("icons/Open.svg"); text: Tr.t("Wizard_OpenHelp"); clicked => { root.command(WizardCommand.help); } }
+                    }
+                }
+                if root.view.page == WizardPage.folders: Page {
+                    Card {
+                        icon: @image-url("icons/Folder.svg");
+                        title: Tr.t("Wizard_Section_Folders");
+                        Hint { text: Tr.t("Wizard_Folders_Help"); }
+                        if root.view.folder-notice != "": Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: root.view.folder-notice; }
+                        FolderChecks { folders: root.folders; toggled(index, on) => { root.folder-toggled(index, on); } }
+                    }
+                }
+                if root.view.page == WizardPage.finish: Page {
+                    if root.view.pop3-warning: Warning { title: Tr.t("Wizard_Pop3Warning_Title"); text: Tr.t("Wizard_Pop3Warning_Text"); }
+                    Card {
+                        icon: @image-url("icons/Settings.svg");
+                        title: Tr.t("Accounts_Section_General");
+                        Field {
+                            label: Tr.t("Accounts_Name");
+                            label-offset: 6px;
+                            LineEdit { text <=> root.fields.name; enabled: root.active; accessible-label: Tr.t("Accounts_Name"); edited => { root.edited(); } accepted => { root.next(); } init => { self.focus(); } }
+                        }
+                        Field {
+                            label: Tr.t("Accounts_Color");
+                            label-offset: 5px;
+                            ColorPicker { label: Tr.t("Accounts_Color"); colors: root.colors; selected <=> root.fields.color; picked => { root.edited(); } }
+                        }
+                        Field {
+                            label: "";
+                            CheckBox { text: Tr.t("Wizard_Notifications"); checked <=> root.fields.notifications; enabled: root.active; toggled => { root.edited(); } }
+                        }
+                    }
+                    Card {
+                        icon: @image-url("icons/Checkmark.svg");
+                        title: Tr.t("Wizard_Section_Summary");
+                        Selectable { text: root.view.summary; }
+                        Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("Wizard_FinishHelp"); }
+                    }
+                }
+            }
+            ButtonRow {
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    if root.view.busy: HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; horizontal-stretch: 1; Busy { text: root.view.busy-text; } }
+                        FlatButton { icon: @image-url("icons/Dismiss.svg"); text: Tr.t("Wizard_Stop"); clicked => { root.command(WizardCommand.stop); } }
+                    }
+                    if !root.view.busy && root.view.error != "": StatusText { text: root.view.error; error: true; }
+                }
+                if root.view.page != WizardPage.address: Button { text: Tr.t("Wizard_Back"); enabled: root.view.can-back; clicked => { root.command(WizardCommand.back); } }
+                Button { text: root.view.next; primary: true; enabled: root.view.can-next; clicked => { root.command(WizardCommand.next); } }
+                Button { text: Tr.t("Common_Cancel"); clicked => { root.command(WizardCommand.cancel); } }
+            }
+        }
+    }
+}

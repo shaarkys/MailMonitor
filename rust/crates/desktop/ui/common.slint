@@ -1,0 +1,302 @@
+// Shared look of all windows: colours, icons, texts and small building blocks.
+import { Palette, ScrollView, LineEdit } from "std-widgets.slint";
+
+/// Texts from the resource table; the key names are those of the .NET resources.
+export global Tr {
+    pure callback t(key: string) -> string;
+    /// Formats a pattern with one argument.
+    pure callback f(key: string, argument: string) -> string;
+}
+
+export global Theme {
+    in property <bool> compact: true;
+    // `unknown` follows the system; only the colours of the palette show what that is at the moment.
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark
+        || (Palette.color-scheme == ColorScheme.unknown && Palette.foreground == #ffffff);
+    out property <color> window: dark ? #202020 : #f3f3f3;
+    out property <color> pane: dark ? #272727 : #f9f9f9;
+    out property <color> content: dark ? #2c2c2c : #ffffff;
+    out property <color> border: dark ? #3a3a3a : #e0e0e0;
+    out property <color> text: dark ? #ffffff : #1b1b1b;
+    out property <color> muted: dark ? #b4b4b4 : #5f5f5f;
+    out property <color> error: dark ? #ff8a80 : #b71c1c;
+    out property <color> warning: dark ? #ffd54f : #8a5300;
+    out property <color> warning-background: dark ? #3d3000 : #fff4ce;
+    out property <color> success: dark ? #81c784 : #2e7d32;
+    out property <color> flag: dark ? #ff99a4 : #c42b1c;
+    out property <color> accent: dark ? #60cdff : #005fb8;
+    out property <color> on-accent: dark ? #000000 : #ffffff;
+    out property <color> selection: dark ? #204a66 : #cce4f7;
+    out property <color> hover: dark ? #ffffff14 : #0000000d;
+    out property <color> pressed: dark ? #ffffff24 : #0000001a;
+    out property <length> font: compact ? 12px : 14px;
+    out property <length> row: compact ? 24px : 30px;
+    out property <length> icon: 16px;
+    out property <length> small-icon: 14px;
+}
+
+/// Icons that Rust selects at run time; fixed icons use @image-url directly.
+export enum IconKey {
+    none, add, alert, archive, attachment, check, circle, clock, copy, database, delete, drafts, edit, error, eye, filter, flag, flag-filled,
+    folder, globe, inbox, info, junk, key, link, lock, mail, mail-multiple, mail-read, mail-unread, pause, person, play, pulse, question,
+    refresh, sent, server, settings, shield, success, sync, warning,
+}
+
+export global Icons {
+    public pure function get(key: IconKey) -> image {
+        if key == IconKey.add { return @image-url("icons/Add.svg"); }
+        if key == IconKey.alert { return @image-url("icons/Alert.svg"); }
+        if key == IconKey.archive { return @image-url("icons/Archive.svg"); }
+        if key == IconKey.attachment { return @image-url("icons/Attach.svg"); }
+        if key == IconKey.check { return @image-url("icons/Checkmark.svg"); }
+        if key == IconKey.circle { return @image-url("icons/Circle.svg"); }
+        if key == IconKey.clock { return @image-url("icons/Clock.svg"); }
+        if key == IconKey.copy { return @image-url("icons/Copy.svg"); }
+        if key == IconKey.database { return @image-url("icons/Database.svg"); }
+        if key == IconKey.delete { return @image-url("icons/Delete.svg"); }
+        if key == IconKey.drafts { return @image-url("icons/Drafts.svg"); }
+        if key == IconKey.edit { return @image-url("icons/Edit.svg"); }
+        if key == IconKey.error { return @image-url("icons/Error.svg"); }
+        if key == IconKey.eye { return @image-url("icons/Eye.svg"); }
+        if key == IconKey.filter { return @image-url("icons/Filter.svg"); }
+        if key == IconKey.flag { return @image-url("icons/Flag.svg"); }
+        if key == IconKey.flag-filled { return @image-url("icons/FlagFilled.svg"); }
+        if key == IconKey.folder { return @image-url("icons/Folder.svg"); }
+        if key == IconKey.globe { return @image-url("icons/Globe.svg"); }
+        if key == IconKey.inbox { return @image-url("icons/Inbox.svg"); }
+        if key == IconKey.info { return @image-url("icons/Info.svg"); }
+        if key == IconKey.junk { return @image-url("icons/Junk.svg"); }
+        if key == IconKey.key { return @image-url("icons/Key.svg"); }
+        if key == IconKey.link { return @image-url("icons/Link.svg"); }
+        if key == IconKey.lock { return @image-url("icons/LockClosed.svg"); }
+        if key == IconKey.mail { return @image-url("icons/Mail.svg"); }
+        if key == IconKey.mail-multiple { return @image-url("icons/MailMultiple.svg"); }
+        if key == IconKey.mail-read { return @image-url("icons/MailRead.svg"); }
+        if key == IconKey.mail-unread { return @image-url("icons/MailUnread.svg"); }
+        if key == IconKey.pause { return @image-url("icons/Pause.svg"); }
+        if key == IconKey.person { return @image-url("icons/Person.svg"); }
+        if key == IconKey.play { return @image-url("icons/Play.svg"); }
+        if key == IconKey.pulse { return @image-url("icons/Pulse.svg"); }
+        if key == IconKey.question { return @image-url("icons/QuestionCircle.svg"); }
+        if key == IconKey.refresh { return @image-url("icons/Refresh.svg"); }
+        if key == IconKey.sent { return @image-url("icons/Send.svg"); }
+        if key == IconKey.server { return @image-url("icons/Server.svg"); }
+        if key == IconKey.settings { return @image-url("icons/Settings.svg"); }
+        if key == IconKey.shield { return @image-url("icons/Shield.svg"); }
+        if key == IconKey.success { return @image-url("icons/CheckmarkCircle.svg"); }
+        if key == IconKey.sync { return @image-url("icons/Sync.svg"); }
+        if key == IconKey.warning { return @image-url("icons/Warning.svg"); }
+        return @image-url("");
+    }
+}
+
+/// Colour roles of icons and texts.
+export enum Tone { normal, muted, accent, success, warning, error, flag }
+
+export global Tones {
+    public pure function get(tone: Tone) -> color {
+        if tone == Tone.muted { return Theme.muted; }
+        if tone == Tone.accent { return Theme.accent; }
+        if tone == Tone.success { return Theme.success; }
+        if tone == Tone.warning { return Theme.warning; }
+        if tone == Tone.error { return Theme.error; }
+        if tone == Tone.flag { return Theme.flag; }
+        return Theme.text;
+    }
+}
+
+export component Icon inherits Image {
+    in property <Tone> tone;
+    in property <length> size: Theme.icon;
+    width: size;
+    height: size;
+    colorize: Tones.get(tone);
+    accessible-role: none;
+}
+
+export component Label inherits Text {
+    in property <Tone> tone;
+    vertical-stretch: 0;
+    color: Tones.get(tone);
+    font-size: Theme.font;
+    vertical-alignment: center;
+}
+
+/// A line that is cut with an ellipsis instead of widening its container.
+export component Line inherits Label {
+    overflow: elide;
+    horizontal-stretch: 1;
+    min-width: 0px;
+}
+
+export component Heading inherits Label {
+    font-weight: 600;
+}
+
+export component Hint inherits Label {
+    tone: Tone.muted;
+    wrap: word-wrap;
+}
+
+export component Separator inherits Rectangle {
+    background: Theme.border;
+    height: 1px;
+}
+
+export component VerticalSeparator inherits Rectangle {
+    background: Theme.border;
+    width: 1px;
+}
+
+export component Badge inherits Rectangle {
+    in property <string> text;
+    height: 16px;
+    width: max(16px, label.preferred-width + 10px);
+    border-radius: 8px;
+    background: Theme.accent;
+    label := Text {
+        text: root.text;
+        color: Theme.on-accent;
+        font-size: 11px;
+        font-weight: 600;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    height: 18px;
+    border-radius: 9px;
+    background: Theme.hover;
+    border-width: 1px;
+    border-color: Theme.border;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Label { text: root.text; tone: Tone.muted; font-size: 11px; }
+    }
+}
+
+/// Flat button with an optional icon and text; keyboard accessible.
+export component FlatButton {
+    in property <image> icon;
+    in property <string> text;
+    in property <string> tip;
+    in property <string> name: text;
+    in property <bool> enabled: true;
+    in property <bool> checkable;
+    in property <bool> checked;
+    in property <bool> underline;
+    in property <Tone> tone;
+    in property <length> icon-size: Theme.icon;
+    callback clicked(shift: bool);
+    private property <bool> shift;
+
+    height: Theme.compact ? 26px : 32px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-description: root.tip;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => { if root.enabled { root.clicked(false); } }
+
+    Rectangle {
+        border-radius: 4px;
+        background: touch.pressed ? Theme.pressed : root.checked ? Theme.selection : touch.has-hover && root.enabled ? Theme.hover : transparent;
+        border-width: focus.has-focus ? 1px : 0px;
+        border-color: Theme.accent;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == " " || event.text == Key.Return {
+                root.clicked(event.modifiers.shift);
+                return accept;
+            }
+            reject
+        }
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 5px;
+        alignment: center;
+        if root.icon.width > 0: VerticalLayout {
+            alignment: center;
+            Icon { source: root.icon; tone: root.tone; size: root.icon-size; }
+        }
+        if root.text != "": Rectangle {
+            horizontal-stretch: 0;
+            width: caption.preferred-width;
+            caption := Label { text: root.text; tone: root.tone; }
+            if root.underline: Rectangle { y: parent.height / 2 + Theme.font * 0.6; height: 1px; background: caption.color; }
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        pointer-event(event) => { root.shift = event.modifiers.shift; }
+        clicked => { root.clicked(root.shift); }
+    }
+    if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+/// Notice bar with an icon.
+export component Banner inherits Rectangle {
+    in property <string> text;
+    in property <image> icon: @image-url("icons/Warning.svg");
+    background: Theme.warning-background;
+    HorizontalLayout {
+        padding: 6px;
+        padding-left: 12px;
+        spacing: 8px;
+        VerticalLayout { alignment: center; Icon { source: root.icon; tone: Tone.warning; } }
+        Label { text: root.text; wrap: word-wrap; horizontal-stretch: 1; }
+        @children
+    }
+}
+
+/// Labelled form row: caption on the left, the control on the right.
+export component FormRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <length> label-width: 180px;
+    spacing: 12px;
+    Label { text: root.label; width: root.label-width; wrap: word-wrap; }
+    @children
+}
+
+/// Read-only text that can be selected and copied.
+export component Selectable inherits Rectangle {
+    in property <string> text;
+    in property <Tone> tone;
+    in property <int> font-weight: 400;
+    in property <length> font-size: Theme.font;
+    vertical-stretch: 0;
+    min-height: input.preferred-height;
+    preferred-height: input.preferred-height;
+    horizontal-stretch: 1;
+    input := TextInput {
+        text: root.text;
+        read-only: true;
+        single-line: false;
+        wrap: word-wrap;
+        color: Tones.get(root.tone);
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        selection-background-color: Theme.selection;
+        selection-foreground-color: Theme.text;
+    }
+}
+
+/// Base of every window.
+export component AppWindow inherits Window {
+    background: Theme.window;
+    default-font-family: "Segoe UI";
+    default-font-size: Theme.font;
+    icon: @image-url("app.png");
+}

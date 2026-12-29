@@ -1,0 +1,100 @@
+// New-mail popup: borderless, in the corner of the screen. It never takes the keyboard focus, so nothing here needs keys.
+import { Tr, Theme, Tone, Icon, Label, Line, FlatButton, AppWindow } from "common.slint";
+
+/// A message, or an account with its count when details are hidden.
+export struct PopupRow { color: color, heading: string, account: string, text: string, name: string }
+
+component RowButton inherits Rectangle {
+    in property <PopupRow> entry;
+    callback clicked <=> touch.clicked;
+    border-radius: 4px;
+    background: touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.entry.name;
+    accessible-description: Tr.t("Popup_ShowInMainWindow");
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding: 5px;
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 8px;
+        Rectangle { width: 4px; border-radius: 2px; background: root.entry.color; }
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px;
+                Line { text: root.entry.heading; font-weight: 600; }
+                if root.entry.account != "": Rectangle {
+                    width: min(130px, account.preferred-width);
+                    account := Line { width: 100%; text: root.entry.account; tone: Tone.muted; font-size: 11px; }
+                }
+            }
+            Line { text: root.entry.text; }
+        }
+    }
+    touch := TouchArea { }
+}
+
+export component NewMailPopup inherits AppWindow {
+    in property <string> heading;
+    in property <[PopupRow]> rows;
+    /// "…and N more", or empty.
+    in property <string> more;
+    out property <length> content-height: content.preferred-height;
+    callback close-requested();
+    callback open-main();
+    callback open-row(int);
+    callback mark-all-seen();
+    callback pointer-over(bool);
+    callback resized();
+    changed content-height => { root.resized(); }
+
+    title: Tr.t("Popup_WindowTitle");
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.content;
+    width: 360px;
+    // The buttons lie inside: the pointer over them is also over this area.
+    area := TouchArea {
+        changed has-hover => { root.pointer-over(self.has-hover); }
+        Rectangle {
+            border-width: 1px;
+            border-color: Theme.border;
+        }
+        content := VerticalLayout {
+            y: 0;
+            height: self.preferred-height;
+            padding: 6px;
+            spacing: 2px;
+            HorizontalLayout {
+                spacing: 4px;
+                title-button := Rectangle {
+                    horizontal-stretch: 1;
+                    height: 28px;
+                    border-radius: 4px;
+                    background: title-touch.pressed ? Theme.pressed : title-touch.has-hover ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: root.heading;
+                    accessible-description: Tr.t("Popup_OpenMainWindow");
+                    accessible-action-default => { root.open-main(); }
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; Icon { source: @image-url("icons/Mail.svg"); tone: Tone.accent; } }
+                        Line { text: root.heading; font-size: 14px; font-weight: 600; }
+                    }
+                    title-touch := TouchArea { clicked => { root.open-main(); } }
+                }
+                FlatButton { icon: @image-url("icons/Dismiss.svg"); icon-size: Theme.small-icon; name: Tr.t("Common_Close"); clicked => { root.close-requested(); } }
+            }
+            for item[i] in root.rows: RowButton { entry: item; clicked => { root.open-row(i); } }
+            HorizontalLayout {
+                spacing: 8px;
+                padding-left: 18px;
+                Line { text: root.more; tone: Tone.muted; font-size: 11px; }
+                FlatButton { icon: @image-url("icons/Eye.svg"); icon-size: Theme.small-icon; text: Tr.t("Tray_MarkAllSeen"); clicked => { root.mark-all-seen(); } }
+            }
+        }
+    }
+}

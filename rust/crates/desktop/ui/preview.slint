@@ -1,0 +1,167 @@
+// Safe message preview (text or formatted), shared by the main window and the message windows.
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Tr, Theme, Tone, Tones, Icon, Label, Line, Heading, Selectable, FlatButton, Banner, Chip, Separator, VerticalSeparator } from "common.slint";
+
+export struct AttachmentItem { text: string, dangerous: bool }
+export struct LinkItem { text: string, host: string, risks: string, verdict: string, blocked: bool, can-open: bool, name: string }
+
+/// State of the preview; every window has its own instance.
+export global Preview {
+    in property <bool> has-message;
+    in property <string> placeholder;
+    in property <bool> loading;
+    in property <string> from;
+    in property <string> to;
+    in property <string> subject;
+    in property <string> date;
+    in property <string> body;
+    in property <string> notice;
+    in property <string> blocked;
+    in property <bool> can-load-pictures;
+    in property <bool> can-show-formatted;
+    in property <bool> formatted-visible;
+    in property <bool> show-formatted;
+    in property <string> rules;
+    in property <string> rules-tip;
+    in property <[string]> categories;
+    in property <bool> has-highlight;
+    in property <color> highlight;
+    in property <[AttachmentItem]> attachments;
+    in property <[LinkItem]> links;
+    callback toggle-formatted();
+    callback load-pictures();
+    callback open-link(index: int);
+    /// Place of the formatted view in the window, in logical pixels.
+    callback formatted-bounds(x: length, y: length, width: length, height: length);
+}
+
+component FormattedHost inherits Rectangle {
+    in property <length> w: self.width;
+    in property <length> h: self.height;
+    in property <Point> p: self.absolute-position;
+    /// Lower edge of the pane: the native view would otherwise cover what is below a pane that is too low for its content.
+    in property <length> bottom;
+    in property <length> visible-height: clamp(bottom - p.y, 0px, h);
+    function report() { Preview.formatted-bounds(p.x, p.y, w, visible-height); }
+    accessible-role: groupbox;
+    accessible-label: Tr.t("Preview_Body");
+    changed w => { report(); }
+    changed visible-height => { report(); }
+    changed p => { report(); }
+    init => { report(); }
+}
+
+export component PreviewPane inherits Rectangle {
+    background: Theme.content;
+    accessible-role: groupbox;
+    accessible-label: Tr.t("Preview_Name");
+    if !Preview.has-message: HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        VerticalLayout { alignment: center; Icon { source: @image-url("icons/Eye.svg"); tone: Tone.muted; } }
+        Label { text: Preview.placeholder; tone: Tone.muted; }
+    }
+    if Preview.has-message: HorizontalLayout {
+        padding: 8px;
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px;
+                Selectable { text: Preview.subject; font-weight: 600; font-size: 14px; }
+                if Preview.can-show-formatted: VerticalLayout {
+                    alignment: start;
+                    FlatButton {
+                        icon: @image-url("icons/Eye.svg");
+                        icon-size: Theme.small-icon;
+                        text: Tr.t("Preview_ShowFormatted");
+                        tip: Tr.t("Preview_ShowFormattedTip");
+                        checkable: true;
+                        checked: Preview.show-formatted;
+                        clicked => { Preview.toggle-formatted(); }
+                    }
+                }
+            }
+            Selectable { text: Preview.from; }
+            if Preview.to != "": Selectable { text: Preview.to; tone: Tone.muted; }
+            Label { text: Preview.date; tone: Tone.muted; }
+            if Preview.rules != "" || Preview.categories.length > 0: HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if Preview.has-highlight: VerticalLayout { alignment: center; Rectangle { width: 4px; height: 14px; border-radius: 2px; background: Preview.highlight; } }
+                if Preview.rules != "": HorizontalLayout {
+                    spacing: 4px;
+                    VerticalLayout { alignment: center; Icon { source: @image-url("icons/Filter.svg"); size: Theme.small-icon; tone: Tone.muted; } }
+                    Label { text: Preview.rules; tone: Tone.muted; Tooltip { text: @markdown("\{Preview.rules-tip}"); } }
+                }
+                for category in Preview.categories: Chip { text: category; }
+            }
+            if Preview.loading: Label { text: Tr.t("Preview_Loading"); tone: Tone.muted; }
+            if Preview.notice != "": Label { text: Preview.notice; tone: Tone.muted; wrap: word-wrap; }
+            if Preview.blocked != "": Banner {
+                border-radius: 4px;
+                icon: @image-url("icons/Shield.svg");
+                text: Preview.blocked;
+                if Preview.can-load-pictures: FlatButton {
+                    text: Tr.t("Preview_LoadPictures");
+                    tip: Tr.t("Preview_LoadPicturesTip");
+                    clicked => { Preview.load-pictures(); }
+                }
+            }
+            if !Preview.formatted-visible: TextEdit {
+                vertical-stretch: 1;
+                read-only: true;
+                accessible-label: Tr.t("Preview_Body");
+                wrap: word-wrap;
+                font-size: Theme.font;
+                text: Preview.body;
+            }
+            if Preview.formatted-visible: FormattedHost { vertical-stretch: 1; min-height: 40px; bottom: root.absolute-position.y + root.height; }
+        }
+        if Preview.attachments.length > 0 || Preview.links.length > 0: Rectangle {
+            width: 252px;
+            VerticalSeparator { x: 0; }
+            ScrollView {
+                x: 12px;
+                width: parent.width - 12px;
+                VerticalLayout {
+                    spacing: 4px;
+                    alignment: start;
+                    padding-right: 10px;
+                    if Preview.attachments.length > 0: HorizontalLayout {
+                        spacing: 5px;
+                        VerticalLayout { alignment: center; Icon { source: @image-url("icons/Attach.svg"); size: Theme.small-icon; } }
+                        Heading { text: Tr.t("Preview_Attachments"); }
+                    }
+                    for a in Preview.attachments: Selectable { text: a.text; tone: a.dangerous ? Tone.error : Tone.normal; }
+                    if Preview.links.length > 0: HorizontalLayout {
+                        spacing: 5px;
+                        VerticalLayout { alignment: center; Icon { source: @image-url("icons/Link.svg"); size: Theme.small-icon; } }
+                        Heading { text: Tr.t("Preview_Links"); }
+                    }
+                    for link[i] in Preview.links: VerticalLayout {
+                        spacing: 2px;
+                        Selectable { text: link.text; }
+                        Selectable { text: link.host; tone: Tone.muted; }
+                        if link.risks != "": Label { text: link.risks; tone: Tone.error; wrap: word-wrap; }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Label { text: link.verdict; tone: link.blocked ? Tone.error : Tone.normal; wrap: word-wrap; horizontal-stretch: 1; }
+                            if link.can-open: FlatButton {
+                                icon: @image-url("icons/Open.svg");
+                                icon-size: Theme.small-icon;
+                                text: Tr.t("Link_OpenButton");
+                                name: link.name;
+                                clicked => { Preview.open-link(i); }
+                            }
+                        }
+                        Separator { }
+                    }
+                }
+            }
+        }
+    }
+}

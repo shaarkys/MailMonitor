@@ -1,0 +1,912 @@
+// Rules: list on the left; editor, dry run and history of the selected rule on the right. And the window for pasted PopMan rules.
+import { Button, CheckBox, ComboBox, LineEdit, ListView, RadioButton, RadioGroup, TabWidget, TextEdit } from "std-widgets.slint";
+import {
+    Tr, Theme, Tone, Icon, Label, Line, Heading, Hint, Badge, Chip, FlatButton, Selectable, Separator, VerticalSeparator, AppWindow
+} from "common.slint";
+import { Card, Note, Field, ColorPicker, ColorChoice, Page, MasterList, MasterRow, StatusText, ButtonRow, Pill, Warning } from "account-parts.slint";
+
+export struct RuleItem {
+    name: string, caption: string, enabled: bool, active: bool, mode: string,
+    destructive: string, destructive-warning: bool, has-swatch: bool, swatch: color, dirty: bool,
+}
+
+/// Everything the user edits, except the conditions and the accounts.
+export struct RuleFields {
+    name: string, selected-accounts: int, active: int, stop: bool, root-mode: int,
+    highlight: bool, color: string, categorize: bool, categories: string, silence: bool, play-sound: bool, sound: int,
+    protect: bool, mark-deletion: bool, flag: bool, mark-read: bool, destructive: int, folder: string, authorized: bool,
+}
+
+/// What is shown besides the fields.
+export struct RuleDetail {
+    id: string, name: string, has-swatch: bool, swatch: color, dirty: bool, unknown-accounts: string,
+    complex: bool, complex-text: string, has-destructive: bool, to-folder: bool, authorization: string, warning: string,
+    server-note: bool, folder-status: string,
+}
+
+export struct RuleAccount { name: string, color: color, selected: bool }
+
+export struct ConditionItem {
+    field: int, is-header: bool, header: string, operators: [string], operator: int,
+    has-value: bool, value: string, watermark: string, unit: string, is-text: bool, match-case: bool, error: string, note: string,
+}
+
+export struct ConditionGroupItem { mode: int, conditions: [ConditionItem] }
+
+export struct RuleTestItem { subject: string, account: string, effect: string }
+
+export struct RuleHistoryItem {
+    subject: string, time: string, rule: string, account: string, action: string, outcome: string, reason: string, failed: bool,
+}
+
+export enum RuleCommand {
+    new, save, revert, duplicate, delete, move-up, move-down, paste, import, export,
+    add-condition, add-group, replace-conditions, load-folders, run-test, refresh-history, clear-history,
+}
+
+/// Field, operator and value of one condition.
+component ConditionRow inherits VerticalLayout {
+    in property <[string]> field-names;
+    in property <[string]> operators;
+    in-out property <int> field;
+    in-out property <int> operator;
+    in-out property <string> header;
+    in-out property <string> value;
+    in-out property <bool> match-case;
+    in property <bool> is-header;
+    in property <bool> has-value;
+    in property <bool> is-text;
+    in property <string> watermark;
+    in property <string> unit;
+    in property <string> error;
+    in property <string> note;
+    callback edited();
+    callback remove();
+    spacing: 2px;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        spacing: 6px;
+        ComboBox {
+            min-width: 110px;
+            preferred-width: 160px;
+            horizontal-stretch: 1;
+            model: root.field-names;
+            current-index <=> root.field;
+            accessible-label: Tr.t("RuleEditor_Field");
+            selected => { root.edited(); }
+        }
+        if root.is-header: LineEdit {
+            min-width: 70px;
+            preferred-width: 120px;
+            text <=> root.header;
+            placeholder-text: Tr.t("RuleEditor_HeaderNameWatermark");
+            accessible-label: Tr.t("RuleEditor_HeaderName");
+            edited => { root.edited(); }
+        }
+        ComboBox {
+            min-width: 110px;
+            preferred-width: 180px;
+            horizontal-stretch: 1;
+            model: root.operators;
+            current-index <=> root.operator;
+            accessible-label: Tr.t("RuleEditor_Operator");
+            selected => { root.edited(); }
+        }
+        if root.has-value: LineEdit {
+            min-width: 80px;
+            preferred-width: 200px;
+            horizontal-stretch: 3;
+            text <=> root.value;
+            placeholder-text: root.watermark;
+            accessible-label: Tr.t("RuleEditor_Value");
+            edited => { root.edited(); }
+        }
+        if !root.has-value: Rectangle { horizontal-stretch: 3; }
+        if root.unit != "": Label { text: root.unit; tone: Tone.muted; }
+        if root.is-text: CheckBox {
+            text: "Aa";
+            checked <=> root.match-case;
+            accessible-label: Tr.t("RuleEditor_CaseSensitive");
+            toggled => { root.edited(); }
+            Tooltip { text: @markdown("\{Tr.t("RuleEditor_CaseSensitive")}"); }
+        }
+        VerticalLayout {
+            alignment: center;
+            FlatButton {
+                icon: @image-url("icons/Dismiss.svg");
+                icon-size: Theme.small-icon;
+                name: Tr.t("RuleEditor_RemoveCondition");
+                tip: Tr.t("RuleEditor_RemoveCondition");
+                clicked => { root.remove(); }
+            }
+        }
+    }
+    if root.error != "": Label { text: root.error; tone: Tone.error; wrap: word-wrap; }
+    if root.note != "": Hint { text: root.note; }
+}
+
+/// Check box with a fixed width, followed by the control that belongs to it.
+component Option inherits HorizontalLayout {
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled();
+    spacing: 8px;
+    vertical-stretch: 0;
+    min-height: 32px;
+    CheckBox { text: root.text; width: 210px; checked <=> root.checked; toggled => { root.toggled(); } }
+    @children
+    Rectangle { horizontal-stretch: 1; }
+}
+
+component Bullet inherits HorizontalLayout {
+    in property <string> text;
+    in property <image> icon;
+    alignment: start;
+    spacing: 6px;
+    VerticalLayout { alignment: center; Icon { source: root.icon; tone: Tone.accent; } }
+    Heading { text: root.text; }
+}
+
+export component RulesWindow inherits AppWindow {
+    in property <[RuleItem]> rules;
+    in property <int> selected: -1;
+    in-out property <int> tab;
+    in-out property <RuleFields> fields;
+    in property <RuleDetail> detail;
+    in property <[string]> errors;
+    in property <[string]> notices;
+    in property <[RuleAccount]> accounts;
+    in property <[ConditionItem]> conditions;
+    in property <[ConditionGroupItem]> groups;
+    in property <[string]> folders;
+    in property <[string]> field-names;
+    in property <[string]> destructive-actions;
+    in property <[string]> sounds;
+    in property <[ColorChoice]> colors;
+    in property <string> status;
+    in property <bool> status-error;
+    in property <[string]> test-accounts;
+    in-out property <int> test-account;
+    in property <[RuleTestItem]> test-results;
+    in property <string> test-summary;
+    in property <bool> test-error;
+    in property <bool> test-running;
+    in-out property <bool> all-history;
+    in property <[RuleHistoryItem]> history;
+    in property <string> history-status;
+    callback select(int);
+    callback enable-toggled(int);
+    callback edited();
+    callback account-toggled(int);
+    /// The group is -1 for the conditions outside of the groups.
+    callback condition-edited(int, int);
+    callback add-condition(int);
+    callback remove-condition(int, int);
+    callback group-edited(int);
+    callback remove-group(int);
+    callback folder-picked(int);
+    callback tab-shown(int);
+    callback all-history-toggled();
+    callback command(RuleCommand);
+    callback done();
+    /// Shows the warning and the authorization of a moving action; they are the last part of the page.
+    public function show-authorization() { page.content-y = -max(0px, page.content-height - page.visible-height); }
+    property <string> shown-rule: detail.id;
+    changed shown-rule => { page.content-y = 0px; }
+
+    title: Tr.t("Rules_Title");
+    preferred-width: 1120px;
+    preferred-height: 760px;
+    min-width: 940px;
+    min-height: 520px;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.done(); return accept; }
+            if event.modifiers.control && event.text == "s" {
+                if root.selected >= 0 && root.detail.dirty { root.command(RuleCommand.save); }
+                return accept;
+            }
+            if event.modifiers.control && event.text == "n" { root.command(RuleCommand.new); return accept; }
+            reject
+        }
+        VerticalLayout {
+            HorizontalLayout {
+                vertical-stretch: 1;
+                Rectangle {
+                    width: 310px;
+                    background: Theme.pane;
+                    VerticalLayout {
+                        HorizontalLayout {
+                            padding: 12px;
+                            padding-right: 8px;
+                            padding-bottom: 4px;
+                            spacing: 2px;
+                            Heading { text: Tr.t("Rules_List"); horizontal-stretch: 1; }
+                            FlatButton {
+                                icon: @image-url("icons/ArrowUp.svg"); name: Tr.t("Rules_MoveUp"); tip: Tr.t("Rules_MoveUp");
+                                enabled: root.selected > 0;
+                                clicked => { root.command(RuleCommand.move-up); }
+                            }
+                            FlatButton {
+                                icon: @image-url("icons/ArrowDown.svg"); name: Tr.t("Rules_MoveDown"); tip: Tr.t("Rules_MoveDown");
+                                enabled: root.selected >= 0 && root.selected < root.rules.length - 1;
+                                clicked => { root.command(RuleCommand.move-down); }
+                            }
+                            FlatButton {
+                                icon: @image-url("icons/Add.svg"); text: Tr.t("Rules_New"); tip: Tr.t("Rules_NewTip");
+                                clicked => { root.command(RuleCommand.new); }
+                            }
+                        }
+                        if root.rules.length == 0: VerticalLayout {
+                            padding: 12px;
+                            vertical-stretch: 1;
+                            alignment: start;
+                            Hint { text: Tr.t("Rules_EmptyList"); }
+                        }
+                        if root.rules.length > 0: list := MasterList {
+                            label: Tr.t("Rules_List");
+                            count: root.rules.length;
+                            selected: root.selected;
+                            select(index) => { root.select(index); }
+                            for rule[index] in root.rules: MasterRow {
+                                selected: index == root.selected;
+                                focused: list.has-focus;
+                                name: rule.name;
+                                select => { list.focus(); root.select(index); }
+                                VerticalLayout {
+                                    alignment: center;
+                                    CheckBox {
+                                        checked <=> rule.enabled;
+                                        accessible-label: Tr.t("Rules_EnabledTip") + ": " + rule.name;
+                                        toggled => { root.enable-toggled(index); }
+                                    }
+                                }
+                                if rule.has-swatch: Rectangle { width: 4px; border-radius: 2px; background: rule.swatch; }
+                                VerticalLayout {
+                                    spacing: 3px;
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Line { text: rule.name; font-weight: 600; }
+                                    HorizontalLayout {
+                                        alignment: start;
+                                        spacing: 4px;
+                                        if rule.active: Badge { height: 18px; border-radius: 9px; text: rule.mode; }
+                                        if !rule.active: Chip { text: rule.mode; }
+                                        if rule.destructive != "" && rule.destructive-warning: Pill { text: rule.destructive; }
+                                        if rule.destructive != "" && !rule.destructive-warning: Chip { text: rule.destructive; }
+                                    }
+                                    Line { text: rule.caption; tone: Tone.muted; font-size: 11px; }
+                                }
+                                if rule.dirty: VerticalLayout {
+                                    alignment: center;
+                                    accessible-role: image;
+                                    accessible-label: Tr.t("Rules_UnsavedChanges");
+                                    Icon { source: @image-url("icons/Edit.svg"); tone: Tone.accent; size: Theme.small-icon; }
+                                }
+                            }
+                        }
+                        VerticalLayout { padding: 12px; padding-top: 8px; Note { text: Tr.t("Rules_ListNote"); } }
+                    }
+                }
+                VerticalSeparator { }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.content;
+                    if root.selected < 0: VerticalLayout {
+                        alignment: center;
+                        padding: 24px;
+                        spacing: 12px;
+                        HorizontalLayout { alignment: center; Icon { size: 32px; tone: Tone.muted; source: @image-url("icons/Filter.svg"); } }
+                        if root.rules.length == 0: Heading { text: Tr.t("Rules_EmptyTitle"); font-size: Theme.font * 1.3; horizontal-alignment: center; }
+                        Hint { text: root.rules.length == 0 ? Tr.t("Rules_EmptyText") : Tr.t("Rules_SelectPrompt"); horizontal-alignment: center; }
+                        if root.rules.length == 0: HorizontalLayout {
+                            alignment: center;
+                            spacing: 8px;
+                            Button { text: Tr.t("Rules_New"); primary: true; clicked => { root.command(RuleCommand.new); } }
+                            Button { text: Tr.t("Rules_PastePopMan"); clicked => { root.command(RuleCommand.paste); } }
+                        }
+                    }
+                    VerticalLayout {
+                        visible: root.selected >= 0;
+                        HorizontalLayout {
+                            padding: 12px;
+                            padding-left: 20px;
+                            spacing: 12px;
+                            if root.detail.has-swatch: VerticalLayout {
+                                alignment: center;
+                                Rectangle { width: 6px; height: 32px; border-radius: 3px; background: root.detail.swatch; }
+                            }
+                            Line { text: root.detail.name; font-weight: 600; font-size: Theme.font * 1.35; }
+                            FlatButton {
+                                icon: @image-url("icons/Copy.svg"); text: Tr.t("Rules_Duplicate"); tip: Tr.t("Rules_DuplicateTip");
+                                clicked => { root.command(RuleCommand.duplicate); }
+                            }
+                            FlatButton {
+                                icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: Tr.t("Rules_Delete");
+                                clicked => { root.command(RuleCommand.delete); }
+                            }
+                        }
+                        TabWidget {
+                            vertical-stretch: 1;
+                            current-index <=> root.tab;
+                            changed current-index => { root.tab-shown(self.current-index); }
+                            Tab {
+                                title: Tr.t("Rules_Tab_Rule");
+                                page := Page {
+                                    if root.errors.length > 0: Rectangle {
+                                        background: Theme.warning-background;
+                                        border-radius: 4px;
+                                        VerticalLayout {
+                                            padding: 10px;
+                                            spacing: 4px;
+                                            for text in root.errors: Note { icon: @image-url("icons/Error.svg"); tone: Tone.error; text: text; }
+                                        }
+                                    }
+                                    Card {
+                                        icon: @image-url("icons/Settings.svg");
+                                        title: Tr.t("RuleEditor_Section_General");
+                                        Field {
+                                            label: Tr.t("RuleEditor_Name");
+                                            label-offset: 7px;
+                                            LineEdit { text <=> root.fields.name; accessible-label: Tr.t("RuleEditor_Name"); edited => { root.edited(); } }
+                                        }
+                                        Field {
+                                            label: Tr.t("RuleEditor_AppliesTo");
+                                            label-offset: 7px;
+                                            RadioGroup {
+                                                orientation: Orientation.horizontal;
+                                                current-index <=> root.fields.selected-accounts;
+                                                accessible-label: Tr.t("RuleEditor_AppliesTo");
+                                                selected => { root.edited(); }
+                                                RadioButton { text: Tr.t("RuleEditor_AllAccounts"); }
+                                                RadioButton { text: Tr.t("RuleEditor_SelectedAccounts"); }
+                                            }
+                                            if root.fields.selected-accounts == 1: VerticalLayout {
+                                                for account[index] in root.accounts: HorizontalLayout {
+                                                    spacing: 6px;
+                                                    CheckBox {
+                                                        text: account.name;
+                                                        checked <=> account.selected;
+                                                        toggled => { root.account-toggled(index); }
+                                                    }
+                                                    VerticalLayout { alignment: center; Rectangle { width: 4px; height: 14px; border-radius: 2px; background: account.color; } }
+                                                    Rectangle { horizontal-stretch: 1; }
+                                                }
+                                            }
+                                            if root.detail.unknown-accounts != "": Hint { text: root.detail.unknown-accounts; }
+                                        }
+                                        Field {
+                                            label: Tr.t("RuleEditor_Mode");
+                                            label-offset: 7px;
+                                            RadioGroup {
+                                                orientation: Orientation.horizontal;
+                                                current-index <=> root.fields.active;
+                                                accessible-label: Tr.t("RuleEditor_Mode");
+                                                selected => { root.edited(); }
+                                                RadioButton { text: Tr.t("RuleEditor_ModeSimulation"); }
+                                                RadioButton { text: Tr.t("RuleEditor_ModeActive"); }
+                                            }
+                                            Hint { text: Tr.t("RuleEditor_ModeHelp"); }
+                                            CheckBox {
+                                                text: Tr.t("RuleEditor_StopProcessing");
+                                                checked <=> root.fields.stop;
+                                                toggled => { root.edited(); }
+                                                Tooltip { text: @markdown("\{Tr.t("RuleEditor_StopProcessingTip")}"); }
+                                            }
+                                        }
+                                    }
+                                    Card {
+                                        icon: @image-url("icons/Filter.svg");
+                                        title: Tr.t("RuleEditor_Section_Conditions");
+                                        if root.detail.complex: VerticalLayout {
+                                            spacing: 8px;
+                                            Hint { text: Tr.t("RuleEditor_ComplexConditions"); }
+                                            Selectable { text: root.detail.complex-text; }
+                                            HorizontalLayout {
+                                                alignment: start;
+                                                Button { text: Tr.t("RuleEditor_ReplaceConditions"); clicked => { root.command(RuleCommand.replace-conditions); } }
+                                            }
+                                        }
+                                        if !root.detail.complex: VerticalLayout {
+                                            spacing: 8px;
+                                            HorizontalLayout {
+                                                alignment: start;
+                                                ComboBox {
+                                                    preferred-width: 280px;
+                                                    model: [Tr.t("RuleEditor_MatchAll"), Tr.t("RuleEditor_MatchAny"), Tr.t("RuleEditor_MatchNone")];
+                                                    current-index <=> root.fields.root-mode;
+                                                    accessible-label: Tr.t("RuleEditor_MatchLabel");
+                                                    selected => { root.edited(); }
+                                                }
+                                            }
+                                            for item[index] in root.conditions: ConditionRow {
+                                                field-names: root.field-names;
+                                                operators: item.operators;
+                                                field <=> item.field;
+                                                operator <=> item.operator;
+                                                header <=> item.header;
+                                                value <=> item.value;
+                                                match-case <=> item.match-case;
+                                                is-header: item.is-header;
+                                                has-value: item.has-value;
+                                                is-text: item.is-text;
+                                                watermark: item.watermark;
+                                                unit: item.unit;
+                                                error: item.error;
+                                                note: item.note;
+                                                edited => { root.condition-edited(-1, index); }
+                                                remove => { root.remove-condition(-1, index); }
+                                            }
+                                            for group[number] in root.groups: Rectangle {
+                                                background: Theme.content;
+                                                border-width: 1px;
+                                                border-color: Theme.border;
+                                                border-radius: 4px;
+                                                accessible-role: groupbox;
+                                                accessible-label: Tr.t("RuleEditor_GroupMode");
+                                                VerticalLayout {
+                                                    padding: 10px;
+                                                    spacing: 6px;
+                                                    HorizontalLayout {
+                                                        spacing: 8px;
+                                                        ComboBox {
+                                                            preferred-width: 220px;
+                                                            model: [Tr.t("RuleEditor_GroupAll"), Tr.t("RuleEditor_GroupAny"), Tr.t("RuleEditor_GroupNone")];
+                                                            current-index <=> group.mode;
+                                                            accessible-label: Tr.t("RuleEditor_GroupMode");
+                                                            selected => { root.group-edited(number); }
+                                                        }
+                                                        Rectangle { horizontal-stretch: 1; }
+                                                        VerticalLayout {
+                                                            alignment: center;
+                                                            FlatButton {
+                                                                icon: @image-url("icons/Dismiss.svg"); icon-size: Theme.small-icon; text: Tr.t("RuleEditor_RemoveGroup");
+                                                                clicked => { root.remove-group(number); }
+                                                            }
+                                                        }
+                                                    }
+                                                    for item[index] in group.conditions: ConditionRow {
+                                                        field-names: root.field-names;
+                                                        operators: item.operators;
+                                                        field <=> item.field;
+                                                        operator <=> item.operator;
+                                                        header <=> item.header;
+                                                        value <=> item.value;
+                                                        match-case <=> item.match-case;
+                                                        is-header: item.is-header;
+                                                        has-value: item.has-value;
+                                                        is-text: item.is-text;
+                                                        watermark: item.watermark;
+                                                        unit: item.unit;
+                                                        error: item.error;
+                                                        note: item.note;
+                                                        edited => { root.condition-edited(number, index); }
+                                                        remove => { root.remove-condition(number, index); }
+                                                    }
+                                                    HorizontalLayout {
+                                                        alignment: start;
+                                                        FlatButton {
+                                                            icon: @image-url("icons/Add.svg"); icon-size: Theme.small-icon; text: Tr.t("RuleEditor_AddCondition");
+                                                            clicked => { root.add-condition(number); }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            HorizontalLayout {
+                                                alignment: start;
+                                                spacing: 4px;
+                                                FlatButton { icon: @image-url("icons/Add.svg"); text: Tr.t("RuleEditor_AddCondition"); clicked => { root.command(RuleCommand.add-condition); } }
+                                                FlatButton {
+                                                    icon: @image-url("icons/TextBulletList.svg"); text: Tr.t("RuleEditor_AddGroup"); tip: Tr.t("RuleEditor_AddGroupTip");
+                                                    clicked => { root.command(RuleCommand.add-group); }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Card {
+                                        icon: @image-url("icons/Checkmark.svg");
+                                        title: Tr.t("RuleEditor_Section_Actions");
+                                        Heading { text: Tr.t("RuleEditor_LocalActions"); tone: Tone.muted; }
+                                        Hint { text: Tr.t("RuleEditor_LocalActionsHelp"); }
+                                        VerticalLayout {
+                                            spacing: 2px;
+                                            Option {
+                                                text: Tr.t("RuleEditor_Highlight");
+                                                checked <=> root.fields.highlight;
+                                                toggled => { root.edited(); }
+                                                LineEdit {
+                                                    width: 110px;
+                                                    enabled: root.fields.highlight;
+                                                    text <=> root.fields.color;
+                                                    placeholder-text: "#RRGGBB";
+                                                    accessible-label: Tr.t("RuleEditor_HighlightColor");
+                                                    edited => { root.edited(); }
+                                                }
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    Rectangle {
+                                                        width: 22px;
+                                                        height: 22px;
+                                                        border-radius: 4px;
+                                                        border-width: 1px;
+                                                        border-color: Theme.border;
+                                                        background: root.detail.has-swatch ? root.detail.swatch : transparent;
+                                                    }
+                                                }
+                                            }
+                                            if root.fields.highlight: HorizontalLayout {
+                                                padding-left: 218px;
+                                                ColorPicker {
+                                                    colors: root.colors;
+                                                    label: Tr.t("RuleEditor_HighlightColor");
+                                                    selected <=> root.fields.color;
+                                                    picked => { root.edited(); }
+                                                }
+                                            }
+                                            Option {
+                                                text: Tr.t("RuleEditor_Category");
+                                                checked <=> root.fields.categorize;
+                                                toggled => { root.edited(); }
+                                                LineEdit {
+                                                    horizontal-stretch: 100;
+                                                    enabled: root.fields.categorize;
+                                                    text <=> root.fields.categories;
+                                                    placeholder-text: Tr.t("RuleEditor_CategoryWatermark");
+                                                    accessible-label: Tr.t("RuleEditor_Category");
+                                                    edited => { root.edited(); }
+                                                }
+                                            }
+                                            CheckBox { text: Tr.t("RuleEditor_SuppressNotification"); checked <=> root.fields.silence; toggled => { root.edited(); } }
+                                            Option {
+                                                text: Tr.t("RuleEditor_PlaySound");
+                                                checked <=> root.fields.play-sound;
+                                                toggled => { root.edited(); }
+                                                ComboBox {
+                                                    preferred-width: 220px;
+                                                    enabled: root.fields.play-sound;
+                                                    model: root.sounds;
+                                                    current-index <=> root.fields.sound;
+                                                    accessible-label: Tr.t("RuleEditor_PlaySound");
+                                                    selected => { root.edited(); }
+                                                }
+                                            }
+                                            CheckBox {
+                                                text: Tr.t("RuleEditor_Protect");
+                                                checked <=> root.fields.protect;
+                                                toggled => { root.edited(); }
+                                                Tooltip { text: @markdown("\{Tr.t("RuleEditor_ProtectTip")}"); }
+                                            }
+                                            CheckBox {
+                                                text: Tr.t("RuleEditor_MarkForDeletion");
+                                                checked <=> root.fields.mark-deletion;
+                                                toggled => { root.edited(); }
+                                                Tooltip { text: @markdown("\{Tr.t("RuleEditor_MarkForDeletionTip")}"); }
+                                            }
+                                        }
+                                        Heading { text: Tr.t("RuleEditor_ServerActions"); tone: Tone.muted; }
+                                        Hint { text: Tr.t("RuleEditor_ServerActionsHelp"); }
+                                        VerticalLayout {
+                                            spacing: 2px;
+                                            CheckBox { text: Tr.t("RuleEditor_Flag"); checked <=> root.fields.flag; toggled => { root.edited(); } }
+                                            CheckBox { text: Tr.t("RuleEditor_MarkRead"); checked <=> root.fields.mark-read; toggled => { root.edited(); } }
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Label { text: Tr.t("RuleEditor_Destructive"); width: 210px; }
+                                                ComboBox {
+                                                    preferred-width: 260px;
+                                                    model: root.destructive-actions;
+                                                    current-index <=> root.fields.destructive;
+                                                    accessible-label: Tr.t("RuleEditor_Destructive");
+                                                    selected => { root.edited(); }
+                                                }
+                                                Rectangle { horizontal-stretch: 1; }
+                                            }
+                                        }
+                                        if root.detail.to-folder: VerticalLayout {
+                                            padding-left: 218px;
+                                            spacing: 6px;
+                                            HorizontalLayout {
+                                                spacing: 6px;
+                                                LineEdit {
+                                                    horizontal-stretch: 1;
+                                                    text <=> root.fields.folder;
+                                                    placeholder-text: Tr.t("RuleEditor_FolderWatermark");
+                                                    accessible-label: Tr.t("RuleEditor_Folder");
+                                                    edited => { root.edited(); }
+                                                }
+                                                Button {
+                                                    icon: @image-url("icons/Folder.svg"); colorize-icon: true; text: Tr.t("RuleEditor_LoadFolders");
+                                                    clicked => { root.command(RuleCommand.load-folders); }
+                                                }
+                                            }
+                                            if root.folders.length > 0: ComboBox {
+                                                model: root.folders;
+                                                current-index: -1;
+                                                accessible-label: Tr.t("RuleEditor_Folder");
+                                                selected => { root.folder-picked(self.current-index); }
+                                            }
+                                            if root.detail.folder-status != "": Hint { text: root.detail.folder-status; }
+                                        }
+                                        if root.detail.has-destructive: Warning {
+                                            title: Tr.t("RuleEditor_DestructiveTitle");
+                                            text: root.detail.warning;
+                                            HorizontalLayout {
+                                                spacing: 4px;
+                                                CheckBox {
+                                                    checked <=> root.fields.authorized;
+                                                    accessible-label: root.detail.authorization;
+                                                    toggled => { root.edited(); }
+                                                }
+                                                Rectangle {
+                                                    horizontal-stretch: 1;
+                                                    min-height: consent.preferred-height;
+                                                    consent := Label { width: parent.width; height: parent.height; text: root.detail.authorization; font-weight: 600; wrap: word-wrap; }
+                                                    TouchArea { clicked => { root.fields.authorized = !root.fields.authorized; root.edited(); } }
+                                                }
+                                            }
+                                        }
+                                        if root.detail.server-note: Note { text: Tr.t("RuleEditor_SimulationServerNote"); }
+                                    }
+                                    for text in root.notices: Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: text; }
+                                }
+                            }
+                            Tab {
+                                title: Tr.t("Rules_Tab_Test");
+                                VerticalLayout {
+                                    padding: 20px;
+                                    padding-top: 12px;
+                                    spacing: 10px;
+                                    Hint { text: Tr.t("RuleTest_Help"); }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        alignment: start;
+                                        ComboBox {
+                                            preferred-width: 240px;
+                                            model: root.test-accounts;
+                                            current-index <=> root.test-account;
+                                            accessible-label: Tr.t("RuleTest_Account");
+                                        }
+                                        Button {
+                                            icon: @image-url("icons/Play.svg"); colorize-icon: true; text: Tr.t("RuleTest_Run"); primary: true;
+                                            enabled: !root.test-running;
+                                            clicked => { root.command(RuleCommand.run-test); }
+                                        }
+                                    }
+                                    if root.test-summary != "": Label { text: root.test-summary; tone: root.test-error ? Tone.error : Tone.normal; wrap: word-wrap; }
+                                    ListView {
+                                        vertical-stretch: 1;
+                                        accessible-label: Tr.t("Rules_Tab_Test");
+                                        for item in root.test-results: VerticalLayout {
+                                            padding: 6px;
+                                            padding-left: 2px;
+                                            padding-right: 14px;
+                                            spacing: 2px;
+                                            accessible-role: list-item;
+                                            accessible-label: item.subject + ", " + item.account + ", " + item.effect;
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Line { text: item.subject; font-weight: 600; }
+                                                Label { text: item.account; tone: Tone.muted; }
+                                            }
+                                            Hint { text: item.effect; }
+                                        }
+                                    }
+                                }
+                            }
+                            Tab {
+                                title: Tr.t("Rules_Tab_History");
+                                VerticalLayout {
+                                    padding: 20px;
+                                    padding-top: 12px;
+                                    spacing: 8px;
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        CheckBox { text: Tr.t("RuleHistory_AllRules"); checked <=> root.all-history; toggled => { root.all-history-toggled(); } }
+                                        Rectangle { horizontal-stretch: 1; }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            HorizontalLayout {
+                                                spacing: 2px;
+                                                FlatButton { icon: @image-url("icons/Refresh.svg"); text: Tr.t("RuleHistory_Refresh"); clicked => { root.command(RuleCommand.refresh-history); } }
+                                                FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: Tr.t("RuleHistory_Clear"); clicked => { root.command(RuleCommand.clear-history); } }
+                                            }
+                                        }
+                                    }
+                                    Hint { text: Tr.t("RuleHistory_Help"); }
+                                    if root.history-status != "": Label { text: root.history-status; tone: Tone.muted; }
+                                    ListView {
+                                        vertical-stretch: 1;
+                                        accessible-label: Tr.t("Rules_Tab_History");
+                                        for item in root.history: VerticalLayout {
+                                            padding: 6px;
+                                            padding-left: 2px;
+                                            padding-right: 14px;
+                                            spacing: 2px;
+                                            accessible-role: list-item;
+                                            accessible-label: item.subject + ", " + item.time + ", " + item.rule + ", " + item.account + ", " + item.action + ", " + item.outcome + ", " + item.reason;
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Line { text: item.subject; font-weight: 600; }
+                                                Label { text: item.time; tone: Tone.muted; }
+                                            }
+                                            HorizontalLayout {
+                                                spacing: 8px;
+                                                Line { text: item.rule + "  ·  " + item.account + "  ·  " + item.action; tone: Tone.muted; }
+                                                Label { text: item.outcome; font-weight: 600; tone: item.failed ? Tone.error : Tone.normal; }
+                                            }
+                                            if item.reason != "": Hint { text: item.reason; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Separator { }
+                        HorizontalLayout {
+                            padding: 10px;
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                if root.detail.dirty: Note { icon: @image-url("icons/Edit.svg"); tone: Tone.accent; text-tone: Tone.muted; text: Tr.t("Rules_UnsavedChanges"); }
+                            }
+                            Button { text: Tr.t("Rules_Revert"); enabled: root.detail.dirty; clicked => { root.command(RuleCommand.revert); } }
+                            Button {
+                                icon: @image-url("icons/Save.svg"); colorize-icon: true; text: Tr.t("Rules_Save"); primary: true;
+                                enabled: root.detail.dirty;
+                                clicked => { root.command(RuleCommand.save); }
+                            }
+                        }
+                    }
+                }
+            }
+            ButtonRow {
+                VerticalLayout { alignment: center; horizontal-stretch: 1; StatusText { text: root.status; error: root.status-error; } }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: 2px;
+                        FlatButton {
+                            icon: @image-url("icons/TextBulletList.svg"); text: Tr.t("Rules_PastePopMan"); tip: Tr.t("Rules_PastePopManTip");
+                            clicked => { root.command(RuleCommand.paste); }
+                        }
+                        FlatButton { icon: @image-url("icons/Open.svg"); text: Tr.t("Rules_Import"); tip: Tr.t("Rules_ImportTip"); clicked => { root.command(RuleCommand.import); } }
+                        FlatButton { icon: @image-url("icons/Save.svg"); text: Tr.t("Rules_Export"); tip: Tr.t("Rules_ExportTip"); clicked => { root.command(RuleCommand.export); } }
+                    }
+                }
+                Button { text: Tr.t("Common_Close"); clicked => { root.done(); } }
+            }
+        }
+    }
+}
+
+export struct PastedRule {
+    name: string, line: string, conditions: string, actions: string, notices: string, warning: bool, destructive: bool, selected: bool,
+}
+
+export component PopManRulePasteWindow inherits AppWindow {
+    in-out property <string> text;
+    in property <[PastedRule]> rules;
+    in property <[string]> unsupported;
+    in property <[string]> notices;
+    in property <string> summary;
+    in property <bool> summary-error;
+    in property <bool> can-convert;
+    in property <bool> can-add;
+    callback edited();
+    callback convert();
+    callback toggled(int);
+    callback add();
+    callback done();
+
+    title: Tr.t("PopManPaste_Title");
+    preferred-width: 900px;
+    preferred-height: 680px;
+    min-width: 680px;
+    min-height: 480px;
+    forward-focus: input;
+
+    scope := FocusScope {
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape { root.done(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            VerticalLayout {
+                padding: 14px;
+                padding-left: 20px;
+                spacing: 4px;
+                Heading { text: root.title; font-size: Theme.font * 1.35; }
+                Hint { text: Tr.t("PopManPaste_Subtitle"); }
+            }
+            Separator { }
+            Rectangle {
+                vertical-stretch: 1;
+                background: Theme.content;
+                HorizontalLayout {
+                    VerticalLayout {
+                        width: (parent.width - 1px) / 2;
+                        padding: 14px;
+                        spacing: 8px;
+                        Heading { text: Tr.t("PopManPaste_TextLabel"); }
+                        input := TextEdit {
+                            vertical-stretch: 1;
+                            text <=> root.text;
+                            wrap: no-wrap;
+                            font-family: "Consolas";
+                            placeholder-text: Tr.t("PopManPaste_Watermark");
+                            accessible-label: Tr.t("PopManPaste_TextLabel");
+                            edited => { root.edited(); }
+                        }
+                        Hint { text: Tr.t("PopManPaste_SafetyNote"); }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button {
+                                icon: @image-url("icons/Refresh.svg"); colorize-icon: true; text: Tr.t("PopManPaste_Convert");
+                                enabled: root.can-convert;
+                                clicked => { root.convert(); }
+                            }
+                        }
+                    }
+                    VerticalSeparator { }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        padding: 14px;
+                        padding-right: 4px;
+                        spacing: 8px;
+                        Heading { text: Tr.t("PopManPaste_Preview"); }
+                        if root.rules.length + root.unsupported.length + root.notices.length == 0: Hint { text: Tr.t("PopManPaste_PreviewEmpty"); vertical-alignment: top; vertical-stretch: 1; }
+                        if root.rules.length + root.unsupported.length + root.notices.length > 0: Page {
+                            inset: 0px;
+                            gap: 8px;
+                            for rule[index] in root.rules: HorizontalLayout {
+                                padding-right: 10px;
+                                Card {
+                                    HorizontalLayout {
+                                        spacing: 6px;
+                                        VerticalLayout {
+                                            alignment: start;
+                                            CheckBox { checked <=> rule.selected; accessible-label: rule.name; toggled => { root.toggled(index); } }
+                                        }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 4px;
+                                            Label { text: rule.name; font-weight: 600; wrap: word-wrap; }
+                                            HorizontalLayout {
+                                                alignment: start;
+                                                spacing: 4px;
+                                                Chip { text: Tr.t("Rules_Badge_Simulation"); }
+                                                if rule.destructive: Pill { text: Tr.t("Rules_Badge_Destructive"); }
+                                                if rule.line != "": Label { text: rule.line; tone: Tone.muted; font-size: 11px; }
+                                            }
+                                            Hint { text: rule.conditions; }
+                                            Note { icon: @image-url("icons/Checkmark.svg"); text-tone: Tone.normal; text: rule.actions; }
+                                            if rule.notices != "": Note {
+                                                icon: rule.warning ? @image-url("icons/Warning.svg") : @image-url("icons/Info.svg");
+                                                tone: rule.warning ? Tone.warning : Tone.muted;
+                                                text-tone: Tone.muted;
+                                                text: rule.notices;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if root.unsupported.length > 0: Bullet { icon: @image-url("icons/DismissCircle.svg"); text: Tr.t("PopManPaste_Unsupported"); }
+                            for text in root.unsupported: Hint { text: text; }
+                            if root.notices.length > 0: Bullet { icon: @image-url("icons/Info.svg"); text: Tr.t("PopManPaste_Notices"); }
+                            for text in root.notices: Hint { text: text; }
+                        }
+                    }
+                }
+            }
+            ButtonRow {
+                VerticalLayout { alignment: center; horizontal-stretch: 1; StatusText { text: root.summary; error: root.summary-error; } }
+                Button { icon: @image-url("icons/Add.svg"); colorize-icon: true; text: Tr.t("PopManPaste_Add"); primary: true; enabled: root.can-add; clicked => { root.add(); } }
+                Button { text: Tr.t("Common_Cancel"); clicked => { root.done(); } }
+            }
+        }
+    }
+}

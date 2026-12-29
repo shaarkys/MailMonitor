@@ -1,0 +1,98 @@
+// Separate window with one message: the commands of the main window for this message and the same safe preview.
+import { Tr, Theme, Tone, Icon, Label, Line, FlatButton, Separator, VerticalSeparator, AppWindow } from "common.slint";
+import { PreviewPane } from "preview.slint";
+import { Availability } from "main.slint";
+
+export enum MessageCommand { previous, next, mark-read, mark-unread, toggle-flag, delete, delete-permanently, create-rule, headers, save-eml, close }
+
+export component MessageWindow inherits AppWindow {
+    in property <string> subject;
+    title: root.subject;
+    in property <bool> has-previous;
+    in property <bool> has-next;
+    in property <Availability> read;
+    in property <Availability> unread;
+    in property <Availability> flag;
+    in property <Availability> remove;
+    in property <Availability> headers;
+    in property <Availability> eml;
+    in property <string> delete-text;
+    in property <color> account-color;
+    in property <string> account;
+    in property <string> folder;
+    /// "Marked for deletion", or empty.
+    in property <string> marked;
+    in property <string> status;
+    in property <bool> status-failed;
+    callback run(MessageCommand);
+    /// A key press; true when it was a shortcut.
+    callback shortcut(text: string, control: bool, shift: bool, alt: bool) -> bool;
+
+    preferred-width: 900px;
+    preferred-height: 680px;
+    min-width: 480px;
+    min-height: 320px;
+    // The labels disappear step by step when the window is narrow; the icons stay.
+    private property <int> level: self.width > 980px ? 0 : self.width > 820px ? 1 : self.width > 640px ? 2 : 3;
+
+    forward-focus: keys;
+    keys := FocusScope {
+        capture-key-pressed(event) => { root.shortcut(event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject }
+        VerticalLayout {
+            Rectangle {
+                background: Theme.pane;
+                height: Theme.compact ? 36px : 44px;
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 2px;
+                    // Placed by hand so that the labels do not influence the width they depend on.
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        clip: true;
+                        HorizontalLayout {
+                            x: 0;
+                            y: (parent.height - self.preferred-height) / 2;
+                            height: self.preferred-height;
+                            width: self.preferred-width;
+                            spacing: 2px;
+                            FlatButton { icon: @image-url("icons/ArrowUp.svg"); text: root.level < 1 ? Tr.t("MessageWindow_Previous") : ""; name: Tr.t("MessageWindow_Previous"); tip: Tr.t("MessageWindow_PreviousTip"); enabled: root.has-previous; clicked => { root.run(MessageCommand.previous); } }
+                            FlatButton { icon: @image-url("icons/ArrowDown.svg"); text: root.level < 1 ? Tr.t("MessageWindow_Next") : ""; name: Tr.t("MessageWindow_Next"); tip: Tr.t("MessageWindow_NextTip"); enabled: root.has-next; clicked => { root.run(MessageCommand.next); } }
+                            VerticalSeparator { }
+                            FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: root.read.tip; enabled: root.read.enabled; clicked => { root.run(MessageCommand.mark-read); } }
+                            FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: root.unread.tip; enabled: root.unread.enabled; clicked => { root.run(MessageCommand.mark-unread); } }
+                            FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: root.flag.tip; enabled: root.flag.enabled; clicked => { root.run(MessageCommand.toggle-flag); } }
+                            FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 3 ? root.delete-text : ""; name: root.delete-text; tip: root.remove.tip; enabled: root.remove.enabled; clicked(shift) => { root.run(shift ? MessageCommand.delete-permanently : MessageCommand.delete); } }
+                            VerticalSeparator { }
+                            FlatButton { icon: @image-url("icons/Filter.svg"); text: root.level < 1 ? Tr.t("Toolbar_CreateRule") : ""; name: Tr.t("Toolbar_CreateRule"); tip: Tr.t("Tip_CreateRule"); clicked => { root.run(MessageCommand.create-rule); } }
+                            FlatButton { icon: @image-url("icons/Code.svg"); text: root.level < 2 ? Tr.t("Toolbar_Headers") : ""; name: Tr.t("Toolbar_Headers"); tip: root.headers.tip; enabled: root.headers.enabled; clicked => { root.run(MessageCommand.headers); } }
+                            FlatButton { icon: @image-url("icons/Save.svg"); text: root.level < 2 ? Tr.t("Toolbar_SaveEml") : ""; name: Tr.t("Toolbar_SaveEml"); tip: root.eml.tip; enabled: root.eml.enabled; clicked => { root.run(MessageCommand.save-eml); } }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        FlatButton { icon: @image-url("icons/Dismiss.svg"); text: Tr.t("Common_Close"); name: Tr.t("Common_Close"); tip: Tr.t("MessageWindow_CloseTip"); clicked => { root.run(MessageCommand.close); } }
+                    }
+                }
+            }
+            Separator { }
+            HorizontalLayout {
+                padding: 5px;
+                padding-left: 12px;
+                padding-right: 12px;
+                spacing: 8px;
+                alignment: start;
+                VerticalLayout { alignment: center; Rectangle { width: 4px; height: 12px; border-radius: 2px; background: root.account-color; } }
+                Label { text: root.account; tone: Tone.muted; }
+                if root.folder != "": Label { text: "·"; tone: Tone.muted; }
+                if root.folder != "": Label { text: root.folder; tone: Tone.muted; }
+                if root.marked != "": Label { text: "·"; tone: Tone.muted; }
+                if root.marked != "": Label { text: root.marked; tone: Tone.muted; }
+                if root.status != "": Label { text: "·"; tone: Tone.muted; }
+                if root.status != "": Label { text: root.status; tone: root.status-failed ? Tone.error : Tone.muted; }
+            }
+            Separator { }
+            PreviewPane { vertical-stretch: 1; }
+        }
+    }
+}

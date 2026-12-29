@@ -1,0 +1,202 @@
+// Sign-in registrations (OAuth): those of the application and the user's own.
+import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
+import { Tr, Theme, Tone, Icon, Label, Line, Heading, Hint, FlatButton, Separator, VerticalSeparator, AppWindow } from "common.slint";
+import { Card, Note, Field, ValueField, Page, MasterList, MasterRow, StatusText, ButtonRow, Warning } from "account-parts.slint";
+
+export struct RegistrationItem {
+    id: string, name: string, provider: string, origin: string, client-id: string, host: string, status: string, configured: bool, own: bool,
+    accessible-name: string,
+}
+
+/// The edited registration (without the client secret).
+export struct RegistrationFields {
+    provider: int, id: string, name: string, client-id: string, tenant: string, remove-secret: bool,
+    authorization: string, token: string, revocation: string, imap-hosts: string, pop3-hosts: string, scopes: string,
+}
+
+export enum RegistrationCommand { add, edit, remove, save, cancel }
+
+export component OAuthRegistrationsWindow inherits AppWindow {
+    in property <[RegistrationItem]> registrations;
+    in property <int> selected: -1;
+    in property <bool> editing;
+    /// The edited registration does not exist yet.
+    in property <bool> adding;
+    in property <bool> busy;
+    in property <bool> secret-stored;
+    in property <string> error;
+    in property <[string]> providers;
+    in-out property <RegistrationFields> fields;
+    in-out property <string> secret;
+    callback select(int);
+    callback command(RegistrationCommand);
+    callback done();
+    property <RegistrationItem> current: selected >= 0 ? registrations[selected] : { };
+    property <length> labels: 190px;
+    function save() { if root.editing && !root.busy { root.command(RegistrationCommand.save); } }
+
+    title: Tr.t("OAuthSettings_Title");
+    preferred-width: 940px;
+    preferred-height: 660px;
+    min-width: 760px;
+    min-height: 500px;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                if root.editing { root.command(RegistrationCommand.cancel); } else { root.done(); }
+                return accept;
+            }
+            reject
+        }
+        VerticalLayout {
+            HorizontalLayout {
+                vertical-stretch: 1;
+                Rectangle {
+                    width: 290px;
+                    background: Theme.pane;
+                    VerticalLayout {
+                        VerticalLayout { padding: 12px; padding-bottom: 4px; Heading { text: Tr.t("OAuthSettings_List"); } }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            alignment: start;
+                            spacing: 2px;
+                            FlatButton { icon: @image-url("icons/Add.svg"); text: Tr.t("OAuthSettings_Add"); enabled: !root.editing; clicked => { root.command(RegistrationCommand.add); } }
+                            FlatButton { icon: @image-url("icons/Edit.svg"); text: Tr.t("OAuthSettings_Edit"); enabled: !root.editing && root.current.own; clicked => { root.command(RegistrationCommand.edit); } }
+                            FlatButton { icon: @image-url("icons/Delete.svg"); text: Tr.t("OAuthSettings_Remove"); enabled: !root.editing && root.current.own; clicked => { root.command(RegistrationCommand.remove); } }
+                        }
+                        list := MasterList {
+                            enabled: !root.editing;
+                            opacity: root.editing ? 0.5 : 1;
+                            label: Tr.t("OAuthSettings_List");
+                            count: root.registrations.length;
+                            selected: root.selected;
+                            select(index) => { root.select(index); }
+                            for item[index] in root.registrations: MasterRow {
+                                selected: index == root.selected;
+                                focused: list.has-focus;
+                                name: item.accessible-name;
+                                select => { if !root.editing { list.focus(); root.select(index); } }
+                                VerticalLayout { alignment: start; padding-top: 2px; Icon { source: @image-url("icons/Key.svg"); tone: item.configured ? Tone.success : Tone.muted; size: Theme.small-icon; } }
+                                VerticalLayout {
+                                    spacing: 1px;
+                                    horizontal-stretch: 1;
+                                    Line { text: item.name; font-weight: 600; }
+                                    Line { text: item.origin; tone: Tone.muted; font-size: 11px; }
+                                    Line { text: item.client-id; tone: Tone.muted; font-size: 11px; }
+                                }
+                            }
+                        }
+                        VerticalLayout { padding: 12px; padding-top: 8px; Note { text: Tr.t("OAuthSettings_ListHelp"); } }
+                    }
+                }
+                VerticalSeparator { }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.content;
+                    if !root.editing && root.selected < 0: VerticalLayout {
+                        alignment: center;
+                        padding: 24px;
+                        spacing: 12px;
+                        HorizontalLayout { alignment: center; Icon { source: @image-url("icons/Key.svg"); size: 32px; tone: Tone.muted; } }
+                        Hint { text: Tr.t("OAuthSettings_SelectPrompt"); horizontal-alignment: center; }
+                        Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("OAuthSettings_NoReuse"); }
+                    }
+                    if !root.editing && root.selected >= 0: Page {
+                        Card {
+                            Label { text: root.current.name; font-size: Theme.font * 1.35; font-weight: 600; wrap: word-wrap; }
+                            ValueField { label: Tr.t("OAuthSettings_Field_Id"); text: root.current.id; label-width: root.labels; }
+                            ValueField { label: Tr.t("OAuthSettings_Field_Provider"); text: root.current.provider; label-width: root.labels; }
+                            ValueField { label: Tr.t("OAuthSettings_Field_Source"); text: root.current.origin; label-width: root.labels; }
+                            ValueField { label: Tr.t("OAuthSettings_Field_ClientId"); text: root.current.client-id; label-width: root.labels; }
+                            ValueField { label: Tr.t("OAuthSettings_Field_Host"); text: root.current.host; label-width: root.labels; }
+                            if root.current.status != "": Warning { text: root.current.status; }
+                        }
+                        Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("OAuthSettings_NoReuse"); }
+                    }
+                    if root.editing: VerticalLayout {
+                        Page {
+                            Label { text: root.adding ? Tr.t("OAuthSettings_Editor_AddTitle") : Tr.t("OAuthSettings_Editor_EditTitle"); font-size: Theme.font * 1.35; font-weight: 600; wrap: word-wrap; }
+                            Field {
+                                label: Tr.t("OAuthSettings_Field_Provider"); label-width: root.labels; label-offset: 6px;
+                                ComboBox { model: root.providers; current-index <=> root.fields.provider; enabled: root.adding; accessible-label: Tr.t("OAuthSettings_Field_Provider"); }
+                                Hint { text: root.fields.provider == 0 ? Tr.t("OAuthSettings_Help_Microsoft") : root.fields.provider == 1 ? Tr.t("OAuthSettings_Help_Google") : Tr.t("OAuthSettings_Help_Generic"); }
+                            }
+                            Field {
+                                label: Tr.t("OAuthSettings_Field_Name"); label-width: root.labels; label-offset: 6px;
+                                LineEdit { text <=> root.fields.name; accessible-label: Tr.t("OAuthSettings_Field_Name"); accepted => { root.save(); } init => { self.focus(); } }
+                            }
+                            Field {
+                                label: Tr.t("OAuthSettings_Field_Id"); label-width: root.labels; label-offset: 6px;
+                                LineEdit { text <=> root.fields.id; read-only: !root.adding; accessible-label: Tr.t("OAuthSettings_Field_Id"); accepted => { root.save(); } }
+                            }
+                            Field {
+                                label: Tr.t("OAuthSettings_Field_ClientId"); label-width: root.labels; label-offset: 6px;
+                                LineEdit { text <=> root.fields.client-id; accessible-label: Tr.t("OAuthSettings_Field_ClientId"); accepted => { root.save(); } }
+                            }
+                            if root.fields.provider == 0: Field {
+                                label: Tr.t("OAuthSettings_Field_Tenant"); label-width: root.labels; label-offset: 6px;
+                                LineEdit { text <=> root.fields.tenant; accessible-label: Tr.t("OAuthSettings_Field_Tenant"); accepted => { root.save(); } }
+                                Hint { text: Tr.t("OAuthSettings_Tenant_Help"); }
+                            }
+                            if root.fields.provider == 1: Field {
+                                label: Tr.t("OAuthSettings_Field_ClientSecret"); label-width: root.labels; label-offset: 6px;
+                                LineEdit {
+                                    text <=> root.secret; input-type: InputType.password; accessible-label: Tr.t("OAuthSettings_Field_ClientSecret");
+                                    placeholder-text: root.secret-stored ? Tr.t("OAuthSettings_ClientSecret_Stored") : Tr.t("OAuthSettings_ClientSecret_None");
+                                    accepted => { root.save(); }
+                                }
+                                if root.secret-stored: CheckBox { text: Tr.t("OAuthSettings_ClientSecret_Remove"); checked <=> root.fields.remove-secret; }
+                                Hint { text: Tr.t("OAuthSettings_ClientSecret_Help"); }
+                            }
+                            if root.fields.provider == 2: VerticalLayout {
+                                spacing: 12px;
+                                Field {
+                                    label: Tr.t("OAuthSettings_Field_AuthorizationEndpoint"); label-width: root.labels; label-offset: 6px;
+                                    LineEdit { text <=> root.fields.authorization; placeholder-text: "https://"; accessible-label: Tr.t("OAuthSettings_Field_AuthorizationEndpoint"); accepted => { root.save(); } }
+                                }
+                                Field {
+                                    label: Tr.t("OAuthSettings_Field_TokenEndpoint"); label-width: root.labels; label-offset: 6px;
+                                    LineEdit { text <=> root.fields.token; placeholder-text: "https://"; accessible-label: Tr.t("OAuthSettings_Field_TokenEndpoint"); accepted => { root.save(); } }
+                                }
+                                Field {
+                                    label: Tr.t("OAuthSettings_Field_RevocationEndpoint"); label-width: root.labels; label-offset: 6px;
+                                    LineEdit { text <=> root.fields.revocation; placeholder-text: Tr.t("OAuthSettings_Optional"); accessible-label: Tr.t("OAuthSettings_Field_RevocationEndpoint"); accepted => { root.save(); } }
+                                }
+                                Field {
+                                    label: Tr.t("OAuthSettings_Field_ImapHosts"); label-width: root.labels; label-offset: 6px;
+                                    LineEdit { text <=> root.fields.imap-hosts; placeholder-text: "imap.example.com"; accessible-label: Tr.t("OAuthSettings_Field_ImapHosts"); accepted => { root.save(); } }
+                                }
+                                Field {
+                                    label: Tr.t("OAuthSettings_Field_Pop3Hosts"); label-width: root.labels; label-offset: 6px;
+                                    LineEdit { text <=> root.fields.pop3-hosts; placeholder-text: "pop.example.com"; accessible-label: Tr.t("OAuthSettings_Field_Pop3Hosts"); accepted => { root.save(); } }
+                                }
+                                Field {
+                                    label: Tr.t("OAuthSettings_Field_Scopes"); label-width: root.labels; label-offset: 6px;
+                                    LineEdit { text <=> root.fields.scopes; accessible-label: Tr.t("OAuthSettings_Field_Scopes"); accepted => { root.save(); } }
+                                    Hint { text: Tr.t("OAuthSettings_Generic_Help"); }
+                                }
+                            }
+                            Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("OAuthSettings_NoReuse"); }
+                        }
+                        Separator { }
+                        HorizontalLayout {
+                            padding: 10px;
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            spacing: 8px;
+                            VerticalLayout { alignment: center; horizontal-stretch: 1; if root.error != "": StatusText { text: root.error; error: true; } }
+                            Button { text: Tr.t("Common_Save"); primary: true; enabled: !root.busy; clicked => { root.save(); } }
+                            Button { text: Tr.t("Common_Cancel"); clicked => { root.command(RegistrationCommand.cancel); } }
+                        }
+                    }
+                }
+            }
+            ButtonRow {
+                VerticalLayout { alignment: center; horizontal-stretch: 1; if !root.editing && root.error != "": StatusText { text: root.error; error: true; } }
+                Button { text: Tr.t("Common_Close"); clicked => { root.done(); } }
+            }
+        }
+    }
+}

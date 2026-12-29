@@ -1,0 +1,818 @@
+// Main window: menu, command bar, account navigation (tree or tabs), message list, preview and status bar.
+import { ListView, ScrollView, LineEdit, ComboBox, Button } from "std-widgets.slint";
+import { Tr, Theme, Tone, Tones, Icon, IconKey, Icons, Label, Line, Heading, Badge, FlatButton, Banner, Separator, VerticalSeparator, AppWindow } from "common.slint";
+import { Preview, PreviewPane } from "preview.slint";
+
+export enum NavKind { all, account, folder, placeholder }
+
+export struct NavItem {
+    kind: NavKind,
+    name: string,
+    tip: string,
+    unread: string,
+    icon: IconKey,
+    status: IconKey,
+    status-tone: Tone,
+    marker: color,
+    background: color,
+    selected: bool,
+    expandable: bool,
+    expanded: bool,
+    read-only: bool,
+    flat: bool,
+    can-check: bool,
+    folder-options: bool,
+    by-account: bool,
+    by-folder: bool,
+    /// 0 all, 1 unread, 2 read.
+    read-filter: int,
+    flagged-only: bool,
+    can-exclude: bool,
+}
+
+export enum NavCommand { check, tree, flat, by-account, by-folder, filter-all, filter-unread, filter-read, flagged, settings, exclude }
+
+export enum CellKind { account, read, sender, address, subject, folder, received, size, attachment, flag, rules, categories, status }
+
+export struct Column {
+    kind: CellKind,
+    title: string,
+    width: length,
+    /// 0 unsorted, 1 ascending, -1 descending.
+    sort: int,
+    resizable: bool,
+}
+
+export struct ColumnChoice { title: string, visible: bool }
+
+export struct Row {
+    /// Group rows only show their title.
+    group: bool,
+    nested: bool,
+    expanded: bool,
+    title: string,
+    account: string,
+    account-color: color,
+    /// 0 read, 1 unread, 2 new.
+    read: int,
+    read-tip: string,
+    sender: string,
+    address: string,
+    subject: string,
+    folder: string,
+    received: string,
+    size: string,
+    attachment: IconKey,
+    attachment-tip: string,
+    flag: IconKey,
+    flagged: bool,
+    flag-tip: string,
+    rules: string,
+    rule-tip: string,
+    categories: string,
+    status: string,
+    status-tip: string,
+    status-icon: IconKey,
+    status-tone: Tone,
+    marked: bool,
+    has-highlight: bool,
+    highlight: color,
+    background: color,
+    selected: bool,
+    current: bool,
+    accessible-name: string,
+}
+
+export enum Command {
+    add-account, save-eml, import-popman, import-thunderbird, accounts, settings, exit, open-window, mark-read, mark-unread, toggle-flag,
+    delete, delete-permanently, delete-marked, unmark-all, headers, copy-sender, copy-subject, toggle-preview, message-actions, unread-only,
+    account-tabs, diagnostics, refresh-selected, refresh-all, toggle-pause, rules, create-rule, about, check-updates, show-update,
+    exclude-folder, clear-search, dismiss-warning, add-demo,
+}
+
+/// Whether a command is available and why not.
+export struct Availability { enabled: bool, tip: string }
+
+export global Main {
+    in property <[NavItem]> navigation;
+    in property <[NavItem]> tabs;
+    in property <int> selected-tab;
+    in property <bool> tabs-layout;
+    in property <bool> show-tab-folders;
+    in property <[string]> tab-folders;
+    in property <int> selected-tab-folder;
+    in property <[Row]> rows;
+    in property <[Column]> columns;
+    in property <[ColumnChoice]> column-choices;
+    in property <bool> account-stripe;
+    in property <bool> account-edge;
+    in property <bool> has-accounts: true;
+    in property <bool> can-import;
+    in property <bool> paused;
+    in property <bool> unread-only;
+    in property <bool> preview-visible;
+    in property <bool> actions-visible;
+    in property <bool> show-delete-marked;
+    in property <bool> permanent-available;
+    in property <bool> can-exclude-folder;
+    in property <string> exclude-text;
+    in property <string> pause-menu-text;
+    in property <string> pause-text;
+    in property <string> delete-menu-text;
+    in property <string> delete-text;
+    in property <string> delete-marked-text;
+    in property <string> about-text;
+    in property <string> warning;
+    in property <Availability> read;
+    in property <Availability> unread;
+    in property <Availability> flag;
+    in property <Availability> remove;
+    in property <Availability> permanent;
+    in property <Availability> headers;
+    in property <Availability> eml;
+    in property <bool> has-single;
+    in property <string> monitoring-text;
+    in property <string> errors-text;
+    in property <string> last-sync-text;
+    in property <string> count-text;
+    in property <string> marked-text;
+    in property <string> cache-text;
+    in property <string> update-text;
+    in property <string> status-text;
+    in property <string> notice-title;
+    in property <string> notice-text;
+    in property <bool> notice-error;
+    in-out property <string> search;
+    in-out property <length> navigation-width: 220px;
+    in-out property <length> preview-height: 220px;
+
+    callback run(command: Command, shift: bool);
+    callback nav-clicked(index: int);
+    callback nav-toggle(index: int);
+    callback nav-key(key: string) -> bool;
+    callback nav-command(index: int, tabs: bool, command: NavCommand);
+    callback tab-clicked(index: int);
+    callback tab-folder-selected(index: int);
+    callback search-edited(text: string);
+    callback row-clicked(index: int, control: bool, shift: bool);
+    callback row-double-clicked(index: int);
+    /// Selects the row under the menu unless it already belongs to the selection.
+    callback row-menu(index: int);
+    callback list-key(key: string, control: bool, shift: bool) -> bool;
+    /// Window-wide shortcuts; true when the key was used.
+    callback shortcut(key: string, control: bool, shift: bool, alt: bool) -> bool;
+    callback sort(column: int);
+    callback resize-column(column: int, width: length);
+    callback resize-finished();
+    callback move-column(from: int, to: int);
+    callback toggle-column(index: int);
+    callback list-width(width: length);
+    callback panes-changed();
+    callback theme-changed();
+    callback notice-dismissed();
+}
+
+component NavMenu inherits ContextMenuArea {
+    in property <NavItem> item;
+    in property <int> index;
+    in property <bool> tabs;
+    function send(command: NavCommand) { Main.nav-command(root.index, root.tabs, command); }
+    enabled: root.item.kind != NavKind.placeholder;
+    Menu {
+        MenuItem { title: Tr.t("Command_CheckNow"); icon: @image-url("icons/Refresh.svg"); enabled: root.item.can-check; activated => { root.send(NavCommand.check); } }
+        if root.item.kind == NavKind.all: MenuSeparator { }
+        if root.item.kind == NavKind.all: MenuItem { title: Tr.t("View_GroupByAccount"); checkable: true; checked: root.item.by-account; activated => { root.send(NavCommand.by-account); } }
+        if root.item.kind == NavKind.all: MenuItem { title: Tr.t("View_GroupByFolder"); checkable: true; checked: root.item.by-folder; activated => { root.send(NavCommand.by-folder); } }
+        if root.item.kind == NavKind.account && root.item.folder-options: MenuSeparator { }
+        if root.item.kind == NavKind.account && root.item.folder-options: MenuItem { title: Tr.t("View_FolderDisplay_Tree"); checkable: true; checked: !root.item.flat; activated => { root.send(NavCommand.tree); } }
+        if root.item.kind == NavKind.account && root.item.folder-options: MenuItem { title: Tr.t("View_FolderDisplay_Flat"); checkable: true; checked: root.item.flat; activated => { root.send(NavCommand.flat); } }
+        if root.item.kind == NavKind.account && root.item.folder-options: MenuItem { title: Tr.t("View_GroupByFolder"); checkable: true; checked: root.item.by-folder; activated => { root.send(NavCommand.by-folder); } }
+        if root.item.kind == NavKind.account: MenuSeparator { }
+        if root.item.kind == NavKind.account: MenuItem { title: Tr.t("View_ReadFilter_All"); checkable: true; checked: root.item.read-filter == 0; activated => { root.send(NavCommand.filter-all); } }
+        if root.item.kind == NavKind.account: MenuItem { title: Tr.t("View_ReadFilter_Unread"); checkable: true; checked: root.item.read-filter == 1; activated => { root.send(NavCommand.filter-unread); } }
+        if root.item.kind == NavKind.account: MenuItem { title: Tr.t("View_ReadFilter_Read"); checkable: true; checked: root.item.read-filter == 2; activated => { root.send(NavCommand.filter-read); } }
+        if root.item.kind == NavKind.account && root.item.folder-options: MenuItem { title: Tr.t("View_FlaggedOnly"); checkable: true; checked: root.item.flagged-only; activated => { root.send(NavCommand.flagged); } }
+        if root.item.kind == NavKind.account: MenuSeparator { }
+        if root.item.kind == NavKind.account: MenuItem { title: Tr.t("Command_AccountSettings"); icon: @image-url("icons/Settings.svg"); activated => { root.send(NavCommand.settings); } }
+        if root.item.kind == NavKind.folder && root.item.can-exclude: MenuItem { title: Tr.t("Command_ExcludeFolder"); icon: @image-url("icons/Filter.svg"); activated => { root.send(NavCommand.exclude); } }
+    }
+}
+
+component NavigationRow inherits Rectangle {
+    in property <NavItem> item;
+    in property <int> index;
+    private property <bool> account: item.kind == NavKind.account;
+    height: Theme.row + 4px + (account ? 6px : 0px);
+    accessible-role: list-item;
+    accessible-label: item.tip == "" ? item.name : item.name + ", " + item.tip;
+    accessible-item-selected: item.selected;
+    accessible-action-default => { Main.nav-clicked(root.index); }
+    NavMenu {
+        item: root.item;
+        index: root.index;
+        touch := TouchArea {
+            y: root.account ? 6px : 0px;
+            height: parent.height - self.y;
+            clicked => { Main.nav-clicked(root.index); }
+            double-clicked => { Main.nav-toggle(root.index); }
+            Rectangle { background: root.item.background; }
+            Rectangle { background: root.item.selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent; }
+            HorizontalLayout {
+                padding-left: root.item.kind == NavKind.folder || root.item.kind == NavKind.placeholder ? 34px : 4px;
+                padding-right: 8px;
+                spacing: 6px;
+                Rectangle {
+                    width: 14px;
+                    visible: root.item.expandable;
+                    Icon { source: root.item.expanded ? @image-url("icons/ArrowDown.svg") : @image-url("icons/ChevronRight.svg"); size: 12px; tone: Tone.muted; }
+                    TouchArea { clicked => { Main.nav-toggle(root.index); } }
+                }
+                if root.account: VerticalLayout { alignment: center; Rectangle { width: 4px; height: 14px; border-radius: 2px; background: root.item.marker; } }
+                if !root.account && root.item.kind != NavKind.placeholder: VerticalLayout { alignment: center; Icon { source: Icons.get(root.item.icon); } }
+                Line { text: root.item.name; font-weight: root.item.kind == NavKind.all ? 600 : 400; tone: root.item.kind == NavKind.placeholder ? Tone.muted : Tone.normal; }
+                if root.account && root.item.flat: VerticalLayout { alignment: center; Icon { source: @image-url("icons/TextBulletList.svg"); size: Theme.small-icon; tone: Tone.muted; } }
+                if root.item.read-only: VerticalLayout { alignment: center; Icon { source: @image-url("icons/LockClosed.svg"); size: Theme.small-icon; tone: Tone.muted; } }
+                if root.item.status != IconKey.none: VerticalLayout { alignment: center; Icon { source: Icons.get(root.item.status); size: Theme.small-icon; tone: root.item.status-tone; } }
+                if root.item.unread != "": VerticalLayout { alignment: center; Badge { text: root.item.unread; } }
+            }
+            if root.item.tip != "": Tooltip { text: @markdown("\{root.item.tip}"); }
+        }
+    }
+}
+
+component AccountTab inherits Rectangle {
+    in property <NavItem> item;
+    in property <int> index;
+    in property <bool> selected;
+    width: layout.preferred-width;
+    background: item.background;
+    accessible-role: tab;
+    accessible-label: item.tip == "" ? item.name : item.name + ", " + item.tip;
+    accessible-item-selected: selected;
+    accessible-action-default => { Main.tab-clicked(root.index); }
+    NavMenu {
+        item: root.item;
+        index: root.index;
+        tabs: true;
+        touch := TouchArea {
+            clicked => { Main.tab-clicked(root.index); }
+            Rectangle { background: root.selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent; }
+            Rectangle { y: parent.height - 2px; height: 2px; background: root.selected ? Theme.accent : transparent; }
+            layout := HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 6px;
+                if root.item.kind == NavKind.all: VerticalLayout { alignment: center; Icon { source: @image-url("icons/MailMultiple.svg"); size: Theme.small-icon; } }
+                if root.item.kind == NavKind.account && (Main.account-stripe || Main.account-edge): VerticalLayout { alignment: center; Rectangle { width: 4px; height: 14px; border-radius: 2px; background: root.item.marker; } }
+                Label { text: root.item.name; font-weight: root.item.kind == NavKind.all ? 600 : 400; max-width: 220px; overflow: elide; }
+                if root.item.read-only: VerticalLayout { alignment: center; Icon { source: @image-url("icons/LockClosed.svg"); size: Theme.small-icon; tone: Tone.muted; } }
+                if root.item.status != IconKey.none: VerticalLayout { alignment: center; Icon { source: Icons.get(root.item.status); size: Theme.small-icon; tone: root.item.status-tone; } }
+                if root.item.unread != "": VerticalLayout { alignment: center; Badge { text: root.item.unread; } }
+            }
+            if root.item.tip != "": Tooltip { text: @markdown("\{root.item.tip}"); }
+        }
+    }
+}
+
+component CellText inherits Rectangle {
+    in property <string> text;
+    in property <Tone> tone;
+    in property <bool> bold;
+    in property <bool> strike;
+    in property <TextHorizontalAlignment> align;
+    in property <string> tip;
+    horizontal-stretch: 1;
+    label := Label {
+        x: 6px;
+        width: max(0px, parent.width - 12px);
+        text: root.text;
+        tone: root.tone;
+        font-weight: root.bold ? 600 : 400;
+        overflow: elide;
+        horizontal-alignment: root.align;
+    }
+    if root.strike: Rectangle { x: 6px; width: min(label.preferred-width, label.width); height: 1px; background: Tones.get(root.tone); }
+    if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+component CellIcon inherits Rectangle {
+    in property <IconKey> icon;
+    in property <Tone> tone;
+    in property <length> size: Theme.small-icon;
+    in property <string> tip;
+    if root.icon != IconKey.none: Icon { source: Icons.get(root.icon); size: root.size; tone: root.tone; }
+    if root.tip != "" && root.icon != IconKey.none: Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+component MessageRow inherits Rectangle {
+    in property <Row> data;
+    in property <int> index;
+    callback menu(position: Point);
+    height: Theme.row;
+    accessible-role: list-item;
+    accessible-label: data.group ? data.title : data.accessible-name;
+    accessible-item-selected: data.selected;
+    accessible-item-index: index;
+    accessible-action-default => { Main.row-clicked(root.index, false, false); }
+    Rectangle { background: root.data.background; }
+    Rectangle {
+        background: root.data.selected ? Theme.selection : touch.has-hover && !root.data.group ? Theme.hover : transparent;
+        border-width: root.data.current ? 1px : 0px;
+        border-color: Theme.accent;
+    }
+    touch := TouchArea {
+        private property <bool> control;
+        private property <bool> shift;
+        pointer-event(event) => {
+            self.control = event.modifiers.control;
+            self.shift = event.modifiers.shift;
+            if event.button == PointerEventButton.right && event.kind == PointerEventKind.up {
+                if root.data.group { return; }
+                Main.row-menu(root.index);
+                root.menu({ x: self.absolute-position.x + self.mouse-x, y: self.absolute-position.y + self.mouse-y });
+            }
+        }
+        clicked => { Main.row-clicked(root.index, self.control, self.shift); }
+        double-clicked => { Main.row-double-clicked(root.index); }
+    }
+    if root.data.group: HorizontalLayout {
+        padding-left: root.data.nested ? 26px : 8px;
+        spacing: 6px;
+        VerticalLayout { alignment: center; Icon { source: root.data.expanded ? @image-url("icons/ArrowDown.svg") : @image-url("icons/ChevronRight.svg"); size: 12px; tone: Tone.muted; } }
+        Heading { text: root.data.title; }
+    }
+    if !root.data.group && Main.account-edge: Rectangle { x: 0; width: 4px; background: root.data.has-highlight ? root.data.highlight : root.data.account-color; }
+    if !root.data.group: HorizontalLayout {
+        opacity: root.data.marked ? (Theme.dark ? 0.55 : 0.8) : 1;
+        padding-left: Main.account-edge ? 4px : 0px;
+        alignment: start;
+        for column in Main.columns: Rectangle {
+            width: column.width;
+            clip: true;
+            if column.kind == CellKind.account: HorizontalLayout {
+                padding-left: 6px;
+                if Main.account-stripe: VerticalLayout { alignment: center; Rectangle { width: 4px; height: 12px; border-radius: 2px; background: root.data.account-color; } }
+                CellText { text: root.data.account; tip: root.data.account; }
+            }
+            if column.kind == CellKind.read && root.data.read > 0: CellIcon {
+                icon: root.data.read == 2 ? IconKey.mail-unread : IconKey.circle;
+                size: root.data.read == 2 ? Theme.small-icon : 8px;
+                tone: Tone.accent;
+                tip: root.data.read-tip;
+            }
+            if column.kind == CellKind.sender: CellText { text: root.data.sender; bold: root.data.read > 0; strike: root.data.marked; }
+            if column.kind == CellKind.address: CellText { text: root.data.address; }
+            if column.kind == CellKind.subject: HorizontalLayout {
+                if root.data.has-highlight: HorizontalLayout { padding: 3px; padding-left: 6px; padding-right: 0px; Rectangle { width: 4px; border-radius: 2px; background: root.data.highlight; } }
+                if root.data.marked: HorizontalLayout { padding-left: 6px; CellIcon { width: Theme.small-icon; icon: IconKey.delete; tone: Tone.error; tip: Tr.t("Row_MarkedForDeletion"); } }
+                CellText {
+                    text: root.data.subject;
+                    bold: root.data.read > 0;
+                    strike: root.data.marked;
+                    tone: root.data.read == 2 && !root.data.selected ? Tone.accent : Tone.normal;
+                    tip: root.data.rule-tip;
+                }
+            }
+            if column.kind == CellKind.folder: CellText { text: root.data.folder; tone: Tone.muted; tip: root.data.folder; }
+            if column.kind == CellKind.received: CellText { text: root.data.received; bold: root.data.read > 0; strike: root.data.marked; }
+            if column.kind == CellKind.size: CellText { text: root.data.size; tone: Tone.muted; align: right; }
+            if column.kind == CellKind.attachment: CellIcon { icon: root.data.attachment; tone: Tone.muted; tip: root.data.attachment-tip; }
+            if column.kind == CellKind.flag: CellIcon { icon: root.data.flag; tone: root.data.flagged ? Tone.flag : Tone.muted; tip: root.data.flag-tip; }
+            if column.kind == CellKind.rules: CellText { text: root.data.rules; }
+            if column.kind == CellKind.categories: CellText { text: root.data.categories; tone: Tone.muted; tip: root.data.categories; }
+            if column.kind == CellKind.status: HorizontalLayout {
+                if root.data.status-icon != IconKey.none: HorizontalLayout { padding-left: 6px; CellIcon { width: Theme.small-icon; icon: root.data.status-icon; tone: root.data.status-tone; } }
+                CellText { text: root.data.status; tip: root.data.status-tip; }
+            }
+        }
+    }
+}
+
+component HeaderCell inherits Rectangle {
+    in property <Column> column;
+    in property <int> index;
+    width: column.width;
+    clip: true;
+    accessible-role: button;
+    accessible-label: column.title;
+    accessible-action-default => { Main.sort(root.index); }
+    private property <length> drag;
+    touch := TouchArea {
+        clicked => { if abs(self.mouse-x - self.pressed-x) < 6px { Main.sort(root.index); } }
+        moved => { if self.pressed { root.drag = self.mouse-x - self.pressed-x; } }
+        pointer-event(event) => {
+            if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
+                if root.drag > root.width * 0.6 {
+                    Main.move-column(root.index, root.index + max(1, round((root.drag - root.width * 0.5) / 120px)));
+                } else if root.drag < -20px - root.width * 0.1 {
+                    Main.move-column(root.index, root.index - max(1, round(-root.drag / 120px)));
+                }
+                root.drag = 0;
+            }
+        }
+    }
+    Rectangle { background: touch.pressed ? Theme.pressed : touch.has-hover ? Theme.hover : transparent; }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 3px;
+        if column.resizable: Line { text: root.column.title; font-weight: 600; }
+        if !column.resizable: Icon {
+            y: (root.height - self.height) / 2;
+            source: column.kind == CellKind.read ? @image-url("icons/Mail.svg") : column.kind == CellKind.flag ? @image-url("icons/Flag.svg") : @image-url("icons/Attach.svg");
+            size: Theme.small-icon;
+            tone: Tone.muted;
+        }
+        if column.sort != 0 && column.resizable: VerticalLayout { alignment: center; Icon { source: root.column.sort > 0 ? @image-url("icons/ArrowUp.svg") : @image-url("icons/ArrowDown.svg"); size: 12px; tone: Tone.muted; } }
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.border; }
+    if column.resizable: TouchArea {
+        x: parent.width - 6px;
+        width: 6px;
+        mouse-cursor: ew-resize;
+        moved => { if self.pressed { Main.resize-column(root.index, root.width + self.mouse-x - self.pressed-x); } }
+        pointer-event(event) => { if event.kind == PointerEventKind.up { Main.resize-finished(); } }
+    }
+    Tooltip { text: @markdown("\{root.column.title}"); }
+}
+
+component MessageMenu inherits ContextMenuArea {
+    enabled: false;
+    Menu {
+        MenuItem { title: Tr.t("Command_OpenInWindow"); icon: @image-url("icons/WindowNew.svg"); enabled: Main.has-single; activated => { Main.run(Command.open-window, false); } }
+        MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); icon: @image-url("icons/Filter.svg"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
+        MenuSeparator { }
+        MenuItem { title: Tr.t("Command_MarkRead"); icon: @image-url("icons/MailRead.svg"); enabled: Main.read.enabled; activated => { Main.run(Command.mark-read, false); } }
+        MenuItem { title: Tr.t("Command_MarkUnread"); icon: @image-url("icons/MailUnread.svg"); enabled: Main.unread.enabled; activated => { Main.run(Command.mark-unread, false); } }
+        MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/Flag.svg"); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
+        MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
+        if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
+        if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
+        MenuSeparator { }
+        MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/Code.svg"); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
+        MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/Save.svg"); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
+        MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/Copy.svg"); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }
+        MenuItem { title: Tr.t("Command_CopySubject"); enabled: Main.has-single; activated => { Main.run(Command.copy-subject, false); } }
+        if Main.can-exclude-folder: MenuItem { title: Main.exclude-text; icon: @image-url("icons/Folder.svg"); activated => { Main.run(Command.exclude-folder, false); } }
+        MenuSeparator { }
+        MenuItem { title: Tr.t("Command_RefreshSelected"); icon: @image-url("icons/Refresh.svg"); activated => { Main.run(Command.refresh-selected, false); } }
+    }
+}
+
+component MessageList inherits Rectangle {
+    background: Theme.content;
+    public function focus-list() { keys.focus(); }
+    public function show-row(index: int) {
+        if index * Theme.row < -list.content-y { list.content-y = -index * Theme.row; }
+        if (index + 1) * Theme.row > -list.content-y + list.visible-height { list.content-y = list.visible-height - (index + 1) * Theme.row; }
+    }
+    private property <length> inner-width: list.visible-width;
+    changed inner-width => { Main.list-width(inner-width - (Main.account-edge ? 4px : 0px)); }
+    init => { Main.list-width(inner-width); }
+    keys := FocusScope {
+        key-pressed(event) => { Main.list-key(event.text, event.modifiers.control, event.modifiers.shift) ? accept : reject }
+        VerticalLayout {
+            Rectangle {
+                height: Theme.row;
+                background: Theme.pane;
+                ContextMenuArea {
+                    HorizontalLayout {
+                        alignment: start;
+                        padding-left: Main.account-edge ? 4px : 0px;
+                        for column[i] in Main.columns: HeaderCell { column: column; index: i; }
+                    }
+                    Menu {
+                        for choice[i] in Main.column-choices: MenuItem { title: choice.title; checkable: true; checked: choice.visible; activated => { Main.toggle-column(i); } }
+                    }
+                }
+                Separator { y: parent.height - 1px; }
+            }
+            Rectangle {
+                list := ListView {
+                    horizontal-scrollbar-policy: always-off;
+                    for row[i] in Main.rows: MessageRow { data: row; index: i; menu(p) => { menu.show({ x: p.x - menu.absolute-position.x, y: p.y - menu.absolute-position.y }); } }
+                }
+                menu := MessageMenu { }
+            }
+        }
+    }
+}
+
+component CommandBar inherits Rectangle {
+    background: Theme.pane;
+    height: Theme.compact ? 36px : 44px;
+    // The labels disappear step by step when the window is narrow; the icons stay.
+    private property <int> level: self.width > 1230px ? 0 : self.width > 1080px ? 2 : self.width > 960px ? 3 : self.width > 700px ? 4 : 5;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 8px;
+        spacing: 2px;
+        // Placed by hand so that the labels do not influence the width they depend on.
+        Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+            HorizontalLayout {
+                x: 0;
+                y: (parent.height - self.preferred-height) / 2;
+                height: self.preferred-height;
+                spacing: 2px;
+                FlatButton { icon: @image-url("icons/Refresh.svg"); text: root.level < 5 ? Tr.t("Toolbar_Refresh") : ""; name: Tr.t("Toolbar_Refresh"); tip: Tr.t("Tip_RefreshSelected"); clicked => { Main.run(Command.refresh-selected, false); } }
+                FlatButton { icon: @image-url("icons/Sync.svg"); text: root.level < 4 ? Tr.t("Toolbar_RefreshAll") : ""; name: Tr.t("Toolbar_RefreshAll"); tip: Tr.t("Tip_RefreshAll"); clicked => { Main.run(Command.refresh-all, false); } }
+                FlatButton { icon: Main.paused ? @image-url("icons/Play.svg") : @image-url("icons/Pause.svg"); text: root.level < 4 ? Main.pause-text : ""; name: Main.pause-text; tip: Tr.t("Tip_TogglePause"); clicked => { Main.run(Command.toggle-pause, false); } }
+                VerticalSeparator { }
+                FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: Main.read.tip; enabled: Main.read.enabled; clicked => { Main.run(Command.mark-read, false); } }
+                FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: Main.unread.tip; enabled: Main.unread.enabled; clicked => { Main.run(Command.mark-unread, false); } }
+                FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: Main.flag.tip; enabled: Main.flag.enabled; clicked => { Main.run(Command.toggle-flag, false); } }
+                FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 3 ? Main.delete-text : ""; name: Main.delete-text; tip: Main.remove.tip; enabled: Main.remove.enabled; clicked(shift) => { Main.run(Command.delete, shift); } }
+                if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 3 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); clicked => { Main.run(Command.delete-marked, false); } }
+                VerticalSeparator { }
+                FlatButton { icon: @image-url("icons/Code.svg"); text: root.level < 2 ? Tr.t("Toolbar_Headers") : ""; name: Tr.t("Toolbar_Headers"); tip: Main.headers.tip; enabled: Main.headers.enabled; clicked => { Main.run(Command.headers, false); } }
+                FlatButton { icon: @image-url("icons/Save.svg"); text: root.level < 2 ? Tr.t("Toolbar_SaveEml") : ""; name: Tr.t("Toolbar_SaveEml"); tip: Main.eml.tip; enabled: Main.eml.enabled; clicked => { Main.run(Command.save-eml, false); } }
+                VerticalSeparator { }
+                FlatButton { icon: @image-url("icons/PanelBottom.svg"); text: root.level < 1 ? Tr.t("Toolbar_Preview") : ""; name: Tr.t("Toolbar_Preview"); tip: Tr.t("Tip_TogglePreview"); checkable: true; checked: Main.preview-visible; clicked => { Main.run(Command.toggle-preview, false); } }
+                FlatButton { icon: @image-url("icons/Filter.svg"); text: root.level < 1 ? Tr.t("Filter_UnreadOnly") : ""; name: Tr.t("Filter_UnreadOnly"); tip: Tr.t("Tip_UnreadOnly"); checkable: true; checked: Main.unread-only; clicked => { Main.run(Command.unread-only, false); } }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                search := LineEdit {
+                    min-width: 160px;
+                    preferred-width: 260px;
+                    max-width: 260px;
+                    height: 26px;
+                    font-size: Theme.font;
+                    placeholder-text: Tr.t("Search_Watermark");
+                    accessible-label: Tr.t("Search_Name");
+                    text <=> Main.search;
+                    edited(text) => { Main.search-edited(text); }
+                }
+                if Main.search != "": FlatButton { icon: @image-url("icons/Dismiss.svg"); icon-size: Theme.small-icon; name: Tr.t("Search_Clear"); tip: Tr.t("Search_Clear"); clicked => { Main.run(Command.clear-search, false); } }
+            }
+        }
+    }
+    Separator { y: parent.height - 1px; }
+    public function focus-search() { search.focus(); }
+}
+
+component StatusItem inherits HorizontalLayout {
+    in property <image> icon;
+    in property <string> text;
+    in property <Tone> tone: Tone.muted;
+    spacing: 5px;
+    padding-left: 8px;
+    padding-right: 8px;
+    VerticalLayout { alignment: center; Icon { source: root.icon; size: Theme.small-icon; tone: root.tone; } }
+    Label { text: root.text; }
+}
+
+component StatusBar inherits Rectangle {
+    background: Theme.pane;
+    height: 26px;
+    Separator { y: 0; }
+    HorizontalLayout {
+        padding-right: 8px;
+        HorizontalLayout {
+            alignment: start;
+            horizontal-stretch: 1;
+            StatusItem { icon: Main.paused ? @image-url("icons/Pause.svg") : @image-url("icons/Pulse.svg"); tone: Main.paused ? Tone.muted : Tone.success; text: Main.monitoring-text; }
+            if Main.errors-text != "": FlatButton { icon: @image-url("icons/Error.svg"); icon-size: Theme.small-icon; text: Main.errors-text; tone: Tone.error; underline: true; tip: Tr.t("Tip_OpenDiagnostics"); clicked => { Main.run(Command.diagnostics, false); } }
+            VerticalSeparator { }
+            StatusItem { icon: @image-url("icons/Clock.svg"); text: Main.last-sync-text; }
+            VerticalSeparator { }
+            StatusItem { icon: @image-url("icons/Mail.svg"); text: Main.count-text; }
+            if Main.update-text != "": FlatButton { icon: @image-url("icons/ArrowDown.svg"); icon-size: Theme.small-icon; text: Main.update-text; tone: Tone.accent; underline: true; tip: Tr.t("Tip_ShowUpdate"); clicked => { Main.run(Command.show-update, false); } }
+            if Main.marked-text != "": StatusItem { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: Main.marked-text; }
+            VerticalSeparator { }
+            StatusItem { icon: @image-url("icons/Database.svg"); text: Main.cache-text; }
+        }
+        Label { text: Main.status-text; tone: Tone.muted; overflow: elide; accessible-role: text; accessible-label: self.text; }
+    }
+}
+
+component EmptyState inherits Rectangle {
+    background: Theme.content;
+    VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        HorizontalLayout { alignment: center; Icon { source: @image-url("icons/MailMultiple.svg"); size: 40px; tone: Tone.accent; } }
+        Label { text: Tr.t("Empty_Title"); font-size: 18px; font-weight: 600; horizontal-alignment: center; }
+        Label { text: Tr.t("Empty_Text"); tone: Tone.muted; horizontal-alignment: center; }
+        HorizontalLayout { alignment: center; spacing: 8px;
+            Button { primary: true; text: Tr.t("Command_AddAccount"); clicked => { Main.run(Command.add-account, false); } }
+            Button { text: Tr.t("Empty_AddDemo"); clicked => { Main.run(Command.add-demo, false); } }
+        }
+        if Main.can-import: Label { text: Tr.t("Empty_Import"); tone: Tone.muted; horizontal-alignment: center; }
+        if Main.can-import: HorizontalLayout { alignment: center; spacing: 8px;
+            FlatButton { text: Tr.t("Empty_ImportPopMan"); underline: true; tone: Tone.accent; clicked => { Main.run(Command.import-popman, false); } }
+            FlatButton { text: Tr.t("Empty_ImportThunderbird"); underline: true; tone: Tone.accent; clicked => { Main.run(Command.import-thunderbird, false); } }
+        }
+    }
+}
+
+component MessageActions inherits Rectangle {
+    background: Theme.pane;
+    height: Theme.compact ? 32px : 38px;
+    clip: true;
+    private property <int> level: self.width > 900px ? 0 : self.width > 720px ? 2 : self.width > 480px ? 3 : 4;
+    HorizontalLayout {
+        x: 0;
+        width: self.preferred-width;
+        padding: 3px;
+        padding-left: 8px;
+        spacing: 2px;
+        alignment: start;
+        FlatButton { icon: @image-url("icons/WindowNew.svg"); text: root.level < 1 ? Tr.t("Toolbar_OpenInWindow") : ""; name: Tr.t("Toolbar_OpenInWindow"); tip: Tr.t("Tip_OpenInWindow"); enabled: Main.has-single; clicked => { Main.run(Command.open-window, false); } }
+        FlatButton { icon: @image-url("icons/Filter.svg"); text: root.level < 1 ? Tr.t("Toolbar_CreateRule") : ""; name: Tr.t("Toolbar_CreateRule"); tip: Tr.t("Tip_CreateRule"); enabled: Main.has-single; clicked => { Main.run(Command.create-rule, false); } }
+        VerticalSeparator { }
+        FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: Main.read.tip; enabled: Main.read.enabled; clicked => { Main.run(Command.mark-read, false); } }
+        FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: Main.unread.tip; enabled: Main.unread.enabled; clicked => { Main.run(Command.mark-unread, false); } }
+        FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: Main.flag.tip; enabled: Main.flag.enabled; clicked => { Main.run(Command.toggle-flag, false); } }
+        VerticalSeparator { }
+        FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 4 ? Main.delete-text : ""; name: Main.delete-text; tip: Main.remove.tip; enabled: Main.remove.enabled; clicked(shift) => { Main.run(Command.delete, shift); } }
+        if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 4 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); clicked => { Main.run(Command.delete-marked, false); } }
+    }
+    Separator { y: parent.height - 1px; }
+}
+
+export component MainWindow inherits AppWindow {
+    title: "MailMonitor";
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    min-width: 640px;
+    min-height: 400px;
+    private property <bool> dark: Theme.dark;
+    changed dark => { Main.theme-changed(); }
+    public function focus-list() { list.focus-list(); }
+    public function focus-search() { commands.focus-search(); }
+    public function show-row(index: int) { list.show-row(index); }
+
+    MenuBar {
+        Menu {
+            title: Tr.t("Menu_File");
+            MenuItem { title: Tr.t("Command_AddAccount"); icon: @image-url("icons/Add.svg"); shortcut: @keys(Control + N); activated => { Main.run(Command.add-account, false); } }
+            MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/Save.svg"); shortcut: @keys(Control + S); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
+            if Main.can-import: MenuSeparator { }
+            if Main.can-import: MenuItem { title: Tr.t("Menu_ImportPopMan"); icon: @image-url("icons/Open.svg"); activated => { Main.run(Command.import-popman, false); } }
+            if Main.can-import: MenuItem { title: Tr.t("Menu_ImportThunderbird"); activated => { Main.run(Command.import-thunderbird, false); } }
+            MenuSeparator { }
+            MenuItem { title: Tr.t("Command_Accounts"); icon: @image-url("icons/People.svg"); activated => { Main.run(Command.accounts, false); } }
+            MenuItem { title: Tr.t("Command_Settings"); icon: @image-url("icons/Settings.svg"); activated => { Main.run(Command.settings, false); } }
+            MenuSeparator { }
+            MenuItem { title: Tr.t("Command_Exit"); icon: @image-url("icons/SignOut.svg"); activated => { Main.run(Command.exit, false); } }
+        }
+        Menu {
+            title: Tr.t("Menu_Message");
+            MenuItem { title: Tr.t("Command_OpenInWindow"); icon: @image-url("icons/WindowNew.svg"); enabled: Main.has-single; activated => { Main.run(Command.open-window, false); } }
+            MenuSeparator { }
+            MenuItem { title: Tr.t("Command_MarkRead"); icon: @image-url("icons/MailRead.svg"); shortcut: @keys(Control + Q); enabled: Main.read.enabled; activated => { Main.run(Command.mark-read, false); } }
+            MenuItem { title: Tr.t("Command_MarkUnread"); icon: @image-url("icons/MailUnread.svg"); shortcut: @keys(Control + U); enabled: Main.unread.enabled; activated => { Main.run(Command.mark-unread, false); } }
+            MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/Flag.svg"); shortcut: @keys(Control + Shift + G); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
+            MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
+            if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
+            if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
+            if Main.show-delete-marked: MenuItem { title: Tr.t("Command_UnmarkAll"); activated => { Main.run(Command.unmark-all, false); } }
+            MenuSeparator { }
+            MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/Code.svg"); shortcut: @keys(Control + H); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
+            MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/Copy.svg"); shortcut: @keys(Control + Shift + C); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }
+            MenuItem { title: Tr.t("Command_CopySubject"); shortcut: @keys(Control + Shift + T); enabled: Main.has-single; activated => { Main.run(Command.copy-subject, false); } }
+        }
+        Menu {
+            title: Tr.t("Menu_View");
+            MenuItem { title: Tr.t("Command_TogglePreview"); icon: @image-url("icons/PanelBottom.svg"); shortcut: @keys(F8); activated => { Main.run(Command.toggle-preview, false); } }
+            MenuItem { title: Tr.t("Command_MessageActions"); checkable: true; checked: Main.actions-visible; enabled: Main.preview-visible; activated => { Main.run(Command.message-actions, false); } }
+            MenuItem { title: Tr.t("Command_UnreadOnly"); checkable: true; checked: Main.unread-only; shortcut: @keys(Control + Shift + U); activated => { Main.run(Command.unread-only, false); } }
+            MenuItem { title: Tr.t("Command_AccountTabs"); checkable: true; checked: Main.tabs-layout; activated => { Main.run(Command.account-tabs, false); } }
+            Menu {
+                title: Tr.t("Menu_Columns");
+                for choice[i] in Main.column-choices: MenuItem { title: choice.title; checkable: true; checked: choice.visible; activated => { Main.toggle-column(i); } }
+            }
+            MenuSeparator { }
+            MenuItem { title: Tr.t("Command_Diagnostics"); icon: @image-url("icons/Pulse.svg"); activated => { Main.run(Command.diagnostics, false); } }
+        }
+        Menu {
+            title: Tr.t("Menu_Monitoring");
+            MenuItem { title: Tr.t("Command_RefreshSelected"); icon: @image-url("icons/Refresh.svg"); shortcut: @keys(F5); activated => { Main.run(Command.refresh-selected, false); } }
+            MenuItem { title: Tr.t("Command_RefreshAll"); icon: @image-url("icons/Sync.svg"); shortcut: @keys(Shift + F5); activated => { Main.run(Command.refresh-all, false); } }
+            MenuItem { title: Main.pause-menu-text; icon: @image-url("icons/Pause.svg"); shortcut: @keys(Control + P); activated => { Main.run(Command.toggle-pause, false); } }
+        }
+        Menu {
+            title: Tr.t("Menu_Tools");
+            MenuItem { title: Tr.t("Command_Rules"); icon: @image-url("icons/Filter.svg"); shortcut: @keys(Control + R); activated => { Main.run(Command.rules, false); } }
+            MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
+        }
+        Menu {
+            title: Tr.t("Menu_Help");
+            MenuItem { title: Main.about-text; icon: @image-url("icons/Info.svg"); activated => { Main.run(Command.about, false); } }
+            MenuItem { title: Tr.t("Command_CheckForUpdates"); icon: @image-url("icons/ArrowDown.svg"); activated => { Main.run(Command.check-updates, false); } }
+        }
+    }
+
+    forward-focus: scope;
+    scope := FocusScope {
+        capture-key-pressed(event) => { Main.shortcut(event.text, event.modifiers.control, event.modifiers.shift, event.modifiers.alt) ? accept : reject }
+        VerticalLayout {
+            commands := CommandBar { }
+            if Main.warning != "": Banner {
+                text: Main.warning;
+                FlatButton { icon: @image-url("icons/Dismiss.svg"); icon-size: Theme.small-icon; name: Tr.t("Common_Dismiss"); tip: Tr.t("Common_Dismiss"); clicked => { Main.run(Command.dismiss-warning, false); } }
+            }
+            HorizontalLayout {
+                vertical-stretch: 1;
+                if !Main.tabs-layout: Rectangle {
+                    width: Main.navigation-width;
+                    background: Theme.pane;
+                    navigation := FocusScope {
+                        key-pressed(event) => { Main.nav-key(event.text) ? accept : reject }
+                        ListView {
+                            horizontal-scrollbar-policy: always-off;
+                            for item[i] in Main.navigation: NavigationRow { item: item; index: i; }
+                        }
+                    }
+                }
+                if !Main.tabs-layout: Rectangle {
+                    width: 5px;
+                    VerticalSeparator { }
+                    TouchArea {
+                        mouse-cursor: ew-resize;
+                        moved => { if self.pressed { Main.navigation-width = clamp(Main.navigation-width + self.mouse-x - self.pressed-x, 140px, max(140px, root.width - 420px)); } }
+                        pointer-event(event) => { if event.kind == PointerEventKind.up { Main.panes-changed(); } }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    if Main.tabs-layout: Rectangle {
+                        height: 34px;
+                        background: Theme.pane;
+                        HorizontalLayout {
+                            ScrollView {
+                                horizontal-stretch: 1;
+                                vertical-scrollbar-policy: always-off;
+                                HorizontalLayout {
+                                    alignment: start;
+                                    spacing: 3px;
+                                    for item[i] in Main.tabs: AccountTab { item: item; index: i; selected: i == Main.selected-tab; }
+                                }
+                            }
+                            if Main.show-tab-folders: VerticalLayout {
+                                alignment: center;
+                                padding-left: 6px;
+                                padding-right: 8px;
+                                ComboBox {
+                                    width: 200px;
+                                    height: 26px;
+                                    model: Main.tab-folders;
+                                    current-index: Main.selected-tab-folder;
+                                    accessible-label: Tr.t("Tabs_Folder");
+                                    selected => { Main.tab-folder-selected(self.current-index); }
+                                }
+                            }
+                        }
+                        Separator { y: parent.height - 1px; }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        min-height: 120px;
+                        list := MessageList { visible: Main.has-accounts; }
+                        if !Main.has-accounts: EmptyState { }
+                    }
+                    if Main.preview-visible && Main.has-accounts: Rectangle {
+                        height: 5px;
+                        Separator { y: 2px; }
+                        TouchArea {
+                            mouse-cursor: ns-resize;
+                            moved => { if self.pressed { Main.preview-height = clamp(Main.preview-height - self.mouse-y + self.pressed-y, 80px, max(80px, root.height - 260px)); } }
+                            pointer-event(event) => { if event.kind == PointerEventKind.up { Main.panes-changed(); } }
+                        }
+                    }
+                    // Hidden while the pane is very low.
+                    if Main.preview-visible && Main.actions-visible && Main.has-accounts && Main.preview-height >= 130px: MessageActions { }
+                    if Main.preview-visible && Main.has-accounts: PreviewPane { height: Main.preview-height; }
+                }
+            }
+            StatusBar { }
+        }
+    }
+
+    if Main.notice-text != "": Rectangle {
+        x: parent.width - self.width - 16px;
+        y: parent.height - self.height - 40px;
+        width: min(360px, parent.width - 32px);
+        height: notice.preferred-height;
+        background: Theme.content;
+        border-color: Main.notice-error ? Theme.error : Theme.accent;
+        border-width: 1px;
+        border-radius: 6px;
+        drop-shadow-blur: 8px;
+        drop-shadow-color: #00000040;
+        accessible-role: text;
+        accessible-label: Main.notice-title + ". " + Main.notice-text;
+        notice := VerticalLayout {
+            padding: 12px;
+            spacing: 4px;
+            Label { text: Main.notice-title; font-weight: 600; tone: Main.notice-error ? Tone.error : Tone.normal; }
+            Label { text: Main.notice-text; wrap: word-wrap; }
+        }
+        TouchArea { clicked => { Main.notice-dismissed(); } }
+    }
+}

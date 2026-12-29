@@ -1,0 +1,91 @@
+// Question and message dialog, and the viewer for longer texts.
+import { Button, CheckBox, ScrollView, TextEdit } from "std-widgets.slint";
+import { Tr, Theme, Tone, Icon, Label, Selectable, AppWindow } from "common.slint";
+
+export component MessageDialog inherits AppWindow {
+    in property <string> heading;
+    in property <string> message;
+    in property <string> confirm-text;
+    in property <string> discard-text;
+    in property <string> skip-text;
+    in property <bool> destructive;
+    in property <bool> information;
+    in-out property <bool> skip;
+    callback confirm();
+    callback discard();
+    callback cancel();
+
+    title: heading;
+    preferred-width: 480px;
+    min-width: 360px;
+    max-width: 720px;
+    preferred-height: clamp(body.preferred-height + 100px, 150px, 520px);
+    min-height: 140px;
+    forward-focus: scope;
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.cancel(); return accept; }
+            // A destructive action is never the default of the Enter key.
+            if event.text == Key.Return && !root.destructive { root.confirm(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 12px;
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    Icon {
+                        size: 24px;
+                        source: root.destructive ? @image-url("icons/Warning.svg") : root.information ? @image-url("icons/Info.svg") : @image-url("icons/QuestionCircle.svg");
+                        tone: root.destructive ? Tone.error : Tone.accent;
+                    }
+                }
+                ScrollView {
+                    horizontal-stretch: 1;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        alignment: start;
+                        width: parent.visible-width;
+                        body := Selectable { text: root.message; }
+                    }
+                }
+            }
+            if root.skip-text != "": CheckBox { text: root.skip-text; checked <=> root.skip; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button { text: root.confirm-text; primary: !root.destructive; clicked => { root.confirm(); } }
+                if root.discard-text != "": Button { text: root.discard-text; clicked => { root.discard(); } }
+                if !root.information: Button { text: Tr.t("Common_Cancel"); clicked => { root.cancel(); } }
+            }
+        }
+    }
+}
+
+export component TextViewer inherits AppWindow {
+    in property <string> heading;
+    in property <string> text;
+    callback done();
+
+    title: heading;
+    preferred-width: 760px;
+    preferred-height: 520px;
+    min-width: 360px;
+    min-height: 200px;
+    forward-focus: scope;
+    scope := FocusScope {
+        capture-key-pressed(event) => {
+            if event.text == Key.Escape { root.done(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding: 12px;
+            spacing: 10px;
+            TextEdit { read-only: true; text: root.text; font-family: "Consolas"; font-size: Theme.font; wrap: no-wrap; vertical-stretch: 1; }
+            HorizontalLayout { alignment: end; Button { text: Tr.t("Common_Close"); clicked => { root.done(); } } }
+        }
+    }
+}

@@ -1,0 +1,309 @@
+// Building blocks of the accounts, wizard and sign-in registration windows.
+import { Button, CheckBox, ScrollView, Spinner } from "std-widgets.slint";
+import { Tr, Theme, Tone, Tones, Icon, IconKey, Icons, Label, Line, Heading, Hint, Selectable } from "common.slint";
+
+export struct ColorChoice { hex: string, name: string, color: color }
+export struct FolderCheck { name: string, icon: IconKey, selected: bool }
+export struct CapabilityLine { text: string, icon: IconKey, tone: Tone }
+export struct Certificate { reason: string, subject: string, issuer: string, validity: string, fingerprint: string }
+export struct TestResult {
+    shown: bool,
+    success: bool,
+    title: string,
+    message: string,
+    hint: string,
+    detail: string,
+    capabilities: [CapabilityLine],
+    has-certificate: bool,
+    certificate: Certificate,
+}
+
+/// Titled group of controls.
+export component Card inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: 6px;
+    background: Theme.pane;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        if root.title != "": HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout { alignment: center; Icon { source: root.icon; tone: Tone.accent; } }
+            Heading { text: root.title; horizontal-stretch: 1; accessible-role: text; }
+        }
+        @children
+    }
+}
+
+/// Text with a small icon beside its first line.
+export component Note inherits HorizontalLayout {
+    in property <image> icon: @image-url("icons/Info.svg");
+    in property <Tone> tone: Tone.muted;
+    in property <Tone> text-tone: tone == Tone.muted ? Tone.muted : Tone.normal;
+    in property <int> font-weight: 400;
+    in property <string> text;
+    spacing: 8px;
+    vertical-stretch: 0;
+    VerticalLayout { alignment: start; padding-top: 1px; Icon { source: root.icon; tone: root.tone; size: Theme.small-icon; } }
+    Label { text: root.text; tone: root.text-tone; font-weight: root.font-weight; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+export component Busy inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 8px;
+    vertical-stretch: 0;
+    Spinner { indeterminate: true; width: 18px; height: 18px; }
+    Label { text: root.text; tone: Tone.muted; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+/// Caption on the left and the controls below each other on the right; both start at the top.
+export component Field inherits HorizontalLayout {
+    in property <string> label;
+    in property <length> label-width: 170px;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    /// Moves the caption to the middle of the first control.
+    in property <length> label-offset: 0px;
+    spacing: 12px;
+    vertical-stretch: 0;
+    VerticalLayout {
+        alignment: start;
+        padding-top: root.label-offset;
+        width: root.label-width;
+        Label { text: root.label; tone: Tone.muted; wrap: word-wrap; }
+    }
+    VerticalLayout { horizontal-stretch: 1; alignment: start; spacing: 4px; @children }
+}
+
+/// Field with a value that can only be read and copied.
+export component ValueField inherits Field {
+    in property <string> text;
+    Selectable { text: root.text; }
+}
+
+export component CertificateView inherits VerticalLayout {
+    in property <Certificate> value;
+    spacing: 4px;
+    ValueField { label: Tr.t("Wizard_Certificate_Subject"); text: root.value.subject; label-width: 110px; }
+    ValueField { label: Tr.t("Wizard_Certificate_Issuer"); text: root.value.issuer; label-width: 110px; }
+    ValueField { label: Tr.t("Wizard_Certificate_Validity"); text: root.value.validity; label-width: 110px; }
+    ValueField { label: Tr.t("Wizard_Certificate_Fingerprint"); text: root.value.fingerprint; label-width: 110px; }
+    ValueField { label: Tr.t("Wizard_Certificate_Reason"); text: root.value.reason; label-width: 110px; }
+}
+
+/// Result of a connection test: message, advice, abilities of the server or the rejected certificate.
+export component TestView inherits Rectangle {
+    in property <TestResult> value;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: 6px;
+    background: Theme.content;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        Note {
+            icon: root.value.success ? @image-url("icons/CheckmarkCircle.svg") : @image-url("icons/DismissCircle.svg");
+            tone: root.value.success ? Tone.success : Tone.error;
+            text: root.value.title;
+            font-weight: 600;
+        }
+        Selectable { text: root.value.message; }
+        if root.value.hint != "": Hint { text: root.value.hint; }
+        if root.value.detail != "": Selectable { text: root.value.detail; tone: Tone.muted; }
+        if root.value.success && root.value.capabilities.length > 0: Heading { text: Tr.t("Wizard_Capabilities"); }
+        for item in root.value.capabilities: Note {
+            icon: Icons.get(item.icon);
+            tone: item.tone;
+            text-tone: Tone.normal;
+            text: item.text;
+        }
+        if root.value.has-certificate: VerticalLayout {
+            spacing: 6px;
+            Heading { text: Tr.t("Wizard_Certificate_Title"); wrap: word-wrap; }
+            CertificateView { value: root.value.certificate; }
+            Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("Wizard_Certificate_NoOverride"); }
+        }
+    }
+}
+
+/// Colour picker: the chosen colour carries a check mark and its value is written beside the swatches.
+export component ColorPicker inherits HorizontalLayout {
+    in property <[ColorChoice]> colors;
+    in property <string> label;
+    in-out property <string> selected;
+    callback picked();
+    spacing: 4px;
+    vertical-stretch: 0;
+    for item in root.colors: Rectangle {
+        property <bool> chosen: item.hex == root.selected;
+        function choose() { root.selected = item.hex; root.picked(); }
+        width: 26px;
+        height: 26px;
+        border-radius: 5px;
+        border-width: focus.has-focus || self.chosen ? 2px : 0px;
+        border-color: focus.has-focus ? Theme.accent : Theme.text;
+        accessible-role: radio-button;
+        accessible-label: item.name;
+        accessible-checkable: true;
+        accessible-checked: self.chosen;
+        accessible-action-default => { self.choose(); }
+        focus := FocusScope {
+            focus-on-click: false;
+            key-pressed(event) => {
+                if event.text == " " || event.text == Key.Return { parent.choose(); return accept; }
+                reject
+            }
+        }
+        Rectangle {
+            width: 18px;
+            height: 18px;
+            border-radius: 3px;
+            background: item.color;
+            if parent.chosen: Icon { source: @image-url("icons/Checkmark.svg"); size: 14px; colorize: #ffffff; }
+        }
+        touch := TouchArea { clicked => { parent.choose(); } }
+        Tooltip { text: @markdown("\{item.name}"); }
+    }
+    Label { text: root.selected; tone: Tone.muted; horizontal-stretch: 1; }
+}
+
+/// Check boxes of folders.
+export component FolderChecks inherits VerticalLayout {
+    in property <[FolderCheck]> folders;
+    in property <bool> enabled: true;
+    callback toggled(int, bool);
+    spacing: 4px;
+    vertical-stretch: 0;
+    for folder[index] in root.folders: HorizontalLayout {
+        spacing: 6px;
+        VerticalLayout { alignment: center; Icon { source: Icons.get(folder.icon); tone: Tone.muted; size: Theme.small-icon; } }
+        CheckBox {
+            text: folder.name;
+            checked: folder.selected;
+            enabled: root.enabled;
+            horizontal-stretch: 1;
+            toggled => { root.toggled(index, self.checked); }
+        }
+    }
+}
+
+/// Scrolls its content vertically and gives it the available width.
+export component Page inherits ScrollView {
+    in property <length> inset: 20px;
+    in property <length> gap: 12px;
+    horizontal-scrollbar-policy: always-off;
+    vertical-stretch: 1;
+    VerticalLayout {
+        alignment: start;
+        width: parent.visible-width;
+        padding: root.inset;
+        spacing: root.gap;
+        @children
+    }
+}
+
+/// Keyboard and accessibility of a list with a selection; the arrow keys move it.
+export component SelectionList inherits FocusScope {
+    in property <string> label;
+    in property <int> count;
+    in property <int> selected;
+    callback select(int);
+    focus-on-click: false;
+    accessible-role: list;
+    accessible-label: root.label;
+    accessible-item-count: root.count;
+    key-pressed(event) => {
+        if event.text == Key.UpArrow && root.selected > 0 { root.select(root.selected - 1); return accept; }
+        if event.text == Key.DownArrow && root.selected < root.count - 1 { root.select(root.selected + 1); return accept; }
+        reject
+    }
+}
+
+/// List of a master-detail window.
+export component MasterList inherits SelectionList {
+    vertical-stretch: 1;
+    Page { inset: 6px; gap: 2px; @children }
+}
+
+/// Line of a master list.
+export component MasterRow inherits Rectangle {
+    in property <bool> selected;
+    /// The list has the keyboard focus.
+    in property <bool> focused;
+    in property <string> name;
+    in property <string> tip;
+    callback select();
+    border-radius: 4px;
+    border-width: selected && focused ? 1px : 0px;
+    border-color: Theme.accent;
+    background: selected ? Theme.selection : touch.has-hover ? Theme.hover : transparent;
+    vertical-stretch: 0;
+    accessible-role: list-item;
+    accessible-label: root.name;
+    accessible-description: root.tip;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.select(); }
+    touch := TouchArea { clicked => { root.select(); } }
+    HorizontalLayout { padding: 8px; padding-top: 6px; padding-bottom: 6px; spacing: 8px; @children }
+    if root.tip != "": Tooltip { text: @markdown("\{root.tip}"); }
+}
+
+/// Status line of a button row.
+export component StatusText inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> error;
+    spacing: 6px;
+    horizontal-stretch: 1;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    if root.text != "": VerticalLayout {
+        alignment: center;
+        Icon { source: root.error ? @image-url("icons/Error.svg") : @image-url("icons/CheckmarkCircle.svg"); tone: root.error ? Tone.error : Tone.success; size: Theme.small-icon; }
+    }
+    Label { text: root.text; wrap: word-wrap; horizontal-stretch: 1; min-width: 0px; }
+}
+
+/// Button row at the bottom of a window.
+export component ButtonRow inherits Rectangle {
+    background: Theme.pane;
+    vertical-stretch: 0;
+    Rectangle { y: 0px; height: 1px; background: Theme.border; }
+    HorizontalLayout { padding: 12px; spacing: 8px; @children }
+}
+
+export component Pill inherits Rectangle {
+    in property <string> text;
+    height: 18px;
+    border-radius: 9px;
+    background: Theme.warning-background;
+    border-width: 1px;
+    border-color: Theme.warning;
+    HorizontalLayout { padding-left: 7px; padding-right: 7px; Label { text: root.text; font-size: 11px; tone: Tone.warning; } }
+}
+
+/// Notice with a title inside a page.
+export component Warning inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    background: Theme.warning-background;
+    border-radius: 6px;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding: 12px;
+        spacing: 10px;
+        VerticalLayout { alignment: start; Icon { source: @image-url("icons/Warning.svg"); tone: Tone.warning; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            if root.title != "": Heading { text: root.title; wrap: word-wrap; }
+            Label { text: root.text; wrap: word-wrap; }
+            @children
+        }
+    }
+}

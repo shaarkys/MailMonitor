@@ -1,0 +1,453 @@
+// Account management: list on the left, settings of the selected account on the right.
+import { Button, CheckBox, ComboBox, LineEdit, SpinBox } from "std-widgets.slint";
+import { Tr, Theme, Tone, Icon, IconKey, Icons, Label, Line, Heading, Hint, FlatButton, Separator, VerticalSeparator, AppWindow } from "common.slint";
+import {
+    Card, Note, Busy, Field, ValueField, TestView, TestResult, ColorPicker, ColorChoice, FolderChecks, FolderCheck, Page, MasterList, MasterRow,
+    StatusText, ButtonRow, Pill
+} from "account-parts.slint";
+
+export struct AccountItem {
+    name: string, caption: string, marker: color, icon: IconKey, tip: string, attention: string, dirty: bool,
+    accessible-name: string,
+}
+
+/// Everything the user edits (without the password).
+export struct AccountFields {
+    name: string, color: string, sound: int, poll: int, access: int,
+    folder-display: int, read-filter: int, flagged-only: bool, group-by-folder: bool,
+    host: string, port: int, security: int, user: string, email: string,
+    monitor-all: bool, trash: bool, junk: bool, drafts: bool, sent: bool,
+}
+
+/// What is shown besides the fields.
+export struct AccountDetail {
+    name: string, caption: string, marker: color, protocol: string, imap: bool, pop3: bool, enabled: bool, can-test: bool,
+    edit-sign-in: bool, edit-server: bool, server: string, security: string, user: string, authentication: string,
+    password-account: bool, password-state: string, password-missing: bool, password-required: bool,
+    password-editor: bool, save-password: bool, cancel-password: bool,
+    oauth: bool, signed-in: bool, can-sign-in: bool, sign-in-state: string, registration: string, sign-in-host: string, signing-in: bool,
+    resets-mailbox: bool, not-tested: bool, test-failed: bool, testing: bool,
+    folders-loaded: bool, monitored: string, dirty: bool,
+}
+
+export enum AccountCommand {
+    save, toggle-enabled, duplicate, remove, add, test, change-password, save-password, cancel-password, sign-in, sign-out,
+}
+
+export component AccountsWindow inherits AppWindow {
+    in property <[AccountItem]> accounts;
+    in property <int> selected: -1;
+    in-out property <AccountFields> fields;
+    in property <AccountDetail> detail;
+    in-out property <string> password;
+    in property <[FolderCheck]> folders;
+    in property <[FolderCheck]> exclusions;
+    in property <TestResult> test;
+    in property <string> status;
+    in property <bool> status-error;
+    in property <[ColorChoice]> colors;
+    in property <[string]> sounds;
+    in property <[string]> access-modes;
+    in property <[string]> securities;
+    in property <[string]> folder-displays;
+    in property <[string]> read-filters;
+    in property <string> monitor-all-help;
+    callback select(int);
+    callback edited();
+    callback password-edited();
+    callback folder-toggled(int, bool);
+    callback exclusion-toggled(int, bool);
+    callback command(AccountCommand);
+    callback done();
+    /// Shows the "View" group (context menu of the navigation pane).
+    public function show-view-card() { page.content-y = -max(0px, min(view-card.y, page.content-height - page.visible-height)); }
+    function save-if-changed() { if root.detail.dirty { root.command(AccountCommand.save); } }
+
+    title: Tr.t("Accounts_Title");
+    preferred-width: 940px;
+    preferred-height: 640px;
+    min-width: 720px;
+    min-height: 480px;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.done(); return accept; }
+            if event.text == "s" && event.modifiers.control { root.save-if-changed(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            HorizontalLayout {
+                vertical-stretch: 1;
+                Rectangle {
+                    width: 260px;
+                    background: Theme.pane;
+                    VerticalLayout {
+                        VerticalLayout { padding: 12px; padding-bottom: 4px; Heading { text: Tr.t("Accounts_List"); } }
+                        if root.accounts.length == 0: VerticalLayout {
+                            padding: 12px;
+                            vertical-stretch: 1;
+                            alignment: start;
+                            Hint { text: Tr.t("Accounts_EmptyTitle"); }
+                        }
+                        if root.accounts.length > 0: list := MasterList {
+                            label: Tr.t("Accounts_List");
+                            count: root.accounts.length;
+                            selected: root.selected;
+                            select(index) => { root.select(index); }
+                            for account[index] in root.accounts: MasterRow {
+                                selected: index == root.selected;
+                                focused: list.has-focus;
+                                name: account.accessible-name;
+                                tip: account.tip;
+                                select => { list.focus(); root.select(index); }
+                                Rectangle { width: 4px; border-radius: 2px; background: account.marker; }
+                                VerticalLayout {
+                                    spacing: 1px;
+                                    alignment: center;
+                                    horizontal-stretch: 1;
+                                    Line { text: account.name; font-weight: 600; }
+                                    Line { text: account.caption; tone: Tone.muted; font-size: 11px; }
+                                }
+                                if account.attention != "": VerticalLayout { alignment: center; Pill { text: account.attention; } }
+                                if account.dirty: VerticalLayout {
+                                    alignment: center;
+                                    Icon { source: @image-url("icons/Edit.svg"); tone: Tone.accent; size: Theme.small-icon; }
+                                }
+                                if account.icon != IconKey.none: VerticalLayout {
+                                    alignment: center;
+                                    Icon { source: Icons.get(account.icon); tone: Tone.muted; size: Theme.small-icon; }
+                                }
+                            }
+                        }
+                        VerticalLayout { padding: 12px; padding-top: 8px; Note { text: Tr.t("Accounts_Phase2Note"); } }
+                    }
+                }
+                VerticalSeparator { }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.content;
+                    if root.selected < 0: VerticalLayout {
+                        alignment: center;
+                        padding: 24px;
+                        spacing: 12px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Icon {
+                                size: 32px;
+                                tone: Tone.muted;
+                                source: root.accounts.length == 0 ? @image-url("icons/MailMultiple.svg") : @image-url("icons/Person.svg");
+                            }
+                        }
+                        if root.accounts.length == 0: Heading { text: Tr.t("Accounts_EmptyDetailTitle"); font-size: Theme.font * 1.3; horizontal-alignment: center; wrap: word-wrap; }
+                        Hint { text: root.accounts.length == 0 ? Tr.t("Accounts_EmptyDetailText") : Tr.t("Accounts_SelectPrompt"); horizontal-alignment: center; }
+                        if root.accounts.length == 0: HorizontalLayout {
+                            alignment: center;
+                            Button { text: Tr.t("Accounts_Add"); primary: true; clicked => { root.command(AccountCommand.add); } }
+                        }
+                    }
+                    VerticalLayout {
+                        visible: root.selected >= 0;
+                        HorizontalLayout {
+                            padding: 16px;
+                            padding-left: 20px;
+                            padding-bottom: 12px;
+                            spacing: 12px;
+                            VerticalLayout { alignment: center; Rectangle { width: 6px; height: 36px; border-radius: 3px; background: root.detail.marker; } }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                horizontal-stretch: 1;
+                                Line { text: root.detail.name; font-weight: 600; font-size: Theme.font * 1.35; }
+                                Hint { text: root.detail.caption; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                HorizontalLayout {
+                                    spacing: 2px;
+                                    if root.detail.can-test: FlatButton {
+                                        icon: @image-url("icons/Plug.svg"); text: Tr.t("Accounts_TestConnection"); tip: Tr.t("Accounts_TestConnectionTip");
+                                        enabled: !root.detail.testing;
+                                        clicked => { root.command(AccountCommand.test); }
+                                    }
+                                    FlatButton {
+                                        icon: @image-url("icons/Copy.svg"); text: Tr.t("Accounts_Duplicate"); tip: Tr.t("Accounts_DuplicateTip");
+                                        clicked => { root.command(AccountCommand.duplicate); }
+                                    }
+                                    FlatButton {
+                                        icon: @image-url("icons/Delete.svg"); text: Tr.t("Accounts_Remove"); tone: Tone.error;
+                                        clicked => { root.command(AccountCommand.remove); }
+                                    }
+                                }
+                            }
+                        }
+                        Separator { }
+                        page := Page {
+                            Card {
+                                icon: @image-url("icons/Settings.svg");
+                                title: Tr.t("Accounts_Section_General");
+                                Field {
+                                    label: Tr.t("Accounts_Name");
+                                    label-offset: 6px;
+                                    LineEdit { text <=> root.fields.name; accessible-label: Tr.t("Accounts_Name"); edited => { root.edited(); } accepted => { root.save-if-changed(); } }
+                                }
+                                Field {
+                                    label: Tr.t("Accounts_Color");
+                                    label-offset: 5px;
+                                    ColorPicker { label: Tr.t("Accounts_Color"); colors: root.colors; selected <=> root.fields.color; picked => { root.edited(); } }
+                                }
+                                Field {
+                                    label: Tr.t("Settings_Sound");
+                                    label-offset: 6px;
+                                    ComboBox { model: root.sounds; current-index <=> root.fields.sound; accessible-label: Tr.t("Settings_Sound"); selected => { root.edited(); } }
+                                }
+                                Field {
+                                    label: Tr.t("Accounts_State");
+                                    label-offset: 6px;
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 1;
+                                            Note {
+                                                icon: root.detail.enabled ? @image-url("icons/Pulse.svg") : @image-url("icons/Pause.svg");
+                                                tone: root.detail.enabled ? Tone.success : Tone.muted;
+                                                text-tone: Tone.normal;
+                                                text: root.detail.enabled ? Tr.t("Accounts_StateEnabledLong") : Tr.t("Accounts_StateDisabledLong");
+                                            }
+                                        }
+                                        Button {
+                                            text: root.detail.enabled ? Tr.t("Accounts_Disable") : Tr.t("Accounts_Enable");
+                                            clicked => { root.command(AccountCommand.toggle-enabled); }
+                                        }
+                                    }
+                                }
+                            }
+                            Card {
+                                icon: @image-url("icons/Timer.svg");
+                                title: Tr.t("Accounts_Section_Monitoring");
+                                Field {
+                                    label: Tr.t("Accounts_PollInterval");
+                                    label-offset: 6px;
+                                    HorizontalLayout {
+                                        alignment: start;
+                                        SpinBox { width: 130px; minimum: 1; maximum: 1440; value <=> root.fields.poll; accessible-label: Tr.t("Accounts_PollInterval"); edited => { root.edited(); } }
+                                    }
+                                }
+                                Field {
+                                    label: Tr.t("Accounts_AccessMode");
+                                    label-offset: 6px;
+                                    ComboBox { model: root.access-modes; current-index <=> root.fields.access; accessible-label: Tr.t("Accounts_AccessMode"); selected => { root.edited(); } }
+                                    Hint { text: Tr.t("Accounts_AccessModeHelp"); }
+                                }
+                            }
+                            view-card := Card {
+                                icon: @image-url("icons/Eye.svg");
+                                title: Tr.t("Accounts_Section_View");
+                                if root.detail.pop3: Note { text: Tr.t("View_Pop3Note"); }
+                                if !root.detail.pop3: Field {
+                                    label: Tr.t("View_FolderDisplay");
+                                    label-offset: 6px;
+                                    ComboBox { model: root.folder-displays; current-index <=> root.fields.folder-display; accessible-label: Tr.t("View_FolderDisplay"); selected => { root.edited(); } }
+                                    Hint { text: Tr.t("View_FolderDisplay_Help"); }
+                                }
+                                if !root.detail.pop3: Field {
+                                    label: Tr.t("View_ReadFilter");
+                                    label-offset: 6px;
+                                    ComboBox { model: root.read-filters; current-index <=> root.fields.read-filter; accessible-label: Tr.t("View_ReadFilter"); selected => { root.edited(); } }
+                                    CheckBox { text: Tr.t("View_FlaggedOnly"); checked <=> root.fields.flagged-only; toggled => { root.edited(); } }
+                                    CheckBox { text: Tr.t("View_GroupByFolder"); checked <=> root.fields.group-by-folder; toggled => { root.edited(); } }
+                                    Hint { text: Tr.t("View_ReadFilter_Help"); }
+                                }
+                            }
+                            Card {
+                                icon: @image-url("icons/Server.svg");
+                                title: Tr.t("Accounts_Section_Connection");
+                                ValueField {
+                                    label: Tr.t("Accounts_Protocol");
+                                    text: root.detail.protocol;
+                                    if root.detail.edit-sign-in: Hint { text: Tr.t("Accounts_ProtocolHint"); }
+                                }
+                                if !root.detail.edit-server: ValueField { label: Tr.t("Accounts_Server"); text: root.detail.server; }
+                                if !root.detail.edit-server: ValueField {
+                                    label: Tr.t("Accounts_Security");
+                                    text: root.detail.security;
+                                    if root.detail.edit-sign-in: Note { icon: @image-url("icons/LockClosed.svg"); text: Tr.t("Accounts_ServerBoundHint"); }
+                                }
+                                if root.detail.edit-server: Field {
+                                    label: Tr.t("Accounts_Server");
+                                    label-offset: 6px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        LineEdit { horizontal-stretch: 1; text <=> root.fields.host; accessible-label: Tr.t("Accounts_Server"); edited => { root.edited(); } accepted => { root.save-if-changed(); } }
+                                        Label { text: Tr.t("Wizard_Port"); tone: Tone.muted; }
+                                        SpinBox { width: 120px; minimum: 1; maximum: 65535; value <=> root.fields.port; accessible-label: Tr.t("Wizard_Port"); edited => { root.edited(); } }
+                                    }
+                                }
+                                if root.detail.edit-server: Field {
+                                    label: Tr.t("Accounts_Security");
+                                    label-offset: 6px;
+                                    ComboBox { model: root.securities; current-index <=> root.fields.security; accessible-label: Tr.t("Accounts_Security"); selected => { root.edited(); } }
+                                }
+                                if !root.detail.edit-sign-in: ValueField { label: Tr.t("Accounts_UserName"); text: root.detail.user; }
+                                if root.detail.edit-sign-in: Field {
+                                    label: Tr.t("Accounts_UserName");
+                                    label-offset: 6px;
+                                    LineEdit { text <=> root.fields.user; accessible-label: Tr.t("Accounts_UserName"); edited => { root.edited(); } accepted => { root.save-if-changed(); } }
+                                }
+                                if root.detail.edit-sign-in: Field {
+                                    label: Tr.t("Wizard_EmailAddress");
+                                    label-offset: 6px;
+                                    LineEdit { text <=> root.fields.email; accessible-label: Tr.t("Wizard_EmailAddress"); edited => { root.edited(); } accepted => { root.save-if-changed(); } }
+                                }
+                                ValueField { label: Tr.t("Accounts_Authentication"); text: root.detail.authentication; }
+                                if root.detail.password-account: Field {
+                                    label: Tr.t("Accounts_Password");
+                                    label-offset: 6px;
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 1;
+                                            Note {
+                                                icon: root.detail.password-missing ? @image-url("icons/Warning.svg") : @image-url("icons/LockClosed.svg");
+                                                tone: root.detail.password-missing ? Tone.warning : Tone.success;
+                                                text-tone: Tone.normal;
+                                                text: root.detail.password-state;
+                                            }
+                                        }
+                                        if !root.detail.password-editor: FlatButton {
+                                            icon: @image-url("icons/Key.svg"); text: Tr.t("Accounts_ChangePassword");
+                                            clicked => { root.command(AccountCommand.change-password); }
+                                        }
+                                    }
+                                    if root.detail.password-required: Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: Tr.t("AccountValidation_PasswordRequiredForHostChange"); }
+                                    if root.detail.password-editor: HorizontalLayout {
+                                        spacing: 6px;
+                                        password-box := LineEdit {
+                                            horizontal-stretch: 1;
+                                            input-type: InputType.password;
+                                            text <=> root.password;
+                                            placeholder-text: Tr.t("Accounts_NewPassword");
+                                            accessible-label: Tr.t("Accounts_NewPassword");
+                                            edited => { root.password-edited(); }
+                                            accepted => { root.command(AccountCommand.save-password); }
+                                            key-pressed(event) => {
+                                                if event.text == Key.Escape { root.command(AccountCommand.cancel-password); return accept; }
+                                                reject
+                                            }
+                                            init => { if root.detail.cancel-password { self.focus(); } }
+                                        }
+                                        if root.detail.save-password: Button { text: Tr.t("Accounts_SavePassword"); primary: true; clicked => { root.command(AccountCommand.save-password); } }
+                                        if root.detail.cancel-password: Button { text: Tr.t("Common_Cancel"); clicked => { root.command(AccountCommand.cancel-password); } }
+                                    }
+                                }
+                                if root.detail.oauth: Field {
+                                    label: Tr.t("Accounts_SignInLabel");
+                                    label-offset: 6px;
+                                    HorizontalLayout {
+                                        spacing: 4px;
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 1;
+                                            Note {
+                                                icon: root.detail.signed-in ? @image-url("icons/CheckmarkCircle.svg") : @image-url("icons/Warning.svg");
+                                                tone: root.detail.signed-in ? Tone.success : Tone.warning;
+                                                text-tone: Tone.normal;
+                                                text: root.detail.sign-in-state;
+                                            }
+                                        }
+                                        if root.detail.can-sign-in: FlatButton {
+                                            icon: @image-url("icons/Person.svg");
+                                            text: root.detail.signed-in ? Tr.t("Accounts_SignInAgain") : Tr.t("Accounts_SignIn");
+                                            enabled: !root.detail.signing-in;
+                                            clicked => { root.command(AccountCommand.sign-in); }
+                                        }
+                                        if root.detail.signed-in: FlatButton {
+                                            icon: @image-url("icons/SignOut.svg"); text: Tr.t("Accounts_SignOut");
+                                            enabled: !root.detail.signing-in;
+                                            clicked => { root.command(AccountCommand.sign-out); }
+                                        }
+                                    }
+                                    if root.detail.signing-in: Busy { text: Tr.t("Wizard_SignIn_Busy"); }
+                                }
+                                if root.detail.oauth: ValueField { label: Tr.t("Accounts_Registration"); text: root.detail.registration; }
+                                if root.detail.oauth: ValueField { label: Tr.t("Accounts_SignInHost"); text: root.detail.sign-in-host; }
+                                if root.detail.resets-mailbox: Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: Tr.t("Accounts_ResetNote"); }
+                                if root.detail.not-tested: Note { text: Tr.t("Accounts_ConnectionNotTested"); text-tone: Tone.normal; }
+                                if root.detail.test-failed: Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: Tr.t("Accounts_ConnectionTestFailed"); }
+                                if root.detail.testing: Busy { text: Tr.t("Wizard_Testing"); }
+                                if root.test.shown: TestView { value: root.test; }
+                            }
+                            if root.detail.imap: Card {
+                                icon: @image-url("icons/Folder.svg");
+                                title: Tr.t("Wizard_Section_Folders");
+                                CheckBox { text: Tr.t("Accounts_MonitorAll"); checked <=> root.fields.monitor-all; toggled => { root.edited(); } }
+                                if root.fields.monitor-all: VerticalLayout {
+                                    padding-left: 24px;
+                                    spacing: 8px;
+                                    Hint { text: root.monitor-all-help; }
+                                    HorizontalLayout {
+                                        spacing: 16px;
+                                        alignment: start;
+                                        CheckBox { text: Tr.t("Folder_Trash"); accessible-label: Tr.t("Accounts_IncludeTrash"); checked <=> root.fields.trash; toggled => { root.edited(); } }
+                                        CheckBox { text: Tr.t("Folder_Junk"); accessible-label: Tr.t("Accounts_IncludeJunk"); checked <=> root.fields.junk; toggled => { root.edited(); } }
+                                        CheckBox { text: Tr.t("Folder_Drafts"); accessible-label: Tr.t("Accounts_IncludeDrafts"); checked <=> root.fields.drafts; toggled => { root.edited(); } }
+                                        CheckBox { text: Tr.t("Folder_Sent"); accessible-label: Tr.t("Accounts_IncludeSent"); checked <=> root.fields.sent; toggled => { root.edited(); } }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Label { text: Tr.t("Accounts_ExcludeFolders"); wrap: word-wrap; horizontal-stretch: 1; }
+                                        if !root.detail.folders-loaded: FlatButton {
+                                            icon: @image-url("icons/Refresh.svg"); text: Tr.t("Accounts_LoadFolders");
+                                            enabled: !root.detail.testing;
+                                            clicked => { root.command(AccountCommand.test); }
+                                        }
+                                    }
+                                    Hint { text: Tr.t("Accounts_ExcludeFoldersHelp"); }
+                                    if root.exclusions.length > 0: FolderChecks { folders: root.exclusions; toggled(index, on) => { root.exclusion-toggled(index, on); } }
+                                }
+                                if !root.fields.monitor-all: VerticalLayout {
+                                    spacing: 8px;
+                                    if !root.detail.folders-loaded: HorizontalLayout {
+                                        spacing: 8px;
+                                        Label { text: root.detail.monitored; wrap: word-wrap; horizontal-stretch: 1; }
+                                        FlatButton {
+                                            icon: @image-url("icons/Refresh.svg"); text: Tr.t("Accounts_LoadFolders");
+                                            enabled: !root.detail.testing;
+                                            clicked => { root.command(AccountCommand.test); }
+                                        }
+                                    }
+                                    Hint { text: Tr.t("Wizard_Folders_Help"); }
+                                    if root.detail.folders-loaded: FolderChecks { folders: root.folders; toggled(index, on) => { root.folder-toggled(index, on); } }
+                                }
+                            }
+                        }
+                        Separator { }
+                        HorizontalLayout {
+                            padding: 10px;
+                            padding-left: 20px;
+                            padding-right: 20px;
+                            spacing: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                if root.detail.dirty: Note { icon: @image-url("icons/Edit.svg"); tone: Tone.accent; text-tone: Tone.muted; text: Tr.t("Accounts_UnsavedChanges"); }
+                            }
+                            Button {
+                                icon: @image-url("icons/Save.svg"); colorize-icon: true; text: Tr.t("Accounts_SaveChanges"); primary: true;
+                                enabled: root.detail.dirty;
+                                clicked => { root.command(AccountCommand.save); }
+                            }
+                        }
+                    }
+                }
+            }
+            ButtonRow {
+                VerticalLayout { alignment: center; horizontal-stretch: 1; StatusText { text: root.status; error: root.status-error; } }
+                Button { icon: @image-url("icons/Add.svg"); colorize-icon: true; text: Tr.t("Accounts_Add"); clicked => { root.command(AccountCommand.add); } }
+                Button { text: Tr.t("Common_Close"); clicked => { root.done(); } }
+            }
+        }
+    }
+}
