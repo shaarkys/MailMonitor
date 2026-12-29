@@ -90,6 +90,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
+      fail-fast: false
       matrix:
         runtime: [win-x64, win-arm64]
     env:
@@ -108,8 +109,10 @@ jobs:
         working-directory: rust
         run: |
           rustup toolchain install
-          cargo install --locked cargo-about@0.9.3 cargo-cyclonedx@0.5.10
-          if ($LASTEXITCODE -ne 0) { throw 'The tools could not be installed.' }
+          cargo install --locked cargo-about@0.9.3 --features cli
+          if ($LASTEXITCODE -ne 0) { throw 'cargo-about could not be installed.' }
+          cargo install --locked cargo-cyclonedx@0.5.10
+          if ($LASTEXITCODE -ne 0) { throw 'cargo-cyclonedx could not be installed.' }
           # ring needs clang for ARM64; the runner has LLVM.
           if (-not (Get-Command clang -ErrorAction Ignore)) { throw 'clang is missing.' }
       - name: Build and pack
@@ -135,6 +138,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { runtime: win-x64, runner: windows-latest }

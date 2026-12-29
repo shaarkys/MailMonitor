@@ -50,7 +50,7 @@ everything that changes a mailbox.
 ## Packages
 
 They additionally need PowerShell 7.4, the .NET SDK (only for the packaging tool `vpk`), and
-`cargo install --locked cargo-about cargo-cyclonedx`.
+`cargo install --locked cargo-about --features cli` and `cargo install --locked cargo-cyclonedx`.
 
 ```powershell
 ./build/Build-Installer.ps1 -Version 0.2.0-local.1 -Runtime win-x64 -OutputDirectory ./artifacts/release -UnreleasedNotes

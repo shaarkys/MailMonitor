@@ -67,6 +67,11 @@ function Write-OAuthRegistration {
 }
 
 function Invoke-Build {
+    # The compilation takes long, so a missing tool must show before it.
+    $tools = 'cargo', 'cargo-about', 'cargo-cyclonedx' + @(if ($Runtime -eq 'win-arm64' -and $Toolchain -eq 'msvc') { 'clang' })
+    foreach ($tool in $tools) {
+        if (-not (Get-Command $tool -CommandType Application -ErrorAction Ignore)) { throw "'$tool' was not found on PATH (docs/development.md)." }
+    }
     New-EmptyDirectory $publishDirectory
     $saved = @{}
     # Paths in panic messages would contain the user name.
