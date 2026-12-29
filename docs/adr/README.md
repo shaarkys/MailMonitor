@@ -24,10 +24,10 @@ phase), **Superseded**.
 | [0016](0016-no-plaintext-protocols.md) | Plaintext mail protocols are not supported | Accepted |
 | [0017](0017-formatted-message-view.md) | Formatted message view | Accepted, changed by 0018 |
 | [0018](0018-remote-pictures.md) | Pictures from the internet in formatted messages | Accepted |
-| [0019](0019-rust-version.md) | Rust version of the application | Proposed — owner approval required |
-| [0020](0020-rust-user-interface.md) | Slint for the user interface of the Rust version | Proposed — owner approval required |
-| [0021](0021-rust-mail-protocols.md) | Mail protocols in the Rust version | Proposed — owner approval required |
-| [0022](0022-rust-microsoft-sign-in.md) | Microsoft sign-in in the Rust version | Proposed — owner approval required |
+| [0019](0019-rust-version.md) | Rust version of the application | Accepted |
+| [0020](0020-rust-user-interface.md) | Slint for the user interface of the Rust version | Accepted |
+| [0021](0021-rust-mail-protocols.md) | Mail protocols in the Rust version | Accepted |
+| [0022](0022-rust-microsoft-sign-in.md) | Microsoft sign-in in the Rust version | Accepted |
 
 Open owner decisions collected from the ADRs:
 
@@ -37,4 +37,4 @@ Open owner decisions collected from the ADRs:
 4. ADR 0012 — nothing open; importing passwords is not planned.
 5. ADR 0013 — code signing: another way than SignPath Foundation, which declined.
 6. ADR 0015 — autoconfiguration pipeline, ISPDB opt-in, `emailaddress=` parameter, probing default.
-7. ADR 0019 to 0022 — whether the Rust version replaces the .NET version, Slint's licence condition, the own mail protocol layer.
+7. ADR 0019 — whether and when the Rust version replaces the .NET version. ADR 0019 to 0022 themselves are accepted.

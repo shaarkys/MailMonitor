@@ -1,6 +1,6 @@
 # ADR 0021: Mail protocols in the Rust version
 
-- **Status:** Proposed, implemented on the branch
+- **Status:** Accepted (owner, 2026-12-29), implemented on the branch
 - **Date:** 2026-12-29
 - **Related:** `AGENTS.md` §4 (no own protocol code where an established library exists), [provider contract](../architecture/provider-contract.md)
 
@@ -33,6 +33,6 @@ Rules that every change must keep:
 
 ## Consequences
 
-- This is an exception to the rule in `AGENTS.md` §4 and needs the owner's approval.
+- This is an exception to the rule in `AGENTS.md` §4, approved by the owner on 2026-12-29 for the Rust version.
 - Protocol changes need tests against the loopback servers in `rust/crates/providers/tests`, including lost connections.
 - Real servers have not been tested yet.

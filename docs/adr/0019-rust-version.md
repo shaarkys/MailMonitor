@@ -1,6 +1,6 @@
 # ADR 0019: Rust version of the application
 
-- **Status:** Proposed. Implemented on the branch `experimental/rust-migration`; the .NET version stays the released one until the
+- **Status:** Accepted (owner, 2026-12-29). Implemented on the branch `experimental/rust-migration`; the .NET version stays the released one until the
   owner decides otherwise.
 - **Date:** 2026-12-29
 - **Related:** [status and parity matrix](../rust/status.md), [architecture](../rust/architecture.md), [benchmarks](../rust/benchmarks.md)

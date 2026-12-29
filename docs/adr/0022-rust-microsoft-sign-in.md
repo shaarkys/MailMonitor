@@ -1,6 +1,6 @@
 # ADR 0022: Microsoft sign-in in the Rust version
 
-- **Status:** Proposed, implemented on the branch; real sign-ins are **not verified**
+- **Status:** Accepted (owner, 2026-12-29), implemented on the branch; real sign-ins are **not verified**
 - **Date:** 2026-12-29
 - **Related:** [ADR 0006](0006-authentication-architecture.md), [Microsoft sign-in](../authentication/microsoft.md)
 

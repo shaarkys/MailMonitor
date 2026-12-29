@@ -1,6 +1,6 @@
 # ADR 0020: Slint for the user interface of the Rust version
 
-- **Status:** Proposed, implemented on the branch
+- **Status:** Accepted (owner, 2026-12-29), implemented on the branch
 - **Date:** 2026-12-29
 
 ## Context
