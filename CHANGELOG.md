@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.1] - 2026-12-29
+
 ### Added
 
 - "Sign in with Microsoft" works without registering a client ID yourself: the download now contains the application's own one. Microsoft shows the application as "unverified", and a company or school may require its administrator's approval first.
