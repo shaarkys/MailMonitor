@@ -12,9 +12,34 @@ pub fn is_installed(application_directory: &Path) -> bool {
         && application_directory.join("sq.version").is_file()
 }
 
+/// The package id given to the installer; Windows groups the taskbar button with the shortcut the installer creates.
+#[cfg(windows)]
+const APP_USER_MODEL_ID: windows::core::PCWSTR = windows::core::w!("velopack.MailMonitor.App");
+
+/// Whether the installer or uninstaller called: Velopack starts the program with `--veloapp-<event> <version>` and waits for
+/// its end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Hook {
+    Uninstall,
+    /// Installed, updated or about to be replaced: nothing to do.
+    Other,
+}
+
+fn parse_hook(args: &[String]) -> Option<Hook> {
+    let [event, _version, ..] = args else { return None };
+    match event.to_ascii_lowercase().as_str() {
+        "--veloapp-uninstall" => Some(Hook::Uninstall),
+        "--veloapp-install" | "--veloapp-updated" | "--veloapp-obsolete" => Some(Hook::Other),
+        _ => None,
+    }
+}
+
 /// Handles the calls of the setup program and tells whether this is an installed copy. Must be the first thing in `main`,
-/// before logging and the single-instance guard: for a hook call Velopack ends the process here. Portable copies and
-/// developer builds skip Velopack completely.
+/// before logging and the single-instance guard: for a hook call the process ends here. Portable copies and developer builds
+/// ignore the arguments.
+///
+/// The four arguments are answered here instead of by the Velopack library: the library brings a complete updater with an
+/// archive reader, which this application never uses.
 ///
 /// `args` without the program name.
 pub fn run_hooks(args: &[String]) -> bool {
@@ -22,17 +47,17 @@ pub fn run_hooks(args: &[String]) -> bool {
         std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_owned)).is_some_and(|dir| is_installed(&dir));
     #[cfg(windows)]
     if installed {
-        velopack::VelopackApp::build()
-            .set_args(args.to_vec())
-            .set_auto_apply_on_startup(false)
-            .on_before_uninstall_fast_callback(|_| {
+        if let Some(hook) = parse_hook(args) {
+            if hook == Hook::Uninstall {
                 // There is no logger yet and no user interface; a leftover entry just points to a missing file, which
                 // Windows ignores.
                 remove_own_auto_start(crate::auto_start::create(crate::product::PRODUCT_NAME).as_ref());
-            })
-            .run();
+            }
+            std::process::exit(0);
+        }
+        // SAFETY: the argument is a static string.
+        let _ = unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID) };
     }
-    let _ = args;
     installed
 }
 
@@ -125,6 +150,16 @@ mod tests {
         assert!(!without_manifest);
         assert_eq!(cfg!(windows), complete);
         assert_eq!(cfg!(windows), with_separator);
+    }
+
+    #[test]
+    fn installer_calls_are_recognized() {
+        let parse = |args: &[&str]| parse_hook(&args.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>());
+        assert_eq!(parse(&["--veloapp-uninstall", "1.0.0"]), Some(Hook::Uninstall));
+        assert_eq!(parse(&["--VELOAPP-Install", "1.0.0"]), Some(Hook::Other));
+        assert_eq!(parse(&["--veloapp-uninstall"]), None);
+        assert_eq!(parse(&["--minimized", "--veloapp-uninstall", "1.0.0"]), None);
+        assert_eq!(parse(&[]), None);
     }
 
     #[test]
