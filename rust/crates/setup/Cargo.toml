@@ -11,4 +11,39 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+bytes = "1"
+chrono.workspace = true
+encoding_rs = "0.8"
+fancy-regex.workspace = true
+http-body-util = "0.1"
+hyper = { version = "1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
 mailmonitor-core.workspace = true
+roxmltree = { version = "0.21", default-features = false, features = ["std", "positions"] }
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_NetworkManagement_Dns",
+    "Win32_Security",
+    "Win32_System_Threading",
+] }
+windows-registry = "0.101"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber.workspace = true
