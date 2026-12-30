@@ -71,7 +71,7 @@ published SHA-256 checksums. Uninstall it in Windows Settings > Apps; your accou
 
 **Known limits:** new versions are announced, but you download and install them yourself, and there is no Linux or macOS version.
 
-Found a problem or missing something? [Open an issue](https://github.com/shaarkys/MailMonitor/issues). Please leave out passwords and private mail content.
+Found a problem or missing something? [Open an issue](https://github.com/shaarkys/MailMonitor/issues/new/choose), in English or Czech. Issues are public: check logs and pictures for addresses, subjects, passwords and keys before you send them.
 
 ## Privacy and security
 
@@ -90,7 +90,7 @@ cargo test --workspace
 ```
 
 To try the program without a mailbox, follow the [development guide](docs/development.md#try-it-without-touching-your-own-data): `--demo` adds
-accounts with made-up messages. See also [CONTRIBUTING](CONTRIBUTING.md) and the changes in each version in the [CHANGELOG](CHANGELOG.md).
+accounts with made-up messages. See also [CONTRIBUTING](CONTRIBUTING.md), the [Code of Conduct](CODE_OF_CONDUCT.md) and the changes in each version in the [CHANGELOG](CHANGELOG.md).
 
 The earlier .NET version (up to 0.1.0-beta.6) is kept on the branch [`dotnet`](https://github.com/shaarkys/MailMonitor/tree/dotnet) and is no longer built.
 

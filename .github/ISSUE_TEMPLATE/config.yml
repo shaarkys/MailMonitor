@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem / Bezpečnostní problém
+    url: https://github.com/shaarkys/MailMonitor/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue. Zranitelnosti hlaste soukromě, ne ve veřejném hlášení.
+  - name: Guide for ChatGPT Dots / Návod na předávání agentům
+    url: https://github.com/shaarkys/MailMonitor/blob/main/docs/agents.md
+    about: Setup, checks and logs of the handover to agents. Česky v souboru docs/agents.cs.md.

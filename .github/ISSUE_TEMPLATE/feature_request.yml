@@ -1,0 +1,66 @@
+name: Feature request / Návrh na vylepšení
+description: Suggest something new or a better way. / Navrhněte novou funkci nebo zlepšení.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Czech, both are fine. / Můžete psát česky i anglicky.
+
+        **This page is public.** Leave out e-mail addresses, message contents, passwords and keys, also in pictures.
+
+        MailMonitor watches mailboxes and helps to sort them. Writing and sending mail is not planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is it for
+      description: What do you want to achieve, and what stops you today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: How it could work
+      description: What would you click, set or see?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Accounts and receiving mail
+        - Rules
+        - Handover to agents
+        - Reading and showing messages
+        - Notifications and tray icon
+        - Settings, import and export
+        - Appearance and accessibility
+        - Translation
+        - Installation and updates
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Other ways you tried or considered
+      description: Also programs that solve it well.
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Effect on privacy and security
+      description: Would data leave the computer, or would messages be changed or deleted? Leave empty if you are not sure.
+  - type: textarea
+    id: more
+    attributes:
+      label: Pictures and anything else
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I checked the text and pictures, and they contain no sensitive information.
+          required: true
+        - label: I looked through the existing issues for the same idea.
+          required: true

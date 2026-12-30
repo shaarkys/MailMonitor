@@ -1,0 +1,131 @@
+name: Issue report / Hlášení chyby
+description: Something does not work as it should. / Něco nefunguje, jak má.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the report. English or Czech, both are fine. / Můžete psát česky i anglicky.
+
+        **This page is public.** Before you send anything, read it through and remove or replace:
+        - e-mail addresses, names, subjects and texts of messages;
+        - server names, account names and your Windows user name (it is part of folder paths);
+        - passwords, app passwords, API keys, tokens, tunnel IDs.
+
+        MailMonitor leaves passwords and keys out of its logs, but **always check logs, reports and pictures yourself**.
+        If a password or key was published, change or revoke it at once; deleting it from the issue is not enough.
+
+        **Tato stránka je veřejná.** Záznamy, hlášení i obrázky před odesláním vždy zkontrolujte a citlivé údaje odstraňte.
+
+        Security problem? Use the [private form](https://github.com/shaarkys/MailMonitor/security/advisories/new) instead.
+  - type: input
+    id: version
+    attributes:
+      label: MailMonitor version
+      description: Help > About MailMonitor
+      placeholder: 0.2.0-beta.3
+    validations:
+      required: true
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options:
+        - Installer, x64
+        - Installer, ARM64
+        - Portable ZIP, x64
+        - Portable ZIP, ARM64
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows version
+      description: Settings > System > About, or the Diagnostics window
+      placeholder: Windows 11 25H2, build 26200
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Receiving mail (IMAP)
+        - Receiving mail (POP3)
+        - Microsoft sign-in
+        - Google sign-in
+        - Rules
+        - Handover to agents (ChatGPT Dots, tunnel)
+        - Reading and showing messages
+        - Deleting and moving messages
+        - Notifications and tray icon
+        - Settings, import and export
+        - Installation and start
+        - Translation
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Mail provider
+      description: Only the provider, for example Gmail, Outlook.com, Microsoft 365 or Centrum.cz. Not your address.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What do you see, and what did you expect? Copy the exact error text if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often
+      options:
+        - Always
+        - Sometimes
+        - Once
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics report
+      description: In MailMonitor open Diagnostics, choose "Copy sanitized report" and paste it here. Read it through first.
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log
+      description: |
+        Only the lines around the time of the problem, not the whole file. **Check them for sensitive information first.**
+        Installed version: `%LOCALAPPDATA%\MailMonitor\Logs`. Portable version: `Data\Logs` in the program's folder.
+        For the handover to agents, the state of the tunnel and the reason in the history help too.
+      render: text
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Pictures and anything else
+      description: Cover addresses, subjects and names in pictures.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I checked the text, logs, report and pictures, and they contain no passwords, keys, addresses or other sensitive information.
+          required: true
+        - label: This is not a security vulnerability. Those are reported privately.
+          required: true
+        - label: I looked through the existing issues and the newest version.
+          required: true

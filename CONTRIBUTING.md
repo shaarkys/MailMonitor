@@ -2,6 +2,12 @@
 
 Thank you for your interest in MailMonitor. The project is in beta. The rules below keep it secure and maintainable. The authoritative engineering rules are in [AGENTS.md](AGENTS.md); this file summarizes the contribution workflow and points to the details.
 
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Reporting problems and ideas
+
+Use the forms under [New issue](https://github.com/shaarkys/MailMonitor/issues/new/choose): an issue report asks for the version, the steps, the sanitized report from the Diagnostics window and the relevant log lines. Issues are public. **Check logs, reports and pictures for sensitive information before you send them**, such as addresses, subjects, names in folder paths, passwords and keys. Security problems are reported privately ([SECURITY.md](SECURITY.md)).
+
 ## Before you start
 
 1. Read the [README](README.md), the relevant sections of the specification [Instructions.MD](Instructions.MD), and the design documents under [docs/](docs/).
