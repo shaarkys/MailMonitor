@@ -21,6 +21,7 @@ downloaded to your mail program.
 - **Safe preview.** Messages are shown as plain text, or formatted with one click. Pictures from the internet are loaded only if you allow it, and suspicious links and attachments are pointed out.
 - **Cleans up on the server.** Delete messages right away, or mark them and delete them together. New accounts are read-only until you allow changes.
 - **Rules.** Highlight, categorize, silence, flag, move or mark messages for deletion. A new rule first only simulates, so you can see what it would do.
+- **Tells your AI agent (in the next version).** A rule can notify a ChatGPT Dot about a message, and the Dot does what you prepared. Off by default: [guide](docs/agents.md), [česky](docs/agents.cs.md).
 - **Easy start.** The account wizard finds the server settings. Accounts can be imported from Thunderbird and PopMan.
 - **Private.** No account with us, no cloud service, no telemetry. Passwords are encrypted by Windows and never written to settings or log files.
 - **Light.** A native program written in Rust: it starts in a fraction of a second and needs about 15 MB of memory in the tray ([measurements](docs/benchmarks.md)).
