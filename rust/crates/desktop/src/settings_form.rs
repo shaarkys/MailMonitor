@@ -2,7 +2,7 @@
 
 use crate::{
     account_form::sound_options,
-    strings::{count, tr, trf},
+    strings::{Language, count, tr, trf},
     ui::{SettingsFields, SettingsView},
 };
 use chrono::{NaiveTime, Timelike};
@@ -20,7 +20,19 @@ const MAX_CONCURRENT_SYNCS: i32 = 16;
 const MAX_RETENTION_DAYS: i32 = 3650;
 
 // The options in the order of the boxes; the first one stands for unknown stored values.
-const LANGUAGES: [Option<&str>; 3] = [None, Some("en"), Some("cs")];
+/// The language of Windows first, then English and the others by their own names.
+const LANGUAGES: [Option<Language>; 10] = [
+    None,
+    Some(Language::English),
+    Some(Language::Czech),
+    Some(Language::German),
+    Some(Language::Spanish),
+    Some(Language::French),
+    Some(Language::Italian),
+    Some(Language::Dutch),
+    Some(Language::Polish),
+    Some(Language::Russian),
+];
 const THEMES: [ThemePreference; 3] = [ThemePreference::System, ThemePreference::Light, ThemePreference::Dark];
 const COLOR_STYLES: [MessageListAccountColorStyle; 4] = [
     MessageListAccountColorStyle::Stripe,
@@ -41,7 +53,7 @@ const TRAY_COUNTS: [TrayCountMode; 4] =
 
 /// Texts of the boxes that never change while the window is open.
 pub struct OptionTexts {
-    pub languages: [&'static str; 3],
+    pub languages: [&'static str; 10],
     pub themes: [&'static str; 3],
     pub color_styles: [&'static str; 4],
     pub layouts: [&'static str; 2],
@@ -56,7 +68,7 @@ pub struct OptionTexts {
 
 pub fn option_texts() -> OptionTexts {
     OptionTexts {
-        languages: [tr("Settings_Language_System"), "English", "Čeština"],
+        languages: LANGUAGES.map(|l| l.map_or_else(|| tr("Settings_Language_System"), Language::name)),
         themes: [tr("Settings_Theme_System"), tr("Settings_Theme_Light"), tr("Settings_Theme_Dark")],
         color_styles: [
             tr("Settings_AccountColorStyle_Stripe"),
@@ -155,7 +167,7 @@ impl SettingsForm {
         }
         popup_seconds.push(0);
         let language = LANGUAGES.iter().position(|l| match (l, &g.language) {
-            (Some(l), Some(stored)) => l.eq_ignore_ascii_case(stored),
+            (Some(l), Some(stored)) => l.code().eq_ignore_ascii_case(stored),
             _ => false,
         });
         let sound = sounds::resolve(g.default_sound_name.as_deref());
@@ -282,7 +294,7 @@ impl SettingsForm {
         let style = at(&COLOR_STYLES, f.color_style);
         let sound = f.notifications && self.abilities.sound;
         SettingsView {
-            restart: at(&LANGUAGES, f.language).unwrap_or_default().to_lowercase()
+            restart: at(&LANGUAGES, f.language).map(Language::code).unwrap_or_default()
                 != self.loaded.language.as_deref().unwrap_or_default().to_lowercase(),
             can_mark_on_server: at(&MARK_READ, f.mark_read) != MarkReadOnViewMode::Never,
             preview_stripe: matches!(style, MessageListAccountColorStyle::Stripe | MessageListAccountColorStyle::RowTint),
@@ -352,7 +364,7 @@ impl SettingsForm {
         let layout = at(&LAYOUTS, f.layout);
         let quiet = self.do_not_disturb().filter(|_| f.dnd);
         GeneralSettings {
-            language: at(&LANGUAGES, f.language).map(str::to_owned),
+            language: at(&LANGUAGES, f.language).map(|l| l.code().to_owned()),
             theme: at(&THEMES, f.theme),
             compact_mode: f.compact,
             account_color_style: at(&COLOR_STYLES, f.color_style),
@@ -490,6 +502,15 @@ mod tests {
         other.fields.popup_seconds = other.popup_seconds.len() as i32 - 1;
         assert!(other.is_dirty());
         assert_eq!(other.general(&GeneralSettings::default()), changed);
+    }
+
+    #[test]
+    fn every_language_can_be_chosen() {
+        for language in Language::ALL {
+            let form = form(|g| g.language = Some(language.code().into()));
+            assert_eq!(option_texts().languages[form.fields.language as usize], language.name());
+            assert_eq!(form.general(&form.loaded).language.as_deref(), Some(language.code()));
+        }
     }
 
     #[test]

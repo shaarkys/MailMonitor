@@ -75,7 +75,7 @@ When a change touches authentication, secrets, transport, parsing of untrusted i
 - **Time** comes from `core::clock::Clock`; delays use `tokio::time`, so that tests can control them. Store UTC, convert only for display.
 - **SQL:** parameterized statements only. Schema changes are versioned and migrated in transactions, with tests.
 - **Configuration:** versioned JSON without comments. Do not silently reset it, and never overwrite a file written by a newer schema version.
-- **Texts for users** go into `rust/crates/desktop/resources/Strings.resx` and `Strings.cs.resx` (the same keys in both), not into the code.
+- **Texts for users** go into `rust/crates/desktop/resources/Strings.resx` (English) and all `Strings.<code>.resx` files (the same keys in each; the build stops otherwise), not into the code.
 - **Errors:** handle them explicitly. If one is ignored on purpose, log it with a reason. No `unwrap` on anything that comes from outside. Keep messages free of secrets and message content.
 - Full implementations only. No placeholders or `TODO` stubs for features reported as complete.
 - Readable names. Comment only non-obvious decisions. Do not delete comments that are still accurate.

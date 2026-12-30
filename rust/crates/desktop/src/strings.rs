@@ -1,13 +1,80 @@
-//! Texts of the user interface in English and Czech; the table is generated from the .NET resource files by `build.rs`.
+//! Texts of the user interface in all languages; the table is generated from the resource files by `build.rs`.
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
 include!(concat!(env!("OUT_DIR"), "/strings.rs"));
 
+/// The order of the texts in the generated table (`TRANSLATIONS` in `build.rs`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Language {
-    English = 0,
-    Czech = 1,
+    English,
+    Czech,
+    German,
+    Spanish,
+    French,
+    Italian,
+    Dutch,
+    Polish,
+    Russian,
+}
+
+impl Language {
+    pub const ALL: [Self; 9] = [
+        Self::English,
+        Self::Czech,
+        Self::German,
+        Self::Spanish,
+        Self::French,
+        Self::Italian,
+        Self::Dutch,
+        Self::Polish,
+        Self::Russian,
+    ];
+
+    /// As stored in the settings.
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::Czech => "cs",
+            Self::German => "de",
+            Self::Spanish => "es",
+            Self::French => "fr",
+            Self::Italian => "it",
+            Self::Dutch => "nl",
+            Self::Polish => "pl",
+            Self::Russian => "ru",
+        }
+    }
+
+    /// The language in its own words.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::English => "English",
+            Self::Czech => "Čeština",
+            Self::German => "Deutsch",
+            Self::Spanish => "Español",
+            Self::French => "Français",
+            Self::Italian => "Italiano",
+            Self::Dutch => "Nederlands",
+            Self::Polish => "Polski",
+            Self::Russian => "Русский",
+        }
+    }
+
+    /// Ending of the key with the right plural form.
+    fn plural(self, value: u64) -> &'static str {
+        // 2 to 4, 22 to 24 …, but not 12 to 14.
+        let few = matches!(value % 10, 2..=4) && !matches!(value % 100, 12..=14);
+        match (self, value) {
+            (Self::Russian, _) if value % 10 == 1 && value % 100 != 11 => "One",
+            (Self::Russian, _) if few => "Few",
+            (Self::Russian, _) => "Many",
+            (_, 1) | (Self::French, 0) => "One",
+            (Self::Czech, 2..=4) => "Few",
+            (Self::Polish, _) if few => "Few",
+            _ => "Many",
+        }
+    }
 }
 
 static LANGUAGE: AtomicU8 = AtomicU8::new(0);
@@ -17,18 +84,19 @@ pub fn set_language(language: Language) {
 }
 
 pub fn language() -> Language {
-    if LANGUAGE.load(Ordering::Relaxed) == 1 { Language::Czech } else { Language::English }
+    Language::ALL.get(usize::from(LANGUAGE.load(Ordering::Relaxed))).copied().unwrap_or(Language::English)
 }
 
 /// The configured language, or the system language when none is configured; English when it is not supported.
 pub fn resolve_language(configured: Option<&str>, system: &str) -> Language {
     let requested = configured.map(str::trim).filter(|c| !c.is_empty()).unwrap_or(system).to_lowercase();
-    if requested == "cs" || requested.starts_with("cs-") { Language::Czech } else { Language::English }
+    let primary = requested.split('-').next().unwrap_or_default();
+    Language::ALL.into_iter().find(|l| l.code() == primary).unwrap_or(Language::English)
 }
 
 pub fn find(key: &str) -> Option<&'static str> {
-    let entry = &STRINGS[STRINGS.binary_search_by(|(name, _, _)| (*name).cmp(key)).ok()?];
-    Some(if language() == Language::Czech { entry.2 } else { entry.1 })
+    let entry = &STRINGS[STRINGS.binary_search_by(|(name, _)| (*name).cmp(key)).ok()?];
+    Some(entry.1[language() as usize])
 }
 
 /// The text of a key; an unknown key shows itself so that a mistake is visible (the tests check all keys used in the code).
@@ -92,11 +160,7 @@ pub fn trf(key: &str, arguments: &[&str]) -> String {
 
 /// The text `{prefix}_One`, `_Few` or `_Many` for a count, which becomes the first argument.
 pub fn count(prefix: &str, value: u64, more: &[&str]) -> String {
-    let form = match (value, language()) {
-        (1, _) => "One",
-        (2..=4, Language::Czech) => "Few",
-        _ => "Many",
-    };
+    let form = language().plural(value);
     let number = value.to_string();
     let mut arguments = vec![number.as_str()];
     arguments.extend_from_slice(more);
@@ -132,7 +196,10 @@ mod tests {
     fn language_falls_back_to_the_system_and_then_to_english() {
         for (configured, system, expected) in [
             (None, "cs", Language::Czech),
-            (None, "de", Language::English),
+            (None, "de-AT", Language::German),
+            (None, "sv-SE", Language::English),
+            (Some("pt"), "ru", Language::English),
+            (Some("NL"), "cs", Language::Dutch),
             (Some(""), "cs-CZ", Language::Czech),
             (Some("en"), "cs", Language::English),
             (Some(" CS-cz "), "en", Language::Czech),
@@ -163,15 +230,50 @@ mod tests {
     }
 
     #[test]
+    fn every_language_uses_its_plural_forms() {
+        let forms = |language: Language| [0, 1, 2, 5, 11, 12, 21, 22, 25, 101, 112].map(|n| &language.plural(n)[..1]).concat();
+        assert_eq!(forms(Language::Russian), "MOFMMMOFMOM");
+        assert_eq!(forms(Language::Polish), "MOFMMMMFMMM");
+        assert_eq!(forms(Language::Czech), "MOFMMMMMMMM");
+        assert_eq!(forms(Language::French), "OOMMMMMMMMM");
+        for language in [Language::English, Language::German, Language::Spanish, Language::Italian, Language::Dutch] {
+            assert_eq!(forms(language), "MOMMMMMMMMM", "{language:?}");
+        }
+        // 21 also takes the first form in Russian, so its texts must show the number.
+        for (key, texts) in STRINGS.iter().filter(|(key, _)| key.ends_with("_One")) {
+            assert!(texts[Language::Russian as usize].contains("{0}"), "{key}");
+        }
+    }
+
+    #[test]
+    fn languages_are_in_the_order_of_the_table() {
+        for (index, language) in Language::ALL.into_iter().enumerate() {
+            assert_eq!(language as usize, index);
+            let _guard = test_language(language);
+            assert_eq!(super::language(), language);
+        }
+        let close = STRINGS.iter().find(|(key, _)| *key == "Common_Close").unwrap().1;
+        assert_eq!((close[0], close[1]), ("Close", "Zavřít"));
+        assert_eq!((close[2], close[8]), ("Schließen", "Закрыть"));
+    }
+
+    #[test]
     fn translations_use_the_same_placeholders() {
         let placeholders = |text: &str| {
             let mut found: Vec<_> = (0..10).filter(|i| text.contains(&format!("{{{i}}}"))).collect();
             found.dedup();
             found
         };
-        for (key, english, czech) in &STRINGS {
-            assert!(!czech.trim().is_empty() || english.trim().is_empty(), "{key} has no Czech text");
-            assert_eq!(placeholders(english), placeholders(czech), "{key}");
+        for (key, texts) in &STRINGS {
+            for (language, text) in Language::ALL.iter().zip(texts) {
+                assert!(!text.trim().is_empty(), "{key} has no text in {language:?}");
+                // The singular may also show its number.
+                let mut expected = placeholders(texts[0]);
+                if key.ends_with("_One") && !expected.contains(&0) && text.contains("{0}") {
+                    expected.insert(0, 0);
+                }
+                assert_eq!(expected, placeholders(text), "{key} in {language:?}");
+            }
         }
     }
 
@@ -197,7 +299,7 @@ mod tests {
             for start in ["tr(\"", "trf(\"", "Tr.t(\"", "Tr.f(\"", "count(\""] {
                 for part in source.split(start).skip(1) {
                     let key = part.split('"').next().unwrap();
-                    let known = |k: &str| STRINGS.binary_search_by(|(name, _, _)| (*name).cmp(k)).is_ok();
+                    let known = |k: &str| STRINGS.binary_search_by(|(name, _)| (*name).cmp(k)).is_ok();
                     let plural = start.starts_with("count") && known(&format!("{key}_One"));
                     if key.contains('_')
                         && key.chars().next().is_some_and(char::is_uppercase)

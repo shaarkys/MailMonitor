@@ -502,7 +502,7 @@ component CommandBar inherits Rectangle {
     background: Theme.pane;
     height: Theme.compact ? 36px : 44px;
     // The labels disappear step by step when the window is narrow; the icons stay.
-    private property <int> level: self.width > 1450px ? 0 : self.width > 1246px ? 1 : self.width > 1156px ? 2 : self.width > 1036px ? 3 : self.width > 776px ? 4 : 5;
+    private property <int> level: self.width > 1570px ? 0 : self.width > 1310px ? 1 : self.width > 1176px ? 2 : self.width > 1036px ? 3 : self.width > 776px ? 4 : 5;
     HorizontalLayout {
         padding-left: 6px;
         padding-right: 8px;

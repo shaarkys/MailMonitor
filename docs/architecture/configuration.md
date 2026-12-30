@@ -145,7 +145,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 
 | Property | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `language` | string \| null | `null` | `"en"`, `"cs"`; `null` follows the OS. |
+| `language` | string \| null | `null` | `"en"`, `"cs"`, `"de"`, `"es"`, `"fr"`, `"it"`, `"nl"`, `"pl"`, `"ru"`; `null` follows the OS. Any other value means English. |
 | `theme` | `"System"` \| `"Light"` \| `"Dark"` | `"System"` | |
 | `compactMode` | bool | `true` | |
 | `accountColorStyle` | `"Stripe"` \| `"RowTint"` \| `"LeftBorder"` \| `"None"` | `"Stripe"` | Settings > Appearance. How message lists with several accounts (All accounts, flat lists) mark the account: `Stripe` = coloured bar in the Account column; `RowTint` = the bar plus a light row background in the account colour (alpha chosen so every row text colour keeps a contrast of at least 4.5:1 in the light and dark theme); `LeftBorder` = a coloured left edge of the whole row; `None` = no account colour. A rule highlight colour of a message takes precedence over the account colour (priority: rule row background > rule highlight colour > account colour). Added additively: older files without the key load with `"Stripe"` (the previous look); an unknown name is rejected like every other enum value. |

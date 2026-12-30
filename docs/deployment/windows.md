@@ -31,7 +31,7 @@ Compare a checksum in PowerShell: `Get-FileHash .\MailMonitor-<version>-win-x64-
 
 - For the current user only, without administrator rights. It adds the program folder, a Start menu shortcut and the entry in Settings > Apps. It changes no other setting.
 - Starting with Windows is off until you turn it on in the application (Settings > Window).
-- Installing a newer version over the old one keeps accounts, settings and stored data. Close MailMonitor first. This also applies to the change from the .NET versions (up to 0.1.0-beta.6); some Microsoft accounts then need one new sign-in.
+- Installing a newer version over the old one keeps accounts, settings and stored data. The installer ends a running MailMonitor and starts the new version. This also applies to the change from the .NET versions (up to 0.1.0-beta.6); some Microsoft accounts then need one new sign-in.
 
 | Folder | Content |
 | --- | --- |

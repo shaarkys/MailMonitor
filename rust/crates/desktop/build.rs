@@ -1,6 +1,9 @@
-//! Compiles the Slint user interface and turns the .NET resource files (the single source of the texts) into a sorted table.
+//! Compiles the Slint user interface and turns the resource files (the single source of the texts) into a sorted table.
 
 use std::{collections::BTreeMap, env, fmt::Write as _, fs, path::Path};
+
+/// `Strings.resx` (English) and `Strings.<code>.resx`, in the order of `Language` in `src/strings.rs`.
+const TRANSLATIONS: [&str; 8] = ["cs", "de", "es", "fr", "it", "nl", "pl", "ru"];
 
 fn read(path: &Path) -> BTreeMap<String, String> {
     println!("cargo::rerun-if-changed={}", path.display());
@@ -45,11 +48,24 @@ fn embed_windows_resources() {
 
 fn main() {
     let resources = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("resources");
-    let (english, czech) = (read(&resources.join("Strings.resx")), read(&resources.join("Strings.cs.resx")));
-    assert!(english.keys().eq(czech.keys()), "the English and Czech resources have different keys");
-    let mut code = format!("pub static STRINGS: [(&str, &str, &str); {}] = [\n", english.len());
+    let english = read(&resources.join("Strings.resx"));
+    let translations = TRANSLATIONS.map(|code| {
+        let texts = read(&resources.join(format!("Strings.{code}.resx")));
+        let different: Vec<_> = english
+            .keys()
+            .filter(|k| !texts.contains_key(*k))
+            .chain(texts.keys().filter(|k| !english.contains_key(*k)))
+            .collect();
+        assert!(different.is_empty(), "Strings.{code}.resx and Strings.resx have different keys: {different:?}");
+        texts
+    });
+    let mut code = format!("pub static STRINGS: [(&str, [&str; {}]); {}] = [\n", TRANSLATIONS.len() + 1, english.len());
     for (key, value) in &english {
-        writeln!(code, "    ({key:?}, {value:?}, {:?}),", czech[key]).unwrap();
+        write!(code, "    ({key:?}, [{value:?}").unwrap();
+        for texts in &translations {
+            write!(code, ", {:?}", texts[key]).unwrap();
+        }
+        code.push_str("]),\n");
     }
     code.push_str("];\n");
     fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("strings.rs"), code).unwrap();

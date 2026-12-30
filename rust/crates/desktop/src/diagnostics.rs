@@ -560,7 +560,7 @@ mod tests {
     #[ignore = "writes pictures"]
     async fn pictures() {
         crate::shots::prepare();
-        for (language, suffix) in [(Language::English, "en"), (Language::Czech, "cs")] {
+        for (language, suffix) in Language::ALL.map(|l| (l, l.code())) {
             let _language = test_language(language);
             let fixture = Fixture::new();
             add(&fixture, mock_account(), "Demo", 0, "").await;

@@ -36,7 +36,7 @@ Only one copy runs at a time, so close an installed MailMonitor first. Debug bui
 | --- | --- |
 | `rust/crates/` | The program, one crate per layer ([overview](architecture/overview.md)) |
 | `rust/crates/desktop/ui/` | Windows (Slint) |
-| `rust/crates/desktop/resources/` | English and Czech texts, application icon |
+| `rust/crates/desktop/resources/` | Texts in all languages, application icon |
 | `rust/crates/setup/resources/provider-presets.json` | Built-in server settings |
 | `rust/CONTRACT.md` | Working rules for the code |
 | `build/` | Packaging and release scripts (PowerShell 7.4) |

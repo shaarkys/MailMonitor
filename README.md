@@ -24,7 +24,7 @@ downloaded to your mail program.
 - **Easy start.** The account wizard finds the server settings. Accounts can be imported from Thunderbird and PopMan.
 - **Private.** No account with us, no cloud service, no telemetry. Passwords are encrypted by Windows and never written to settings or log files.
 - **Light.** A native program written in Rust: it starts in a fraction of a second and needs about 15 MB of memory in the tray ([measurements](docs/benchmarks.md)).
-- English and Czech, light and dark theme, optional start with Windows.
+- Nine languages: English, Czech, German, Spanish, French, Italian, Dutch, Polish and Russian. Light and dark theme, optional start with Windows.
 
 It does not write or send mail: it works next to Outlook, Thunderbird or webmail and does not replace them.
 
@@ -66,7 +66,7 @@ Download one file from the [releases page](https://github.com/shaarkys/MailMonit
 The current version is a **beta**. It is [not digitally signed](docs/code-signing-policy.md), so Windows SmartScreen shows a warning; you can compare the file with the
 published SHA-256 checksums. Uninstall it in Windows Settings > Apps; your accounts and settings are kept.
 
-**Coming from 0.1.0?** Close MailMonitor and install the new version over it. Accounts, rules and settings stay; some Microsoft accounts ask for one new sign-in. More: [Windows guide](docs/deployment/windows.md).
+**Coming from 0.1.0?** Install the new version over it; the installer ends a running MailMonitor itself. Accounts, rules and settings stay; some Microsoft accounts ask for one new sign-in. More: [Windows guide](docs/deployment/windows.md).
 
 **Known limits:** new versions are announced, but you download and install them yourself, and there is no Linux or macOS version.
 

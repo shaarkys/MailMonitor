@@ -690,7 +690,7 @@ mod tests {
     #[ignore = "writes pictures"]
     async fn pictures() {
         crate::shots::prepare();
-        for (language, suffix) in [(Language::English, "en"), (Language::Czech, "cs")] {
+        for (language, suffix) in Language::ALL.map(|l| (l, l.code())) {
             let _language = test_language(language);
             let setup = Setup::new(Default::default());
             *setup.auto_start.status.lock().unwrap() = Some(Ok(AutoStartStatus {

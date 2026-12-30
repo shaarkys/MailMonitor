@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- German, Spanish, French, Italian, Dutch, Polish and Russian (Settings > Appearance > Language, or automatically from Windows). The texts were translated by AI; corrections are welcome.
+
 ## [0.2.0-beta.2] - 2026-12-30
 
 ### Added

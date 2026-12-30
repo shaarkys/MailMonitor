@@ -36,7 +36,8 @@ status document are on the branch [`dotnet`](https://github.com/shaarkys/MailMon
 | Import from PopMan and Thunderbird | Yes | Yes, synthetic files | First page | |
 | Diagnostics with redacted report, log files | Yes | Yes | Yes | |
 | Update check | Yes | Yes, simulated answers | No | |
-| Czech and English, light and dark theme | Yes | Yes | Yes | |
+| English and Czech, light and dark theme | Yes | Yes | Yes | |
+| German, Spanish, French, Italian, Dutch, Polish, Russian | Yes | Completeness, placeholders, plural forms | Pictures of the main windows | Translated by AI and not yet read by native speakers |
 | Portable mode, demo mode | Yes | Yes | Yes | |
 | Accessibility | Yes | No | Names, roles and actions read through UI Automation | Not tried with a screen reader |
 | macOS, Linux | No | No | No | The crates separate Windows code, nothing was built there |

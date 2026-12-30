@@ -25,7 +25,7 @@ earlier .NET version (branch [`dotnet`](https://github.com/shaarkys/MailMonitor/
 `core` depends on nothing else in the workspace, `application` only on `core`. The other libraries depend on `core` and partly on
 `security`. Only `desktop` knows all of them; services are connected by hand in `composition.rs`, without a container.
 
-The texts of the user interface are read at build time from `rust/crates/desktop/resources/*.resx` (English and Czech, the same keys).
+The texts of the user interface are read at build time from `rust/crates/desktop/resources/*.resx` (`Strings.resx` is English, `Strings.<code>.resx` the translations; all have the same keys).
 
 ## Dependencies
 
