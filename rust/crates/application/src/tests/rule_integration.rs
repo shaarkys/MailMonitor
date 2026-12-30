@@ -55,6 +55,7 @@ impl Fixture {
             body_extractor: None,
             clock: w.clock.clone(),
             accounts: w.accounts.clone(),
+            agents: None,
         });
         let service = Arc::new(FakeNotificationService::default());
         let notifier = notifier(&w, &service, rules.clone());

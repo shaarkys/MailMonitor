@@ -123,7 +123,26 @@ rule, in rule order:
    ambiguous outcomes, never expunging unrelated messages). Its outcome is recorded as `Executed`, `Skipped` (for example
    `PendingConfirmation`, `CapabilityMissing`) or `Failed` (sanitized category, never a server message).
 
-Rules never start external programs (PopMan `Open`/`Print` are unsupported).
+Rules never start external programs (PopMan `Open`/`Print` are unsupported). The tunnel for ChatGPT Dots is started by the application, not by a rule.
+
+### 4.1 Handing over to an agent
+
+The optional rule property `agentHandoff` (`{ "targetId": ... }`) hands a matching message over to an agent
+([ADR 0023](../adr/0023-handing-messages-to-agents.md)). It is not an action: it is not part of `actions`, and a rule may consist of it alone.
+
+- Offered are only messages that a successful cycle reported as new, not those of an initial listing, a recompute or a run on demand.
+  Messages of a failed cycle, or whose rules could not be processed, are offered after the next successful one. A message the account
+  already had under another key (moved, back from the trash) is not offered.
+- `agents::check` (Core) decides: main switch, active rule, known and reachable target, supported account, allowed account, allowed rule.
+  It runs when the message is offered and again directly before it is sent. A skipped message is recorded with its reason.
+  A permission given again in the meantime does not cover a message that already waits (`ConsentChanged`).
+- `AgentHandoffService` (Application) works through the queue without a timer while nothing waits. The state `Sending` is stored before the
+  target is contacted; a case found in this state after a restart, or whose target did not answer within 30 seconds, becomes `Unconfirmed` and is not repeated.
+- A target that fetches the message itself (ChatGPT Dots, [ADR 0024](../adr/0024-chatgpt-dots.md), crate `mailmonitor-agents`) is only
+  notified: the case is `Notified`, then `Read` when it was fetched, and is closed 10 minutes later. Every read checks all conditions again.
+  Changed settings are applied by a task of their own, also while a message is being sent.
+- In simulation the handover is only recorded (`Simulated`). The test in the rules window shows what would happen and the masked subject.
+- `StopProcessing` and the account scope apply as for actions. `Protect` does not matter: nothing is changed in the mailbox.
 
 ## 5. Body and header conditions
 
@@ -161,6 +180,8 @@ Rules never start external programs (PopMan `Open`/`Print` are unsupported).
 
 ## 7. History and ledger
 
+Handovers have their own history in the table `agent_handoffs` ([configuration.md §8.6](configuration.md)), shown in Settings > Handover to agents.
+
 `rule_history` keeps at most 5000 entries and nothing older than 30 days (pruned on every append). Entries hold time, rule
 ID and name, account, message key, action, outcome, a short reason code and the subject truncated to 120 characters.
 Never bodies, addresses or server messages. `rule_action_ledger` keeps at most 200 000 keys and nothing older than 400
@@ -170,6 +191,7 @@ days. Both are removed with the account's cache data.
 
 - **JSON export** writes `{ "format": "rules-export", "version": 1, "exportedUtc": ..., "rules": [...] }`; each rule uses the
   settings.json representation.
+- Neither export nor import carries `agentHandoff` or a permission for it.
 - **JSON import** (untrusted input): at most 4 MiB, 2000 rules, nesting depth 64, comments refused; newer versions refused.
   Missing properties take the model defaults. Every rule is made safe: server-changing rules are set to `Simulation`
   with `destructiveActionsAuthorized = false`; conflicting or empty IDs are replaced; unknown accounts are removed from the

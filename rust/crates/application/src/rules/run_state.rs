@@ -106,6 +106,8 @@ pub(crate) struct RunState {
     pub marked_for_delete: Vec<MessageKey>,
     /// Messages with destructive actions held back because a suspended rule could have protected them.
     pub deferred: Vec<MessageKey>,
+    /// New messages that rules may hand over to agents.
+    pub handoffs: HashSet<MessageKey>,
     pub warnings: WarningCollector,
     /// Counters; `warnings` is filled in by [`Self::into_summary`].
     pub summary: RuleRunSummary,
@@ -128,6 +130,7 @@ impl RunState {
             destructive_count: 0,
             marked_for_delete: vec![],
             deferred: vec![],
+            handoffs: HashSet::new(),
             warnings: Default::default(),
             summary: Default::default(),
             history: vec![],

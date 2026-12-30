@@ -1,9 +1,11 @@
 //! Demo accounts of the built-in mock provider (no network, no credentials) and example rules for them.
 
 use crate::strings::tr;
+use async_trait::async_trait;
 use mailmonitor_application::{ApplicationResult, accounts::AccountService};
 use mailmonitor_core::{
     accounts::{AccessMode, AccountId, AccountSettings, MailProtocol, palette},
+    agents::{AgentTarget, HandoffContent, HandoffError, HandoffTargetAdapter, Handover},
     rules::{
         MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleExecutionMode, RuleField, RuleGroupMode,
         RuleOperator,
@@ -12,6 +14,9 @@ use mailmonitor_core::{
 use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+/// Kind of the demo agent; only the demo mode knows it.
+const AGENT_KIND: &str = "demo";
 
 const DEFAULT: &str = "mock-default";
 const FLAKY: &str = "mock-flaky";
@@ -44,6 +49,35 @@ pub async fn seed_accounts(accounts: &AccountService) -> ApplicationResult<usize
         accounts.add(account(tr(name), preset, mode, color), &CancellationToken::new()).await?;
     }
     Ok(demo.len())
+}
+
+/// The demo agent, for trying the handover of messages.
+pub fn agent() -> AgentTarget {
+    AgentTarget {
+        id: Uuid::from_u128(0x6d3f1f0e_2b7a_4c1e_9a51_0c4d2e7b9b01),
+        name: tr("Demo_Agent").into(),
+        kind: AGENT_KIND.into(),
+    }
+}
+
+/// Accepts every message and does nothing with it.
+pub struct DemoAgent;
+
+#[async_trait]
+impl HandoffTargetAdapter for DemoAgent {
+    fn kind(&self) -> &'static str {
+        AGENT_KIND
+    }
+    async fn deliver(
+        &self,
+        _: &AgentTarget,
+        _: Uuid,
+        _: u32,
+        _: &HandoffContent,
+        _: &CancellationToken,
+    ) -> Result<Handover, HandoffError> {
+        Ok(Handover::Complete)
+    }
 }
 
 /// Example rules for freshly created demo accounts; they match the synthetic senders of the mock provider.
@@ -129,6 +163,16 @@ pub fn rules() -> Vec<MailRule> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mailmonitor_core::agents::AgentSettings;
+
+    #[tokio::test]
+    async fn the_demo_agent_is_only_an_offer() {
+        let agent = agent();
+        assert_eq!(agent.kind, DemoAgent.kind());
+        let settings = AgentSettings { targets: vec![agent], ..Default::default() };
+        assert!(!settings.enabled && settings.allowed_accounts.is_empty() && settings.allowed_rules.is_empty());
+        assert!(rules().iter().all(|r| r.agent_handoff.is_none()));
+    }
 
     #[test]
     fn example_rules_never_delete_anything() {

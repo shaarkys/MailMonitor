@@ -4,6 +4,7 @@ mod helpers;
 mod rule_processing_service;
 mod run_state;
 
+pub(crate) use helpers::clean_text as clean_line;
 pub use helpers::{build_annotation, content_identity, to_operation_kind, try_normalize_color};
 pub use rule_processing_service::{RuleProcessingDependencies, RuleProcessingService};
 

@@ -17,6 +17,7 @@ mailmonitor-security = { path = "crates/security" }
 mailmonitor-infrastructure = { path = "crates/infrastructure" }
 mailmonitor-providers = { path = "crates/providers" }
 mailmonitor-auth = { path = "crates/auth" }
+mailmonitor-agents = { path = "crates/agents" }
 mailmonitor-setup = { path = "crates/setup" }
 mailmonitor-platform = { path = "crates/platform" }
 ammonia = "4.2.8"

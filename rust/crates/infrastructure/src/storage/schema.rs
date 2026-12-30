@@ -2,12 +2,12 @@
 //! in the database file). Each step runs in its own transaction together with the version update. Never edit a released
 //! step, append a new one.
 
-pub(crate) const CURRENT_VERSION: i32 = 4;
+pub(crate) const CURRENT_VERSION: i32 = 5;
 
 pub(crate) const CREATE_VERSION_TABLE: &str =
     "CREATE TABLE IF NOT EXISTS schema_version (id INTEGER PRIMARY KEY CHECK (id = 1), version INTEGER NOT NULL);";
 
-pub(crate) const MIGRATIONS: [(i32, &[&str]); 4] = [
+pub(crate) const MIGRATIONS: [(i32, &[&str]); 5] = [
     (
         1,
         &[
@@ -144,6 +144,38 @@ pub(crate) const MIGRATIONS: [(i32, &[&str]); 4] = [
         &[
             "ALTER TABLE messages ADD COLUMN marked_for_delete INTEGER NOT NULL DEFAULT 0;",
             "CREATE INDEX ix_messages_marked ON messages (account_id) WHERE marked_for_delete = 1;",
+        ],
+    ),
+    // Messages handed over to agents (ADR 0023): queue, history and "once per rule and message".
+    (
+        5,
+        &[
+            "CREATE TABLE agent_handoffs (
+    case_id TEXT NOT NULL UNIQUE,
+    rule_id TEXT NOT NULL,
+    rule_name TEXT NOT NULL,
+    account_id TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+    content_id TEXT NULL,
+    target_id TEXT NOT NULL,
+    target_name TEXT NOT NULL,
+    created_utc INTEGER NOT NULL,
+    state INTEGER NOT NULL,
+    reason TEXT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    announcement INTEGER NOT NULL DEFAULT 1,
+    next_attempt_utc INTEGER NOT NULL,
+    consent TEXT NOT NULL,
+    sender_name TEXT NULL,
+    sender_address TEXT NULL,
+    subject TEXT NULL,
+    received_utc INTEGER NULL,
+    UNIQUE (rule_id, account_id, provider_id),
+    UNIQUE (rule_id, account_id, content_id)
+);",
+            "CREATE INDEX ix_messages_internet_id ON messages (account_id, internet_message_id);",
+            "CREATE INDEX ix_agent_handoffs_open ON agent_handoffs (state) WHERE state IN (0, 1, 8, 9);",
+            "CREATE INDEX ix_agent_handoffs_account ON agent_handoffs (account_id);",
         ],
     ),
 ];

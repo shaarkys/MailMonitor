@@ -2,6 +2,7 @@
 mod cache;
 mod cache_states;
 mod configuration;
+mod handoffs;
 mod interop;
 mod oauth;
 mod rule_store;

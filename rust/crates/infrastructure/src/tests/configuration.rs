@@ -2,7 +2,7 @@ use super::{Log, TestClock, files};
 use crate::configuration::{ConfigurationMigration, JsonConfigurationStore};
 use chrono::NaiveTime;
 use mailmonitor_core::{
-    accounts::*, authentication::*, configuration::*, rules::*, secrets::SecretReference, serde_util::timespan,
+    accounts::*, agents::*, authentication::*, configuration::*, rules::*, secrets::SecretReference, serde_util::timespan,
 };
 use serde_json::{Map, Value, json};
 use std::{
@@ -597,4 +597,67 @@ async fn rule_execution_is_optional_and_custom_values_round_trip() {
 
     let partial = s.load(r#"{ "schemaVersion": 1, "ruleExecution": { "maxBodyFetchesPerCycle": 3 } }"#).await;
     assert_eq!(partial.rule_execution, RuleExecutionSettings { max_body_fetches_per_cycle: 3, ..Default::default() });
+}
+
+fn with_agents() -> AppConfiguration {
+    let mut configuration = dotnet_configuration();
+    let target = AgentTarget { id: Uuid::new_v4(), name: "Dot".into(), kind: "later-kind".into() };
+    configuration.rules[0].agent_handoff = Some(RuleHandoff { target_id: target.id });
+    configuration.agents.set_enabled(true);
+    configuration.agents.targets.push(target);
+    configuration.agents.allow_account(&configuration.accounts[0], true);
+    configuration.agents.allow_rule(&configuration.rules[0], true);
+    configuration
+}
+
+#[tokio::test]
+async fn handover_to_agents_is_written_only_when_used_and_never_exported() {
+    let s = Setup::new();
+    s.store().save(&dotnet_configuration()).await.unwrap();
+    assert!(!s.read().to_lowercase().contains("agent"));
+    let configuration = with_agents();
+    s.store().save(&configuration).await.unwrap();
+    assert_eq!(s.store().load().await.unwrap(), configuration);
+    let export = String::from_utf8(s.store().export(&configuration).unwrap()).unwrap();
+    assert!(!export.to_lowercase().contains("agent"));
+}
+
+#[tokio::test]
+async fn consents_of_a_deleted_rule_are_not_stored() {
+    let s = Setup::new();
+    let mut configuration = with_agents();
+    let rule = configuration.rules.remove(0);
+    s.store().save(&configuration).await.unwrap();
+    let mut loaded = s.store().load().await.unwrap();
+    loaded.rules.insert(0, rule);
+    assert!(!loaded.agents.allows_rule(&loaded.rules[0]));
+}
+
+#[tokio::test]
+async fn unreadable_handover_settings_turn_it_off_and_keep_the_rest() {
+    let s = Setup::new();
+    s.store().save(&with_agents()).await.unwrap();
+    let mut document: Value = serde_json::from_str(&s.read()).unwrap();
+    document["agents"]["enabled"] = "perhaps".into();
+    document["rules"][0]["agentHandoff"] = 5.into();
+    fs::write(s.file(), document.to_string()).unwrap();
+    let loaded = s.store().load().await.unwrap();
+    assert_eq!(loaded, dotnet_configuration());
+}
+
+#[tokio::test]
+async fn consents_do_not_come_back_from_the_backup() {
+    let s = Setup::new();
+    s.store().save(&with_agents()).await.unwrap();
+    let mut withdrawn = with_agents();
+    withdrawn.agents.withdraw_all();
+    s.store().save(&withdrawn).await.unwrap();
+    let restored = s.load("{ broken").await;
+    let again = s.store().load().await.unwrap();
+    for configuration in [&restored, &again] {
+        assert!(!configuration.agents.enabled);
+        assert!(configuration.agents.allowed_accounts.is_empty() && configuration.agents.allowed_rules.is_empty());
+        assert_eq!((configuration.agents.targets.len(), configuration.rules.len(), configuration.accounts.len()), (1, 1, 2));
+        assert!(configuration.rules[0].agent_handoff.is_some());
+    }
 }

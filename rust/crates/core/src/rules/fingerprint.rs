@@ -57,6 +57,13 @@ pub fn compute_evaluation_inputs(rules: &[MailRule], accounts: &[AccountSettings
     sha256_hex(&text)
 }
 
+/// Hash of several values; their boundaries count.
+pub(crate) fn hash_values(values: &[&str]) -> String {
+    let mut text = String::new();
+    values.iter().for_each(|v| push(&mut text, v));
+    sha256_hex(&text)
+}
+
 /// Lower-case hexadecimal SHA-256 of the UTF-8 bytes.
 pub fn sha256_hex(text: &str) -> String {
     Sha256::digest(text.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()

@@ -3,13 +3,16 @@
 use crate::{
     app::Services,
     config_updater::ConfigurationUpdater,
+    demo,
     notification_service::{LocalizedNotificationTextFormatter, NewMailNotificationService},
     oauth_store::OAuthRegistrationStore,
     strings::tr,
     update_monitor::UpdateMonitor,
 };
+use mailmonitor_agents::DotAdapter;
 use mailmonitor_application::{
     accounts::AccountService,
+    agents::{AgentHandoffDependencies, AgentHandoffService},
     configuration::ConfigurationWriteGate,
     notifications::{NotificationCoordinator, NotificationDependencies, system_local_time},
     operations::MessageOperationService,
@@ -19,6 +22,7 @@ use mailmonitor_application::{
 };
 use mailmonitor_auth::{AuthDependencies, AuthOptions, BrowserFlowOptions};
 use mailmonitor_core::{
+    agents::{HandoffReader, HandoffTargetAdapter},
     clock::{Clock, SystemClock},
     configuration::ConfigurationStore,
     platform::ExternalLauncher,
@@ -33,15 +37,19 @@ use mailmonitor_infrastructure::{
     pictures::HttpRemotePictureLoader,
     updates::{GitHubUpdateChecker, UpdateCheckOptions},
 };
-use mailmonitor_platform::{auto_start, external_launcher::SystemLauncher, oauth_browser::OAuthBrowserLauncher, product};
+use mailmonitor_platform::{
+    auto_start, external_launcher::SystemLauncher, oauth_browser::OAuthBrowserLauncher, product,
+    program_runner::SystemProgramRunner,
+};
 use mailmonitor_providers::{MockProviderFactory, NetworkProviderFactory, ProviderOptions};
 use mailmonitor_security::secrets::{OsSecretStore, SecretStoreOptions};
 use std::sync::Arc;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-/// The configuration has been read and the language set: the texts of the sign-in page are fixed here.
-pub fn create_services(infrastructure: Infrastructure) -> Result<Services, Error> {
+/// The configuration has been read and the language set: the texts of the sign-in page are fixed here. `demo` adds the demo
+/// agent, which sends nothing.
+pub fn create_services(infrastructure: Infrastructure, demo: bool) -> Result<Services, Error> {
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let store: Arc<dyn ConfigurationStore> = infrastructure.configuration.clone();
     let cache: Arc<dyn MailboxCache> = infrastructure.cache.clone();
@@ -92,6 +100,20 @@ pub fn create_services(infrastructure: Infrastructure) -> Result<Services, Error
     );
     let operations =
         Arc::new(MessageOperationService::new(accounts.clone(), providers.clone(), cache.clone(), &events, sync_gate));
+    let dots = DotAdapter::new(secrets.clone(), clock.clone(), Arc::new(SystemProgramRunner))?;
+    let mut adapters: Vec<Arc<dyn HandoffTargetAdapter>> = vec![dots.clone()];
+    if demo {
+        adapters.push(Arc::new(demo::DemoAgent));
+    }
+    let agents = AgentHandoffService::new(AgentHandoffDependencies {
+        configuration_store: store.clone(),
+        store: infrastructure.handoffs.clone(),
+        registry: infrastructure.oauth.clone(),
+        adapters,
+        clock: clock.clone(),
+    });
+    let reader: Arc<dyn HandoffReader> = agents.clone();
+    dots.set_reader(Arc::downgrade(&reader));
     let rules = RuleProcessingService::new(RuleProcessingDependencies {
         configuration_store: store.clone(),
         cache: cache.clone(),
@@ -105,6 +127,7 @@ pub fn create_services(infrastructure: Infrastructure) -> Result<Services, Error
         body_extractor: Some(infrastructure.body_text.clone()),
         clock: clock.clone(),
         accounts: accounts.clone(),
+        agents: Some(agents.clone()),
     });
     let notifications = Arc::new(NewMailNotificationService::default());
     let announcer = NotificationCoordinator::new(NotificationDependencies {
@@ -141,6 +164,8 @@ pub fn create_services(infrastructure: Infrastructure) -> Result<Services, Error
         sync,
         operations,
         rules,
+        agents,
+        dots,
         tokens: auth.tokens,
         google_consent: auth.google_consent,
         launcher,

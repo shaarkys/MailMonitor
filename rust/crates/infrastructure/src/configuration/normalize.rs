@@ -5,6 +5,7 @@
 //! rules are applied to the JSON tree, so the shared model stays strict.
 use mailmonitor_core::{
     accounts::*,
+    agents::{AgentSettings, RuleHandoff},
     authentication::{OAuthClientKind, OAuthProviderRegistration},
     configuration::*,
     rules::*,
@@ -73,12 +74,15 @@ fn template(value: impl Serialize, required: &[&str]) -> Object {
 pub(crate) struct Discarded {
     pub secret_references: usize,
     pub addresses: usize,
+    /// Parts of the handover to agents; without them nothing is handed over.
+    pub agents: usize,
 }
 
 /// Completes the document and reads it. The error names a section, never a value.
 pub(crate) fn read(mut document: Object) -> Result<(AppConfiguration, Discarded), String> {
     let mut discarded = Discarded::default();
     fill(&mut document, &ROOT);
+    discard_unreadable::<AgentSettings>(&mut document, "agents", &mut discarded.agents);
     if let Some(general) = object(&mut document, "general") {
         enum_name::<ThemePreference>(general, "theme");
         enum_name::<MessageListAccountColorStyle>(general, "accountColorStyle");
@@ -102,6 +106,7 @@ pub(crate) fn read(mut document: Object) -> Result<(AppConfiguration, Discarded)
         read_account(account, &mut discarded);
     }
     for (i, rule) in objects(&mut document, "rules").enumerate() {
+        discard_unreadable::<RuleHandoff>(rule, "agentHandoff", &mut discarded.agents);
         complete_rule(rule);
         if !is_guid(rule.get("id")) {
             return Err(format!("Invalid value at '$.rules[{i}].id'."));
@@ -127,6 +132,16 @@ pub(crate) fn read(mut document: Object) -> Result<(AppConfiguration, Discarded)
 pub(crate) fn read_rule(mut rule: Object) -> Option<MailRule> {
     complete_rule(&mut rule);
     is_guid(rule.get("id")).then(|| MailRule::deserialize(&Value::Object(rule)).ok()).flatten()
+}
+
+/// Removes an optional section that cannot be read instead of refusing the whole file.
+fn discard_unreadable<T: DeserializeOwned>(parent: &mut Object, name: &str, discarded: &mut usize) {
+    if let Some(value) = parent.get(name)
+        && T::deserialize(value).is_err()
+    {
+        *discarded += usize::from(!value.is_null());
+        parent.remove(name);
+    }
 }
 
 fn complete_rule(rule: &mut Object) {

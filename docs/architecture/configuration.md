@@ -107,6 +107,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `ruleExecution` | object | defaults | Section 3.7.1. Added without a schema version bump: absent in older files = defaults. |
 | `updates` | object | defaults | Section 3.5.1. Update preferences. Added additively: absent in older files = defaults. |
 | `customOAuthRegistrations` | array of registration | `[]` | Advanced-mode OAuth registrations (section 3.8). |
+| `agents` | object | absent | Handing messages over to agents ([ADR 0023](../adr/0023-handing-messages-to-agents.md)): `enabled`, `enabledId`, `targets` (`id`, `name`, `kind`), `allowedAccounts` (`accountId`, `fingerprint`, `id`), `allowedRules` (`ruleId`, `fingerprint`, `id`), `connection` (`port`, references to the secrets `password` and `subscriptions`, and optionally `tunnel` with `program`, `fingerprint`, `tunnelId` and a reference to the secret `key`; only with a ChatGPT Dot). The random IDs are new each time the switch is turned on or a permission is given, so that waiting messages keep to the permission they were queued with. Written only when it differs from the default. A permission whose rule or account is gone or changed is removed on save. An unreadable object is discarded, which turns everything off. The switch and the permissions are never restored from `settings.json.bak`. Never exported. |
 
 ### 3.3 Account (`AccountSettings`)
 
@@ -533,3 +534,13 @@ Migration 4 is additive: `ALTER TABLE messages ADD COLUMN marked_for_delete INTE
   message deleted elsewhere takes its mark with it, and a message that reappears is not marked.
 - Marks are set by the user (Delete in mark mode) or by the rule action `MarkForDeletion` ([rules.md](rules.md)); they are
   executed only by the user's "Delete marked" command.
+
+### 8.6 Schema version 5 (handing over to agents)
+
+Migration 5 is additive: it creates the table `agent_handoffs` and the index `ix_messages_internet_id`. A version 4 `cache.db` keeps everything. A version of the application that knows
+only version 4 treats the file as newer and works with a fresh cache (section 8.3).
+
+One row per rule and message: random case ID, rule, account, target, times, state, reason code, attempts and a hash that
+identifies the consents the message was queued with. The passed data (sender, subject,
+time of receipt) are stored only while the row is waiting, being sent, or can be read by the agent. Closed rows are kept 30 days. `DeleteAccountDataAsync` removes the
+rows of the account.

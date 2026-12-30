@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Handing selected new messages over to ChatGPT Dots: a rule can notify a Dot, which then reads the sender, subject and time of receipt and does what you prepared in ChatGPT. Off by default, with permissions per account and per rule and a history. It needs the tunnel program of OpenAI, which you download and set up once (Tools > Handover to agents); MailMonitor then starts and ends it by itself. Guide: [docs/agents.md](docs/agents.md).
+
+### Changed
+
+- The message cache has a new format. An earlier version of the application cannot read it and downloads the message list again.
+
 ## [0.2.0-beta.3] - 2026-12-30
 
 ### Added

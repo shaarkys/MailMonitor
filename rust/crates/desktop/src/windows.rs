@@ -22,6 +22,7 @@ pub enum WindowKind {
     AccountWizard,
     OAuthRegistrations,
     Rules,
+    Agents,
     PopManRulePaste,
     Import,
     Diagnostics,

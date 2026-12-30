@@ -47,7 +47,9 @@ impl RuleTransferService for JsonRuleTransferService {
             return Err(RuleTransferError(format!("At most {MAX_RULES} rules can be exported at once.")));
         }
         let exported_utc = date_time_offset::format(&self.clock.now_utc()).replace("+00:00", "Z");
-        json::to_indented(&Envelope { format: FORMAT_MARKER, version: CURRENT_VERSION, exported_utc, rules })
+        // The target of a handover exists only in these settings.
+        let rules: Vec<_> = rules.iter().map(|r| MailRule { agent_handoff: None, ..r.clone() }).collect();
+        json::to_indented(&Envelope { format: FORMAT_MARKER, version: CURRENT_VERSION, exported_utc, rules: &rules })
             .map_err(|_| RuleTransferError("The rules cannot be written as JSON.".into()))
     }
 
@@ -108,6 +110,8 @@ impl Import {
         // A missing id or name is replaced instead of refusing the rule.
         object.entry("id").or_insert_with(|| Uuid::nil().to_string().into());
         object.entry("name").or_insert_with(|| "".into());
+        // A file never decides that messages leave the application.
+        object.remove("agentHandoff");
         match normalize::read_rule(object) {
             Some(rule) => Some(self.make_safe(rule)),
             None => {

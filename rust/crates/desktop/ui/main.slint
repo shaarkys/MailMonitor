@@ -87,7 +87,7 @@ export enum Command {
     add-account, save-eml, import-popman, import-thunderbird, accounts, settings, exit, open-window, mark-read, mark-unread, toggle-flag,
     delete, delete-permanently, delete-marked, unmark-all, headers, copy-sender, copy-subject, toggle-preview, message-actions, unread-only,
     account-tabs, diagnostics, refresh-selected, refresh-all, toggle-pause, rules, create-rule, about, check-updates, show-update,
-    exclude-folder, clear-search, dismiss-warning, add-demo, open-mail-client,
+    exclude-folder, clear-search, dismiss-warning, add-demo, open-mail-client, agents,
 }
 
 /// Whether a command is available and why not.
@@ -705,6 +705,7 @@ export component MainWindow inherits AppWindow {
             title: Tr.t("Menu_Tools");
             MenuItem { title: Tr.t("Command_Rules"); icon: @image-url("icons/menu/Filter.svg"); shortcut: @keys(Control + R); activated => { Main.run(Command.rules, false); } }
             MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); icon: @image-url("icons/menu/Filter.svg"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
+            MenuItem { title: Tr.t("Command_Agents"); icon: @image-url("icons/menu/Send.svg"); activated => { Main.run(Command.agents, false); } }
         }
         Menu {
             title: Tr.t("Menu_Help");

@@ -3,6 +3,7 @@
 
 use crate::strings::{find, tr, trf};
 use mailmonitor_core::{
+    agents::AgentTarget,
     import::ImportNotice,
     rules::{
         RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleEvaluationWarning, RuleField, RuleGroupMode,
@@ -95,6 +96,16 @@ fn join_actions(texts: Vec<String>) -> String {
 
 pub fn actions(actions: &[RuleAction]) -> String {
     join_actions(actions.iter().map(action_with_argument).collect())
+}
+
+/// Name of an agent, also of one that is no longer set up.
+pub fn agent_name(target: Option<&AgentTarget>) -> String {
+    let name = clean_single_line(target.map(|t| t.name.as_str()).unwrap_or_default(), 100);
+    if name.is_empty() { tr("RuleEditor_HandoffUnknown").into() } else { name }
+}
+
+pub fn handoff(target: Option<&AgentTarget>) -> String {
+    trf("RuleAction_HandoffFormat", &[&agent_name(target)])
 }
 
 /// For the rule list: actions that change the server first, so that they stay visible when the line is cut, and no colour

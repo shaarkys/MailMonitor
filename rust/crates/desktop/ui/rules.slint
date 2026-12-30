@@ -15,6 +15,7 @@ export struct RuleFields {
     name: string, selected-accounts: int, active: int, stop: bool, root-mode: int,
     highlight: bool, color: string, categorize: bool, categories: string, silence: bool, play-sound: bool, sound: int,
     protect: bool, mark-deletion: bool, flag: bool, mark-read: bool, destructive: int, folder: string, authorized: bool,
+    handoff: int, handoff-allowed: bool,
 }
 
 /// What is shown besides the fields.
@@ -22,6 +23,8 @@ export struct RuleDetail {
     id: string, name: string, has-swatch: bool, swatch: color, dirty: bool, unknown-accounts: string,
     complex: bool, complex-text: string, has-destructive: bool, to-folder: bool, authorization: string, warning: string,
     server-note: bool, folder-status: string,
+    /// Handing over to an agent: offered at all, chosen, and the text of the consent.
+    show-handoff: bool, has-handoff: bool, handoff-consent: string,
 }
 
 export struct RuleAccount { name: string, color: color, selected: bool }
@@ -41,7 +44,7 @@ export struct RuleHistoryItem {
 
 export enum RuleCommand {
     new, save, revert, duplicate, delete, move-up, move-down, paste, import, export,
-    add-condition, add-group, replace-conditions, load-folders, run-test, refresh-history, clear-history,
+    add-condition, add-group, replace-conditions, load-folders, set-up-agents, run-test, refresh-history, clear-history,
 }
 
 /// One of a few exclusive choices. The RadioGroup of the library cannot be set from outside after the user used it.
@@ -200,6 +203,7 @@ export component RulesWindow inherits AppWindow {
     in property <[ConditionItem]> conditions;
     in property <[ConditionGroupItem]> groups;
     in property <[string]> folders;
+    in property <[string]> handoff-targets;
     in property <[string]> field-names;
     in property <[string]> destructive-actions;
     in property <[string]> sounds;
@@ -687,6 +691,40 @@ export component RulesWindow inherits AppWindow {
                                             }
                                         }
                                         if root.detail.server-note: Note { text: Tr.t("RuleEditor_SimulationServerNote"); }
+                                        if root.detail.show-handoff: Heading { text: Tr.t("RuleEditor_Handoff"); tone: Tone.muted; }
+                                        if root.detail.show-handoff: Hint { text: Tr.t("RuleEditor_HandoffHelp"); }
+                                        if root.detail.show-handoff: HorizontalLayout {
+                                            spacing: 8px;
+                                            Label { text: Tr.t("RuleEditor_Handoff"); width: 210px; wrap: word-wrap; }
+                                            ComboBox {
+                                                preferred-width: 260px;
+                                                model: root.handoff-targets;
+                                                current-index <=> root.fields.handoff;
+                                                accessible-label: Tr.t("RuleEditor_Handoff");
+                                                selected => { root.edited(); }
+                                            }
+                                            Button { text: Tr.t("Agents_Open"); clicked => { root.command(RuleCommand.set-up-agents); } }
+                                            Rectangle { horizontal-stretch: 1; }
+                                        }
+                                        if root.detail.has-handoff: Warning {
+                                            title: Tr.t("RuleEditor_HandoffTitle");
+                                            text: Tr.t("Agents_Data") + " " + Tr.t("Agents_DataWarning");
+                                            HorizontalLayout {
+                                                spacing: 4px;
+                                                CheckBox {
+                                                    checked <=> root.fields.handoff-allowed;
+                                                    accessible-label: root.detail.handoff-consent;
+                                                    toggled => { root.edited(); }
+                                                }
+                                                Rectangle {
+                                                    horizontal-stretch: 1;
+                                                    min-height: handoff-consent.preferred-height;
+                                                    handoff-consent := Label { width: parent.width; height: parent.height; text: root.detail.handoff-consent; font-weight: 600; wrap: word-wrap; }
+                                                    TouchArea { clicked => { root.fields.handoff-allowed = !root.fields.handoff-allowed; root.edited(); } }
+                                                }
+                                            }
+                                            Hint { text: Tr.t("RuleEditor_HandoffAllowHelp"); }
+                                        }
                                     }
                                     for text in root.notices: Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: text; }
                                 }

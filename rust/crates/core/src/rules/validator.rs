@@ -94,7 +94,7 @@ fn validate_condition(condition: &RuleCondition, index: usize, options: &RuleEva
 
 fn validate_actions(rule: &MailRule, problems: &mut Problems) {
     let has = |kind| rule.actions.iter().any(|a| a.kind == kind);
-    if rule.actions.is_empty() {
+    if rule.actions.is_empty() && rule.agent_handoff.is_none() {
         problems.error("Rule has no actions.");
         return;
     }

@@ -6,6 +6,7 @@ mod account_editor;
 mod account_form;
 mod account_wizard;
 mod accounts_window;
+mod agents_window;
 mod app;
 mod columns;
 mod composition;

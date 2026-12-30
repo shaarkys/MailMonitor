@@ -5,6 +5,7 @@
 
 pub mod account_setup;
 pub mod accounts;
+pub mod agents;
 pub mod authentication;
 pub mod clock;
 pub mod configuration;

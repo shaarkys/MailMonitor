@@ -2,6 +2,7 @@
 
 use crate::{
     account_form::Ask,
+    agents_window,
     app::App,
     config_updater::ConfigurationUpdater,
     dialogs::UnsavedChanges,
@@ -303,7 +304,10 @@ fn connect(model: &Rc<SettingsModel>, window: &SettingsWindow, close: Rc<dyn Fn(
         SettingsCommand::Cancel => close(),
         SettingsCommand::TestNotification => commands.test_notification(),
         SettingsCommand::PlaySound => commands.play_sound(),
-        SettingsCommand::Rules | SettingsCommand::OauthRegistrations | SettingsCommand::BrowseMailClient => open(command),
+        SettingsCommand::Rules
+        | SettingsCommand::Agents
+        | SettingsCommand::OauthRegistrations
+        | SettingsCommand::BrowseMailClient => open(command),
     });
 }
 
@@ -362,6 +366,7 @@ pub async fn show(app: &Rc<App>) {
         ui::spawn(async move {
             match command {
                 SettingsCommand::Rules => rules_window::show(&app, None).await,
+                SettingsCommand::Agents => agents_window::show(&app).await,
                 SettingsCommand::BrowseMailClient => {
                     let (title, kind) = (tr("Settings_MailClient_Pick"), tr("Settings_MailClient_PickType"));
                     if let Some(path) = app.dialogs.pick_file(title, kind, &["exe"]).await {

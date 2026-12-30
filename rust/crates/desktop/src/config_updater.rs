@@ -2,9 +2,8 @@
 
 use crate::ui;
 use mailmonitor_application::configuration::ConfigurationWriteGate;
-use mailmonitor_core::{
-    configuration::{AppConfiguration, ConfigurationError, ConfigurationStore, GeneralSettings, UiPreferences, UpdateSettings},
-    rules::MailRule,
+use mailmonitor_core::configuration::{
+    AppConfiguration, ConfigurationError, ConfigurationStore, GeneralSettings, UiPreferences, UpdateSettings,
 };
 use std::sync::Arc;
 use tokio::sync::broadcast;
@@ -58,13 +57,6 @@ impl ConfigurationUpdater {
         let saved = self.update(|c| change(&mut c.general, &mut c.updates)).await?;
         let _ = self.general.send(saved.general.clone());
         Ok((saved.general, saved.updates))
-    }
-
-    pub async fn update_rules(
-        &self,
-        change: impl FnOnce(&AppConfiguration) -> Vec<MailRule>,
-    ) -> Result<Vec<MailRule>, ConfigurationError> {
-        Ok(self.update(|c| c.rules = change(c)).await?.rules)
     }
 
     pub async fn update_updates(&self, change: impl FnOnce(&mut UpdateSettings)) -> Result<UpdateSettings, ConfigurationError> {

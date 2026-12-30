@@ -58,6 +58,7 @@ fn ledger_key(message: MessageKey, action: RuleActionKind, detail: Option<&str>)
 }
 
 /// Schema and content of every table, as the .NET generator wrote them to tables.json.
+/// Everything the .NET version knows: without the table that later versions add and the version number.
 fn tables(database: &Path) -> Value {
     let connection = Connection::open(database).unwrap();
     let rows = |sql: &str| -> Value {
@@ -76,9 +77,11 @@ fn tables(database: &Path) -> Value {
         rows.unwrap().map(Result::unwrap).collect()
     };
     let mut root = serde_json::Map::new();
-    let schema = "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name";
+    let schema = "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' \
+                  AND tbl_name <> 'agent_handoffs' AND name <> 'ix_messages_internet_id' ORDER BY type, name";
     root.insert("schema".into(), rows(schema));
-    let names = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+    let names = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' \
+                 AND name NOT IN ('agent_handoffs', 'schema_version') ORDER BY name";
     for row in rows(names).as_array().unwrap() {
         let name = row[0].as_str().unwrap();
         root.insert(name.into(), rows(&format!("SELECT * FROM {name} ORDER BY 1, 2")));
@@ -195,7 +198,9 @@ async fn files_written_here_equal_those_of_dotnet() {
 
     let database = directory.join("cache.db");
     write_like_dotnet(&database).await;
-    let expected: Value = serde_json::from_slice(&fs::read(fixture("tables.json")).unwrap()).unwrap();
+    let mut expected: Value = serde_json::from_slice(&fs::read(fixture("tables.json")).unwrap()).unwrap();
+    // The schema here is newer; `tables` leaves its version out as well.
+    expected.as_object_mut().unwrap().remove("schema_version");
     let actual = tables(&database);
     for (name, table) in expected.as_object().unwrap() {
         assert_eq!(&actual[name], table, "{name}");
@@ -231,7 +236,7 @@ async fn a_database_of_dotnet_is_used_unchanged() {
     let (a1, a2) = (account(A1), account(A2));
     let (k1, k3) = (MessageKey::new(a1, K1), MessageKey::new(a1, K3));
     let statistics = cache.statistics().await.unwrap();
-    assert_eq!((statistics.schema_version, statistics.message_count), (4, 3));
+    assert_eq!((statistics.schema_version, statistics.message_count), (5, 3));
     let search = MessageQuery { search_text: Some("kůň οδοσ".into()), ..Default::default() };
     let found = cache.query(&search).await.unwrap();
     assert_eq!(found.len(), 1);

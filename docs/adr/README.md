@@ -28,6 +28,8 @@ phase), **Superseded**.
 | [0020](0020-rust-user-interface.md) | Slint for the user interface of the Rust version | Accepted |
 | [0021](0021-rust-mail-protocols.md) | Mail protocols in the Rust version | Accepted |
 | [0022](0022-rust-microsoft-sign-in.md) | Microsoft sign-in in the Rust version | Accepted |
+| [0023](0023-handing-messages-to-agents.md) | Handing selected messages over to agents | Accepted |
+| [0024](0024-chatgpt-dots.md) | ChatGPT Dots as a target of the handover | Accepted |
 
 ADR 0001 to 0018 were written for the .NET version. Their decisions about behavior, data and security stay in force; names of .NET libraries and
 types in them are replaced by those in ADR 0019 to 0022.

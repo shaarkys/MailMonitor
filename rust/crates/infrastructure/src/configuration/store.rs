@@ -3,6 +3,7 @@ use super::normalize;
 use crate::{blocking::blocking, json};
 use async_trait::async_trait;
 use mailmonitor_core::{
+    agents::remove_outdated_consents,
     clock::Clock,
     configuration::{AppConfiguration, CURRENT_SCHEMA_VERSION, ConfigurationError, ConfigurationStore},
 };
@@ -54,6 +55,7 @@ impl ConfigurationMigration for V0ToV1 {
 /// * A save writes `settings.json.tmp`, copies the current file to `settings.json.bak` and renames the temporary file.
 /// * A file of a newer schema is never overwritten: loading fails and every later save is refused.
 /// * An unreadable file is renamed to `settings.json.corrupt-<UTC time>` and the backup, else the defaults, is used.
+/// * Consents to hand messages over to agents are never taken from the backup: they may have been withdrawn since.
 /// * Credentials are never written; client secrets of own OAuth registrations belong in the secret store.
 #[derive(Clone)]
 pub struct JsonConfigurationStore(Arc<Inner>);
@@ -109,6 +111,9 @@ impl JsonConfigurationStore {
     /// A copy that can be shared: without password references, provider account identifiers and client secrets.
     pub fn export(&self, configuration: &AppConfiguration) -> Result<Vec<u8>, ConfigurationError> {
         let mut copy = without_client_secrets(configuration);
+        // A consent belongs to this computer only.
+        copy.agents = Default::default();
+        copy.rules.iter_mut().for_each(|r| r.agent_handoff = None);
         for account in &mut copy.accounts {
             account.authentication.password_reference = None;
             if let Some(oauth) = &mut account.authentication.oauth {
@@ -170,10 +175,14 @@ impl Inner {
         let backup = self.sibling(".bak");
         if backup.exists() {
             match self.read(&backup, &mut newer) {
-                Ok(restored) => {
+                Ok(mut restored) => {
                     warn!("The configuration was restored from the backup file.");
+                    let withdrawn = restored.agents.withdraw_all();
+                    if withdrawn {
+                        warn!("Handing messages over to agents was turned off and must be allowed again.");
+                    }
                     // Later loads must see the restored settings, not the defaults of a missing file.
-                    match self.reinstate(&backup) {
+                    match self.reinstate(&backup, withdrawn.then_some(&restored)) {
                         Ok(()) => info!("The configuration file was rewritten from the backup."),
                         Err(e) => {
                             error!(
@@ -213,7 +222,9 @@ impl Inner {
                  belong in the secret store."
             );
         }
-        let content = serialize(&without_client_secrets(configuration))?;
+        let mut configuration = without_client_secrets(configuration);
+        remove_outdated_consents(&mut configuration);
+        let content = serialize(&configuration)?;
         let result = self.replace(&content, current_is_usable);
         match &result {
             Ok(()) => info!("Configuration saved ({} bytes).", content.len()),
@@ -262,6 +273,9 @@ impl Inner {
         if discarded.addresses > 0 {
             warn!("{} unusable address(es) of OAuth registrations were discarded.", discarded.addresses);
         }
+        if discarded.agents > 0 {
+            warn!("{} unreadable setting(s) of the handover to agents were discarded.", discarded.agents);
+        }
         configuration.schema_version = CURRENT_SCHEMA_VERSION;
         Ok(configuration)
     }
@@ -304,10 +318,14 @@ impl Inner {
         }
     }
 
-    /// The backup itself stays untouched.
-    fn reinstate(&self, backup: &Path) -> io::Result<()> {
+    /// Writes the backup, or the settings `changed` after they were read from it. The backup itself stays untouched.
+    fn reinstate(&self, backup: &Path, changed: Option<&AppConfiguration>) -> io::Result<()> {
         let temporary = self.sibling(".tmp");
-        write_durable(&temporary, &fs::read(backup)?)?;
+        let content = match changed {
+            Some(configuration) => serialize(&without_client_secrets(configuration)).map_err(io::Error::other)?,
+            None => fs::read(backup)?,
+        };
+        write_durable(&temporary, &content)?;
         if self.file.exists() {
             return Err(io::ErrorKind::AlreadyExists.into());
         }

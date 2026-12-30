@@ -5,7 +5,7 @@ use crate::{
     oauth::{OAuthRegistry, OAuthRegistryLoader},
     paths::AppPaths,
     rule_transfer::JsonRuleTransferService,
-    storage::{SqliteMailboxCache, SqliteRuleStore},
+    storage::{SqliteHandoffStore, SqliteMailboxCache, SqliteRuleStore},
 };
 use mailmonitor_core::clock::Clock;
 use std::sync::Arc;
@@ -18,6 +18,8 @@ pub struct Infrastructure {
     pub cache: Arc<SqliteMailboxCache>,
     /// Annotations, history and ledger in the cache database.
     pub rules: Arc<SqliteRuleStore>,
+    /// Messages handed over to agents, in the cache database.
+    pub handoffs: Arc<SqliteHandoffStore>,
     pub rule_transfer: Arc<JsonRuleTransferService>,
     pub body_text: Arc<SafeReaderBodyTextExtractor>,
     pub oauth: Arc<OAuthRegistry>,
@@ -29,6 +31,7 @@ impl Infrastructure {
         Self {
             configuration: Arc::new(JsonConfigurationStore::new(paths.config_file(), clock.clone())),
             rules: Arc::new(SqliteRuleStore::new(&cache)),
+            handoffs: Arc::new(SqliteHandoffStore::new(&cache)),
             cache: Arc::new(cache),
             rule_transfer: Arc::new(JsonRuleTransferService::new(clock)),
             body_text: Arc::default(),

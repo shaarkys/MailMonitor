@@ -6,6 +6,7 @@ pub mod validator;
 
 use crate::{
     accounts::AccountId,
+    agents::RuleHandoff,
     messages::{MessageKey, MessageSummary},
     storage::StorageResult,
 };
@@ -168,6 +169,10 @@ pub struct MailRule {
     pub conditions: RuleConditionGroup,
     #[serde(default)]
     pub actions: Vec<RuleAction>,
+    /// Hands new messages over to an agent (ADR 0023). Not an action: earlier versions ignore this property, but refuse
+    /// an unknown kind of action. Not part of the rule hashes either.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_handoff: Option<RuleHandoff>,
 }
 impl MailRule {
     pub fn new(id: Uuid, name: impl Into<String>) -> Self {
@@ -182,6 +187,7 @@ impl MailRule {
             account_scope: vec![],
             conditions: Default::default(),
             actions: vec![],
+            agent_handoff: None,
         }
     }
     pub fn has_destructive_actions(&self) -> bool {

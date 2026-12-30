@@ -1304,8 +1304,17 @@ Do not introduce:
 - Cloud-hosted mailbox synchronization.
 - Centralized storage of email messages.
 - Automatic uploading of diagnostics.
-- AI-based email processing.
+- AI-based email processing, except the opt-in handover described below.
 - Commercial subscription infrastructure.
+
+Exception approved by the owner on 2026-12-30: a rule may hand selected new messages over to an external agent or automation that the user chose. The conditions are:
+
+- Off by default, with separate consent for the account and for the rule. A change of the rule, the target or the sign-in of the account ends the consent.
+- Only sender, subject and time of receipt. The text of a message requires its own consent per rule. Attachments are never passed.
+- The application contains no AI itself, does not write or send mail for an agent, and does not give an agent access to the mailbox.
+- Accounts signed in through Google are excluded while Google's Limited Use policy does not clearly permit it.
+- For this the application may start one external program, the tunnel client that the user chose, and keeps its key in the secret store. A changed program needs a new confirmation. Rules and messages never start programs.
+- Details: `docs/adr/0023-handing-messages-to-agents.md` and `docs/adr/0024-chatgpt-dots.md`.
 
 Any future telemetry must be explicitly opt-in and independently documented.
 

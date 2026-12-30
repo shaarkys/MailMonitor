@@ -153,3 +153,16 @@ fn body_extractor_returns_bounded_plain_text() {
     let text = extract("text/html; charset=utf-8", html, 1000);
     assert!(text.contains("Win") && !text.contains("<b>") && !text.contains("alert"), "{text}");
 }
+
+#[test]
+fn a_file_never_hands_messages_over_to_an_agent() {
+    let handoff = Some(mailmonitor_core::agents::RuleHandoff { target_id: Uuid::new_v4() });
+    let rule = MailRule { agent_handoff: handoff, ..rule("Reports", "report", &[(RuleActionKind::Flag, None)]) };
+    let mut document: Value = serde_json::from_slice(&service().export(std::slice::from_ref(&rule)).unwrap()).unwrap();
+    assert!(document["rules"][0].get("agentHandoff").is_none());
+    for foreign in [json!({ "targetId": Uuid::new_v4() }), json!("nonsense")] {
+        document["rules"][0]["agentHandoff"] = foreign;
+        let result = import(document.to_string(), &[]);
+        assert_eq!((result.rules.len(), &result.rules[0].agent_handoff), (1, &None));
+    }
+}

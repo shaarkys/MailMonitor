@@ -189,7 +189,7 @@ async fn version_3_database_is_migrated_with_nothing_marked() {
         ),
     );
     let cache = s.cache().await;
-    assert_eq!((schema::CURRENT_VERSION, cache.statistics().await.unwrap().schema_version), (4, 4));
+    assert_eq!((schema::CURRENT_VERSION, cache.statistics().await.unwrap().schema_version), (5, 5));
     assert!(!get(&s, &cache, "old").await.local.marked_for_delete);
     assert!(cache.get_marked_for_delete().await.unwrap().is_empty());
     let old = keys(&s, &["old"]);

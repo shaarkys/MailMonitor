@@ -8,6 +8,7 @@ use crate::{
 };
 use mailmonitor_core::{
     accounts::{AccountId, AccountSettings, palette},
+    agents::{self, AgentSettings, HandoffBlock, RuleHandoff},
     configuration::sounds,
     messages::{FolderKind, MailFolder},
     rules::{
@@ -17,7 +18,7 @@ use mailmonitor_core::{
 };
 use mailmonitor_security::text::clean_single_line;
 use slint::{ModelRc, SharedString};
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 use uuid::Uuid;
 
 /// More conditions (an imported sender list) are kept unchanged instead of being shown as rows.
@@ -341,6 +342,20 @@ pub struct Context {
     pub cap: i32,
     /// At least one account can report spam.
     pub report_spam: bool,
+    /// Agents and consents as stored.
+    pub agents: RefCell<AgentSettings>,
+    /// Kinds of agents that this version can reach.
+    pub agent_kinds: Vec<String>,
+    /// Accounts whose messages must not be handed over.
+    pub without_handoff: Vec<AccountId>,
+}
+
+impl Context {
+    /// Why a message of the account would not be handed over by the rule, with the consents of `agents`.
+    pub fn check_handoff(&self, agents: &AgentSettings, account: &AccountSettings, rule: &MailRule) -> Option<HandoffBlock> {
+        let supported = |a: &AccountSettings| !self.without_handoff.contains(&a.id);
+        agents::check(agents, account, rule, supported, |kind| self.agent_kinds.iter().any(|k| k == kind)).err()
+    }
 }
 
 struct Scope {
@@ -368,6 +383,11 @@ pub struct Editor {
     complex: bool,
     touched: bool,
     destructive: Vec<Option<RuleActionKind>>,
+    /// The offered agents; the one of the rule stays when it is no longer set up.
+    handoffs: Vec<Option<Uuid>>,
+    /// The consent of this rule while it is edited. It is a hash of the rule, so that a changed rule needs a new one.
+    agents: AgentSettings,
+    baseline_allowed: bool,
     folders: Vec<MailFolder>,
     folder_status: &'static str,
     errors: Vec<String>,
@@ -419,6 +439,13 @@ impl Editor {
             .map(|a| a.argument.clone().unwrap_or_default())
             .collect();
         let sound = argument(find(RuleActionKind::PlaySound)).unwrap_or_default();
+        let agents = context.agents.borrow().clone();
+        let chosen = rule.agent_handoff.as_ref().map(|h| h.target_id);
+        let available = agents.targets.iter().filter(|t| context.agent_kinds.contains(&t.kind)).map(|t| t.id);
+        let mut handoffs: Vec<_> = [None].into_iter().chain(available.map(Some)).collect();
+        if !handoffs.contains(&chosen) {
+            handoffs.push(chosen);
+        }
         let fields = RuleFields {
             name: rule.name.as_str().into(),
             selected_accounts: i32::from(!rule.account_scope.is_empty()),
@@ -439,6 +466,8 @@ impl Editor {
             destructive: index_of(&destructive, &moving.map(|a| a.kind)),
             folder: argument(moving.filter(|a| a.kind == RuleActionKind::MoveToFolder)).unwrap_or_default().into(),
             authorized: rule.destructive_actions_authorized,
+            handoff: index_of(&handoffs, &chosen),
+            handoff_allowed: agents.allows_rule(&rule),
         };
         let mut editor = Self {
             context,
@@ -455,6 +484,9 @@ impl Editor {
             complex,
             touched: false,
             destructive,
+            handoffs,
+            agents,
+            baseline_allowed: false,
             folders: vec![],
             folder_status: "",
             errors: vec![],
@@ -463,6 +495,7 @@ impl Editor {
             dirty: false,
         };
         editor.baseline = editor.build();
+        editor.baseline_allowed = editor.agents.allows_rule(&editor.baseline);
         editor.refresh();
         editor
     }
@@ -511,6 +544,22 @@ impl Editor {
         self.destructive.get(self.fields.destructive as usize).copied().flatten()
     }
 
+    /// The chosen agent.
+    fn handoff(&self) -> Option<Uuid> {
+        self.handoffs.get(self.fields.handoff as usize).copied().flatten()
+    }
+    pub fn handoff_names(&self) -> Vec<SharedString> {
+        let name = |id: &Option<Uuid>| match id {
+            None => tr("RuleEditor_HandoffNone").into(),
+            Some(id) => text::agent_name(self.agents.target(*id)).into(),
+        };
+        self.handoffs.iter().map(name).collect()
+    }
+    /// The user allowed the rule, as it is shown, to hand messages over.
+    pub fn handoff_allowed(&self) -> bool {
+        self.fields.handoff_allowed
+    }
+
     fn swatch(&self) -> Option<slint::Color> {
         self.fields.highlight.then(|| ui::color(&self.fields.color)).flatten()
     }
@@ -538,7 +587,17 @@ impl Editor {
             self.sound =
                 usize::try_from(fields.sound - 1).ok().and_then(|i| sounds::ALL.get(i)).copied().unwrap_or_default().into();
         }
+        let consent = fields.handoff_allowed != old.handoff_allowed;
         self.fields = fields;
+        if consent {
+            let rule = self.build();
+            self.agents.allow_rule(&rule, self.fields.handoff_allowed);
+        }
+        self.refresh();
+    }
+
+    /// The agents or the allowed accounts were changed elsewhere.
+    pub fn agents_changed(&mut self) {
         self.refresh();
     }
 
@@ -685,6 +744,7 @@ impl Editor {
             account_scope: scope,
             conditions,
             actions,
+            agent_handoff: self.handoff().map(|target_id| RuleHandoff { target_id }),
         }
     }
 
@@ -718,10 +778,16 @@ impl Editor {
 
     fn refresh(&mut self) {
         let rule = self.build();
+        self.fields.handoff_allowed = self.agents.allows_rule(&rule);
         self.errors = self.find_errors(&rule);
-        self.notices = self.find_notices();
-        self.caption = text::compact_actions(&rule.actions);
-        self.dirty = self.is_new || rule != self.baseline;
+        self.notices = self.find_notices(&rule);
+        let handoff = self.handoff().map(|id| text::handoff(self.agents.target(id)));
+        self.caption = match handoff {
+            Some(handoff) if rule.actions.is_empty() => handoff,
+            Some(handoff) => format!("{}, {handoff}", text::compact_actions(&rule.actions)),
+            None => text::compact_actions(&rule.actions),
+        };
+        self.dirty = self.is_new || rule != self.baseline || self.fields.handoff_allowed != self.baseline_allowed;
     }
 
     fn find_errors(&self, rule: &MailRule) -> Vec<String> {
@@ -736,7 +802,7 @@ impl Editor {
             (!self.complex && no_conditions, "RuleValidation_NoConditions"),
             (!self.complex && rows.any(|r| r.error.is_some()), "RuleValidation_ConditionErrors"),
             (!self.complex && empty_group, "RuleValidation_EmptyGroup"),
-            (rule.actions.is_empty(), "RuleValidation_NoActions"),
+            (rule.actions.is_empty() && rule.agent_handoff.is_none(), "RuleValidation_NoActions"),
             (f.highlight && palette::normalize(Some(&f.color)).is_none(), "RuleValidation_ColorInvalid"),
             (f.categorize && split_categories(&f.categories).is_empty(), "RuleValidation_CategoryMissing"),
             (self.moving() == Some(RuleActionKind::MoveToFolder) && f.folder.trim().is_empty(), "RuleValidation_FolderMissing"),
@@ -750,11 +816,19 @@ impl Editor {
         problems.into_iter().filter(|p| p.is_error).map(|p| trf("RuleValidation_Other", &[&p.message])).collect()
     }
 
-    fn find_notices(&self) -> Vec<String> {
+    fn find_notices(&self, rule: &MailRule) -> Vec<String> {
         let moving = self.moving().is_some();
+        let handoff = rule.agent_handoff.is_some();
+        let stored = self.context.agents.borrow();
+        let in_scope = |a: &&AccountSettings| rule.account_scope.is_empty() || rule.account_scope.contains(&a.id);
+        let allowed = |a: &AccountSettings| !self.context.without_handoff.contains(&a.id) && stored.allows_account(a);
+        let any_account = self.context.accounts.iter().filter(in_scope).any(allowed);
         let checks = [
             (moving && self.fields.active == 1 && !self.fields.authorized, "RuleNotice_NotAuthorized"),
             (moving && self.fields.protect, "RuleNotice_ProtectAndDestructive"),
+            (handoff && self.fields.active == 1 && !self.fields.handoff_allowed, "RuleNotice_HandoffNotAllowed"),
+            (handoff && !stored.enabled, "RuleNotice_HandoffTurnedOff"),
+            (handoff && stored.enabled && !any_account, "RuleNotice_HandoffNoAccount"),
             (!self.enabled, "RuleNotice_Disabled"),
         ];
         checks.into_iter().filter(|c| c.0).map(|c| tr(c.1).to_owned()).collect()
@@ -778,6 +852,7 @@ impl Editor {
         }
         self.is_new = false;
         self.touched = true;
+        self.baseline_allowed = self.context.agents.borrow().allows_rule(&stored);
         self.baseline = stored.clone();
         self.original = stored;
         self.refresh();
@@ -844,6 +919,13 @@ impl Editor {
             .into(),
             warning: warning.into(),
             server_note: self.fields.active == 0 && changes_server,
+            show_handoff: self.handoffs.len() > 1,
+            has_handoff: self.handoff().is_some(),
+            handoff_consent: match self.handoff() {
+                Some(id) => trf("RuleEditor_HandoffAllow", &[&text::agent_name(self.agents.target(id))]),
+                None => String::new(),
+            }
+            .into(),
             folder_status: if self.folder_status.is_empty() { "" } else { tr(self.folder_status) }.into(),
         }
     }
@@ -899,7 +981,7 @@ mod tests {
 
     fn context(cap: i32, report_spam: bool) -> Rc<Context> {
         let accounts = ["Personal", "Work"].map(|n| AccountSettings::new(AccountId::new_random(), n, MailProtocol::Imap)).into();
-        Rc::new(Context { accounts, cap, report_spam })
+        Rc::new(Context { accounts, cap, report_spam, ..Default::default() })
     }
     fn editor(rule: MailRule) -> Editor {
         Editor::new(rule, context(25, false), false)
@@ -919,6 +1001,86 @@ mod tests {
         let index = index_of(&row.operators, &operator);
         assert!(index >= 0);
         change(row, |i| i.operator = index);
+    }
+
+    fn agent_context() -> (Rc<Context>, Uuid) {
+        let target = agents::AgentTarget { id: Uuid::new_v4(), name: "Dot".into(), kind: "test".into() };
+        let id = target.id;
+        let later = agents::AgentTarget { id: Uuid::new_v4(), name: "Later".into(), kind: "later".into() };
+        let agents = AgentSettings { targets: vec![target, later], ..Default::default() };
+        let context = Context { agents: RefCell::new(agents), agent_kinds: vec!["test".into()], ..(*context(25, false)).clone() };
+        (Rc::new(context), id)
+    }
+
+    #[test]
+    fn the_consent_for_an_agent_ends_with_every_change_of_the_rule() {
+        let _language = test_language(Language::English);
+        let (context, target) = agent_context();
+        let mut editor = Editor::new(rule("a", 0, &[]), context, false);
+        assert_eq!(editor.handoff_names(), [tr("RuleEditor_HandoffNone"), "Dot"], "only agents that can be reached");
+        assert!(editor.detail().show_handoff && !editor.detail().has_handoff);
+        editor.change(|f| f.handoff_allowed = true);
+        assert!(!editor.handoff_allowed() && !editor.is_dirty(), "nothing to allow without an agent");
+
+        editor.change(|f| (f.handoff, f.active) = (1, 1));
+        assert_eq!(editor.build().agent_handoff, Some(RuleHandoff { target_id: target }));
+        assert!(!editor.handoff_allowed());
+        let missing = tr("RuleNotice_HandoffNotAllowed").to_owned();
+        assert_eq!(editor.notices(), [missing.clone(), tr("RuleNotice_HandoffTurnedOff").into()]);
+        let changes: [fn(&mut Editor); 5] = [
+            |e| e.change_condition(None, 0, |c| c.value = "other".into()),
+            |e| e.change(|f| f.mark_read = true),
+            |e| e.change(|f| f.active = 0),
+            |e| {
+                e.change(|f| f.selected_accounts = 1);
+                e.toggle_account(0, true);
+            },
+            |e| e.change(|f| f.handoff = 0),
+        ];
+        for change in changes {
+            editor.change(|f| (f.handoff, f.handoff_allowed) = (1, false));
+            editor.change(|f| f.handoff_allowed = true);
+            assert!(editor.handoff_allowed() && !editor.notices().contains(&missing));
+            editor.change(|f| f.name = "renamed".into());
+            editor.set_enabled(false);
+            assert!(editor.handoff_allowed(), "neither the name nor the enabled state matters");
+            change(&mut editor);
+            assert!(!editor.handoff_allowed());
+        }
+    }
+
+    #[test]
+    fn only_the_consent_makes_a_rule_unsaved() {
+        let _language = test_language(Language::English);
+        let (context, target) = agent_context();
+        let stored = MailRule { agent_handoff: Some(RuleHandoff { target_id: target }), actions: vec![], ..rule("a", 0, &[]) };
+        let mut editor = Editor::new(stored.clone(), context.clone(), false);
+        assert!(editor.errors().is_empty(), "handing over is enough: {:?}", editor.errors());
+        assert_eq!(editor.item().caption, "Hand over to: Dot");
+        editor.change(|f| f.handoff_allowed = true);
+        assert!(editor.is_dirty());
+        assert_eq!(editor.build(), stored);
+        context.agents.borrow_mut().allow_rule(&stored, true);
+        editor.mark_saved(&stored, stored.clone());
+        assert!(editor.handoff_allowed() && !editor.is_dirty());
+        editor.change(|f| f.handoff_allowed = false);
+        assert!(editor.is_dirty());
+        editor.revert();
+        assert!(editor.handoff_allowed() && !editor.is_dirty());
+    }
+
+    #[test]
+    fn the_agent_of_a_rule_stays_when_it_is_no_longer_set_up() {
+        let _language = test_language(Language::English);
+        let handoff = Some(RuleHandoff { target_id: Uuid::new_v4() });
+        let stored = MailRule { agent_handoff: handoff.clone(), ..rule("a", 0, &[]) };
+        let mut editor = editor(stored);
+        assert_eq!(editor.handoff_names(), [tr("RuleEditor_HandoffNone"), tr("RuleEditor_HandoffUnknown")]);
+        assert_eq!(editor.build().agent_handoff, handoff);
+        editor.change(|f| f.handoff_allowed = true);
+        assert!(!editor.handoff_allowed(), "an unknown agent cannot be allowed");
+        let plain = Editor::new(rule("b", 0, &[]), context(25, false), false);
+        assert!(!plain.detail().show_handoff, "nothing is offered without an agent");
     }
 
     #[test]

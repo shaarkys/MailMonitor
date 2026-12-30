@@ -189,6 +189,7 @@ through the same pipeline and one confirmation is a possible later design decisi
 | 6.5 | Destructive-action safeguards | P0 | Explicit authorization; per-run cap (`MaxDestructiveRuleActionsPerRun`); loop protection; never irreversible by default. Status: implemented 2026-12-14 (including content-identity loop protection), tested with fakes only, runtime-unverified | 6.3 |
 | 6.6 | Start minimized, minimize/close to tray, single instance, auto-start (per user) | P0 | No administrator rights needed. Status: implemented for Windows (auto-start 2026-12-23) | 1.9 |
 | 6.7 | Recovery after sleep and network changes | P0 | Tested with simulated suspend and network loss | 1.8 |
+| 6.8 | Handing selected new messages over to agents ([ADR 0023](adr/0023-handing-messages-to-agents.md)) | P1 | Off by default, two permissions, at most once. Status: shared base and ChatGPT Dots with an automatic tunnel ([ADR 0024](adr/0024-chatgpt-dots.md)) implemented 2026-12-30. Open: trial of the application with a real Dot, Claude cloud routine, own webhook address; each needs a security review | 6.3 |
 
 ## Phase 7: production hardening (Windows)
 

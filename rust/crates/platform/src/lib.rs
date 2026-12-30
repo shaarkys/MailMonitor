@@ -11,6 +11,7 @@ pub mod installer;
 pub mod oauth_browser;
 pub mod popup;
 pub mod product;
+pub mod program_runner;
 pub mod shell;
 pub mod single_instance;
 pub mod sound;

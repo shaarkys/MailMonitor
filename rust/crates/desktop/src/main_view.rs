@@ -3,7 +3,7 @@
 //! The view outlives its window: in the tray only this state stays in memory, the window is created again when it is shown.
 
 use crate::{
-    about, account_wizard, accounts_window,
+    about, account_wizard, accounts_window, agents_window,
     app::App,
     columns::{Columns, canonical_id},
     demo, diagnostics, display,
@@ -1303,6 +1303,8 @@ impl MainView {
         let _gate = self.accounts_gate.lock().await;
         self.accounts_queued.set(false);
         let accounts = self.app.services.accounts.get_accounts().await?;
+        // An account may have been changed or removed: its messages may no longer be handed over.
+        self.app.services.agents.refresh();
         let mut statuses = vec![];
         for account in &accounts {
             if self.navigation.borrow().account(account.id).is_none()
@@ -1671,6 +1673,7 @@ impl MainView {
             Command::Diagnostics => diagnostics::show(app).await,
             Command::About => about::show(app).await,
             Command::Rules => rules_window::show(app, None).await,
+            Command::Agents => agents_window::show(app).await,
             Command::CreateRule => {
                 if let [row] = selection.as_slice() {
                     self.new_rule(row).await;

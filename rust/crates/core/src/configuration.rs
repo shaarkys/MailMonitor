@@ -1,6 +1,7 @@
 //! Versioned `settings.json` model. Contains no secrets, only secret references.
 use crate::{
     accounts::{AccountId, AccountSettings},
+    agents::AgentSettings,
     authentication::OAuthProviderRegistration,
     rules::{MailRule, RuleExecutionSettings},
 };
@@ -249,6 +250,9 @@ pub struct AppConfiguration {
     pub updates: UpdateSettings,
     #[serde(rename = "customOAuthRegistrations")]
     pub custom_oauth_registrations: Vec<OAuthProviderRegistration>,
+    /// Written only when used.
+    #[serde(skip_serializing_if = "AgentSettings::is_default")]
+    pub agents: AgentSettings,
 }
 impl Default for AppConfiguration {
     fn default() -> Self {
@@ -261,6 +265,7 @@ impl Default for AppConfiguration {
             rule_execution: Default::default(),
             updates: Default::default(),
             custom_oauth_registrations: Default::default(),
+            agents: Default::default(),
         }
     }
 }

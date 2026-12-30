@@ -2,6 +2,7 @@
 
 use crate::{
     account_form::{self, update_model},
+    agents_window,
     app::App,
     dialogs::{Dialogs, UnsavedChanges},
     display,
@@ -17,17 +18,19 @@ use crate::{
 use async_trait::async_trait;
 use mailmonitor_application::{
     ApplicationError,
+    agents::AgentHandoffService,
     providers::MailProviderRegistry,
     rules::{RuleProcessingService, RuleSimulationRequest, RuleSimulationResult},
 };
 use mailmonitor_core::{
     accounts::{AccessMode, AccountId, AccountSettings, MailProtocol, palette},
+    agents::{AgentSettings, HandoffBlock, mask_secrets},
     configuration::{AppConfiguration, ConfigurationError},
     messages::MailFolder,
     providers::ProviderCapabilities,
     rules::{
-        MAX_HISTORY_SUBJECT, MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleField,
-        RuleHistoryOutcome, RuleHistoryQuery, RuleHistoryStore, RuleMatch, RuleOperator,
+        MAX_HISTORY_SUBJECT, MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleExecutionMode,
+        RuleField, RuleHistoryOutcome, RuleHistoryQuery, RuleHistoryStore, RuleMatch, RuleOperator,
         transfer::{MAX_IMPORT_BYTES, RuleImportResult, RuleTransferService},
     },
 };
@@ -74,8 +77,13 @@ pub trait Host {
         account: Option<AccountId>,
         cancel: CancellationToken,
     ) -> Option<RuleSimulationResult>;
-    /// The stored rules changed: cached messages are evaluated again.
+    /// The stored rules changed: cached messages are evaluated again and handovers that are no longer allowed cancelled.
     fn request_recompute(&self);
+    fn supports_handoff(&self, account: &AccountSettings) -> bool;
+    /// This version can reach agents of the kind.
+    fn reaches_agent(&self, kind: &str) -> bool;
+    /// Shows the settings for agents and waits until they are closed.
+    async fn set_up_agents(&self);
     fn reports_spam(&self, account: &AccountSettings) -> bool;
     /// `None` when they could not be loaded.
     async fn folders(&self, account: AccountSettings) -> Option<Vec<MailFolder>>;
@@ -85,6 +93,8 @@ struct AppHost {
     dialogs: Dialogs,
     rules: Arc<RuleProcessingService>,
     providers: Arc<MailProviderRegistry>,
+    agents: Arc<AgentHandoffService>,
+    app: Weak<App>,
 }
 
 #[async_trait(?Send)]
@@ -129,6 +139,18 @@ impl Host for AppHost {
     }
     fn request_recompute(&self) {
         self.rules.request_recompute();
+        self.agents.refresh();
+    }
+    fn supports_handoff(&self, account: &AccountSettings) -> bool {
+        self.agents.supports_account(account)
+    }
+    fn reaches_agent(&self, kind: &str) -> bool {
+        self.agents.is_available(kind)
+    }
+    async fn set_up_agents(&self) {
+        if let Some(app) = self.app.upgrade() {
+            agents_window::show(&app).await;
+        }
     }
     fn reports_spam(&self, account: &AccountSettings) -> bool {
         self.providers.acquire_provider(account).is_ok_and(|l| l.provider().capabilities().has(ProviderCapabilities::REPORT_SPAM))
@@ -258,6 +280,12 @@ impl RulesModel {
         let context = Rc::new(Context {
             cap: configuration.general.max_destructive_rule_actions_per_run.clamp(0, 1000),
             report_spam: configuration.accounts.iter().any(|a| self.host.reports_spam(a)),
+            agent_kinds: {
+                let kinds = configuration.agents.targets.iter().map(|t| t.kind.clone());
+                kinds.filter(|kind| self.host.reaches_agent(kind)).collect()
+            },
+            without_handoff: configuration.accounts.iter().filter(|a| !self.host.supports_handoff(a)).map(|a| a.id).collect(),
+            agents: RefCell::new(configuration.agents),
             accounts: configuration.accounts,
         });
         let mut rules = configuration.rules;
@@ -352,6 +380,7 @@ impl RulesModel {
             (RuleCommand::AddGroup, Some(_)) => _ = self.edit(Editor::add_group),
             (RuleCommand::ReplaceConditions, Some(_)) => _ = self.edit(Editor::replace_conditions),
             (RuleCommand::LoadFolders, Some(id)) => self.load_folders(id).await,
+            (RuleCommand::SetUpAgents, Some(_)) => self.set_up_agents().await,
             (RuleCommand::RunTest, Some(_)) => self.test().await,
         }
         self.running.borrow_mut().retain(|c| *c != command);
@@ -361,10 +390,17 @@ impl RulesModel {
     // ----- Storing ---------------------------------------------------------------------------------------------------
 
     async fn store(&self, change: impl FnOnce(&AppConfiguration) -> Vec<MailRule>) -> bool {
-        if let Err(error) = self.configuration.update_rules(change).await {
-            tracing::warn!(kind = ?std::mem::discriminant(&error), "The rules could not be saved");
-            self.report(tr("Rules_SaveFailed"), true);
-            return false;
+        self.store_with_consent(|c| c.rules = change(c)).await
+    }
+
+    async fn store_with_consent(&self, change: impl FnOnce(&mut AppConfiguration)) -> bool {
+        match self.configuration.update(change).await {
+            Ok(saved) => *self.state.borrow().context.agents.borrow_mut() = saved.agents,
+            Err(error) => {
+                tracing::warn!(kind = ?std::mem::discriminant(&error), "The rules could not be saved");
+                self.report(tr("Rules_SaveFailed"), true);
+                return false;
+            }
         }
         self.host.request_recompute();
         true
@@ -375,17 +411,17 @@ impl RulesModel {
         let checked = {
             let state = self.state.borrow();
             let Some(editor) = state.position(id).map(|i| &state.editors[i]) else { return false };
-            editor.errors().is_empty().then(|| editor.build())
+            editor.errors().is_empty().then(|| (editor.build(), editor.handoff_allowed()))
         };
-        let Some(rule) = checked else {
+        let Some((rule, handoff_allowed)) = checked else {
             self.state.borrow_mut().tab = EDITOR_TAB;
             self.report(tr("Rules_FixProblems"), true);
             return false;
         };
         let mut stored = rule.clone();
         let saved = self
-            .store(|c| {
-                let mut rules = c.rules.clone();
+            .store_with_consent(|c| {
+                let rules = &mut c.rules;
                 match rules.iter_mut().find(|r| r.id == id) {
                     Some(existing) => {
                         // The rules may have been reordered while this one was edited.
@@ -393,11 +429,11 @@ impl RulesModel {
                         *existing = stored.clone();
                     }
                     None => {
-                        stored.order = next_order(&rules);
+                        stored.order = next_order(rules);
                         rules.push(stored.clone());
                     }
                 }
-                rules
+                c.agents.allow_rule(&stored, handoff_allowed);
             })
             .await;
         if saved {
@@ -623,6 +659,18 @@ impl RulesModel {
         }
     }
 
+    async fn set_up_agents(&self) {
+        self.host.set_up_agents().await;
+        match self.configuration.load().await {
+            Ok(configuration) => {
+                let state = &mut *self.state.borrow_mut();
+                *state.context.agents.borrow_mut() = configuration.agents;
+                state.editors.iter_mut().for_each(Editor::agents_changed);
+            }
+            Err(error) => tracing::warn!(%error, "The settings for agents could not be read"),
+        }
+    }
+
     // ----- Test ------------------------------------------------------------------------------------------------------
 
     fn cancel_test(&self) {
@@ -644,10 +692,15 @@ impl RulesModel {
             state.test.results.clear();
             state.test.summary = if rule.is_some() { Default::default() } else { (tr("RuleTest_FixProblems").into(), true) };
             state.test.running = rule.is_some().then(|| cancel.clone());
-            rule.map(|r| (r, account))
+            // The settings as stored, with the consent as shown.
+            let mut agents = state.context.agents.borrow().clone();
+            if let (Some(rule), Some(editor)) = (&rule, state.editor()) {
+                agents.allow_rule(rule, editor.handoff_allowed());
+            }
+            rule.map(|r| (r, account, agents))
         };
         self.notify();
-        let Some((rule, account)) = prepared else { return };
+        let Some((rule, account, agents)) = prepared else { return };
         let result = self.host.simulate(rule.clone(), account, cancel.clone()).await;
         if cancel.is_cancelled() {
             return;
@@ -662,10 +715,13 @@ impl RulesModel {
                     let show = |item: &mailmonitor_application::rules::RuleSimulationItem| {
                         let account = accounts.get(&item.key.account_id).copied();
                         let matched = item.result.matches.iter().find(|m| m.rule.id == rule.id);
+                        let mut effects: Vec<_> = matched.map(|m| describe_effect(&rule, m, account)).into_iter().collect();
+                        effects.extend(describe_handoff(&state.context, &agents, &rule, account, &item.subject));
+                        effects.retain(|e| !e.is_empty());
                         RuleTestItem {
                             subject: subject(&item.subject),
                             account: account_name(account),
-                            effect: matched.map(|m| describe_effect(&rule, m, account)).unwrap_or_default().into(),
+                            effect: effects.join(" · ").into(),
                         }
                     };
                     state.test.results = result.matches.iter().map(show).collect();
@@ -853,6 +909,25 @@ fn describe_effect(rule: &MailRule, matched: &RuleMatch, account: Option<&Accoun
     rule.actions.iter().map(describe).collect::<Vec<_>>().join(" · ")
 }
 
+/// What handing over would do to one message, with the subject as the agent would get it.
+fn describe_handoff(
+    context: &Context,
+    agents: &AgentSettings,
+    rule: &MailRule,
+    account: Option<&AccountSettings>,
+    subject: &str,
+) -> Option<String> {
+    let name = text::handoff(agents.target(rule.agent_handoff.as_ref()?.target_id));
+    let block = account.map_or(Some(HandoffBlock::AccountNotAllowed), |a| context.check_handoff(agents, a, rule));
+    let state = match block {
+        _ if rule.mode == RuleExecutionMode::Simulation => tr("RuleTest_SimulationOnly").to_owned(),
+        Some(block) => agents_window::reason_text(block.code()),
+        None => tr("RuleTest_WouldRun").to_owned(),
+    };
+    let subject = mask_secrets(&clean_single_line(subject, MAX_HISTORY_SUBJECT));
+    Some(format!("{}, {}", trf("RuleTest_ActionState", &[&name, &state]), trf("RuleTest_HandoffSubject", &[&subject])))
+}
+
 // ----- Window --------------------------------------------------------------------------------------------------------
 
 /// Lists that are updated in place, so that the focused control survives.
@@ -867,6 +942,7 @@ struct Lists {
     group_conditions: RefCell<Vec<Rc<VecModel<ConditionItem>>>>,
     folders: Rc<VecModel<SharedString>>,
     destructive: Rc<VecModel<SharedString>>,
+    handoffs: Rc<VecModel<SharedString>>,
     test_accounts: Rc<VecModel<SharedString>>,
     results: Rc<VecModel<RuleTestItem>>,
     history: Rc<VecModel<RuleHistoryItem>>,
@@ -902,6 +978,7 @@ fn create_window() -> Result<(RulesWindow, Rc<Lists>), slint::PlatformError> {
     window.set_groups(ModelRc::from(lists.groups.clone()));
     window.set_folders(ModelRc::from(lists.folders.clone()));
     window.set_destructive_actions(ModelRc::from(lists.destructive.clone()));
+    window.set_handoff_targets(ModelRc::from(lists.handoffs.clone()));
     window.set_test_accounts(ModelRc::from(lists.test_accounts.clone()));
     window.set_test_results(ModelRc::from(lists.results.clone()));
     window.set_history(ModelRc::from(lists.history.clone()));
@@ -935,6 +1012,7 @@ fn render(model: &RulesModel, window: &RulesWindow, lists: &Lists) {
         lists.update_groups(editor);
         update_model(&lists.folders, editor.folder_names());
         update_model(&lists.destructive, editor.destructive_names());
+        update_model(&lists.handoffs, editor.handoff_names());
         window.set_detail(editor.detail());
         if window.get_fields() != *editor.fields() {
             window.set_fields(editor.fields().clone());
@@ -1057,6 +1135,8 @@ pub async fn show(app: &Rc<App>, seed: Option<RuleSeed>) {
             dialogs: app.dialogs.clone(),
             rules: services.rules.clone(),
             providers: services.providers.clone(),
+            agents: services.agents.clone(),
+            app: Rc::downgrade(app),
         }),
         state: RefCell::default(),
         running: RefCell::default(),
@@ -1123,7 +1203,9 @@ mod tests {
         strings::{Language, test_language},
     };
     use chrono::Utc;
+    use mailmonitor_application::rules::RuleSimulationItem;
     use mailmonitor_core::{
+        agents::AgentTarget,
         configuration::ConfigurationStore as _,
         messages::MessageKey,
         rules::{RuleEvaluationResult, RuleExecutionMode, RuleHistoryEntry, history_reasons},
@@ -1178,6 +1260,21 @@ mod tests {
         }
         fn request_recompute(&self) {
             self.recomputed.set(self.recomputed.get() + 1);
+        }
+        fn supports_handoff(&self, account: &AccountSettings) -> bool {
+            account.display_name != "Read only"
+        }
+        fn reaches_agent(&self, kind: &str) -> bool {
+            kind == "test"
+        }
+        /// Turns the handover on and allows the first account.
+        async fn set_up_agents(&self) {
+            let store = &self.fixture.infrastructure.configuration;
+            let mut configuration = store.load().await.unwrap();
+            configuration.agents.set_enabled(true);
+            let account = configuration.accounts[0].clone();
+            configuration.agents.allow_account(&account, true);
+            store.save(&configuration).await.unwrap();
         }
         fn reports_spam(&self, _: &AccountSettings) -> bool {
             false
@@ -1608,6 +1705,53 @@ mod tests {
         assert_eq!(count(), 1);
     }
     #[tokio::test]
+    async fn an_agent_needs_the_consent_that_is_saved_with_the_rule() {
+        let _language = test_language(Language::English);
+        let (shared, model) = create(vec![]).await;
+        let store = shared.fixture.infrastructure.configuration.clone();
+        let mut configuration = store.load().await.unwrap();
+        let target = AgentTarget { id: Uuid::new_v4(), name: "Dot".into(), kind: "test".into() };
+        configuration.agents.targets.push(target);
+        configuration.rules = vec![rule("Reports", 0, &[])];
+        store.save(&configuration).await.unwrap();
+        model.load(None).await.unwrap();
+        let id = id_at(&model, 0);
+        model.edit(|e| e.change(|f| (f.handoff, f.active) = (1, 1)));
+        model.edit(|e| e.change(|f| f.handoff_allowed = true));
+        assert!(model.save(id).await && !model.has_unsaved_changes());
+        let stored = store.load().await.unwrap();
+        assert!(stored.agents.allows_rule(&stored.rules[0]));
+
+        let key = |i: usize| MessageKey::new(stored.accounts[i].id, "1");
+        let result = |i: usize| RuleSimulationItem {
+            key: key(i),
+            subject: "Your code is 1234".into(),
+            result: RuleEvaluationResult::default(),
+        };
+        *shared.result.borrow_mut() =
+            Some(RuleSimulationResult { messages_evaluated: 2, matches: vec![result(0), result(1)], warnings: vec![] });
+        let effects = async || {
+            model.clone().run(RuleCommand::RunTest).await;
+            model.state.borrow().test.results.iter().map(|r| r.effect.to_string()).collect::<Vec<_>>()
+        };
+        let text = |state: &str| format!("Hand over to: Dot ({state}), subject for the agent: \"Your code is […]\"");
+        assert_eq!(effects().await[0], text("handing over is turned off"));
+        model.clone().run(RuleCommand::SetUpAgents).await;
+        assert_eq!(effects().await, [text("would run"), text(tr("Agents_Reason_AccountUnsupported"))]);
+        assert!(model.state.borrow().editor().unwrap().notices().is_empty());
+
+        // A copy and a changed rule need their own consent.
+        model.clone().run(RuleCommand::Duplicate).await;
+        let copy = model.state.borrow().selected.unwrap();
+        assert!(model.edit(|e| (e.build().agent_handoff.is_some(), e.handoff_allowed())) == Some((true, false)));
+        assert!(model.save(copy).await);
+        assert!(model.select(id).await);
+        model.edit(|e| e.change(|f| f.mark_read = true));
+        assert!(model.save(id).await);
+        assert_eq!(store.load().await.unwrap().agents.allowed_rules, []);
+    }
+
+    #[tokio::test]
     #[ignore = "writes pictures"]
     async fn pictures() {
         crate::shots::prepare();
@@ -1619,6 +1763,18 @@ mod tests {
             model.notify();
             let take = |name: &str, width, height| crate::shots::take(&window, &format!("rules-{name}-{suffix}"), width, height);
             take("empty", 1080, 720);
+            {
+                let state = model.state.borrow();
+                let context = &state.context;
+                let target = AgentTarget { id: Uuid::new_v4(), name: "ChatGPT Dot".into(), kind: "test".into() };
+                context.agents.borrow_mut().targets = vec![target];
+            }
+            {
+                let store = &shared.fixture.infrastructure.configuration;
+                let mut configuration = store.load().await.unwrap();
+                configuration.agents = model.state.borrow().context.agents.borrow().clone();
+                store.save(&configuration).await.unwrap();
+            }
             let long = MailRule {
                 is_enabled: false,
                 ..rule("A rule with a rather long name for the list", 2, &[(RuleActionKind::MarkRead, None)])
@@ -1630,12 +1786,12 @@ mod tests {
             model.select(id_at(&model, 1)).await;
             model.clone().run(RuleCommand::AddGroup).await;
             model.edit(|e| {
-                e.change(|f| (f.active, f.selected_accounts, f.categorize, f.play_sound) = (1, 1, true, true));
+                e.change(|f| (f.active, f.selected_accounts, f.categorize, f.play_sound, f.handoff) = (1, 1, true, true, 1));
                 e.change_condition(Some(0), 0, |c| {
                     c.field = field_names().iter().position(|n| *n == text::field(RuleField::Header)).unwrap() as i32
                 });
             });
-            take("destructive", 1080, 2300);
+            take("destructive", 1080, 2700);
             take("small", 900, 600);
             let account = model.state.borrow().context.accounts[0].id;
             {

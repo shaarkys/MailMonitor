@@ -141,7 +141,7 @@ async fn start_core(paths: AppPaths, options: StartupOptions) -> Result<(), Star
     let general = configuration.general.clone();
     strings::set_language(strings::resolve_language(general.language.as_deref(), &locale::ui_language()));
 
-    let services = composition::create_services(infrastructure).map_err(general_failure)?;
+    let services = composition::create_services(infrastructure, options.demo).map_err(general_failure)?;
     services.oauth.reload_registry(&configuration).await;
     services.cache.initialize().await.map_err(general_failure)?;
     if options.demo {
@@ -149,14 +149,20 @@ async fn start_core(paths: AppPaths, options: StartupOptions) -> Result<(), Star
         tracing::info!(created, "Demo mode");
         if created > 0 {
             // Only together with new demo accounts, never in an existing configuration.
-            let seed = |c: &mailmonitor_core::configuration::AppConfiguration| {
-                if c.rules.is_empty() { demo::rules() } else { c.rules.clone() }
+            let seed = |c: &mut mailmonitor_core::configuration::AppConfiguration| {
+                if c.rules.is_empty() {
+                    c.rules = demo::rules();
+                }
+                if c.agents.targets.is_empty() {
+                    c.agents.targets.push(demo::agent());
+                }
             };
-            services.configuration.update_rules(seed).await.map_err(general_failure)?;
+            services.configuration.update(seed).await.map_err(general_failure)?;
         }
     }
 
     // Rules before notifications: a rule can suppress an announcement.
+    services.agents.start();
     services.rules.start();
     services.announcer.start();
     services.sync.start();
@@ -372,6 +378,7 @@ impl Shell {
             services.announcer.stop().await;
             services.sync.stop().await;
             services.rules.stop().await;
+            services.agents.stop().await;
             services.providers.dispose().await;
         };
         if tokio::time::timeout(SHUTDOWN_TIMEOUT, stop).await.is_err() {

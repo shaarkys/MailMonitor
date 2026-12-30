@@ -7,6 +7,7 @@ use super::{
 };
 use crate::{
     accounts::AccountService,
+    agents::AgentHandoffService,
     error::{ApplicationError, ApplicationResult},
     internal::{HandlerRegistration, catch_panic, check, lock, or_cancelled, utf16_prefix},
     operations::{MessageOperations, failure_codes, rejection_codes},
@@ -60,6 +61,8 @@ pub struct RuleProcessingDependencies {
     pub clock: Arc<dyn Clock>,
     /// Its changes schedule a recomputation (account renames and rule assignments change the evaluation).
     pub accounts: Arc<AccountService>,
+    /// `None` = nothing is handed over to agents.
+    pub agents: Option<Arc<AgentHandoffService>>,
 }
 
 /// Evaluates new and changed messages after every synchronization cycle, before notifications: local actions become
@@ -85,6 +88,8 @@ pub struct RuleProcessingService {
 struct State {
     registration: Option<HandlerRegistration>,
     deferred: HashMap<AccountId, Vec<MessageKey>>,
+    /// New messages of failed cycles for the agents, without those of an initial listing.
+    deferred_handoffs: HashMap<AccountId, HashSet<MessageKey>>,
     recompute_running: bool,
     recompute_pending: bool,
     last_rule_set_hash: Option<String>,
@@ -360,7 +365,7 @@ impl RuleProcessingService {
         }
 
         let rules = applicable_rules(&configuration.rules, account);
-        let run = AccountRun { account, rules, rule_set_hash, fetchable };
+        let run = AccountRun { configuration, account, rules, rule_set_hash, fetchable };
         let mut changed_keys = vec![];
         let mut result = Ok(());
         for batch in keys.chunks(BATCH_SIZE) {
@@ -453,6 +458,15 @@ impl RuleProcessingService {
             // A message whose notification a rule suppresses is not new either.
             if suppressed && cached.local.is_new {
                 not_new.push(key.clone());
+            }
+            // Before the server actions: a move changes the key of the message.
+            if account.is_enabled
+                && state.handoffs.contains(key)
+                && let Some(agents) = &self.deps.agents
+            {
+                for rule_match in &result.matches {
+                    agents.offer(run.configuration, account, &rule_match.rule, &cached.summary).await;
+                }
             }
             if server_actions && !result.matches.is_empty() {
                 self.apply_server_actions(account, &cached, &result, state, cancel).await?;
@@ -790,6 +804,13 @@ impl RuleProcessingService {
         }
     }
 
+    fn defer_handoffs(&self, account_id: AccountId, keys: HashSet<MessageKey>) {
+        let mut state = lock(&self.state);
+        let deferred = state.deferred_handoffs.entry(account_id).or_default();
+        let free = MAX_DEFERRED_PER_ACCOUNT.saturating_sub(deferred.len());
+        deferred.extend(keys.into_iter().take(free));
+    }
+
     fn raise_bulk_change(&self) {
         let _ = self.changed.send(RuleAnnotationsChanged { account_id: None, keys: vec![], is_bulk_change: true });
     }
@@ -812,11 +833,14 @@ impl SyncCycleProcessor for RuleProcessingService {
         let new_keys = own(&report.newly_discovered);
         let mut keys = new_keys.clone();
         keys.extend(own(&report.changed));
+        let mut new_mail: HashSet<MessageKey> = new_keys.iter().cloned().collect();
+        report.discovered_by_initial_sync.iter().for_each(|k| _ = new_mail.remove(k));
 
         if !report.success {
             // The provider just failed (or the cycle was cancelled): server actions run after the next successful cycle.
             // The deferral happens first, also when the token is already cancelled.
             self.defer(account_id, new_keys);
+            self.defer_handoffs(account_id, new_mail);
             if keys.is_empty() || cancel.is_cancelled() {
                 return Ok(());
             }
@@ -828,14 +852,39 @@ impl SyncCycleProcessor for RuleProcessingService {
         }
 
         // Detects rule or account changes made elsewhere (import, another writer) once per cycle.
-        let configuration = self.deps.configuration_store.load().await?;
+        let configuration = match self.deps.configuration_store.load().await {
+            Ok(configuration) => configuration,
+            Err(error) => {
+                self.defer_handoffs(account_id, new_mail);
+                return Err(error.into());
+            }
+        };
         self.note_rule_set(&evaluation_hash(&configuration));
 
-        let taken = lock(&self.state).deferred.remove(&account_id).unwrap_or_default();
+        let (taken, taken_handoffs) = {
+            let mut state = lock(&self.state);
+            (state.deferred.remove(&account_id).unwrap_or_default(), state.deferred_handoffs.remove(&account_id))
+        };
+        new_mail.extend(taken_handoffs.unwrap_or_default());
         let mut fetchable: HashSet<MessageKey> = new_keys.into_iter().collect();
         for key in &taken {
             if fetchable.insert(key.clone()) {
                 keys.push(key.clone());
+            }
+        }
+        // Messages whose rules failed in an earlier successful cycle are only offered to agents again.
+        let mut late: Vec<MessageKey> = new_mail.iter().filter(|k| !fetchable.contains(*k)).cloned().collect();
+        late.truncate(MAX_MESSAGES_PER_RUN);
+        if !late.is_empty() && configuration.agents.enabled {
+            new_mail.retain(|k| fetchable.contains(k));
+            let mut state = RunState::new(&configuration, false, true);
+            let late_keys: HashSet<MessageKey> = late.iter().cloned().collect();
+            state.handoffs = late_keys.clone();
+            let result = self.process_account(account_id, &late, &late_keys, &configuration, &mut state, true, cancel).await;
+            if let Err(error) = result {
+                // They must not hold back the messages of this cycle.
+                tracing::warn!(account = %account_id, %error, "messages for agents are offered again after the next cycle");
+                self.defer_handoffs(account_id, late_keys);
             }
         }
         if keys.is_empty() {
@@ -844,10 +893,12 @@ impl SyncCycleProcessor for RuleProcessingService {
         keys.truncate(MAX_MESSAGES_PER_RUN);
 
         let mut state = RunState::new(&configuration, true, true);
+        state.handoffs = new_mail;
         let result = self.process_account(account_id, &keys, &fetchable, &configuration, &mut state, true, cancel).await;
         if result.is_err() {
             // The taken keys must not be lost. Running them again is safe: the ledger prevents a repeated action.
             self.defer(account_id, taken);
+            self.defer_handoffs(account_id, std::mem::take(&mut state.handoffs));
             return result;
         }
         let summary = state.into_summary();
@@ -892,6 +943,7 @@ impl RuleAnnotations for RuleProcessingService {
 
 /// What stays the same for every message of one account in one run.
 struct AccountRun<'a> {
+    configuration: &'a AppConfiguration,
     account: &'a AccountSettings,
     rules: Vec<Arc<MailRule>>,
     rule_set_hash: String,

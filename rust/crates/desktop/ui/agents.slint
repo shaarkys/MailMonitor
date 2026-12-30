@@ -1,0 +1,183 @@
+// Handing messages over to agents: main switch, allowed accounts and history. Changes apply at once.
+import { Button, LineEdit } from "std-widgets.slint";
+import { Tr, Theme, Tone, Label, Line, Hint, AppWindow } from "common.slint";
+import { Card, Note, Page, ButtonRow, StatusText } from "account-parts.slint";
+import { Choice } from "settings.slint";
+
+/// `dot`: a ChatGPT Dot, which can be removed and has instructions to copy.
+export struct AgentTargetItem { text: string, available: bool, dot: bool, watched: bool, detail: string }
+export struct AgentAccountItem { name: string, color: color, supported: bool, allowed: bool }
+export struct AgentHistoryItem { title: string, time: string, state: string, reason: string, failed: bool, unread: bool }
+export enum AgentCommand { download, tunnels, keys, choose-program, edit-tunnel, cancel-tunnel, new-connection }
+
+export component AgentsWindow inherits AppWindow {
+    in-out property <bool> enabled;
+    in property <[AgentTargetItem]> targets;
+    in property <[AgentAccountItem]> accounts;
+    in property <[AgentHistoryItem]> history;
+    in property <string> history-status;
+    in property <string> error;
+    /// What was copied, for example.
+    in property <string> status;
+    in property <bool> has-connection;
+    in property <string> connection-state;
+    in property <bool> connection-failed;
+    /// The tunnel is being set up or changed.
+    in property <bool> editing;
+    in property <bool> tunnel-set;
+    in property <bool> saving;
+    in property <string> tunnel-program;
+    in property <string> tunnel-id;
+    callback tunnel-saved(string, string);
+    callback enabled-toggled();
+    callback account-toggled(int);
+    callback dot-added(string);
+    callback dot-removed(int);
+    callback instructions-copied(int);
+    callback notify-again(int);
+    callback command(AgentCommand);
+    callback done();
+
+    title: Tr.t("Agents_Title");
+    preferred-width: 640px;
+    preferred-height: 680px;
+    min-width: 520px;
+    min-height: 420px;
+    forward-focus: scope;
+
+    scope := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.done(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            Page {
+                inset: 16px;
+                Card {
+                    Choice { text: Tr.t("Agents_Enabled"); font-weight: 600; checked <=> root.enabled; toggled => { root.enabled-toggled(); } }
+                    Hint { text: Tr.t("Agents_EnabledHelp"); }
+                }
+                Card {
+                    icon: @image-url("icons/Shield.svg");
+                    title: Tr.t("Agents_DataTitle");
+                    Label { text: Tr.t("Agents_Data"); wrap: word-wrap; }
+                    Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: Tr.t("Agents_DataWarning"); }
+                }
+                Card {
+                    icon: @image-url("icons/Send.svg");
+                    title: Tr.t("Agents_Targets");
+                    if root.targets.length == 0: Hint { text: Tr.t("Agents_TargetsNone"); }
+                    for item[index] in root.targets: VerticalLayout {
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Line { text: item.text; tone: item.available ? Tone.normal : Tone.muted; accessible-label: item.dot ? item.text + ", " + item.detail : item.text; }
+                            if item.dot: Label { text: item.detail; font-weight: 600; tone: item.watched ? Tone.success : Tone.muted; }
+                        }
+                        if item.dot: HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Button { text: Tr.t("Agents_DotInstructions"); accessible-label: self.text + ", " + item.text; clicked => { root.instructions-copied(index); } }
+                            Button { text: Tr.t("Agents_DotRemove"); accessible-label: self.text + ", " + item.text; clicked => { root.dot-removed(index); } }
+                        }
+                    }
+                    Hint { text: Tr.t("Agents_DotHelp"); }
+                    if !root.has-connection: Note { icon: @image-url("icons/Info.svg"); text: Tr.t("Agents_DotFirst"); }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        new-dot := LineEdit { horizontal-stretch: 1; placeholder-text: Tr.t("Agents_DotName"); accessible-label: Tr.t("Agents_DotName"); accepted => { add.clicked(); } }
+                        add := Button {
+                            text: Tr.t("Agents_DotAdd");
+                            enabled: new-dot.text != "";
+                            clicked => { if new-dot.text != "" { root.dot-added(new-dot.text); new-dot.text = ""; } }
+                        }
+                    }
+                }
+                if root.has-connection: Card {
+                    icon: @image-url("icons/Plug.svg");
+                    title: Tr.t("Agents_Connection");
+                    Label { text: root.connection-state; wrap: word-wrap; tone: root.connection-failed ? Tone.error : Tone.normal; font-weight: 600; }
+                    if root.editing: VerticalLayout {
+                        spacing: 8px;
+                        Label { text: Tr.t("Agents_TunnelHelp"); wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Button { text: Tr.t("Agents_TunnelDownload"); clicked => { root.command(AgentCommand.download); } }
+                            Button { text: Tr.t("Agents_TunnelTunnels"); clicked => { root.command(AgentCommand.tunnels); } }
+                            Button { text: Tr.t("Agents_TunnelKeys"); clicked => { root.command(AgentCommand.keys); } }
+                        }
+                        Label { text: Tr.t("Agents_TunnelProgram"); }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            LineEdit { horizontal-stretch: 1; read-only: true; text: root.tunnel-program; accessible-label: Tr.t("Agents_TunnelProgram"); }
+                            Button { text: Tr.t("Agents_TunnelChoose"); accessible-label: self.text + ", " + Tr.t("Agents_TunnelProgram"); enabled: !root.saving; clicked => { root.command(AgentCommand.choose-program); } }
+                        }
+                        Label { text: Tr.t("Agents_TunnelId"); }
+                        id := LineEdit { text: root.tunnel-id; placeholder-text: "tunnel_…"; accessible-label: Tr.t("Agents_TunnelId"); }
+                        Label { text: root.tunnel-set ? Tr.t("Agents_TunnelKeyKept") : Tr.t("Agents_TunnelKey"); }
+                        key := LineEdit { input-type: InputType.password; accessible-label: root.tunnel-set ? Tr.t("Agents_TunnelKeyKept") : Tr.t("Agents_TunnelKey"); }
+                        Note { icon: @image-url("icons/Shield.svg"); text: Tr.t("Agents_TunnelKeySafe"); }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Button { text: Tr.t("Agents_TunnelSave"); primary: true; enabled: !root.saving; clicked => { root.tunnel-saved(id.text, key.text); } }
+                            if root.tunnel-set: Button { text: Tr.t("Common_Cancel"); enabled: !root.saving; clicked => { root.command(AgentCommand.cancel-tunnel); } }
+                        }
+                    }
+                    if !root.editing: Label { text: Tr.t("Agents_ConnectionNext"); wrap: word-wrap; }
+                    Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: Tr.t("Agents_ConnectionIpNote"); }
+                    if !root.editing: HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        Button { text: Tr.t("Agents_TunnelEdit"); clicked => { root.command(AgentCommand.edit-tunnel); } }
+                        Button { text: Tr.t("Agents_NewConnection"); clicked => { root.command(AgentCommand.new-connection); } }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/Person.svg");
+                    title: Tr.t("Agents_Accounts");
+                    Hint { text: Tr.t("Agents_AccountsHelp"); }
+                    for item[index] in root.accounts: HorizontalLayout {
+                        spacing: 8px;
+                        VerticalLayout { alignment: start; padding-top: 4px; Rectangle { width: 4px; height: 14px; border-radius: 2px; background: item.color; } }
+                        Choice {
+                            horizontal-stretch: 1;
+                            text: item.name;
+                            enabled: item.supported;
+                            checked <=> item.allowed;
+                            toggled => { root.account-toggled(index); }
+                            if !item.supported: Hint { text: Tr.t("Agents_AccountUnsupported"); }
+                        }
+                    }
+                }
+                Card {
+                    icon: @image-url("icons/Clock.svg");
+                    title: Tr.t("Agents_History");
+                    Hint { text: Tr.t("Agents_HistoryHelp"); }
+                    if root.history-status != "": Label { text: root.history-status; tone: Tone.muted; wrap: word-wrap; }
+                    for item[index] in root.history: VerticalLayout {
+                        spacing: 2px;
+                        accessible-role: list-item;
+                        accessible-label: item.title + ", " + item.time + ", " + item.state + ", " + item.reason;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Line { text: item.title; }
+                            Label { text: item.time; tone: Tone.muted; }
+                            Label { text: item.state; font-weight: 600; tone: item.failed ? Tone.error : Tone.normal; }
+                        }
+                        if item.reason != "": Hint { text: item.reason; }
+                        if item.unread: HorizontalLayout {
+                            alignment: start;
+                            Button { text: Tr.t("Agents_NotifyAgain"); accessible-label: self.text + ", " + item.title + ", " + item.time; clicked => { root.notify-again(index); } }
+                        }
+                    }
+                }
+            }
+            ButtonRow {
+                StatusText { text: root.error != "" ? root.error : root.status; error: root.error != ""; }
+                VerticalLayout { alignment: center; Button { text: Tr.t("Common_Close"); clicked => { root.done(); } } }
+            }
+        }
+    }
+}

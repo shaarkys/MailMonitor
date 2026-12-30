@@ -221,6 +221,7 @@ fn create(
         body_extractor,
         clock: w.clock.clone(),
         accounts: w.accounts.clone(),
+        agents: None,
     })
 }
 fn entry(outcome: O, action: A, reason: &str) -> (O, A, Option<String>) {

@@ -440,6 +440,7 @@ impl MailboxCache for SqliteMailboxCache {
                     "rule_annotations",
                     "rule_history",
                     "rule_action_ledger",
+                    "agent_handoffs",
                 ] {
                     transaction.execute(&format!("DELETE FROM {table} WHERE account_id = ?1;"), [account.to_string()])?;
                 }
@@ -460,7 +461,8 @@ impl MailboxCache for SqliteMailboxCache {
         let ledger_before = (now - retention.max(MINIMUM_NOTIFIED_RETENTION)).timestamp_millis();
         let deleted = self
             .0
-            .write(move |transaction, _| {
+            .write(move |transaction, now| {
+                super::handoffs::delete_old(transaction, now)?;
                 let messages = transaction
                     .execute("DELETE FROM messages WHERE removed_utc IS NOT NULL AND removed_utc < ?1;", [messages_before])?;
                 let ledger = transaction.execute(

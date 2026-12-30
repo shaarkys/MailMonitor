@@ -24,7 +24,7 @@ export struct SettingsView {
 
 export struct SettingsPreviewRow { account: string, subject: string, color: color }
 
-export enum SettingsCommand { save, cancel, test-notification, play-sound, rules, oauth-registrations, browse-mail-client }
+export enum SettingsCommand { save, cancel, test-notification, play-sound, rules, agents, oauth-registrations, browse-mail-client }
 
 /// Check box with a caption that wraps; clicking the caption works too.
 export component Choice inherits HorizontalLayout {
@@ -326,6 +326,12 @@ export component SettingsWindow inherits AppWindow {
                     title: Tr.t("Settings_Section_Rules");
                     Hint { text: Tr.t("Settings_RulesHelp"); }
                     HorizontalLayout { alignment: start; Button { text: Tr.t("Settings_OpenRules"); clicked => { root.command(SettingsCommand.rules); } } }
+                }
+                Card {
+                    icon: @image-url("icons/Send.svg");
+                    title: Tr.t("Agents_Title");
+                    Hint { text: Tr.t("Agents_SectionHelp"); }
+                    HorizontalLayout { alignment: start; Button { text: Tr.t("Agents_Open"); clicked => { root.command(SettingsCommand.agents); } } }
                 }
                 Card {
                     icon: @image-url("icons/Key.svg");

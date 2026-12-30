@@ -14,12 +14,15 @@ The remote mailbox is always authoritative. Deleting or rebuilding local data ne
 | Message metadata of messages still on the server | As long as the message is in a monitored scope | Removal reported by the server or a complete snapshot | Clear cache, remove account, delete all local data |
 | Metadata of messages no longer on the server | `CacheRetentionDays` (default 30 days) after it disappears | Periodic cleanup | As above |
 | Notification ledger | Same retention period as the related metadata | Periodic cleanup | As above |
+| Messages waiting for an agent (sender, subject, time of receipt) | Until sent, failed, cancelled or expired, at most 24 hours while the application runs; for a ChatGPT Dot until 10 minutes after it read the message | State change of the handover | As above; turning handing over off cancels them |
+| History of handovers (no content) | 30 days | With the next handover and at every start | As above |
 | Synchronization cursors and account status | Life of the account | Replaced on every successful sync; cleared on `CursorInvalid` | Cache rebuild, account removal |
 | Message bodies and attachments | Not stored (memory only during preview) | n/a | n/a |
 | Explicit `.eml` exports | Until you delete them | Never automatic (user-owned files) | Delete the file |
 | Log files | Rolling: at most 14 files of at most 10 MB each | Oldest file deleted when the limit is exceeded | Delete the `logs` folder, or delete all local data |
 | Configuration backup | Previous version kept on each save | Overwritten by the next save | Delete all local data |
 | Secrets (passwords, refresh tokens, MSAL cache) | Life of the account | Replaced on token refresh or password change | Remove account, delete all local data |
+| OpenAI key and password of the tunnel for ChatGPT Dots | Until the last Dot is removed | Replaced when you enter another key or create a new connection | Remove the last Dot, delete all local data |
 
 ## 2. Message metadata cache (SQLite)
 

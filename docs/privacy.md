@@ -11,7 +11,7 @@ MailMonitor is **local-first** (spec §19):
 - No advertising and no subscription infrastructure.
 - No cloud backend: the app never sends your mail, metadata or credentials to servers run by the MailMonitor project. It talks directly to your mail providers.
 - No automatic upload of diagnostics. Diagnostic reports are exported only when you ask, and they are sanitized.
-- No AI-based processing of email.
+- No AI-based processing of email in the app. A rule can hand selected new messages over to an agent you chose, but only after you allowed it ("Handing messages over to agents" below). ChatGPT Dots can be connected.
 - Only the data needed for monitoring is stored, and you can delete it.
 
 ## 2. Data inventory
@@ -29,6 +29,7 @@ MailMonitor is **local-first** (spec §19):
 | Local annotations (highlight, categories, matched rules, last operation state) | SQLite | As above | Local only, never sent to the server. |
 | Local read state and "new" flag of each cached message | SQLite | As above | Whether you read or marked a message in this app and whether it is still new. Sent to the server only when you use Mark read/unread on an account that allows it, or enabled "Also mark as read on the server" for viewing. |
 | Rule history and executed-action ledger | SQLite | As above | Time, rule, account, message key, action, outcome and the subject truncated to 120 characters. Never bodies or addresses. At most 5000 history entries, kept 30 days. The ledger also stores a one-way SHA-256 hash of Message-ID, sender address and subject, so a rule does not act again on a message that returns under a new key. |
+| Messages waiting for an agent, and the history of handovers | SQLite | As above | Only when you turned handing over on. While a message waits (at most 24 hours): name and address of the sender, subject with recognized codes masked, time of receipt. For a Dot they stay until it has read the message (then 10 more minutes), at most 24 hours. They are deleted when it was sent, failed, was cancelled or expired. The password and the subscriptions of the connection to ChatGPT are in the credential store. The history keeps time, rule, account, agent and result for 30 days, never the content. |
 | Account status (last attempt, last success, sanitized last error) | SQLite | As above | |
 | Message bodies and attachments | **Not stored persistently by default.** Fetched on demand for preview and kept in memory. | | Saved to disk only when you explicitly export a message as `.eml` to a location you choose. |
 | Log files | `logs` folder in the app data directory, rolling | File-system permissions | Never contain passwords, tokens, authorization codes or headers, or message bodies. Real email addresses are not logged unless an explicit diagnostic option allows it. See [security/data-retention.md](security/data-retention.md). |
@@ -49,6 +50,12 @@ Standard SQLite is **not encrypted**, and MailMonitor does not claim otherwise. 
 ### Rules that read message bodies
 
 A rule condition on the message text (PopMan "Message") needs the body. MailMonitor downloads a body for this only when an enabled rule for that account has such a condition, and only for messages up to a size limit (default 256 KiB, at most 50 per run: a sync cycle, an on-demand rule run, or the check before a notification for messages whose sync was cancelled). Bodies are never downloaded from a disabled account, after a failed sync, during the background re-evaluation after a rule change, or by the rule test in the rules window. The download does not mark the message as read (IMAP `BODY.PEEK`, POP3 `RETR`). At most 64 KiB of plain text is extracted, kept in memory only and never written to disk, logs or the rule history. You can turn this off with `ruleExecution.allowBodyFetchForRules = false`; body conditions then never match. Details: [architecture/rules.md](architecture/rules.md).
+
+### Handing messages over to agents
+
+A rule can hand a new message over to an agent outside of the app ([ADR 0023](adr/0023-handing-messages-to-agents.md)). It is off by default and needs the main switch, your permission for the account and your permission for the rule. A changed rule or account needs a new permission. The agent gets the name and address of the sender, the subject with recognized codes and passwords masked, and the time of receipt; never the text of the message or attachments. The masking cannot recognize everything. These data are then processed by the provider of the agent under its own terms.
+
+**ChatGPT Dots** ([ADR 0024](adr/0024-chatgpt-dots.md)): ChatGPT subscribes through the OpenAI tunnel. You download its program and choose it; MailMonitor starts it while handing over is on. Your OpenAI key is in the secret store and is passed only to this program, which connects to OpenAI by itself. When a rule matches, the app sends an event with random IDs only to the address that ChatGPT gave, over HTTPS. The Dot then reads the sender, subject and time through the tunnel. OpenAI processes these data. Without a Dot, or while handing over is off, the app neither listens nor sends anything. The demo mode also has a demo agent, which sends nothing. Accounts that sign in at Google are excluded (section 5).
 
 ## 3. Network destinations
 
@@ -101,7 +108,7 @@ The Gmail scopes the app uses (`gmail.readonly`, `gmail.modify`) are **restricte
 - include the Limited Use disclosure statement required by Google in the privacy policy or on the homepage;
 - request only the minimum scopes and justify each one; complete brand and restricted-scope verification; plan for the annual security assessment (CASA) unless Google confirms it does not apply to a backend-less desktop client (UNVERIFIED).
 
-Any future feature that sends Gmail data off the device (cloud sync, telemetry with content, AI services) would bring the app into stricter scope and is excluded by the local-first principle.
+Handing messages over to agents therefore refuses every account that signs in with OAuth anywhere except at Microsoft. Any future feature that sends Gmail data off the device (cloud sync, telemetry with content, AI services) would bring the app into stricter scope and is excluded by the local-first principle.
 
 ### Microsoft APIs
 

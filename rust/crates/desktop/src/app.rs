@@ -4,9 +4,11 @@ use crate::{
     config_updater::ConfigurationUpdater, dialogs::Dialogs, notification_service::NewMailNotificationService,
     oauth_store::OAuthRegistrationStore, update_monitor::UpdateMonitor, windows::Windows,
 };
+use mailmonitor_agents::DotAdapter;
 use mailmonitor_application::{
-    accounts::AccountService, configuration::ConfigurationWriteGate, notifications::NotificationCoordinator,
-    operations::MessageOperationService, providers::MailProviderRegistry, rules::RuleProcessingService, sync::SyncCoordinator,
+    accounts::AccountService, agents::AgentHandoffService, configuration::ConfigurationWriteGate,
+    notifications::NotificationCoordinator, operations::MessageOperationService, providers::MailProviderRegistry,
+    rules::RuleProcessingService, sync::SyncCoordinator,
 };
 use mailmonitor_auth::{GoogleBroadScopeConsent, OAuthTokenService};
 use mailmonitor_core::{
@@ -35,6 +37,10 @@ pub struct Services {
     pub sync: Arc<SyncCoordinator>,
     pub operations: Arc<MessageOperationService>,
     pub rules: Arc<RuleProcessingService>,
+    /// Hands messages over to agents outside of the application.
+    pub agents: Arc<AgentHandoffService>,
+    /// The endpoint that ChatGPT Dots use.
+    pub dots: Arc<DotAdapter>,
     pub tokens: Arc<OAuthTokenService>,
     pub google_consent: Arc<GoogleBroadScopeConsent>,
     pub oauth: Arc<OAuthRegistrationStore>,
