@@ -60,6 +60,8 @@ struct Entry {
     id: u64,
     kind: Option<WindowKind>,
     window: Rc<dyn AnyWindow>,
+    /// The window it was opened from.
+    owner: Option<u64>,
     /// The window that this one blocks while it is open.
     blocks: Option<u64>,
     closed: Vec<Action>,
@@ -67,6 +69,29 @@ struct Entry {
     owned: bool,
     /// Hidden together with the main window, with the place it comes back to.
     hidden_at: Option<PhysicalPosition>,
+}
+
+/// What decides where the focus goes when a window closes.
+#[derive(Clone, Copy)]
+struct Candidate {
+    id: u64,
+    main: bool,
+    blocks: Option<u64>,
+    /// On the screen: neither hidden nor minimized.
+    showing: bool,
+}
+
+/// The window that is used next after one closes: its owner, otherwise the main window. A dialog that blocks this window takes its
+/// place. None leaves the choice to Windows, for example while the main window is in the tray.
+fn successor(owner: Option<u64>, open: &[Candidate]) -> Option<u64> {
+    let showing = |found: &&Candidate| found.showing;
+    let owner = open.iter().find(|w| Some(w.id) == owner).filter(showing);
+    let mut next = owner.or_else(|| open.iter().find(|w| w.main).filter(showing))?.id;
+    // Every dialog is newer than the window it blocks, so this ends.
+    while let Some(dialog) = open.iter().find(|w| w.blocks == Some(next) && w.id > next) {
+        next = dialog.id;
+    }
+    Some(next)
 }
 
 /// How a window is shown.
@@ -163,6 +188,7 @@ impl Windows {
             id,
             kind: options.kind,
             window: Rc::new(Shown(component.clone_strong())),
+            owner: owner.as_ref().map(|(id, ..)| *id),
             blocks,
             closed: vec![],
             guard: options.guard,
@@ -229,11 +255,34 @@ impl Windows {
                 native::set_enabled(handle, true);
                 native::activate(handle);
             }
+        } else if !matches!(entry.kind, Some(WindowKind::Main | WindowKind::Popup))
+            && native::handle(entry.window.window()).is_some_and(native::is_foreground)
+        {
+            // Before it is hidden, otherwise Windows may activate another program. Only for the window in use: one that closes in
+            // the background must not take the focus.
+            if let Some(handle) = self.successor(entry.owner) {
+                native::activate(handle);
+            }
         }
         let _ = entry.window.window().hide();
         for action in entry.closed {
             action();
         }
+    }
+
+    fn successor(&self, owner: Option<u64>) -> Option<isize> {
+        let entries = self.entries.borrow();
+        let open: Vec<_> = entries
+            .iter()
+            .map(|e| Candidate {
+                id: e.id,
+                main: e.kind == Some(WindowKind::Main),
+                blocks: e.blocks,
+                showing: e.window.window().is_visible() && !e.window.window().is_minimized(),
+            })
+            .collect();
+        let next = successor(owner, &open)?;
+        entries.iter().find(|e| e.id == next).and_then(|e| native::handle(e.window.window()))
     }
 
     pub fn close_kind(&self, kind: WindowKind) {
@@ -318,4 +367,40 @@ fn center(window: &slint::Window, owner: &slint::Window) {
         middle(position.x, outer.width, inner.width),
         middle(position.y, outer.height, inner.height).max(position.y),
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MAIN: Candidate = Candidate { id: 1, main: true, blocks: None, showing: true };
+
+    fn window(id: u64) -> Candidate {
+        Candidate { id, main: false, blocks: None, showing: true }
+    }
+
+    #[test]
+    fn a_closed_window_returns_to_its_owner() {
+        assert_eq!(Some(2), successor(Some(2), &[MAIN, window(2)]));
+        assert_eq!(Some(1), successor(Some(1), &[MAIN, window(2)]));
+    }
+
+    #[test]
+    fn without_a_usable_owner_the_main_window_is_next() {
+        assert_eq!(Some(1), successor(None, &[MAIN, window(2)]));
+        assert_eq!(Some(1), successor(Some(9), &[MAIN]));
+        assert_eq!(Some(1), successor(Some(2), &[MAIN, Candidate { showing: false, ..window(2) }]));
+    }
+
+    #[test]
+    fn a_minimized_or_closed_main_window_stays_where_it_is() {
+        assert_eq!(None, successor(Some(1), &[Candidate { showing: false, ..MAIN }, window(2)]));
+        assert_eq!(None, successor(None, &[window(2)]));
+    }
+
+    #[test]
+    fn a_dialog_takes_the_place_of_the_window_it_blocks() {
+        let dialogs = [MAIN, Candidate { blocks: Some(1), ..window(3) }, Candidate { blocks: Some(3), ..window(4) }];
+        assert_eq!(Some(4), successor(None, &dialogs));
+    }
 }

@@ -266,6 +266,8 @@ struct State {
     sort: Sort,
     grouping: Grouping,
     collapsed: HashSet<String>,
+    /// Being deleted or moved away: loaded, but neither shown nor selectable.
+    hidden: HashSet<MessageKey>,
 }
 
 /// The message list: `Model` for the list view and the selection.
@@ -314,7 +316,7 @@ impl State {
             });
         }
         self.lines.clear();
-        let all: Vec<usize> = (0..self.rows.len()).collect();
+        let all: Vec<usize> = (0..self.rows.len()).filter(|i| !self.hidden.contains(self.rows[*i].key())).collect();
         if !self.grouping.account && !self.grouping.folder {
             self.lines.extend(all.into_iter().map(Line::Message));
             return;
@@ -408,6 +410,42 @@ impl MessageList {
         changed
     }
 
+    /// Hides messages while they are deleted, also when the list is loaded again meanwhile. Returns whether the selection changed.
+    pub fn hide(&self, keys: &HashSet<MessageKey>) -> bool {
+        let mut changed = false;
+        self.rearrange(|s| {
+            let before = s.selected.len();
+            s.selected.retain(|k| !keys.contains(k));
+            changed = s.selected.len() != before;
+            for key in [&mut s.current, &mut s.anchor] {
+                if key.as_ref().is_some_and(|k| keys.contains(k)) {
+                    *key = None;
+                }
+            }
+            s.hidden.extend(keys.iter().cloned());
+            true
+        });
+        changed
+    }
+
+    /// Shows messages again that `hide` has hidden, as far as they are still loaded.
+    pub fn unhide(&self, keys: &HashSet<MessageKey>) {
+        self.rearrange(|s| {
+            s.hidden.retain(|k| !keys.contains(k));
+            s.rows.iter().any(|r| keys.contains(r.key()))
+        });
+    }
+
+    pub fn is_hidden(&self, key: &MessageKey) -> bool {
+        self.state.borrow().hidden.contains(key)
+    }
+
+    /// Number of loaded messages that are hidden.
+    pub fn hidden_count(&self) -> usize {
+        let state = self.state.borrow();
+        state.rows.iter().filter(|r| state.hidden.contains(r.key())).count()
+    }
+
     fn rearrange(&self, change: impl FnOnce(&mut State) -> bool) {
         let changed = {
             let state = &mut *self.state.borrow_mut();
@@ -459,11 +497,13 @@ impl MessageList {
 
     /// Messages in the order shown on the screen, including those in closed groups.
     pub fn keys(&self) -> Vec<MessageKey> {
-        self.state.borrow().rows.iter().map(|r| r.key().clone()).collect()
+        let state = self.state.borrow();
+        state.rows.iter().map(MessageRow::key).filter(|k| !state.hidden.contains(k)).cloned().collect()
     }
 
     pub fn find(&self, key: &MessageKey) -> Option<MessageRow> {
-        self.state.borrow().rows.iter().find(|r| r.key() == key).cloned()
+        let state = self.state.borrow();
+        state.rows.iter().find(|r| r.key() == key && !state.hidden.contains(key)).cloned()
     }
 
     pub fn at(&self, line: usize) -> Option<MessageRow> {
@@ -477,6 +517,16 @@ impl MessageList {
     /// The message before or after another one on the screen.
     pub fn adjacent(&self, key: &MessageKey, offset: isize) -> Option<MessageRow> {
         let state = self.state.borrow();
+        if state.hidden.contains(key) {
+            // The window of a message that is being deleted still leads to its neighbours.
+            let position = state.rows.iter().position(|r| r.key() == key)?;
+            let shown = |r: &&MessageRow| !state.hidden.contains(r.key());
+            return if offset < 0 {
+                state.rows[..position].iter().rev().find(shown).cloned()
+            } else {
+                state.rows[position..].iter().find(shown).cloned()
+            };
+        }
         let shown: Vec<usize> =
             state.lines.iter().filter_map(|l| if let Line::Message(i) = l { Some(*i) } else { None }).collect();
         let position = shown.iter().position(|i| state.rows[*i].key() == key)?;
@@ -552,7 +602,9 @@ impl MessageList {
     }
 
     pub fn select_all(&self) {
-        self.select_with(|s| s.selected = s.rows.iter().map(|r| r.key().clone()).collect());
+        self.select_with(|s| {
+            s.selected = s.rows.iter().map(MessageRow::key).filter(|k| !s.hidden.contains(k)).cloned().collect()
+        });
     }
 
     /// Click on a message: alone, with Ctrl (add or remove) or with Shift (range from the anchor).
@@ -746,6 +798,29 @@ pub(crate) mod tests {
         assert_eq!(subjects(&l), ["c", "b", "A"]);
         l.set_sort(Sort { column: Some("Account".into()), descending: false });
         assert_eq!(subjects(&l), ["c", "b", "A"]);
+    }
+
+    #[test]
+    fn hidden_messages_stay_away_until_they_are_shown_again() {
+        let _language = test_language(Language::English);
+        let rows = || vec![row(1, "1", "a"), row(1, "2", "b"), row(1, "3", "c")];
+        let l = list(rows());
+        let b = l.at(1).unwrap().key().clone();
+        l.select_only(&b);
+        let keys = HashSet::from([b.clone()]);
+        assert!(l.hide(&keys));
+        assert_eq!(subjects(&l), ["a", "c"]);
+        assert!(l.selection().is_empty() && l.find(&b).is_none() && l.is_hidden(&b));
+        // A load while the server still works must not bring them back.
+        l.replace(rows());
+        assert_eq!((subjects(&l), l.hidden_count()), (vec!["a".to_owned(), "c".to_owned()], 1));
+        l.select_all();
+        assert_eq!(l.selection().len(), 2);
+        assert_eq!(l.adjacent(&b, -1).unwrap().subject(), "a");
+        assert_eq!(l.adjacent(&b, 1).unwrap().subject(), "c");
+        l.unhide(&keys);
+        assert_eq!(subjects(&l), ["a", "b", "c"]);
+        assert!(!l.is_hidden(&b));
     }
 
     #[test]

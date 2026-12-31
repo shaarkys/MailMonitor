@@ -113,6 +113,7 @@ export global Main {
     in property <bool> preview-visible;
     in property <bool> actions-visible;
     in property <bool> show-delete-marked;
+    in property <bool> has-marked;
     in property <bool> permanent-available;
     in property <bool> can-exclude-folder;
     in property <string> exclude-text;
@@ -451,7 +452,7 @@ component MessageMenu inherits ContextMenuArea {
         MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/menu/Flag.svg"); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
         MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/menu/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
         if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/menu/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
-        if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/menu/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
+        if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/menu/Delete.svg"); enabled: Main.has-marked; activated => { Main.run(Command.delete-marked, false); } }
         MenuSeparator { }
         MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/menu/Code.svg"); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
         MenuItem { title: Tr.t("Command_SaveAsEml"); icon: @image-url("icons/menu/Save.svg"); enabled: Main.eml.enabled; activated => { Main.run(Command.save-eml, false); } }
@@ -530,7 +531,7 @@ component CommandBar inherits Rectangle {
                 FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: Main.unread.tip; enabled: Main.unread.enabled; clicked => { Main.run(Command.mark-unread, false); } }
                 FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: Main.flag.tip; enabled: Main.flag.enabled; clicked => { Main.run(Command.toggle-flag, false); } }
                 FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 3 ? Main.delete-text : ""; name: Main.delete-text; tip: Main.remove.tip; enabled: Main.remove.enabled; clicked(shift) => { Main.run(Command.delete, shift); } }
-                if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 3 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); clicked => { Main.run(Command.delete-marked, false); } }
+                if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 3 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); enabled: Main.has-marked; clicked => { Main.run(Command.delete-marked, false); } }
                 CommandSeparator { }
                 FlatButton { icon: @image-url("icons/Code.svg"); text: root.level < 2 ? Tr.t("Toolbar_Headers") : ""; name: Tr.t("Toolbar_Headers"); tip: Main.headers.tip; enabled: Main.headers.enabled; clicked => { Main.run(Command.headers, false); } }
                 FlatButton { icon: @image-url("icons/Save.svg"); text: root.level < 2 ? Tr.t("Toolbar_SaveEml") : ""; name: Tr.t("Toolbar_SaveEml"); tip: Main.eml.tip; enabled: Main.eml.enabled; clicked => { Main.run(Command.save-eml, false); } }
@@ -637,7 +638,7 @@ component MessageActions inherits Rectangle {
         FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: Main.flag.tip; enabled: Main.flag.enabled; clicked => { Main.run(Command.toggle-flag, false); } }
         CommandSeparator { }
         FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 4 ? Main.delete-text : ""; name: Main.delete-text; tip: Main.remove.tip; enabled: Main.remove.enabled; clicked(shift) => { Main.run(Command.delete, shift); } }
-        if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 4 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); clicked => { Main.run(Command.delete-marked, false); } }
+        if Main.show-delete-marked: FlatButton { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: root.level < 4 ? Main.delete-marked-text : ""; name: Main.delete-marked-text; tip: Tr.t("Tip_DeleteMarked"); enabled: Main.has-marked; clicked => { Main.run(Command.delete-marked, false); } }
     }
     Separator { y: parent.height - 1px; }
 }
@@ -683,8 +684,8 @@ export component MainWindow inherits AppWindow {
             MenuItem { title: Tr.t("Command_ToggleFlag"); icon: @image-url("icons/menu/Flag.svg"); shortcut: @keys(Control + Shift + G); enabled: Main.flag.enabled; activated => { Main.run(Command.toggle-flag, false); } }
             MenuItem { title: Main.delete-menu-text; icon: @image-url("icons/menu/Delete.svg"); enabled: Main.remove.enabled; activated => { Main.run(Command.delete, false); } }
             if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/menu/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
-            if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/menu/Delete.svg"); activated => { Main.run(Command.delete-marked, false); } }
-            if Main.show-delete-marked: MenuItem { title: Tr.t("Command_UnmarkAll"); icon: @image-url("icons/menu/Undo.svg"); activated => { Main.run(Command.unmark-all, false); } }
+            if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/menu/Delete.svg"); enabled: Main.has-marked; activated => { Main.run(Command.delete-marked, false); } }
+            if Main.show-delete-marked: MenuItem { title: Tr.t("Command_UnmarkAll"); icon: @image-url("icons/menu/Undo.svg"); enabled: Main.has-marked; activated => { Main.run(Command.unmark-all, false); } }
             MenuSeparator { }
             MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/menu/Code.svg"); shortcut: @keys(Control + H); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
             MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/menu/Copy.svg"); shortcut: @keys(Control + Shift + C); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }

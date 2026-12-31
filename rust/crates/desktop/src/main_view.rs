@@ -135,7 +135,7 @@ struct Shown {
 
 struct Counts {
     accounts: Vec<(AccountId, usize, usize)>,
-    marked: usize,
+    marked: Vec<MessageKey>,
 }
 
 /// What the tray shows about the main view.
@@ -213,7 +213,7 @@ async fn load_counts(cache: &dyn MailboxCache, accounts: &[AccountId]) -> Storag
         let query = |new_only| MessageQuery { accounts: vec![id], unread_only: !new_only, new_only, ..Default::default() };
         result.push((id, cache.count(&query(false)).await?, cache.count(&query(true)).await?));
     }
-    Ok(Counts { accounts: result, marked: cache.get_marked_for_delete().await?.len() })
+    Ok(Counts { accounts: result, marked: cache.get_marked_for_delete().await? })
 }
 
 impl MainView {
@@ -759,6 +759,7 @@ impl MainView {
         main.set_count_text(state.count_text.as_str().into());
         main.set_cache_text(state.cache_text.as_str().into());
         main.set_show_delete_marked(state.marked > 0 || state.general.delete_mode == DeleteMode::MarkForDeletion);
+        main.set_has_marked(state.marked > 0);
         main.set_delete_marked_text(self.delete_marked_text(state.marked));
         main.set_marked_text(if state.marked > 0 {
             count("Status_Marked", state.marked as u64, &[]).into()
@@ -1412,6 +1413,8 @@ impl MainView {
         let listed = messages.len();
         let rows = self.rows(messages);
         let changed = self.list.replace(rows);
+        let hidden = self.list.hidden_count();
+        let (listed, total) = (listed - hidden, total.saturating_sub(hidden));
         self.update_message_windows();
         {
             let mut state = self.state.borrow_mut();
@@ -1463,7 +1466,8 @@ impl MainView {
         let new = self.total_new();
         let acknowledge = {
             let mut state = self.state.borrow_mut();
-            state.marked = counts.marked;
+            // Those being deleted are done for the user.
+            state.marked = counts.marked.iter().filter(|k| !self.list.is_hidden(k)).count();
             state.counts_loaded = true;
             std::mem::take(&mut state.acknowledge_on_first_counts) && state.window_active && new > 0
         };
@@ -2057,7 +2061,7 @@ impl MainView {
 
     async fn marked(&self) -> Option<Vec<MessageKey>> {
         match self.cache().get_marked_for_delete().await {
-            Ok(marked) => Some(marked),
+            Ok(marked) => Some(marked.into_iter().filter(|k| !self.list.is_hidden(k)).collect()),
             Err(error) => {
                 tracing::error!(%error, "The marked messages could not be read");
                 self.set_status(tr("Status_MarkFailed"));
@@ -2122,7 +2126,15 @@ impl MainView {
     }
 
     /// Runs an operation that the user has confirmed (where needed) and shows its result on every message.
-    async fn operate(&self, kind: Kind, keys: Vec<MessageKey>) {
+    /// Messages that leave their folder disappear at once and come back when the server does not confirm it.
+    async fn operate(&self, kind: Kind, mut keys: Vec<MessageKey>) {
+        if kind.is_destructive() {
+            // From a message window: already on its way.
+            keys.retain(|k| !self.list.is_hidden(k));
+            if keys.is_empty() {
+                return;
+            }
+        }
         let availability = self.availability_of(kind, &keys);
         if !availability.allowed {
             return self.set_status(&availability.reason.unwrap_or_default());
@@ -2138,6 +2150,14 @@ impl MainView {
         }
         let set_state = |keys: &HashSet<MessageKey>, state| self.change_rows(keys, |row| row.set_operation(kind, state));
         set_state(&server.iter().cloned().collect(), OperationState::Pending);
+        if kind.is_destructive() {
+            self.set_status(&format!("{}: {}", display::operation_kind(kind), tr("OperationState_Pending")));
+            if self.list.hide(&server.iter().cloned().collect()) {
+                self.selection_changed();
+            }
+            self.counts_soon();
+            self.reload_soon();
+        }
         let (mut accounts, mut done) = (vec![], vec![]);
         for request in planner::build_requests(&server, kind) {
             let (account, operation) = (request.account_id, request.operation_id);
@@ -2175,6 +2195,9 @@ impl MainView {
             failed += pending.len();
             set_state(&pending, missing);
         }
+        if kind.is_destructive() {
+            self.list.unhide(&server.iter().filter(|k| !done.contains(k)).cloned().collect());
+        }
         let name = display::operation_kind(kind);
         if failed == 0 {
             self.set_status(&trf("Status_OperationDone", &[name, &confirmed.to_string()]));
@@ -2184,20 +2207,24 @@ impl MainView {
             self.app.notify(tr("Notify_OperationFailedTitle"), &text, true);
         }
         if kind.is_destructive() && !done.is_empty() {
-            self.clear_marks(done).await;
+            self.clear_marks(done.clone()).await;
         }
         self.push_commands();
         self.message_windows().iter().for_each(|w| w.refresh());
         self.reload_soon();
-        if is_read_state {
+        if is_read_state || kind.is_destructive() {
             self.counts_soon();
         }
         if kind.is_destructive() {
             for account in accounts {
+                let left: HashSet<MessageKey> = done.iter().filter(|k| k.account_id == account).cloned().collect();
                 self.start(move |me| async move {
                     if let Err(error) = me.app.services.sync.refresh(Some(account), &CancellationToken::new()).await {
                         tracing::warn!(%account, %error, "Checking for mail after an operation failed");
                     }
+                    // The check has removed them from the cache. What the server still lists is shown again.
+                    me.reload_current().await;
+                    me.list.unhide(&left);
                 });
             }
         }
