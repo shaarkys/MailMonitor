@@ -2,7 +2,7 @@
 
 [Česky](agents.cs.md)
 
-> This feature will be in the first version after 0.2.0-beta.3. Earlier versions do not have it. It was tried with demo mail and a real Dot.
+> Available since version 0.2.0-beta.4. It was tried with demo mail and a real Dot; text and attachments were not tried with a real Dot yet.
 
 > **It works only while the computer, MailMonitor and the tunnel are running.** A computer that is off or asleep does not notify the agent, and the agent cannot read anything. The [status bar](#connection-status) of MailMonitor shows the state. New mail is processed after the next start if it is not older than 7 days.
 

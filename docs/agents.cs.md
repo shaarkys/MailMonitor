@@ -2,7 +2,7 @@
 
 [English](agents.md)
 
-> Tato funkce bude v první verzi po 0.2.0-beta.3. Starší verze ji nemají. Vyzkoušená je s ukázkovou poštou a skutečným Dotem.
+> K dispozici od verze 0.2.0-beta.4. Vyzkoušená je s ukázkovou poštou a skutečným Dotem, předání textu a příloh se skutečným Dotem zatím ne.
 
 > **Funguje to, jen když běží počítač, MailMonitor i tunel.** Vypnutý nebo uspaný počítač agenta neupozorní a agent si nic nepřečte. Stav vidíte ve [stavovém řádku](#stav-připojení) MailMonitoru. Nová pošta se zpracuje po dalším spuštění, pokud není starší než 7 dní.
 

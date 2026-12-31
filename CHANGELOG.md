@@ -6,14 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.4] - 2026-12-31
+
 ### Added
 
-- Handing selected new messages over to ChatGPT Dots: a rule can notify a Dot, which then reads the sender, subject and time of receipt and does what you prepared in ChatGPT. A rule can also allow the text of the message and its attachments. The status bar shows whether ChatGPT is connected. It works only while the computer, MailMonitor and the tunnel run. Off by default, with permissions per account and per rule and a history. It needs the tunnel program of OpenAI, which you download and set up once (Tools > Handover to agents); MailMonitor then starts and ends it by itself. Guide: [docs/agents.md](docs/agents.md).
+- Handing selected new messages over to ChatGPT Dots: a rule can notify a Dot, which then reads the sender, subject and time of receipt and does what you prepared in ChatGPT. A rule can also allow the text of the message and its attachments. The status bar shows whether ChatGPT is connected. It works only while the computer, MailMonitor and the tunnel run. Off by default, with permissions per account and per rule and a history. It needs the tunnel program of OpenAI, which you download and set up once (Tools > Handover to agents); MailMonitor then starts and ends it by itself. Guide: [English](https://github.com/shaarkys/MailMonitor/blob/main/docs/agents.md), [česky](https://github.com/shaarkys/MailMonitor/blob/main/docs/agents.cs.md).
 - Export and import of all settings (File menu) for another computer or as a backup. The file contains no passwords, sign-ins or OpenAI key. The import only adds accounts, rules and agents, and copies the earlier settings first.
 
 ### Changed
 
 - The message cache has a new format. An earlier version of the application cannot read it and downloads the message list again.
+
+### Known limitations
+
+- The handover was tried with a real Dot and demo mail, with sender, subject and time only. Text and attachments with a real Dot, and running for more than a day, were not tried yet.
+- Moving the settings to a second computer was not tried yet; export and import were tried on one.
 
 ## [0.2.0-beta.3] - 2026-12-30
 
