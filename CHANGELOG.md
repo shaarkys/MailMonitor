@@ -6,11 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.5] - 2026-12-31
+
 ### Fixed
 
 - Closing a message, the settings or another window returns to MailMonitor. Before, another program could come to the front instead.
 - Deleted messages disappear from the list at once instead of after the next check for mail. Those that the server does not confirm come back with their state.
 - "Delete marked" and "Unmark all" are available only when messages are marked.
+
+### Known limitations
+
+- The changes to deleting were tried with demo mail. A deletion that a real mail server refuses was not tried yet.
 
 ## [0.2.0-beta.4] - 2026-12-31
 
