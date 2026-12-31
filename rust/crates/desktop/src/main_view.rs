@@ -16,7 +16,7 @@ use crate::{
     planner::{self, OperationAvailability},
     preview::PreviewController,
     rules_window::{self, RuleSeed},
-    settings_window,
+    settings_transfer, settings_window,
     strings::{self, count, tr, trf},
     ui::{self, Availability, Command, Debouncer, Main, MainWindow, NavCommand, Theme},
     windows::{ShowOptions, WindowKind},
@@ -111,6 +111,8 @@ struct State {
     count_text: String,
     cache_text: String,
     marked: usize,
+    /// The connection to the agents, when one is set up.
+    agents: Option<agents_window::ConnectionStatus>,
     counts_loaded: bool,
     acknowledge_on_first_counts: bool,
     window_active: bool,
@@ -344,6 +346,8 @@ impl MainView {
         follow(&self.me, services.accounts.subscribe_accounts_changed(), |me, _| {
             me.start(|me| async move { me.accounts_changed().await })
         });
+        follow(&self.me, services.dots.subscribe(), |me, _| me.start(|me| async move { me.agents_changed().await }));
+        self.start(|me| async move { me.agents_changed().await });
         follow(&self.me, services.sync.events().subscribe_status_changed(), |me, status| {
             if let Some(status) = status {
                 if let Some(account) = me.navigation.borrow_mut().account_mut(status.account_id) {
@@ -779,10 +783,24 @@ impl MainView {
         });
         let last = navigation.accounts.iter().filter_map(|a| a.last_success).max();
         main.set_last_sync_text(trf("Status_LastSync", &[&display::date_time_or_never(last)]).into());
+        let agents = state.agents.clone().unwrap_or_default();
+        main.set_agents_text(agents.text.into());
+        main.set_agents_tip(agents.tip.into());
+        main.set_agents_tone(agents.tone);
         let update = self.app.services.updates.available();
         main.set_update_text(
             update.map(|u| trf("Updates_StatusAvailable", &[&u.version.to_string()]).into()).unwrap_or_default(),
         );
+    }
+
+    async fn agents_changed(&self) {
+        let status = match self.app.services.configuration.load().await {
+            Ok(configuration) => agents_window::connection_status(&configuration.agents, &self.app.services.dots),
+            // Shown elsewhere; the last state stays.
+            Err(_) => return,
+        };
+        self.state.borrow_mut().agents = status;
+        self.push_status();
     }
 
     fn delete_marked_text(&self, marked: usize) -> SharedString {
@@ -1667,13 +1685,23 @@ impl MainView {
             }
             Command::ImportPopman => self.import(ImportSourceKind::PopMan).await,
             Command::ImportThunderbird => self.import(ImportSourceKind::Thunderbird).await,
+            Command::ExportSettings => settings_transfer::export(app).await,
+            Command::ImportSettings => {
+                if settings_transfer::import(app).await {
+                    accounts_window::show(app, None).await;
+                }
+                self.agents_changed().await;
+            }
             Command::Accounts => accounts_window::show(app, None).await,
             Command::OpenMailClient => self.open_mail_client().await,
             Command::Settings => settings_window::show(app).await,
             Command::Diagnostics => diagnostics::show(app).await,
             Command::About => about::show(app).await,
             Command::Rules => rules_window::show(app, None).await,
-            Command::Agents => agents_window::show(app).await,
+            Command::Agents => {
+                agents_window::show(app).await;
+                self.agents_changed().await;
+            }
             Command::CreateRule => {
                 if let [row] = selection.as_slice() {
                     self.new_rule(row).await;
@@ -2368,7 +2396,7 @@ impl MainView {
         let failure = match result {
             Ok(raw) => {
                 let name = content::attachments::suggest_eml_file_name(&row.message.summary.subject);
-                match self.app.dialogs.save_file(&name, tr("Save_FileTypeName"), "eml", raw).await {
+                match self.app.dialogs.save_file(tr("Save_DialogTitle"), &name, tr("Save_FileTypeName"), "eml", raw).await {
                     Ok(saved) => return self.set_status(tr(if saved { "Status_Saved" } else { "Status_Cancelled" })),
                     Err(error) => {
                         tracing::error!(kind = ?error.kind(), "The message could not be written");

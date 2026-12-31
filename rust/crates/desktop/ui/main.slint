@@ -84,7 +84,7 @@ export struct Row {
 }
 
 export enum Command {
-    add-account, save-eml, import-popman, import-thunderbird, accounts, settings, exit, open-window, mark-read, mark-unread, toggle-flag,
+    add-account, save-eml, import-popman, import-thunderbird, export-settings, import-settings, accounts, settings, exit, open-window, mark-read, mark-unread, toggle-flag,
     delete, delete-permanently, delete-marked, unmark-all, headers, copy-sender, copy-subject, toggle-preview, message-actions, unread-only,
     account-tabs, diagnostics, refresh-selected, refresh-all, toggle-pause, rules, create-rule, about, check-updates, show-update,
     exclude-folder, clear-search, dismiss-warning, add-demo, open-mail-client, agents,
@@ -138,6 +138,10 @@ export global Main {
     in property <string> marked-text;
     in property <string> cache-text;
     in property <string> update-text;
+    /// The connection to the agents; empty while none is set up.
+    in property <string> agents-text;
+    in property <string> agents-tip;
+    in property <Tone> agents-tone;
     in property <string> status-text;
     in property <string> notice-title;
     in property <string> notice-text;
@@ -582,6 +586,8 @@ component StatusBar inherits Rectangle {
             StatusItem { icon: @image-url("icons/Clock.svg"); text: Main.last-sync-text; }
             VerticalSeparator { }
             StatusItem { icon: @image-url("icons/Mail.svg"); text: Main.count-text; }
+            if Main.agents-text != "": VerticalSeparator { }
+            if Main.agents-text != "": FlatButton { icon: @image-url("icons/Plug.svg"); icon-size: Theme.small-icon; text: Main.agents-text; tone: Main.agents-tone; tip: Main.agents-tip; clicked => { Main.run(Command.agents, false); } }
             if Main.update-text != "": FlatButton { icon: @image-url("icons/ArrowDown.svg"); icon-size: Theme.small-icon; text: Main.update-text; tone: Tone.accent; underline: true; tip: Tr.t("Tip_ShowUpdate"); clicked => { Main.run(Command.show-update, false); } }
             if Main.marked-text != "": StatusItem { icon: @image-url("icons/Delete.svg"); tone: Tone.error; text: Main.marked-text; }
             VerticalSeparator { }
@@ -663,6 +669,8 @@ export component MainWindow inherits AppWindow {
             MenuSeparator { }
             MenuItem { title: Tr.t("Command_Accounts"); icon: @image-url("icons/menu/People.svg"); activated => { Main.run(Command.accounts, false); } }
             MenuItem { title: Tr.t("Command_Settings"); icon: @image-url("icons/menu/Settings.svg"); activated => { Main.run(Command.settings, false); } }
+            MenuItem { title: Tr.t("Menu_ExportSettings"); icon: @image-url("icons/menu/Save.svg"); activated => { Main.run(Command.export-settings, false); } }
+            MenuItem { title: Tr.t("Menu_ImportSettings"); icon: @image-url("icons/menu/Open.svg"); activated => { Main.run(Command.import-settings, false); } }
             MenuSeparator { }
             MenuItem { title: Tr.t("Command_Exit"); icon: @image-url("icons/menu/SignOut.svg"); activated => { Main.run(Command.exit, false); } }
         }

@@ -127,8 +127,15 @@ impl Dialogs {
     }
 
     /// Asks for a file name and writes the content; false when the user cancelled.
-    pub async fn save_file(&self, name: &str, kind: &str, extension: &str, content: Vec<u8>) -> std::io::Result<bool> {
-        let dialog = self.file_dialog(tr("Save_DialogTitle")).set_file_name(name).add_filter(kind, &[extension]);
+    pub async fn save_file(
+        &self,
+        title: &str,
+        name: &str,
+        kind: &str,
+        extension: &str,
+        content: Vec<u8>,
+    ) -> std::io::Result<bool> {
+        let dialog = self.file_dialog(title).set_file_name(name).add_filter(kind, &[extension]);
         let Some(file) = dialog.save_file().await else { return Ok(false) };
         let path = file.path().to_owned();
         tokio::task::spawn_blocking(move || std::fs::write(path, content)).await.map_err(std::io::Error::other)??;

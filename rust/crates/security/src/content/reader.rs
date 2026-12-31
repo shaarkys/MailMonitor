@@ -13,7 +13,7 @@ use crate::{
     text::{clean_multiline_checked, clean_single_line, contains_bidi_or_invisible, escape_invisible, truncate_utf16, utf16_len},
 };
 use mail_parser::{Address, Charset, Encoding, HeaderName, Headers, Mailbox, Message, MessageParser, MessagePart, PartFlags};
-use mailmonitor_core::{CancellationToken, rules::MessageBodyTextExtractor};
+use mailmonitor_core::{CancellationToken, agents::*, rules::MessageBodyTextExtractor};
 use regex::bytes::Regex;
 use std::{
     borrow::Cow,
@@ -98,7 +98,8 @@ impl SafeMessageReader {
     ) -> Result<SafeMessageView, MessageReadError> {
         options.validate()?;
         let budget = Budget::new(cancel, options.timeout);
-        let result = read_view(raw, options, budget, text_only);
+        let purpose = Purpose { text_only, ..Purpose::default() };
+        let result = read_view(raw, options, budget, purpose).map(|(view, _)| view);
         let view = result.map_err(|stop| match stop {
             Stop::Cancelled => MessageReadError::Cancelled,
             Stop::TimedOut | Stop::Limit => {
@@ -119,6 +120,108 @@ impl SafeMessageReader {
     }
 }
 
+/// For agents that read a message (ADR 0023). Links and the formatted page are left out.
+impl HandoffMessageParser for SafeMessageReader {
+    fn body(&self, raw: &[u8], text: bool, attachments: bool) -> Option<HandoffBody> {
+        let (cancel, options) = (CancellationToken::new(), handoff_options());
+        let budget = Budget::new(&cancel, options.timeout);
+        let (view, _) = read_view(raw, &options, budget, Purpose { text_only: true, agent: true, wanted: None }).ok()?;
+        if view.warnings.contains(&MessageWarning::Malformed) {
+            return None;
+        }
+        let access = |attachment: &AttachmentInfo| {
+            if attachment.is_potentially_dangerous {
+                AttachmentAccess::DangerousType
+            } else if attachment.approximate_size_bytes.is_some_and(|size| size > MAX_ATTACHMENT_BYTES as u64) {
+                AttachmentAccess::TooLarge
+            } else {
+                AttachmentAccess::Available
+            }
+        };
+        let list = view.attachments.iter().map(|attachment| HandoffAttachment {
+            name: attachment.sanitized_file_name.clone(),
+            content_type: attachment.content_type.clone(),
+            size: attachment.approximate_size_bytes,
+            access: access(attachment),
+        });
+        let more = MessageWarning::TooManyAttachments { max: MAX_ATTACHMENTS };
+        Some(HandoffBody {
+            text_truncated: text && view.truncated,
+            attachments: attachments.then(|| list.collect()),
+            attachments_truncated: attachments && view.warnings.contains(&more),
+            text: text.then_some(view.plain_text),
+        })
+    }
+
+    fn attachment(&self, raw: &[u8], index: usize) -> Option<AttachmentFile> {
+        let (cancel, options) = (CancellationToken::new(), handoff_options());
+        let budget = Budget::new(&cancel, options.timeout);
+        let (view, data) =
+            read_view(raw, &options, budget, Purpose { text_only: true, agent: true, wanted: Some(index) }).ok()?;
+        let attachment = view.attachments.get(index).filter(|a| !a.is_potentially_dangerous)?;
+        Some(AttachmentFile {
+            name: attachment.sanitized_file_name.clone(),
+            content_type: attachment.content_type.clone(),
+            data: data?,
+        })
+    }
+
+    fn message_id(&self, raw: &[u8]) -> Option<String> {
+        let message = MessageParser::new().max_depth(1).max_parts(1).parse(raw)?;
+        let id = message.headers().all(HeaderName::MessageId).next()?;
+        // Some programs encode long ones; read like a text field, as the mail protocols do.
+        let field = [b"Subject: ", id.raw_value().trim_ascii(), b"\r\n\r\n"].concat();
+        let decoded = MessageParser::new().max_depth(1).max_parts(1).parse(&field)?;
+        Some(first_subject(decoded.headers()).to_owned())
+    }
+}
+
+fn handoff_options() -> SafeReadOptions {
+    SafeReadOptions {
+        max_input_bytes: MAX_MESSAGE_BYTES,
+        max_text_chars: MAX_TEXT_CHARS,
+        max_links: 0,
+        max_attachments: MAX_ATTACHMENTS,
+        ..SafeReadOptions::default()
+    }
+}
+
+/// Whatever its name says. Larger attachments are not passed on anyway.
+fn is_windows_program(part: &MessagePart<'_>) -> bool {
+    part.decoded_len() <= MAX_ATTACHMENT_BYTES && {
+        let data = part.decoded();
+        data.starts_with(b"MZ") && data.contains(&0)
+    }
+}
+
+/// The type is recognized by the content; what the sender calls it is not trusted. `None` when it is too large.
+fn attachment_data(part: &MessagePart<'_>) -> Option<AttachmentData> {
+    if part.decoded_len() > MAX_ATTACHMENT_BYTES {
+        return None;
+    }
+    let data = part.decoded();
+    let media_type = match &*data {
+        [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1A, b'\n', ..] => Some("image/png"),
+        [0xFF, 0xD8, 0xFF, ..] => Some("image/jpeg"),
+        [b'G', b'I', b'F', b'8', b'7' | b'9', b'a', ..] => Some("image/gif"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        _ => None,
+    };
+    if let Some(media_type) = media_type {
+        return Some(AttachmentData::Image { media_type, data: data.into_owned() });
+    }
+    let has_mark = data.starts_with(&[0xFF, 0xFE]) || data.starts_with(&[0xFE, 0xFF]);
+    let is_text = part.content_type().is_some_and(|value| value.ctype().eq_ignore_ascii_case("text"));
+    let has_charset = part.content_type().is_some_and(|value| value.attribute("charset").is_some());
+    // Logs and data files often come as "application/octet-stream".
+    let readable = !data.contains(&0) && (is_text || std::str::from_utf8(&data).is_ok());
+    if has_mark || readable || (is_text && has_charset) {
+        let (text, truncated) = clean_multiline_checked(&text_of(part, false), MAX_TEXT_CHARS);
+        return Some(AttachmentData::Text { text, truncated });
+    }
+    Some(AttachmentData::Other(data.into_owned()))
+}
+
 /// The text of a message for rules. Links, attachments and the formatted page are left out.
 impl MessageBodyTextExtractor for SafeMessageReader {
     fn extract_plain_text(&self, raw: &[u8], max_chars: usize) -> Option<String> {
@@ -137,7 +240,32 @@ impl MessageBodyTextExtractor for SafeMessageReader {
     }
 }
 
-fn read_view(raw: &[u8], options: &SafeReadOptions, budget: Budget<'_>, text_only: bool) -> Result<SafeMessageView, Stop> {
+/// Where a part is in relation to `multipart/alternative`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    Outside,
+    /// Itself one of several forms of the same content.
+    Form,
+    /// Belongs to a form that has several parts.
+    WithinForm,
+}
+
+#[derive(Clone, Copy, Default)]
+struct Purpose {
+    /// Without links and the formatted page.
+    text_only: bool,
+    /// For an agent, which may be allowed to get attachments but no text: text of the message is never listed as an attachment.
+    agent: bool,
+    /// Position of the attachment whose data is needed.
+    wanted: Option<usize>,
+}
+
+fn read_view(
+    raw: &[u8],
+    options: &SafeReadOptions,
+    budget: Budget<'_>,
+    purpose: Purpose,
+) -> Result<(SafeMessageView, Option<AttachmentData>), Stop> {
     budget.check()?;
     let truncated = raw.len() > options.max_input_bytes;
     let raw = &raw[..raw.len().min(options.max_input_bytes)];
@@ -156,9 +284,12 @@ fn read_view(raw: &[u8], options: &SafeReadOptions, budget: Budget<'_>, text_onl
     let Some(message) = message.filter(|message| has_valid_headers(message, options.max_header_length)) else {
         tracing::info!("Message could not be parsed");
         view.warnings.push(MessageWarning::Malformed);
-        return Ok(view);
+        return Ok((view, None));
     };
-    ViewBuilder { options, budget, view, link_keys: HashSet::new(), pictures: HashMap::new() }.build(&message, text_only)
+    let (link_keys, pictures) = (HashSet::new(), HashMap::new());
+    let mut builder = ViewBuilder { options, budget, view, link_keys, pictures, purpose, more_text: vec![], data: None };
+    builder.build(&message)?;
+    Ok((builder.view, builder.data))
 }
 
 /// Older programs write header fields in their local charset without encoding them. Without any information about it,
@@ -201,10 +332,14 @@ struct ViewBuilder<'o, 'm> {
     link_keys: HashSet<(String, String)>,
     /// Parts by Content-ID.
     pictures: HashMap<String, MessagePart<'m>>,
+    purpose: Purpose,
+    /// For an agent: every HTML part and further text without a name.
+    more_text: Vec<(MessagePart<'m>, Place)>,
+    data: Option<AttachmentData>,
 }
 
 impl<'m> ViewBuilder<'_, 'm> {
-    fn build(mut self, message: &'m Message<'m>, text_only: bool) -> Result<SafeMessageView, Stop> {
+    fn build(&mut self, message: &'m Message<'m>) -> Result<(), Stop> {
         let headers = message.headers();
         self.view.from = self.addresses(headers, HeaderName::From, MessageWarning::InvisibleCharactersInSender);
         self.view.to = self.addresses(headers, HeaderName::To, MessageWarning::InvisibleCharactersInRecipient);
@@ -213,7 +348,11 @@ impl<'m> ViewBuilder<'_, 'm> {
         self.check_sender_name(headers);
         self.view.date_utc = headers.all(HeaderName::Date).next().and_then(date_of);
 
-        let (plain_parts, html_part) = self.walk(message)?;
+        let (mut plain_parts, html_part) = self.walk(message)?;
+        if self.purpose.agent {
+            // An agent cannot see that only the formatted text says something.
+            plain_parts.retain(|part| !text_of(part, false).trim().is_empty());
+        }
         let html = html_part.map(|part| {
             let html = text_of(&part, true);
             let cut = truncate_utf16(&html, self.options.max_html_chars);
@@ -239,9 +378,11 @@ impl<'m> ViewBuilder<'_, 'm> {
             self.body(&converted.text, BodySource::ConvertedFromHtml);
         }
 
+        self.add_more_text(!plain_parts.is_empty())?;
+
         self.view.has_html = html.is_some();
-        if text_only {
-            return Ok(self.view);
+        if self.purpose.text_only {
+            return Ok(());
         }
         if let Some(html) = &html {
             self.scan_html(html)?;
@@ -250,7 +391,48 @@ impl<'m> ViewBuilder<'_, 'm> {
         if let Some(html) = &html {
             self.view.formatted = self.format(html)?;
         }
-        Ok(self.view)
+        Ok(())
+    }
+
+    /// Appends for an agent what the preview lists as a part without a name, for example the text below a picture.
+    fn add_more_text(&mut self, has_plain_text: bool) -> Result<(), Stop> {
+        let mut text = std::mem::take(&mut self.view.plain_text);
+        let mut added = false;
+        let mut is_first_html = true;
+        for (part, place) in std::mem::take(&mut self.more_text) {
+            let is = |name: &str| {
+                part.content_type().and_then(|value| value.subtype()).is_some_and(|sub| sub.eq_ignore_ascii_case(name))
+            };
+            let is_html = is("html");
+            let is_body = is_html && !has_plain_text && std::mem::take(&mut is_first_html);
+            let is_repeated = if is_html { place != Place::Outside && has_plain_text } else { place == Place::Form };
+            // An invitation says more than the text next to it.
+            if is_body || (is_repeated && !is("calendar")) {
+                continue;
+            }
+            if text.len() > self.options.max_text_chars.saturating_mul(4) {
+                self.view.truncated = true;
+                break;
+            }
+            let more = text_of(&part, is_html);
+            let more = if is_html {
+                let html = truncate_utf16(&more, self.options.max_html_chars);
+                let converted = html_to_text(html, self.options.max_text_chars.saturating_add(1), self.budget)?;
+                self.view.truncated |= converted.stopped.is_some() || html.len() < more.len();
+                converted.text
+            } else {
+                more.into()
+            };
+            separate_lines(&mut text);
+            text.push_str(&more);
+            added = true;
+        }
+        if added {
+            self.body(&text, self.view.body_source);
+        } else {
+            self.view.plain_text = text;
+        }
+        Ok(())
     }
 
     fn warn(&mut self, warning: MessageWarning) {
@@ -309,8 +491,8 @@ impl<'m> ViewBuilder<'_, 'm> {
         let mut plain_parts = Vec::new();
         let mut html_part = None;
         let mut seen = 0;
-        let mut stack = vec![message.root_part()];
-        while let Some(part) = stack.pop() {
+        let mut stack = vec![(message.root_part(), Place::Outside)];
+        while let Some((part, place)) = stack.pop() {
             self.budget.check()?;
             seen += 1;
             if seen > max_parts {
@@ -322,7 +504,14 @@ impl<'m> ViewBuilder<'_, 'm> {
             let is_attachment = part.content_disposition().is_some_and(|value| value.is_attachment());
             let kind = kind.as_ref().map(|(main, sub)| (main.as_str(), sub.as_str()));
             match kind {
-                _ if part.is_multipart() => stack.extend(part.children().rev()),
+                _ if part.is_multipart() => {
+                    let place = match kind {
+                        Some((_, "alternative")) => Place::Form,
+                        _ if place == Place::Outside => Place::Outside,
+                        _ => Place::WithinForm,
+                    };
+                    stack.extend(part.children().rev().map(|child| (child, place)));
+                }
                 _ if part.is_message() => self.add_message(&part),
                 Some(("multipart", _)) => {
                     // Not opened: too deep, or without a boundary that occurs.
@@ -331,7 +520,17 @@ impl<'m> ViewBuilder<'_, 'm> {
                     }
                 }
                 None | Some(("text", "plain")) if !is_attachment && part.is_text() => plain_parts.push(part),
-                Some(("text", "html")) if !is_attachment && part.is_text() && html_part.is_none() => html_part = Some(part),
+                Some(("text", "html")) if !is_attachment && part.is_text() && html_part.is_none() => {
+                    if self.purpose.agent {
+                        self.more_text.push((part, place));
+                    }
+                    html_part = Some(part);
+                }
+                Some(("text", _))
+                    if self.purpose.agent && !is_attachment && (place == Place::Form || part.attachment_name().is_none()) =>
+                {
+                    self.more_text.push((part, place));
+                }
                 _ => {
                     if let Some(id) = part.content_id().filter(|id| !id.is_empty()) {
                         self.pictures.entry(id.to_owned()).or_insert(part);
@@ -351,13 +550,14 @@ impl<'m> ViewBuilder<'_, 'm> {
         let name = part.content_disposition().and_then(|disposition| disposition.attribute("filename"));
         let subject = part.nested().map_or("", |nested| first_subject(nested.headers()));
         self.push_attachment(
+            part,
             name.unwrap_or_default(),
             AttachmentInfo {
                 sanitized_file_name: name.map_or_else(|| suggest_eml_file_name(subject), sanitize_file_name),
                 original_file_name_for_display: String::new(),
                 content_type: content_type_text(part, "message/rfc822"),
                 approximate_size_bytes: None,
-                is_potentially_dangerous: false,
+                is_potentially_dangerous: name.is_some_and(|name| is_potentially_dangerous(&sanitize_file_name(name), name)),
                 is_inline: false,
             },
         );
@@ -368,12 +568,14 @@ impl<'m> ViewBuilder<'_, 'm> {
         let sanitized = sanitize_file_name(name);
         let encoded = part.raw_body().len() as u64;
         self.push_attachment(
+            part,
             name,
             AttachmentInfo {
                 original_file_name_for_display: String::new(),
                 content_type: content_type_text(part, "text/plain"),
                 approximate_size_bytes: Some(if part.encoding() == Encoding::Base64 { encoded * 3 / 4 } else { encoded }),
-                is_potentially_dangerous: is_potentially_dangerous(&sanitized, name),
+                is_potentially_dangerous: is_potentially_dangerous(&sanitized, name)
+                    || (self.purpose.agent && is_windows_program(part)),
                 is_inline: match part.content_disposition() {
                     Some(disposition) => disposition.is_inline(),
                     None => part.content_id().is_some(),
@@ -383,11 +585,14 @@ impl<'m> ViewBuilder<'_, 'm> {
         );
     }
 
-    fn push_attachment(&mut self, original_name: &str, attachment: AttachmentInfo) {
+    fn push_attachment(&mut self, part: &MessagePart<'_>, original_name: &str, attachment: AttachmentInfo) {
         if self.view.attachments.len() >= self.options.max_attachments {
             self.view.truncated = true;
             self.warn(MessageWarning::TooManyAttachments { max: self.options.max_attachments });
             return;
+        }
+        if self.purpose.wanted == Some(self.view.attachments.len()) {
+            self.data = attachment_data(part);
         }
         if contains_bidi_or_invisible(original_name) {
             self.warn(MessageWarning::InvisibleCharactersInAttachmentName);
@@ -500,6 +705,12 @@ impl<'m> ViewBuilder<'_, 'm> {
 
 fn first_subject(headers: Headers<'_>) -> &str {
     headers.all(HeaderName::Subject).next().and_then(|header| header.value().as_text()).unwrap_or_default()
+}
+
+fn separate_lines(out: &mut String) {
+    if !out.is_empty() {
+        out.push_str("\n\n");
+    }
 }
 
 fn separate(out: &mut String) {

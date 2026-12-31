@@ -1310,7 +1310,7 @@ Do not introduce:
 Exception approved by the owner on 2026-12-30: a rule may hand selected new messages over to an external agent or automation that the user chose. The conditions are:
 
 - Off by default, with separate consent for the account and for the rule. A change of the rule, the target or the sign-in of the account ends the consent.
-- Only sender, subject and time of receipt. The text of a message requires its own consent per rule. Attachments are never passed.
+- Only sender, subject and time of receipt. The text of a message and its attachments each require their own choice in the rule, covered by its consent (attachments approved by the owner on 2026-12-31).
 - The application contains no AI itself, does not write or send mail for an agent, and does not give an agent access to the mailbox.
 - Accounts signed in through Google are excluded while Google's Limited Use policy does not clearly permit it.
 - For this the application may start one external program, the tunnel client that the user chose, and keeps its key in the secret store. A changed program needs a new confirmation. Rules and messages never start programs.

@@ -127,7 +127,7 @@ Rules never start external programs (PopMan `Open`/`Print` are unsupported). The
 
 ### 4.1 Handing over to an agent
 
-The optional rule property `agentHandoff` (`{ "targetId": ... }`) hands a matching message over to an agent
+The optional rule property `agentHandoff` (`{ "targetId": ..., "includeText": true, "includeAttachments": true }`; the last two only when chosen) hands a matching message over to an agent
 ([ADR 0023](../adr/0023-handing-messages-to-agents.md)). It is not an action: it is not part of `actions`, and a rule may consist of it alone.
 
 - Offered are only messages that a successful cycle reported as new, not those of an initial listing, a recompute or a run on demand.
@@ -139,7 +139,8 @@ The optional rule property `agentHandoff` (`{ "targetId": ... }`) hands a matchi
 - `AgentHandoffService` (Application) works through the queue without a timer while nothing waits. The state `Sending` is stored before the
   target is contacted; a case found in this state after a restart, or whose target did not answer within 30 seconds, becomes `Unconfirmed` and is not repeated.
 - A target that fetches the message itself (ChatGPT Dots, [ADR 0024](../adr/0024-chatgpt-dots.md), crate `mailmonitor-agents`) is only
-  notified: the case is `Notified`, then `Read` when it was fetched, and is closed 10 minutes later. Every read checks all conditions again.
+  notified: the case is `Notified`, then `Read` when it was fetched, and is closed 30 minutes later. Every read checks all conditions again.
+  Text and attachments are downloaded for the read and never stored (`HandoffReader`, `HandoffMessageParser`).
   Changed settings are applied by a task of their own, also while a message is being sent.
 - In simulation the handover is only recorded (`Simulated`). The test in the rules window shows what would happen and the masked subject.
 - `StopProcessing` and the account scope apply as for actions. `Protect` does not matter: nothing is changed in the mailbox.
@@ -191,7 +192,8 @@ days. Both are removed with the account's cache data.
 
 - **JSON export** writes `{ "format": "rules-export", "version": 1, "exportedUtc": ..., "rules": [...] }`; each rule uses the
   settings.json representation.
-- Neither export nor import carries `agentHandoff` or a permission for it.
+- Neither export nor import of rules carries `agentHandoff` or a permission for it. The export of all settings
+  ([configuration.md §7](configuration.md)) carries the choice, never the permission.
 - **JSON import** (untrusted input): at most 4 MiB, 2000 rules, nesting depth 64, comments refused; newer versions refused.
   Missing properties take the model defaults. Every rule is made safe: server-changing rules are set to `Simulation`
   with `destructiveActionsAuthorized = false`; conflicting or empty IDs are replaced; unknown accounts are removed from the

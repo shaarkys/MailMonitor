@@ -467,6 +467,8 @@ impl Editor {
             folder: argument(moving.filter(|a| a.kind == RuleActionKind::MoveToFolder)).unwrap_or_default().into(),
             authorized: rule.destructive_actions_authorized,
             handoff: index_of(&handoffs, &chosen),
+            handoff_text: rule.agent_handoff.as_ref().is_some_and(|h| h.include_text),
+            handoff_attachments: rule.agent_handoff.as_ref().is_some_and(|h| h.include_attachments),
             handoff_allowed: agents.allows_rule(&rule),
         };
         let mut editor = Self {
@@ -547,6 +549,16 @@ impl Editor {
     /// The chosen agent.
     fn handoff(&self) -> Option<Uuid> {
         self.handoffs.get(self.fields.handoff as usize).copied().flatten()
+    }
+    /// What the agent gets, in full sentences.
+    fn handoff_data(&self) -> String {
+        let parts = [
+            (true, "RuleEditor_HandoffData"),
+            (self.fields.handoff_text, "RuleEditor_HandoffDataText"),
+            (self.fields.handoff_attachments, "RuleEditor_HandoffDataAttachments"),
+            (true, "Agents_DataWarning"),
+        ];
+        parts.into_iter().filter(|p| p.0).map(|p| tr(p.1)).collect::<Vec<_>>().join(" ")
     }
     pub fn handoff_names(&self) -> Vec<SharedString> {
         let name = |id: &Option<Uuid>| match id {
@@ -744,7 +756,11 @@ impl Editor {
             account_scope: scope,
             conditions,
             actions,
-            agent_handoff: self.handoff().map(|target_id| RuleHandoff { target_id }),
+            agent_handoff: self.handoff().map(|target_id| RuleHandoff {
+                target_id,
+                include_text: self.fields.handoff_text,
+                include_attachments: self.fields.handoff_attachments,
+            }),
         }
     }
 
@@ -921,6 +937,7 @@ impl Editor {
             server_note: self.fields.active == 0 && changes_server,
             show_handoff: self.handoffs.len() > 1,
             has_handoff: self.handoff().is_some(),
+            handoff_data: self.handoff_data().into(),
             handoff_consent: match self.handoff() {
                 Some(id) => trf("RuleEditor_HandoffAllow", &[&text::agent_name(self.agents.target(id))]),
                 None => String::new(),
@@ -1023,11 +1040,11 @@ mod tests {
         assert!(!editor.handoff_allowed() && !editor.is_dirty(), "nothing to allow without an agent");
 
         editor.change(|f| (f.handoff, f.active) = (1, 1));
-        assert_eq!(editor.build().agent_handoff, Some(RuleHandoff { target_id: target }));
+        assert_eq!(editor.build().agent_handoff, Some(RuleHandoff::new(target)));
         assert!(!editor.handoff_allowed());
         let missing = tr("RuleNotice_HandoffNotAllowed").to_owned();
         assert_eq!(editor.notices(), [missing.clone(), tr("RuleNotice_HandoffTurnedOff").into()]);
-        let changes: [fn(&mut Editor); 5] = [
+        let changes: [fn(&mut Editor); 7] = [
             |e| e.change_condition(None, 0, |c| c.value = "other".into()),
             |e| e.change(|f| f.mark_read = true),
             |e| e.change(|f| f.active = 0),
@@ -1035,6 +1052,8 @@ mod tests {
                 e.change(|f| f.selected_accounts = 1);
                 e.toggle_account(0, true);
             },
+            |e| e.change(|f| f.handoff_text = !f.handoff_text),
+            |e| e.change(|f| f.handoff_attachments = !f.handoff_attachments),
             |e| e.change(|f| f.handoff = 0),
         ];
         for change in changes {
@@ -1050,10 +1069,27 @@ mod tests {
     }
 
     #[test]
+    fn the_consent_says_what_the_agent_gets() {
+        let _language = test_language(Language::English);
+        let (context, target) = agent_context();
+        let mut editor = Editor::new(rule("a", 0, &[]), context, false);
+        editor.change(|f| f.handoff = 1);
+        let says = |editor: &Editor, key: &str| editor.detail().handoff_data.contains(tr(key));
+        let (text, attachments) = ("RuleEditor_HandoffDataText", "RuleEditor_HandoffDataAttachments");
+        assert!(says(&editor, "RuleEditor_HandoffData") && !says(&editor, text) && !says(&editor, attachments));
+        editor.change(|f| f.handoff_attachments = true);
+        assert!(!says(&editor, text) && says(&editor, attachments));
+        editor.change(|f| f.handoff_text = true);
+        assert!(says(&editor, text) && says(&editor, attachments) && says(&editor, "Agents_DataWarning"));
+        let expected = RuleHandoff { target_id: target, include_text: true, include_attachments: true };
+        assert_eq!(editor.build().agent_handoff, Some(expected));
+    }
+
+    #[test]
     fn only_the_consent_makes_a_rule_unsaved() {
         let _language = test_language(Language::English);
         let (context, target) = agent_context();
-        let stored = MailRule { agent_handoff: Some(RuleHandoff { target_id: target }), actions: vec![], ..rule("a", 0, &[]) };
+        let stored = MailRule { agent_handoff: Some(RuleHandoff::new(target)), actions: vec![], ..rule("a", 0, &[]) };
         let mut editor = Editor::new(stored.clone(), context.clone(), false);
         assert!(editor.errors().is_empty(), "handing over is enough: {:?}", editor.errors());
         assert_eq!(editor.item().caption, "Hand over to: Dot");
@@ -1072,7 +1108,7 @@ mod tests {
     #[test]
     fn the_agent_of_a_rule_stays_when_it_is_no_longer_set_up() {
         let _language = test_language(Language::English);
-        let handoff = Some(RuleHandoff { target_id: Uuid::new_v4() });
+        let handoff = Some(RuleHandoff { include_text: true, ..RuleHandoff::new(Uuid::new_v4()) });
         let stored = MailRule { agent_handoff: handoff.clone(), ..rule("a", 0, &[]) };
         let mut editor = editor(stored);
         assert_eq!(editor.handoff_names(), [tr("RuleEditor_HandoffNone"), tr("RuleEditor_HandoffUnknown")]);

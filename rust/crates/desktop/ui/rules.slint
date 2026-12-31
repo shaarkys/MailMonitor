@@ -15,7 +15,7 @@ export struct RuleFields {
     name: string, selected-accounts: int, active: int, stop: bool, root-mode: int,
     highlight: bool, color: string, categorize: bool, categories: string, silence: bool, play-sound: bool, sound: int,
     protect: bool, mark-deletion: bool, flag: bool, mark-read: bool, destructive: int, folder: string, authorized: bool,
-    handoff: int, handoff-allowed: bool,
+    handoff: int, handoff-text: bool, handoff-attachments: bool, handoff-allowed: bool,
 }
 
 /// What is shown besides the fields.
@@ -23,8 +23,8 @@ export struct RuleDetail {
     id: string, name: string, has-swatch: bool, swatch: color, dirty: bool, unknown-accounts: string,
     complex: bool, complex-text: string, has-destructive: bool, to-folder: bool, authorization: string, warning: string,
     server-note: bool, folder-status: string,
-    /// Handing over to an agent: offered at all, chosen, and the text of the consent.
-    show-handoff: bool, has-handoff: bool, handoff-consent: string,
+    /// Handing over to an agent: offered at all, chosen, what it gets, and the text of the consent.
+    show-handoff: bool, has-handoff: bool, handoff-data: string, handoff-consent: string,
 }
 
 export struct RuleAccount { name: string, color: color, selected: bool }
@@ -706,9 +706,19 @@ export component RulesWindow inherits AppWindow {
                                             Button { text: Tr.t("Agents_Open"); clicked => { root.command(RuleCommand.set-up-agents); } }
                                             Rectangle { horizontal-stretch: 1; }
                                         }
+                                        if root.detail.has-handoff: CheckBox {
+                                            text: Tr.t("RuleEditor_HandoffText");
+                                            checked <=> root.fields.handoff-text;
+                                            toggled => { root.edited(); }
+                                        }
+                                        if root.detail.has-handoff: CheckBox {
+                                            text: Tr.t("RuleEditor_HandoffAttachments");
+                                            checked <=> root.fields.handoff-attachments;
+                                            toggled => { root.edited(); }
+                                        }
                                         if root.detail.has-handoff: Warning {
                                             title: Tr.t("RuleEditor_HandoffTitle");
-                                            text: Tr.t("Agents_Data") + " " + Tr.t("Agents_DataWarning");
+                                            text: root.detail.handoff-data;
                                             HorizontalLayout {
                                                 spacing: 4px;
                                                 CheckBox {

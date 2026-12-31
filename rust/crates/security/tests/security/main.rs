@@ -2,6 +2,7 @@
 mod certificate;
 mod files_and_headers;
 mod formatted;
+mod handoff;
 mod hostile;
 mod links;
 mod reader;

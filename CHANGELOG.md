@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Handing selected new messages over to ChatGPT Dots: a rule can notify a Dot, which then reads the sender, subject and time of receipt and does what you prepared in ChatGPT. Off by default, with permissions per account and per rule and a history. It needs the tunnel program of OpenAI, which you download and set up once (Tools > Handover to agents); MailMonitor then starts and ends it by itself. Guide: [docs/agents.md](docs/agents.md).
+- Handing selected new messages over to ChatGPT Dots: a rule can notify a Dot, which then reads the sender, subject and time of receipt and does what you prepared in ChatGPT. A rule can also allow the text of the message and its attachments. The status bar shows whether ChatGPT is connected. It works only while the computer, MailMonitor and the tunnel run. Off by default, with permissions per account and per rule and a history. It needs the tunnel program of OpenAI, which you download and set up once (Tools > Handover to agents); MailMonitor then starts and ends it by itself. Guide: [docs/agents.md](docs/agents.md).
+- Export and import of all settings (File menu) for another computer or as a backup. The file contains no passwords, sign-ins or OpenAI key. The import only adds accounts, rules and agents, and copies the earlier settings first.
 
 ### Changed
 

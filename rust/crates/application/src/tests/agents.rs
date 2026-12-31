@@ -1,4 +1,5 @@
 use super::rule_processing_service::{MANAGE, act, rule, subject_contains};
+use crate::{agents::is_queued_message, rules::content_identity};
 use crate::{
     agents::{AgentHandoffDependencies, AgentHandoffService, DELIVERY_TIMEOUT},
     rules::{RuleProcessingDependencies, RuleProcessingService, RuleRunRequest},
@@ -12,6 +13,7 @@ use mailmonitor_core::{
     agents::*,
     authentication::{OAuthProviderRegistration, OAuthProviderRegistry},
     messages::{MailAddress, MessageKey, MessageSummary},
+    providers::{ProviderCapabilities, ProviderErrorCategory},
     rules::{MailRule, RuleActionKind, RuleExecutionMode, evaluator::RuleEvaluator},
     storage::StorageResult,
 };
@@ -39,7 +41,21 @@ impl OAuthProviderRegistry for NoRegistry {
 }
 
 #[derive(Default)]
-struct Store(Mutex<Vec<(HandoffCase, MessageKey, Option<MessageKey>)>>, Mutex<Vec<MessageKey>>);
+struct Store(
+    Mutex<Vec<(HandoffCase, MessageKey, Option<MessageKey>)>>,
+    /// Seen before.
+    Mutex<Vec<MessageKey>>,
+    /// Other keys of the same message.
+    Mutex<Vec<MessageKey>>,
+    /// The known Message-ID.
+    Mutex<Option<String>>,
+);
+/// A message without sender and subject that is still the queued one.
+fn place(key: MessageKey, message_id: Option<String>) -> MessagePlace {
+    let message = MessageSummary { internet_message_id: message_id.clone(), ..MessageSummary::new(key.clone()) };
+    let queued_identity = content_identity(&message).map(|key| key.provider_message_id);
+    MessagePlace { key, queued_identity, message_id, sender_address: None, subject: String::new() }
+}
 #[async_trait]
 impl HandoffStore for Store {
     async fn add(&self, case: HandoffCase, message: MessageKey, content: Option<MessageKey>) -> StorageResult<bool> {
@@ -73,6 +89,12 @@ impl HandoffStore for Store {
             c.target_id == target && c.attempts > 0 && c.state != HandoffState::Waiting && c.next_attempt_utc >= since
         };
         Ok(self.0.lock().unwrap().iter().filter(|c| sent(&c.0)).count())
+    }
+    async fn message_places(&self, case: Uuid) -> StorageResult<Vec<MessagePlace>> {
+        let cases = self.0.lock().unwrap();
+        let own = cases.iter().find(|c| c.0.id == case && c.0.state.is_open()).map(|c| c.1.clone());
+        let id = self.3.lock().unwrap().clone();
+        Ok(own.into_iter().chain(self.2.lock().unwrap().clone()).map(|key| place(key, id.clone())).collect())
     }
     async fn history(&self, limit: usize) -> StorageResult<Vec<HandoffCase>> {
         Ok(self.0.lock().unwrap().iter().rev().take(limit).map(|c| c.0.clone()).collect())
@@ -117,6 +139,23 @@ impl HandoffTargetAdapter for Adapter {
     }
 }
 
+/// The whole message is its text and also the content of every attachment.
+struct Parser;
+impl HandoffMessageParser for Parser {
+    fn body(&self, raw: &[u8], text: bool, attachments: bool) -> Option<HandoffBody> {
+        let content = String::from_utf8(raw.to_vec()).ok()?;
+        Some(HandoffBody { text: text.then_some(content), attachments: attachments.then(Vec::new), ..Default::default() })
+    }
+    fn attachment(&self, raw: &[u8], index: usize) -> Option<AttachmentFile> {
+        let data = AttachmentData::Other(raw.to_vec());
+        (index < 2).then(|| AttachmentFile { name: index.to_string(), content_type: "x/y".into(), data })
+    }
+    /// The first line.
+    fn message_id(&self, raw: &[u8]) -> Option<String> {
+        String::from_utf8_lossy(raw).lines().next().map(str::to_owned)
+    }
+}
+
 struct Fixture {
     w: World,
     account: AccountSettings,
@@ -133,10 +172,8 @@ impl Fixture {
         w.set_accounts(std::slice::from_ref(&account));
         w.provider(account.id).set_capabilities(MANAGE);
         let target = AgentTarget { id: Uuid::new_v4(), name: "Dot".into(), kind: "test".into() };
-        let rule = MailRule {
-            agent_handoff: Some(RuleHandoff { target_id: target.id }),
-            ..rule("Reports", subject_contains("report"), vec![])
-        };
+        let rule =
+            MailRule { agent_handoff: Some(RuleHandoff::new(target.id)), ..rule("Reports", subject_contains("report"), vec![]) };
         w.store.edit(|c| {
             c.agents.set_enabled(true);
             c.agents.targets.push(target);
@@ -221,6 +258,8 @@ fn service(w: &World, store: &Arc<Store>, adapter: &Arc<Adapter>) -> Arc<AgentHa
         store: store.clone(),
         registry: Arc::new(NoRegistry),
         adapters: vec![adapter.clone()],
+        providers: w.registry.clone(),
+        parser: Arc::new(Parser),
         clock: w.clock.clone(),
     })
 }
@@ -472,7 +511,8 @@ async fn an_interrupted_delivery_is_not_repeated_after_a_restart() {
     f.new_mail(&[f.add("1", "report")]).await;
     assert_eq!(f.single().await, (Sending, None));
     // The application ends without being able to store the result.
-    let crashed = Arc::new(Store(Mutex::new(f.store.0.lock().unwrap().clone()), Mutex::default()));
+    let crashed =
+        Arc::new(Store(Mutex::new(f.store.0.lock().unwrap().clone()), Mutex::default(), Mutex::default(), Mutex::default()));
     f.agents.stop().await;
     assert_eq!(f.single().await, state(Unconfirmed, reasons::UNCONFIRMED));
 
@@ -533,7 +573,7 @@ async fn a_notified_agent_reads_the_message_for_a_short_time() {
     let report = f.agents.read("test", id).await.unwrap();
     assert_eq!(report.content.subject, "report");
     assert_eq!(f.single().await, (Read, None));
-    advance(minutes(9)).await;
+    advance(minutes(29)).await;
     assert_eq!(f.agents.read("test", id).await, Some(report), "the answer may have got lost");
     advance(minutes(1)).await;
     assert_eq!(f.agents.read("test", id).await, None);
@@ -655,4 +695,143 @@ async fn changed_settings_apply_while_a_message_is_being_sent() {
     }
     assert_eq!(f.adapter.configured.lock().unwrap().last(), Some(&false));
     assert_eq!(f.single().await, (Sending, None), "no time has passed");
+}
+
+/// An agent that was notified of a message whose rule passes text and attachments as chosen.
+async fn released(text: bool, attachments: bool) -> (Fixture, Uuid) {
+    let f = Fixture::new();
+    f.w.provider(f.account.id).set_capabilities(MANAGE | ProviderCapabilities::RAW_MIME);
+    f.w.provider(f.account.id).on_raw(|_| Ok(b"Crash\nPassword: hunter".to_vec()));
+    f.change_rule(|r| {
+        let handoff = r.agent_handoff.as_mut().unwrap();
+        (handoff.include_text, handoff.include_attachments) = (text, attachments);
+    });
+    f.adapter.notifies.store(true, SeqCst);
+    f.agents.start();
+    f.new_mail(&[f.add("1", "report")]).await;
+    let id = f.agents.history(1).await.unwrap()[0].id;
+    (f, id)
+}
+fn text_of(report: Option<HandoffReport>) -> Option<String> {
+    match report.unwrap().details {
+        HandoffDetails::Released(body) => body.text,
+        _ => None,
+    }
+}
+fn downloads(f: &Fixture) -> usize {
+    f.w.provider(f.account.id).raw_downloads.load(SeqCst)
+}
+
+#[tokio::test(start_paused = true)]
+async fn text_and_attachments_are_fetched_only_when_the_rule_passes_them() {
+    let (f, id) = released(false, false).await;
+    assert_eq!(f.agents.read("test", id).await.unwrap().details, HandoffDetails::NotReleased);
+    assert_eq!(f.agents.read_attachment("test", id, 0).await, None);
+    assert_eq!(downloads(&f), 0);
+
+    let (f, id) = released(true, false).await;
+    assert_eq!(downloads(&f), 0, "not before the agent reads it");
+    let report = f.agents.read("test", id).await.unwrap();
+    let HandoffDetails::Released(body) = report.details else { panic!() };
+    assert_eq!((body.text.as_deref(), body.attachments), (Some("Crash\nPassword: […]"), None));
+    assert_eq!(f.agents.read_attachment("test", id, 0).await, None);
+    assert_eq!(downloads(&f), 1);
+
+    let (f, id) = released(false, true).await;
+    assert_eq!(f.agents.read_attachment("test", id, 0).await, None, "the message was not read yet");
+    let HandoffDetails::Released(body) = f.agents.read("test", id).await.unwrap().details else { panic!() };
+    assert_eq!((body.text, body.attachments), (None, Some(vec![])));
+    assert_eq!(f.agents.read_attachment("test", id, 1).await.unwrap().name, "1");
+    assert_eq!(f.agents.read_attachment("test", id, 2).await, None);
+    assert_eq!(f.agents.read_attachment("other", id, 1).await, None);
+    advance(minutes(30)).await;
+    assert_eq!(f.agents.read_attachment("test", id, 1).await, None, "too late");
+    assert_eq!(f.single().await, (Delivered, None));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_moved_message_is_found_and_a_missing_one_still_reported() {
+    let (f, id) = released(true, true).await;
+    let provider = f.w.provider(f.account.id);
+    let found = b"Moved".to_vec();
+    provider.on_raw(move |(key, _)| match key.provider_message_id.as_str() {
+        "moved" => Ok(found.clone()),
+        _ => Err(failure(ProviderErrorCategory::NotFound, "gone")),
+    });
+    let report = f.agents.read("test", id).await.unwrap();
+    assert_eq!((report.content.subject.as_str(), report.details), ("report", HandoffDetails::Unavailable));
+    f.store.2.lock().unwrap().push(key(f.account.id, "moved"));
+    assert_eq!(text_of(f.agents.read("test", id).await).as_deref(), Some("Moved"));
+    // Another account's key is never used.
+    *f.store.2.lock().unwrap() = vec![key(mailmonitor_core::accounts::AccountId::new_random(), "moved")];
+    assert_eq!(f.agents.read("test", id).await.unwrap().details, HandoffDetails::Unavailable);
+    // Other failures do not lead to further attempts.
+    let before = downloads(&f);
+    provider.on_raw(|_| Err(failure(ProviderErrorCategory::Network, "offline")));
+    f.store.2.lock().unwrap().push(key(f.account.id, "moved"));
+    assert_eq!(f.agents.read("test", id).await.unwrap().details, HandoffDetails::Unavailable);
+    assert_eq!(downloads(&f), before + 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_leaves_when_the_consent_is_withdrawn_during_the_download() {
+    for attachment in [false, true] {
+        let (f, id) = released(true, true).await;
+        if attachment {
+            f.agents.read("test", id).await.unwrap();
+        }
+        let store = f.w.store.clone();
+        f.w.provider(f.account.id).on_raw(move |_| {
+            store.edit(|c| c.agents.allowed_rules.clear());
+            Ok(b"Crash".to_vec())
+        });
+        let got = if attachment {
+            f.agents.read_attachment("test", id, 0).await.is_some()
+        } else {
+            f.agents.read("test", id).await.is_some()
+        };
+        assert!(!got);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_message_is_fetched_a_limited_number_of_times() {
+    let (f, id) = released(true, true).await;
+    for _ in 0..MAX_FETCHES_PER_CASE {
+        assert!(text_of(f.agents.read("test", id).await).is_some());
+    }
+    assert_eq!(f.agents.read("test", id).await.unwrap().details, HandoffDetails::Unavailable);
+    assert_eq!(f.agents.read_attachment("test", id, 0).await, None);
+    assert_eq!(downloads(&f), MAX_FETCHES_PER_CASE as usize);
+    // Another message has its own limit.
+    f.new_mail(&[f.add("2", "report")]).await;
+    let other = f.agents.history(1).await.unwrap()[0].id;
+    assert!(text_of(f.agents.read("test", other).await).is_some());
+}
+
+#[tokio::test(start_paused = true)]
+async fn another_message_under_the_same_key_is_not_passed_on() {
+    let (f, id) = released(true, true).await;
+    let provider = f.w.provider(f.account.id);
+    provider.on_raw(|_| Ok(b"<other@x>\nprivate".to_vec()));
+    *f.store.3.lock().unwrap() = Some("mine@x".into());
+    assert_eq!(f.agents.read("test", id).await.unwrap().details, HandoffDetails::Unavailable);
+    assert_eq!(f.agents.read_attachment("test", id, 0).await, None);
+    provider.on_raw(|_| Ok(b"<mine@x>\ntext".to_vec()));
+    assert_eq!(text_of(f.agents.read("test", id).await).as_deref(), Some("<mine@x>\ntext"));
+}
+
+#[test]
+fn a_place_taken_by_another_message_is_recognized() {
+    let key = key(mailmonitor_core::accounts::AccountId::new_random(), "1");
+    let queued = place(key.clone(), Some("<a@x>".into()));
+    assert!(is_queued_message(&queued) && is_queued_message(&place(key, None)));
+    for other in [
+        MessagePlace { message_id: Some("<b@x>".into()), ..queued.clone() },
+        MessagePlace { message_id: None, ..queued.clone() },
+        MessagePlace { sender_address: Some("b@x".into()), ..queued.clone() },
+        MessagePlace { queued_identity: None, ..queued },
+    ] {
+        assert!(!is_queued_message(&other));
+    }
 }

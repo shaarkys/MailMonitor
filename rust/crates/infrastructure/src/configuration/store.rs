@@ -2,6 +2,7 @@
 use super::normalize;
 use crate::{blocking::blocking, json};
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use mailmonitor_core::{
     agents::remove_outdated_consents,
     clock::Clock,
@@ -108,21 +109,22 @@ impl JsonConfigurationStore {
         self.0.sibling(".bak")
     }
 
-    /// A copy that can be shared: without password references, provider account identifiers and client secrets.
-    pub fn export(&self, configuration: &AppConfiguration) -> Result<Vec<u8>, ConfigurationError> {
-        let mut copy = without_client_secrets(configuration);
-        // A consent belongs to this computer only.
-        copy.agents = Default::default();
-        copy.rules.iter_mut().for_each(|r| r.agent_handoff = None);
-        for account in &mut copy.accounts {
-            account.authentication.password_reference = None;
-            if let Some(oauth) = &mut account.authentication.oauth {
-                oauth.provider_account_id = None;
+    /// Copies the settings file next to it before an import; `None` when there is none yet. The copy contains no secrets.
+    pub async fn back_up_for_import(&self, now: DateTime<Utc>) -> Result<Option<PathBuf>, ConfigurationError> {
+        let inner = self.0.clone();
+        blocking(move || {
+            if !inner.file.exists() {
+                return Ok(None);
             }
-        }
-        let bytes = serialize(&copy)?;
-        info!("Configuration exported without credentials ({} account(s)).", copy.accounts.len());
-        Ok(bytes)
+            let copy = inner.sibling(&format!(".before-import-{}", now.format("%Y%m%d-%H%M%S")));
+            let mut configuration = inner.load()?;
+            // As in the backup file: a permission that was withdrawn later must not come back with it.
+            configuration.agents.withdraw_all();
+            fs::write(&copy, serialize(&without_client_secrets(&configuration))?).map_err(|e| io_error("copied", &e))?;
+            info!("The settings were copied before an import.");
+            Ok(Some(copy))
+        })
+        .await
     }
 }
 

@@ -156,7 +156,7 @@ fn body_extractor_returns_bounded_plain_text() {
 
 #[test]
 fn a_file_never_hands_messages_over_to_an_agent() {
-    let handoff = Some(mailmonitor_core::agents::RuleHandoff { target_id: Uuid::new_v4() });
+    let handoff = Some(mailmonitor_core::agents::RuleHandoff::new(Uuid::new_v4()));
     let rule = MailRule { agent_handoff: handoff, ..rule("Reports", "report", &[(RuleActionKind::Flag, None)]) };
     let mut document: Value = serde_json::from_slice(&service().export(std::slice::from_ref(&rule)).unwrap()).unwrap();
     assert!(document["rules"][0].get("agentHandoff").is_none());

@@ -27,8 +27,16 @@ reads the matching case.
    - The window shows the state that the program reports on this computer. Its output is not read or logged.
 4. **Notification without data.** The event contains only random IDs. It is signed and sent over HTTPS to the address that ChatGPT gave when it
    subscribed. The address must be public, have a valid certificate and answer a challenge; redirects are not followed.
-5. **Reading.** The only tool, `get_case`, returns sender, subject and time of receipt of one case, marked as untrusted. Every read checks
-   all conditions of ADR 0023 again. A message can be read for at most 24 hours, and repeatedly only within 10 minutes of the first time.
+5. **Reading.** `get_case` returns sender, subject and time of receipt of one case, marked as untrusted, and with the choices of the rule also
+   its text and a list of attachments; `get_attachment` returns one of them. Every read checks all conditions of ADR 0023 again, also after
+   the download. A message can be read for at most 24 hours, and repeatedly only within 30 minutes of the first time (10 minutes
+   before attachments were added).
+   - The message is downloaded for each read, one at a time, only from its own account and without marking it as read. Limits: 25 MiB per message, 45 seconds, 30
+     downloads per case, 100 000 characters of text, 50 attachments of up to 5 MiB.
+   - Text without a file name is never treated as an attachment, so that it does not leave without the choice for the text. Before anything
+     is passed, the message is compared with the queued one (Message-ID, sender and subject). A message without a Message-ID cannot be
+     compared fully.
+   - Attachments of dangerous types, by name or as Windows programs by content, are only listed. When the message cannot be downloaded, the agent gets the other data and a note.
 6. **Repeating is allowed here.** An event that was not confirmed is sent again with the same ID, so that the receiver recognizes it. The
    user can have the Dot notified again of a message it did not read; that is a new event.
 7. **Ending.** Turning the handover off, removing the last Dot or creating a new connection ends the tunnel, closes the endpoint at once,

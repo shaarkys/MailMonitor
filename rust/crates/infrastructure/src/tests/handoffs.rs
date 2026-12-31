@@ -166,4 +166,22 @@ async fn a_message_known_under_another_key_was_seen_before() {
     for (id, expected) in [("3", true), ("4", true), ("5", false), ("6", false), ("7", false), ("1", false)] {
         assert_eq!(store.seen_before(&s.key(id)).await.unwrap(), expected, "{id}");
     }
+    // Where the message of an open case is now.
+    let mut open = case(&s, Uuid::new_v4(), HandoffState::Notified);
+    assert!(store.add(open.clone(), s.key("1"), None).await.unwrap());
+    assert_eq!(keys_of(&store, open.id).await, [s.key("1"), s.key("3")]);
+    let mut without_id = case(&s, Uuid::new_v4(), HandoffState::Notified);
+    without_id.rule_id = Uuid::new_v4();
+    assert!(store.add(without_id.clone(), s.key("2"), None).await.unwrap());
+    assert_eq!(keys_of(&store, without_id.id).await, [s.key("2")], "not certain without a Message-ID");
+    add("archive", vec![], vec![s.key("3")]).await;
+    assert_eq!(keys_of(&store, open.id).await, [s.key("1")], "only what is still on the server");
+    assert_eq!(keys_of(&store, Uuid::new_v4()).await, []);
+    open.state = HandoffState::Delivered;
+    assert!(store.update(open.clone(), HandoffState::Notified).await.unwrap());
+    assert_eq!(keys_of(&store, open.id).await, []);
+}
+
+async fn keys_of(store: &impl HandoffStore, case: Uuid) -> Vec<MessageKey> {
+    store.message_places(case).await.unwrap().into_iter().map(|place| place.key).collect()
 }

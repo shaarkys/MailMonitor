@@ -63,11 +63,23 @@ impl ProgramRunner for Programs {
 struct Reader {
     target: Uuid,
     case: Uuid,
+    details: Mutex<HandoffDetails>,
 }
 #[async_trait]
 impl HandoffReader for Reader {
     async fn read(&self, kind: &str, case: Uuid) -> Option<HandoffReport> {
-        (kind == KIND && case == self.case).then(|| HandoffReport { target_id: self.target, content: content() })
+        let details = self.details.lock().unwrap().clone();
+        (kind == KIND && case == self.case).then(|| HandoffReport { target_id: self.target, content: content(), details })
+    }
+    async fn read_attachment(&self, kind: &str, case: Uuid, index: usize) -> Option<AttachmentFile> {
+        let data = match index {
+            0 => AttachmentData::Text { text: "Line 1".into(), truncated: false },
+            1 => AttachmentData::Image { media_type: "image/png", data: vec![1, 2, 3] },
+            2 => AttachmentData::Other(vec![4, 5, 6]),
+            _ => return None,
+        };
+        let file = AttachmentFile { name: "Private name".into(), content_type: "application/zip".into(), data };
+        (kind == KIND && case == self.case).then_some(file)
     }
 }
 fn content() -> HandoffContent {
@@ -99,7 +111,8 @@ impl Running {
         let password = String::from_utf8(secrets.read(&connection.password).await.unwrap().unwrap()).unwrap();
         assert!(password.len() == 64);
         let target = AgentTarget { id: Uuid::new_v4(), name: "Private Dot".into(), kind: KIND.into() };
-        let reader = Arc::new(Reader { target: target.id, case: Uuid::new_v4() });
+        let details = Mutex::new(HandoffDetails::NotReleased);
+        let reader = Arc::new(Reader { target: target.id, case: Uuid::new_v4(), details });
         let adapter =
             DotAdapter::with_transport(secrets.clone(), Arc::new(TestClock::default()), programs.clone(), receiver.clone());
         let weak: Weak<Reader> = Arc::downgrade(&reader);
@@ -126,10 +139,11 @@ impl Running {
             "io.modelcontextprotocol/clientInfo": { "name": "test", "version": "1" },
             "io.modelcontextprotocol/clientCapabilities": {} });
         let authorization = format!("Bearer {}", self.password);
+        let tool = params["name"].as_str().unwrap_or_default().to_owned();
         let mut headers =
             vec![("Authorization", &*authorization), ("MCP-Protocol-Version", "2026-07-28"), ("Mcp-Method", method)];
         if method == "tools/call" {
-            headers.push(("Mcp-Name", "get_case"));
+            headers.push(("Mcp-Name", &tool));
         }
         let request = json!({ "jsonrpc": "2.0", "id": 7, "method": method, "params": params });
         let (status, body) = post(self.address().await, &headers, &request).await.unwrap();
@@ -180,7 +194,7 @@ async fn post(address: SocketAddr, headers: &[(&str, &str)], body: &Value) -> Op
 }
 
 #[tokio::test]
-async fn chatgpt_finds_one_event_and_one_read_only_tool() {
+async fn chatgpt_finds_one_event_and_two_read_only_tools() {
     let r = Running::start().await;
     let capabilities = r.call("server/discover", json!({})).await["result"]["capabilities"].clone();
     assert_eq!(capabilities["events"], json!({}));
@@ -189,8 +203,9 @@ async fn chatgpt_finds_one_event_and_one_read_only_tool() {
     assert_eq!((&events["events"][0]["name"], &events["resultType"]), (&json!("mailmonitor.rule_matched"), &json!("complete")));
     assert_eq!(events["events"][0]["delivery"], json!(["webhook"]));
     let tools = r.call("tools/list", json!({})).await["result"]["tools"].clone();
-    assert_eq!((tools.as_array().unwrap().len(), &tools[0]["name"]), (1, &json!("get_case")));
-    assert_eq!(tools[0]["annotations"]["readOnlyHint"], true);
+    let names: Vec<_> = tools.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["get_case", "get_attachment"]);
+    assert!(tools.as_array().unwrap().iter().all(|t| t["annotations"]["readOnlyHint"] == true));
     let shown = format!("{capabilities}{events}{tools}");
     assert!(!shown.contains("Private") && !shown.contains(&r.target().to_string()), "nothing names a target");
     assert_eq!(r.call("events/poll", json!({})).await["error"]["code"], -32601);
@@ -219,6 +234,63 @@ async fn a_dot_is_notified_and_reads_the_message() {
     assert_eq!(report, expected);
     assert_eq!(r.call("events/unsubscribe", params(URL, r.target(), &key(1))).await["result"]["resultType"], "complete");
     assert!(!r.adapter.is_watched(r.target()));
+}
+
+#[tokio::test]
+async fn a_dot_reads_the_released_text_and_attachments() {
+    let r = Running::start().await;
+    let id = r.reader.case.to_string();
+    let read = async || {
+        let result = r.get_case(&id).await;
+        serde_json::from_str::<Value>(result["content"][0]["text"].as_str().unwrap()).unwrap()
+    };
+    *r.reader.details.lock().unwrap() = HandoffDetails::Unavailable;
+    let report = read().await;
+    assert!(report["note"].is_string() && report["untrusted_message"]["text"].is_null());
+    let item = |name: &str, access| HandoffAttachment { name: name.into(), content_type: "x/y".into(), size: Some(3), access };
+    *r.reader.details.lock().unwrap() = HandoffDetails::Released(HandoffBody {
+        text: Some("It crashed.".into()),
+        text_truncated: true,
+        attachments: Some(vec![item("a.log", AttachmentAccess::Available), item("b.exe", AttachmentAccess::DangerousType)]),
+        attachments_truncated: false,
+    });
+    let message = read().await["untrusted_message"].clone();
+    assert_eq!((&message["text"], &message["text_truncated"]), (&json!("It crashed."), &json!(true)));
+    let expected = json!([
+        { "attachment_id": 0, "name": "a.log", "type": "x/y", "approximate_size": 3, "access": "available" },
+        { "attachment_id": 1, "name": "b.exe", "type": "x/y", "approximate_size": 3, "access": "not available: dangerous type" },
+    ]);
+    assert_eq!(message["attachments"], expected);
+
+    let attachment =
+        async |arguments: Value| r.call("tools/call", json!({ "name": "get_attachment", "arguments": arguments })).await;
+    let content =
+        async |number: usize| attachment(json!({ "case_id": id, "attachment_id": number })).await["result"]["content"].clone();
+    let text = content(0).await;
+    let about: Value = serde_json::from_str(text[0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!((&about["untrusted_text"], text.as_array().unwrap().len()), (&json!("Line 1"), 1));
+    let image = content(1).await;
+    assert_eq!(image[1], json!({ "type": "image", "data": "AQID", "mimeType": "image/png" }));
+    let other = content(2).await;
+    assert_eq!((&other[1]["type"], &other[1]["resource"]["blob"]), (&json!("resource"), &json!("BAUG")));
+    let uri = other[1]["resource"]["uri"].as_str().unwrap();
+    assert!(uri.starts_with("mailmonitor://") && !uri.contains("Private"));
+
+    let missing = attachment(json!({ "case_id": id, "attachment_id": 3 })).await["result"].clone();
+    let unknown = attachment(json!({ "case_id": Uuid::new_v4().to_string(), "attachment_id": 0 })).await["result"].clone();
+    assert_eq!((&missing["isError"], &missing), (&json!(true), &unknown));
+    for wrong in [
+        json!({ "case_id": id }),
+        json!({ "attachment_id": 0 }),
+        json!({ "case_id": id, "attachment_id": -1 }),
+        json!({ "case_id": id, "attachment_id": 50 }),
+        json!({ "case_id": id, "attachment_id": "0" }),
+        json!({ "case_id": id, "attachment_id": 0, "more": 1 }),
+    ] {
+        assert_eq!(attachment(wrong).await["error"]["code"], -32602);
+    }
+    let other_tool = r.call("tools/call", json!({ "name": "delete", "arguments": { "case_id": id } })).await;
+    assert_eq!(other_tool["error"]["code"], -32602);
 }
 
 #[tokio::test]

@@ -62,6 +62,7 @@ export component AgentsWindow inherits AppWindow {
                     title: Tr.t("Agents_DataTitle");
                     Label { text: Tr.t("Agents_Data"); wrap: word-wrap; }
                     Note { icon: @image-url("icons/Warning.svg"); tone: Tone.warning; text: Tr.t("Agents_DataWarning"); }
+                    Note { icon: @image-url("icons/Info.svg"); text: Tr.t("Agents_RunsOnly"); }
                 }
                 Card {
                     icon: @image-url("icons/Send.svg");

@@ -35,6 +35,7 @@ mod rules_paste;
 mod rules_text;
 mod rules_window;
 mod settings_form;
+mod settings_transfer;
 mod settings_window;
 mod shell;
 #[cfg(test)]

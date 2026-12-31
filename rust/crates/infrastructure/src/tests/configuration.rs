@@ -1,6 +1,9 @@
 use super::{Log, TestClock, files};
-use crate::configuration::{ConfigurationMigration, JsonConfigurationStore};
-use chrono::NaiveTime;
+use crate::{
+    configuration::{ConfigurationMigration, JsonConfigurationStore},
+    settings_transfer,
+};
+use chrono::{DateTime, NaiveTime};
 use mailmonitor_core::{
     accounts::*, agents::*, authentication::*, configuration::*, rules::*, secrets::SecretReference, serde_util::timespan,
 };
@@ -452,13 +455,12 @@ async fn saved_and_exported_files_contain_no_secrets() {
     let mut configuration = dotnet_configuration();
     configuration.custom_oauth_registrations[0].client_secret = Some("GOCSPX-not-really-secret".into());
 
-    let exported = String::from_utf8(s.store().export(&configuration).unwrap()).unwrap();
+    let exported = String::from_utf8(settings_transfer::export(&configuration, DateTime::UNIX_EPOCH).unwrap()).unwrap();
     for absent in ["secret:", "1234567890", "GOCSPX"] {
         assert!(!exported.contains(absent), "{absent}");
     }
     assert!(exported.contains("IMAP") && exported.contains("\"registrationId\": \"google\""));
     assert_no_secrets(&serde_json::from_str(&exported).unwrap());
-    assert!(!s.file().exists());
 
     s.store().save(&configuration).await.unwrap();
     assert!(!s.read().contains("GOCSPX") && !s.log.text().contains("GOCSPX"));
@@ -602,7 +604,7 @@ async fn rule_execution_is_optional_and_custom_values_round_trip() {
 fn with_agents() -> AppConfiguration {
     let mut configuration = dotnet_configuration();
     let target = AgentTarget { id: Uuid::new_v4(), name: "Dot".into(), kind: "later-kind".into() };
-    configuration.rules[0].agent_handoff = Some(RuleHandoff { target_id: target.id });
+    configuration.rules[0].agent_handoff = Some(RuleHandoff { include_text: true, ..RuleHandoff::new(target.id) });
     configuration.agents.set_enabled(true);
     configuration.agents.targets.push(target);
     configuration.agents.allow_account(&configuration.accounts[0], true);
@@ -611,15 +613,13 @@ fn with_agents() -> AppConfiguration {
 }
 
 #[tokio::test]
-async fn handover_to_agents_is_written_only_when_used_and_never_exported() {
+async fn handover_to_agents_is_written_only_when_used() {
     let s = Setup::new();
     s.store().save(&dotnet_configuration()).await.unwrap();
     assert!(!s.read().to_lowercase().contains("agent"));
     let configuration = with_agents();
     s.store().save(&configuration).await.unwrap();
     assert_eq!(s.store().load().await.unwrap(), configuration);
-    let export = String::from_utf8(s.store().export(&configuration).unwrap()).unwrap();
-    assert!(!export.to_lowercase().contains("agent"));
 }
 
 #[tokio::test]

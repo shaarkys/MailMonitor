@@ -17,15 +17,25 @@ use std::path::Path;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-/// What a consent covers. Passing more data needs another value, which ends every earlier consent.
+/// What every consent covers. Passing more data needs another value, which ends every earlier consent. The text and the
+/// attachments are part of the consent for a rule only when it passes them.
 const CONSENT_SCOPE: &str = "sender+subject+received/1";
 
 /// A message that arrived longer ago is not handed over.
 pub const MAX_MESSAGE_AGE: TimeDelta = TimeDelta::days(7);
 /// A message that could not be handed over, or that the notified agent did not read, is given up after this time.
 pub const CASE_LIFETIME: TimeDelta = TimeDelta::hours(24);
-/// How long an agent can repeat reading a message, for example when the answer got lost.
-pub const READ_AGAIN_FOR: TimeDelta = TimeDelta::minutes(10);
+/// How long an agent can read a message again and fetch its attachments after it read it first.
+pub const READ_AGAIN_FOR: TimeDelta = TimeDelta::minutes(30);
+/// Larger messages are not fetched for their text and attachments.
+pub const MAX_MESSAGE_BYTES: usize = 25 * 1024 * 1024;
+/// Longest text of a message, or of an attachment that is a text (UTF-16 units).
+pub const MAX_TEXT_CHARS: usize = 100_000;
+/// A larger attachment is only listed. Encoded it stays below the limit of the tunnel of OpenAI, 10 MiB for one answer.
+pub const MAX_ATTACHMENT_BYTES: usize = 5 * 1024 * 1024;
+pub const MAX_ATTACHMENTS: usize = 50;
+/// How often the message of one case is fetched from the mail server.
+pub const MAX_FETCHES_PER_CASE: u32 = 30;
 pub const MAX_PER_TARGET_AND_HOUR: usize = 30;
 pub const MAX_WAITING: usize = 200;
 
@@ -131,6 +141,21 @@ pub struct RuleConsent {
 #[serde(rename_all = "camelCase")]
 pub struct RuleHandoff {
     pub target_id: Uuid,
+    /// Also the text of the message. Needs its own consent, as everything here: a change ends the consent of the rule.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub include_text: bool,
+    /// Also the attachments of the message.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub include_attachments: bool,
+}
+impl RuleHandoff {
+    /// Sender, subject and time only.
+    pub fn new(target_id: Uuid) -> Self {
+        Self { target_id, include_text: false, include_attachments: false }
+    }
+}
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 impl AgentSettings {
@@ -197,9 +222,13 @@ impl AgentSettings {
         Some(fingerprint::hash_values(&["agent-consent", enabled, account_id, &account.fingerprint, rule_id, &rule.fingerprint]))
     }
     fn rule_fingerprint(&self, rule: &MailRule) -> Option<String> {
-        let target = self.target(rule.agent_handoff.as_ref()?.target_id)?;
-        let id = target.id.to_string();
-        Some(fingerprint::hash_values(&["agent-rule", CONSENT_SCOPE, &fingerprint::compute_rule(rule), &id, &target.kind]))
+        let handoff = rule.agent_handoff.as_ref()?;
+        let target = self.target(handoff.target_id)?;
+        let (id, rule) = (target.id.to_string(), fingerprint::compute_rule(rule));
+        let mut values = vec!["agent-rule", CONSENT_SCOPE, &rule, &id, &target.kind];
+        values.extend(handoff.include_text.then_some("text/1"));
+        values.extend(handoff.include_attachments.then_some("attachments/1"));
+        Some(fingerprint::hash_values(&values))
     }
 }
 
@@ -391,6 +420,17 @@ impl HandoffCase {
     }
 }
 
+/// Where a queued message may be, with what is known now about the message there.
+#[derive(Clone, PartialEq, Eq)]
+pub struct MessagePlace {
+    pub key: MessageKey,
+    /// The content identity the case was queued with.
+    pub queued_identity: Option<String>,
+    pub message_id: Option<String>,
+    pub sender_address: Option<String>,
+    pub subject: String,
+}
+
 #[async_trait]
 pub trait HandoffStore: Send + Sync {
     /// Stores a case once per rule and message; `false` when the message (or the same content under another key) is known.
@@ -405,6 +445,9 @@ pub trait HandoffStore: Send + Sync {
     async fn update(&self, case: HandoffCase, expected: HandoffState) -> StorageResult<bool>;
     /// Cases sent to the target since then, whatever the result.
     async fn sent_since(&self, target: Uuid, since: DateTime<Utc>) -> StorageResult<usize>;
+    /// Where the message of an open case may be on the server, most likely first: the key it was queued with, then other keys
+    /// of the same message, for example after a rule moved it to another folder.
+    async fn message_places(&self, case: Uuid) -> StorageResult<Vec<MessagePlace>>;
     /// Newest first, without content.
     async fn history(&self, limit: usize) -> StorageResult<Vec<HandoffCase>>;
 }
@@ -429,11 +472,100 @@ pub enum Handover {
     Notified,
 }
 
+/// Text and attachments of a message. Untrusted, like everything else in it.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct HandoffBody {
+    /// `None` when the rule does not pass it.
+    pub text: Option<String>,
+    pub text_truncated: bool,
+    /// `None` when the rule does not pass them.
+    pub attachments: Option<Vec<HandoffAttachment>>,
+    /// There are more than [`MAX_ATTACHMENTS`].
+    pub attachments_truncated: bool,
+}
+/// Never shows the content.
+impl fmt::Debug for HandoffBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("HandoffBody([REDACTED])")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AttachmentAccess {
+    Available,
+    TooLarge,
+    /// Programs, scripts and other types that can harm the computer that opens them.
+    DangerousType,
+}
+
+/// Its number is the position in the list.
+#[derive(Clone, PartialEq, Eq)]
+pub struct HandoffAttachment {
+    pub name: String,
+    pub content_type: String,
+    /// Approximate decoded size, when known.
+    pub size: Option<u64>,
+    pub access: AttachmentAccess,
+}
+
+/// Never shows the content.
+impl fmt::Debug for HandoffAttachment {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("HandoffAttachment([REDACTED])")
+    }
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub enum AttachmentData {
+    Text {
+        text: String,
+        truncated: bool,
+    },
+    /// PNG, JPEG, GIF or WebP, recognized by the content.
+    Image {
+        media_type: &'static str,
+        data: Vec<u8>,
+    },
+    Other(Vec<u8>),
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct AttachmentFile {
+    pub name: String,
+    pub content_type: String,
+    pub data: AttachmentData,
+}
+impl fmt::Debug for AttachmentFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("AttachmentFile([REDACTED])")
+    }
+}
+
+/// Reads untrusted raw messages within fixed limits; blocks for as long as that takes.
+pub trait HandoffMessageParser: Send + Sync {
+    /// `None` when the message cannot be read.
+    fn body(&self, raw: &[u8], text: bool, attachments: bool) -> Option<HandoffBody>;
+    /// The attachment with this position in the list; `None` when there is none or it is not available.
+    fn attachment(&self, raw: &[u8], index: usize) -> Option<AttachmentFile>;
+    /// The Message-ID as it is written there.
+    fn message_id(&self, raw: &[u8]) -> Option<String>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HandoffDetails {
+    /// The rule passes neither text nor attachments.
+    NotReleased,
+    /// The message could not be fetched from the server or read.
+    Unavailable,
+    Released(HandoffBody),
+}
+
 /// A message as an agent fetches it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HandoffReport {
     pub target_id: Uuid,
     pub content: HandoffContent,
+    pub details: HandoffDetails,
 }
 
 /// Lets an agent fetch a message it was notified of.
@@ -442,6 +574,9 @@ pub trait HandoffReader: Send + Sync {
     /// `None` when the case is unknown, closed, expired, no longer allowed or meant for another kind of target. The caller
     /// must not tell these apart to the agent.
     async fn read(&self, kind: &str, case: Uuid) -> Option<HandoffReport>;
+    /// An attachment of a message that the agent has read shortly before; `None` as in [`Self::read`], also when the rule
+    /// does not pass attachments or this one is not available.
+    async fn read_attachment(&self, kind: &str, case: Uuid, index: usize) -> Option<AttachmentFile>;
 }
 
 /// Sends a message to one kind of target.
@@ -462,43 +597,42 @@ pub trait HandoffTargetAdapter: Send + Sync {
     async fn stop(&self) {}
 }
 
-const SECRET_WORDS: [&str; 22] = [
-    "code",
-    "codes",
+/// Words for one-time codes. In a line about an error they mean something else.
+const CODE_WORDS: [&str; 8] = ["code", "codes", "kód", "kod", "kódy", "código", "codice", "код"];
+const PASSWORD_WORDS: [&str; 14] = [
     "passcode",
     "password",
     "pin",
     "otp",
     "tan",
     "token",
-    "kód",
-    "kod",
-    "kódy",
     "heslo",
     "hasło",
     "passwort",
     "kennwort",
-    "código",
     "contraseña",
-    "codice",
     "wachtwoord",
     "passe",
-    "код",
     "пароль",
 ];
 const MASK: &str = "[…]";
 
+fn is_value_separator(c: char) -> bool {
+    matches!(c, ':' | '=' | '：')
+}
+fn is_one_of(word: &str, names: &[&str]) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    // "Bestätigungscode", "overovací-kód"
+    names.iter().any(|s| word == *s || (s.chars().count() > 3 && word.ends_with(s)))
+        || word.split(['-', '_']).any(|part| names.contains(&part))
+}
+
 /// Masks one-time codes and passwords of a subject: next to a word like "code", every word with a digit, and what follows
 /// "password:". This cannot find every secret.
 pub fn mask_secrets(subject: &str) -> String {
-    let is_separator = |c: char| matches!(c, ':' | '=' | '：');
+    let is_separator = is_value_separator;
     let is_text = |word: &str| word.chars().any(char::is_alphanumeric);
-    let is_secret_word = |word: &str| {
-        let word = word.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-        // "Bestätigungscode", "overovací-kód"
-        SECRET_WORDS.iter().any(|s| word == *s || (s.chars().count() > 3 && word.ends_with(s)))
-            || word.split('-').any(|part| SECRET_WORDS.contains(&part))
-    };
+    let is_secret_word = |word: &str| is_one_of(word, &CODE_WORDS) || is_one_of(word, &PASSWORD_WORDS);
     if !subject.split_whitespace().any(|w| w.split(is_separator).any(is_secret_word)) {
         return subject.to_owned();
     }
@@ -536,6 +670,152 @@ pub fn mask_secrets(subject: &str) -> String {
         }
     }
     masked.join(" ")
+}
+
+/// Lines about errors keep their numbers: "exit code 1234" is not a secret.
+const TECHNICAL_WORDS: [&str; 16] = [
+    "error",
+    "errors",
+    "exit",
+    "status",
+    "return",
+    "returned",
+    "http",
+    "exception",
+    "fault",
+    "faulting",
+    "stop",
+    "chyba",
+    "chyby",
+    "chybový",
+    "fehler",
+    "erreur",
+];
+/// Longest distance between a code that stands alone in its line and the line that speaks of it, without empty lines.
+const CODE_DISTANCE: usize = 2;
+
+/// Masks one-time codes, passwords and secret parts of links in the text of a message and keeps its layout. Like
+/// [`mask_secrets`] it cannot find every secret.
+pub fn mask_text(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let words = |line: &str, names: &[&str]| {
+        line.split(|c: char| c.is_whitespace() || is_value_separator(c)).any(|word| is_one_of(word, names))
+    };
+    let technical = |line: &str| {
+        line.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| TECHNICAL_WORDS.contains(&word) || word.starts_with("0x"))
+    };
+    let filled: Vec<usize> = (0..lines.len()).filter(|&i| !lines[i].trim().is_empty()).collect();
+    let speaks: Vec<bool> = filled
+        .iter()
+        .map(|&i| words(lines[i], &PASSWORD_WORDS) || (words(lines[i], &CODE_WORDS) && !technical(lines[i])))
+        .collect();
+    let mut masked: Vec<String> = lines.iter().map(|line| (*line).to_owned()).collect();
+    for (position, &i) in filled.iter().enumerate() {
+        let line = lines[i];
+        let near = position.saturating_sub(CODE_DISTANCE)..(position + CODE_DISTANCE + 1).min(filled.len());
+        masked[i] = if speaks[position] {
+            mask_line(line, !technical(line))
+        } else if speaks[near].contains(&true) && line.split_whitespace().all(is_code) {
+            let indent = line.len() - line.trim_start().len();
+            format!("{}{MASK}", &line[..indent])
+        } else {
+            map_words(line, mask_link)
+        };
+    }
+    masked.join("\n")
+}
+
+/// Calls `change` for every word and keeps the white space between them.
+fn map_words(line: &str, mut change: impl FnMut(&str) -> Option<String>) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while !rest.is_empty() {
+        let start = rest.find(|c: char| !c.is_whitespace()).unwrap_or(rest.len());
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+        let word = &rest[..end];
+        match change(word) {
+            Some(changed) => out.push_str(&changed),
+            None => out.push_str(word),
+        }
+        rest = &rest[end..];
+    }
+    out
+}
+
+/// Something like "482913", "123" (of "123 456"), "G-482913" or "AB12-CD34": short, with digits, and neither a date nor an
+/// amount.
+fn is_code(word: &str) -> bool {
+    let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+    let digits = word.chars().filter(char::is_ascii_digit).count();
+    let plain = word.chars().all(|c| c.is_ascii_digit() || c.is_ascii_uppercase() || c == '-');
+    let only_digits = digits == word.len();
+    plain && word.len() <= 16 && if only_digits { digits >= 3 } else { digits >= 2 && word.len() >= 5 }
+}
+
+/// A line that speaks of a code or password: the value after its name, and with `codes` everything that looks like a code.
+fn mask_line(line: &str, codes: bool) -> String {
+    let is_name = |word: &str| is_one_of(word, &PASSWORD_WORDS) || (codes && is_one_of(word, &CODE_WORDS));
+    let is_text = |word: &str| word.chars().any(char::is_alphanumeric);
+    let (mut after_name, mut value_follows) = (false, false);
+    map_words(line, |word| {
+        if value_follows {
+            value_follows = !is_text(word) || word.ends_with(is_value_separator);
+            return Some(MASK.to_owned());
+        }
+        if after_name && !is_text(word) {
+            value_follows = word.contains(is_value_separator) || word.contains(['-', '–', '—', '>']);
+            return None;
+        }
+        let link = mask_link(word);
+        let value = word.char_indices().filter(|(_, c)| is_value_separator(*c)).find_map(|(at, separator)| {
+            let name = word[..at].rsplit(is_value_separator).next().unwrap_or_default();
+            (is_name(name) || (after_name && at == 0)).then_some(at + separator.len_utf8())
+        });
+        after_name = false;
+        if link.is_some() {
+            return link;
+        }
+        if let Some(start) = value {
+            let (name, value) = word.split_at(start);
+            value_follows = !is_text(value);
+            return (!value.is_empty()).then(|| format!("{name}{MASK}"));
+        }
+        if codes && is_code(word) {
+            return Some(MASK.to_owned());
+        }
+        after_name = is_name(word);
+        None
+    })
+}
+
+/// Links that sign in or reset a password carry the secret in the query or in a long part of the path.
+fn mask_link(word: &str) -> Option<String> {
+    let lower = word.to_ascii_lowercase();
+    let start = lower.find("https://").or_else(|| lower.find("http://"))?;
+    let after_scheme = start + lower[start..].find("://")? + 3;
+    let cut = word[after_scheme..].find(['?', '#']).map_or(word.len(), |at| after_scheme + at);
+    let mut out = word[..after_scheme].to_owned();
+    for (index, part) in word[after_scheme..cut].split('/').enumerate() {
+        if index > 0 {
+            out.push('/');
+        }
+        let secret = if index == 0 { part.contains('@') } else { is_long_token(part) };
+        out.push_str(if secret { MASK } else { part });
+    }
+    if cut < word.len() {
+        out.push_str(&word[cut..=cut]);
+        out.push_str(MASK);
+    }
+    (out != word).then_some(out)
+}
+
+fn is_long_token(part: &str) -> bool {
+    let of = |test: fn(&char) -> bool| part.chars().filter(test).count();
+    part.len() >= 20 && of(char::is_ascii_digit) >= 3 && of(char::is_ascii_alphabetic) >= 3 && !part.contains('.')
 }
 
 #[cfg(test)]
@@ -589,7 +869,7 @@ mod tests {
         let target = AgentTarget { id: Uuid::new_v4(), name: "Dot".into(), kind: "test".into() };
         let mut rule = MailRule::new(Uuid::new_v4(), "Reports");
         rule.mode = RuleExecutionMode::Active;
-        rule.agent_handoff = Some(RuleHandoff { target_id: target.id });
+        rule.agent_handoff = Some(RuleHandoff::new(target.id));
         let mut configuration = AppConfiguration { accounts: vec![account], rules: vec![rule], ..Default::default() };
         configuration.agents.set_enabled(true);
         configuration.agents.targets.push(target);
@@ -627,7 +907,7 @@ mod tests {
         assert_eq!(after(|c| c.rules[0].id = Uuid::new_v4()), Err(HandoffBlock::RuleNotAllowed));
         let other_target = |c: &mut AppConfiguration| {
             c.agents.targets[0].id = Uuid::new_v4();
-            c.rules[0].agent_handoff = Some(RuleHandoff { target_id: c.agents.targets[0].id });
+            c.rules[0].agent_handoff = Some(RuleHandoff::new(c.agents.targets[0].id));
         };
         assert_eq!(after(other_target), Err(HandoffBlock::RuleNotAllowed));
         assert_eq!(after(|c| c.accounts[0].user_name = Some("other".into())), Err(HandoffBlock::AccountNotAllowed));
@@ -644,6 +924,34 @@ mod tests {
             c.agents.targets[0].name = "Renamed".into();
         };
         assert_eq!(after(cosmetic), Ok(()));
+    }
+
+    #[test]
+    fn text_and_attachments_need_their_own_consent() {
+        let set = |c: &mut AppConfiguration, text: bool, attachments: bool| {
+            let handoff = c.rules[0].agent_handoff.as_mut().unwrap();
+            (handoff.include_text, handoff.include_attachments) = (text, attachments);
+        };
+        let mut prints = vec![];
+        for (text, attachments) in [(false, false), (true, false), (false, true), (true, true)] {
+            if text || attachments {
+                assert_eq!(after(|c| set(c, text, attachments)), Err(HandoffBlock::RuleNotAllowed));
+            }
+            let mut c = allowed();
+            set(&mut c, text, attachments);
+            c.agents.targets[0].id = Uuid::from_u128(1);
+            c.rules[0].id = Uuid::from_u128(2);
+            c.rules[0].agent_handoff.as_mut().unwrap().target_id = Uuid::from_u128(1);
+            prints.push(c.agents.rule_fingerprint(&c.rules[0]).unwrap());
+            c.agents.allow_rule(&c.rules[0], true);
+            assert_eq!(verdict(&c), Ok(()));
+            // Less than allowed is not covered either: the consent is for exactly this choice.
+            set(&mut c, !text, attachments);
+            assert_eq!(verdict(&c), Err(HandoffBlock::RuleNotAllowed));
+        }
+        prints.sort();
+        prints.dedup();
+        assert_eq!(prints.len(), 4);
     }
 
     #[test]
@@ -729,6 +1037,36 @@ mod tests {
             ("Shopping list 5", "Shopping list 5"),
         ] {
             assert_eq!(mask_secrets(subject), masked);
+        }
+    }
+
+    #[test]
+    fn secrets_in_a_text_are_masked_and_its_layout_stays() {
+        for (text, masked) in [
+            (
+                "Hello,\n\nyour code is:\n\n  482913\n\nIt ends in 10 minutes.",
+                "Hello,\n\nyour code is:\n\n  […]\n\nIt ends in 10 minutes.",
+            ),
+            ("123 456\nEnter this code.", "[…]\nEnter this code."),
+            ("Your code is 482913.  Bye", "Your code is […]  Bye"),
+            ("Kód pro přihlášení: G-482913", "Kód pro přihlášení: […]"),
+            ("user:\tanna\npassword:\thunter\nserver: a", "user:\tanna\npassword:\t[…]\nserver: a"),
+            ("DB_PASSWORD=hunter exit code 7", "DB_PASSWORD=[…] exit code 7"),
+            ("Heslo : tajné", "Heslo : […]"),
+            // Reports of crashes keep what matters.
+            ("Exception code: 0xc0000005\nProcess ID: 4812", "Exception code: 0xc0000005\nProcess ID: 4812"),
+            ("The process ended with exit code 134", "The process ended with exit code 134"),
+            ("HTTP status code 5031\n1234", "HTTP status code 5031\n1234"),
+            ("Invoice 482913 of 2026-12-30", "Invoice 482913 of 2026-12-30"),
+            ("Code review on 30 December, module v2", "Code review on 30 December, module v2"),
+            // Links
+            ("Reset: https://example.com/reset?token=abc&x=1 now", "Reset: https://example.com/reset?[…] now"),
+            ("<https://example.com/m/4f9a8b7c6d5e4f3a2b1c0d9e/open>", "<https://example.com/m/[…]/open>"),
+            ("https://anna:hunter@example.com/a#b", "https://[…]/a#[…]"),
+            ("see https://github.com/example/app/issues/12", "see https://github.com/example/app/issues/12"),
+            ("", ""),
+        ] {
+            assert_eq!(mask_text(text), masked, "{text}");
         }
     }
 

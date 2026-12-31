@@ -46,6 +46,16 @@ impl ConfigurationUpdater {
         Ok(configuration)
     }
 
+    /// Like [`Self::update`], when the general settings change too.
+    pub async fn update_everything(
+        &self,
+        change: impl FnOnce(&mut AppConfiguration),
+    ) -> Result<AppConfiguration, ConfigurationError> {
+        let saved = self.update(change).await?;
+        let _ = self.general.send(saved.general.clone());
+        Ok(saved)
+    }
+
     pub async fn update_general(&self, change: impl FnOnce(&mut GeneralSettings)) -> Result<GeneralSettings, ConfigurationError> {
         self.update_general_and_updates(|general, _| change(general)).await.map(|(general, _)| general)
     }

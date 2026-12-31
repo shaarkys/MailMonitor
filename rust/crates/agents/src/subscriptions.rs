@@ -19,7 +19,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, Weak},
+    time::Duration,
 };
 use subtle::ConstantTimeEq;
 use tokio::sync::broadcast;
@@ -116,6 +117,12 @@ pub(crate) struct Subscriptions {
     changed: broadcast::Sender<()>,
 }
 
+impl Drop for Subscriptions {
+    fn drop(&mut self) {
+        self.ended.cancel();
+    }
+}
+
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -148,6 +155,11 @@ impl Subscriptions {
         })
     }
 
+    #[cfg(test)]
+    pub fn changes(&self) -> broadcast::Receiver<()> {
+        self.changed.subscribe()
+    }
+
     fn now(&self) -> i64 {
         self.clock.now_utc().timestamp()
     }
@@ -158,6 +170,39 @@ impl Subscriptions {
         let mut active = locked(&self.active);
         active.retain(|s| s.expires > now);
         active
+    }
+
+    /// Reports each subscription that expires, which nothing else would notice. Runs until the end, or until
+    /// nobody else uses the subscriptions.
+    pub async fn report_expired(subscriptions: Weak<Self>) {
+        let Some((mut changed, ended)) = subscriptions.upgrade().map(|s| (s.changed.subscribe(), s.ended.clone())) else {
+            return;
+        };
+        loop {
+            let Some((now, next)) = subscriptions.upgrade().map(|s| (s.now(), s.lock().iter().map(|s| s.expires).min())) else {
+                return;
+            };
+            let wait = async {
+                match next {
+                    // Not longer, because the clock of the computer can change.
+                    Some(at) => tokio::time::sleep(Duration::from_secs((at - now).clamp(1, HOUR / 4) as u64)).await,
+                    None => std::future::pending().await,
+                }
+            };
+            let expired = tokio::select! {
+                () = ended.cancelled() => return,
+                event = changed.recv() => match event {
+                    Err(broadcast::error::RecvError::Closed) => return,
+                    _ => false,
+                },
+                () = wait => true,
+            };
+            let Some(this) = subscriptions.upgrade().filter(|_| expired) else { continue };
+            if next.is_some_and(|at| at <= this.now()) {
+                tracing::info!("an agent no longer watches: its subscription expired");
+                let _ = this.changed.send(());
+            }
+        }
     }
 
     async fn save(&self, list: &[Subscription]) -> Result<(), Refusal> {

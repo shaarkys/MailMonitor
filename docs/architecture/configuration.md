@@ -107,7 +107,7 @@ System.Text.Json with source generation (`ConfigurationJsonContext`):
 | `ruleExecution` | object | defaults | Section 3.7.1. Added without a schema version bump: absent in older files = defaults. |
 | `updates` | object | defaults | Section 3.5.1. Update preferences. Added additively: absent in older files = defaults. |
 | `customOAuthRegistrations` | array of registration | `[]` | Advanced-mode OAuth registrations (section 3.8). |
-| `agents` | object | absent | Handing messages over to agents ([ADR 0023](../adr/0023-handing-messages-to-agents.md)): `enabled`, `enabledId`, `targets` (`id`, `name`, `kind`), `allowedAccounts` (`accountId`, `fingerprint`, `id`), `allowedRules` (`ruleId`, `fingerprint`, `id`), `connection` (`port`, references to the secrets `password` and `subscriptions`, and optionally `tunnel` with `program`, `fingerprint`, `tunnelId` and a reference to the secret `key`; only with a ChatGPT Dot). The random IDs are new each time the switch is turned on or a permission is given, so that waiting messages keep to the permission they were queued with. Written only when it differs from the default. A permission whose rule or account is gone or changed is removed on save. An unreadable object is discarded, which turns everything off. The switch and the permissions are never restored from `settings.json.bak`. Never exported. |
+| `agents` | object | absent | Handing messages over to agents ([ADR 0023](../adr/0023-handing-messages-to-agents.md)): `enabled`, `enabledId`, `targets` (`id`, `name`, `kind`), `allowedAccounts` (`accountId`, `fingerprint`, `id`), `allowedRules` (`ruleId`, `fingerprint`, `id`), `connection` (`port`, references to the secrets `password` and `subscriptions`, and optionally `tunnel` with `program`, `fingerprint`, `tunnelId` and a reference to the secret `key`; only with a ChatGPT Dot). The random IDs are new each time the switch is turned on or a permission is given, so that waiting messages keep to the permission they were queued with. Written only when it differs from the default. A permission whose rule or account is gone or changed is removed on save. An unreadable object is discarded, which turns everything off. The switch and the permissions are never restored from `settings.json.bak`. An export contains only `targets`. |
 
 ### 3.3 Account (`AccountSettings`)
 
@@ -245,6 +245,7 @@ its account. Both are added additively: older files load with All accounts and t
 | `stopProcessing` | bool | `false` | |
 | `accountScope` | array of AccountId | `[]` | Empty = all accounts. |
 | `conditions` | group | `{ "mode": "All" }` | Group: `{ "mode": "All" \| "Any", "conditions": [condition], "groups": [group], "negate": bool }`. Condition: `{ "field": RuleField, "operator": RuleOperator, "value": string, "headerName": string \| null, "caseSensitive": bool, "negate": bool }`. |
+| `agentHandoff` | object | absent | `{ "targetId": GUID, "includeText": bool, "includeAttachments": bool }`: hand matching new messages over to an agent ([rules.md §4.1](rules.md)). The last two are written only when `true`. |
 | `actions` | array | `[]` | `{ "kind": RuleActionKind, "argument": string \| null }` (colour, category, sound name or folder ID). |
 
 `RuleField`, `RuleOperator` and `RuleActionKind` values are the member names in `src/MailMonitor.Core/Rules/MailRule.cs`.
@@ -450,14 +451,32 @@ Plaintext credentials found in the file (for example a password typed into `pass
 
 ## 7. Export and import
 
-- **Export** (`JsonConfigurationStore.ExportAsync`) writes a shareable copy with the current schema version and
-  **without credential bindings**: `passwordReference` and `oAuth.providerAccountId` are removed from every account and
-  `clientSecret` from every advanced registration. The export contains no secrets by construction; it still contains
-  addresses, server names and rules, which the UI states before saving.
-- **Import** (planned with the settings UI) parses the file with the same strict deserializer and migration chain,
-  treats the content as untrusted input (validation of hosts, ports, enum values, rule regular expressions), never
-  replaces existing accounts silently, and creates imported accounts with "credentials required". Imported rules with
-  destructive actions stay in simulation until reviewed.
+File menu, `settings_transfer` in the infrastructure crate. The file is
+`{ "format": "settings-export", "version": 1, "exportedUtc": ..., "settings": { ... } }` with `settings` as in `settings.json`.
+
+**Export** contains accounts, rules, general settings, rule execution, updates, and the names and IDs of agents. It never contains:
+
+- passwords, sign-ins or references to them (`passwordReference`, `oAuth.providerAccountId`),
+- the OpenAI key, the tunnel, the connection, the main switch and the permissions of agents,
+- own OAuth registrations (they may contain a secret), the mail program, window positions and columns, demo accounts.
+
+It still contains addresses, server names and rules, which the application says before saving.
+
+**Import** treats the file as untrusted: at most 16 MiB, 500 accounts and 2000 rules; newer versions are refused. After a preview it
+copies the settings to `settings.json.before-import-<UTC time>` and then only adds:
+
+- An account that exists already (same ID, or same protocol, server, user name and sign-in) stays unchanged. Added accounts must be
+  valid and need their password or sign-in.
+- A rule with an existing ID stays unchanged. Added rules follow the existing ones; server-changing rules are set to `Simulation`. A
+  rule never applies to more accounts than before: one whose accounts are all missing is turned off.
+- Agents are added by name. The rule keeps its choice of an agent, but the handover and every permission must be given again.
+- General settings and update preferences are replaced, except `startWithOperatingSystem`, `mailClientPath` and the
+  update source. The safer value stays for `confirmMoveToTrash`, `confirmPermanentDelete`, `confirmOpenLinks`, `deleteMode`,
+  `hideNotificationDetails`, `showFormattedMessages`, `loadRemotePictures`, `markReadOnServerOnView`,
+  `maxDestructiveRuleActionsPerRun`, `checkAutomatically` and `includePrereleases`. The preview says when this happens.
+- `ruleExecution` is taken over only when there are no rules yet, because it changes what existing rules do.
+
+To return to the settings before an import, end the application and rename the copy to `settings.json`. The handover to agents is off in the copy and must be allowed again.
 
 ## 8. Cache database
 

@@ -67,7 +67,7 @@ pub trait Host {
     async fn confirm(&self, title: &str, message: &str, confirm: &str, destructive: bool) -> bool;
     async fn ask_unsaved(&self, title: &str, message: &str) -> UnsavedChanges;
     async fn message(&self, title: &str, message: &str);
-    async fn save_file(&self, name: &str, kind: &str, extension: &str, content: Vec<u8>) -> std::io::Result<bool>;
+    async fn save_file(&self, title: &str, name: &str, kind: &str, extension: &str, content: Vec<u8>) -> std::io::Result<bool>;
     async fn pick_file(&self, title: &str, kind: &str, extension: &str) -> Option<PathBuf>;
     async fn paste(&self, accounts: Vec<AccountSettings>) -> Vec<MailRule>;
     /// Dry run on cached messages; `None` when it failed.
@@ -108,8 +108,8 @@ impl Host for AppHost {
     async fn message(&self, title: &str, message: &str) {
         self.dialogs.message(title, message).await;
     }
-    async fn save_file(&self, name: &str, kind: &str, extension: &str, content: Vec<u8>) -> std::io::Result<bool> {
-        self.dialogs.save_file(name, kind, extension, content).await
+    async fn save_file(&self, title: &str, name: &str, kind: &str, extension: &str, content: Vec<u8>) -> std::io::Result<bool> {
+        self.dialogs.save_file(title, name, kind, extension, content).await
     }
     async fn pick_file(&self, title: &str, kind: &str, extension: &str) -> Option<PathBuf> {
         self.dialogs.pick_file(title, kind, &[extension]).await
@@ -562,7 +562,11 @@ impl RulesModel {
             Ok(Err(error)) => return failed(&error),
             Err(error) => return failed(&error),
         };
-        match self.host.save_file(tr("Rules_ExportFileName"), tr("Rules_JsonFileType"), "json", content).await {
+        match self
+            .host
+            .save_file(tr("Rules_ExportTip"), tr("Rules_ExportFileName"), tr("Rules_JsonFileType"), "json", content)
+            .await
+        {
             Ok(true) => {
                 tracing::info!(count, "Rules exported");
                 self.report(trf("Rules_Exported", &[&count]), false);
@@ -1236,7 +1240,7 @@ mod tests {
         async fn message(&self, title: &str, message: &str) {
             self.fixture.answers.asked.borrow_mut().push((title.into(), message.into()));
         }
-        async fn save_file(&self, _: &str, _: &str, _: &str, content: Vec<u8>) -> std::io::Result<bool> {
+        async fn save_file(&self, _: &str, _: &str, _: &str, _: &str, content: Vec<u8>) -> std::io::Result<bool> {
             *self.saved.borrow_mut() = Some(content);
             Ok(true)
         }

@@ -7,6 +7,7 @@ mod interop;
 mod oauth;
 mod rule_store;
 mod rule_transfer;
+mod settings_transfer;
 
 use crate::paths::AppPaths;
 use chrono::{DateTime, TimeDelta, Utc};

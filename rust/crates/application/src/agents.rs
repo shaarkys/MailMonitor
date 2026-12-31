@@ -2,6 +2,7 @@
 use crate::{
     error::ApplicationResult,
     internal::{catch_panic, lock, or_cancelled},
+    providers::MailProviderRegistry,
     rules::content_identity,
 };
 use async_trait::async_trait;
@@ -13,10 +14,12 @@ use mailmonitor_core::{
     clock::Clock,
     configuration::{AppConfiguration, ConfigurationStore},
     messages::MessageSummary,
+    providers::{ProviderCapabilities, ProviderErrorCategory},
     rules::{MailRule, RuleExecutionMode},
     storage::StorageResult,
 };
 use std::{
+    collections::HashMap,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -26,6 +29,8 @@ use uuid::Uuid;
 
 /// Time one target gets for one message; afterwards the result is unknown.
 pub(crate) const DELIVERY_TIMEOUT: Duration = Duration::from_secs(30);
+/// Time for fetching a message from the mail server while an agent waits for it.
+pub(crate) const FETCH_TIMEOUT: Duration = Duration::from_secs(45);
 /// Pauses after a target certainly did not receive the message; the last one repeats until the case expires.
 const RETRY_MINUTES: [i64; 4] = [1, 5, 30, 120];
 /// Pause while nobody watches a target.
@@ -40,6 +45,9 @@ pub struct AgentHandoffDependencies {
     pub store: Arc<dyn HandoffStore>,
     pub registry: Arc<dyn OAuthProviderRegistry>,
     pub adapters: Vec<Arc<dyn HandoffTargetAdapter>>,
+    /// For the text and the attachments, which are fetched from the mail server when an agent reads the message.
+    pub providers: Arc<MailProviderRegistry>,
+    pub parser: Arc<dyn HandoffMessageParser>,
     pub clock: Arc<dyn Clock>,
 }
 
@@ -52,6 +60,8 @@ pub struct AgentHandoffService {
     settings: Notify,
     /// Loading and applying the settings is one step, so that older settings never replace newer ones.
     applying: tokio::sync::Mutex<()>,
+    /// Messages are fetched one after the other. Counts them for every open case.
+    fetching: tokio::sync::Mutex<HashMap<Uuid, u32>>,
     changed: broadcast::Sender<()>,
     lifetime: CancellationToken,
     worker: Mutex<Option<TaskTracker>>,
@@ -64,6 +74,7 @@ impl AgentHandoffService {
             wake: Notify::new(),
             settings: Notify::new(),
             applying: Default::default(),
+            fetching: Default::default(),
             changed: broadcast::channel(16).0,
             lifetime: CancellationToken::new(),
             worker: Mutex::default(),
@@ -392,7 +403,12 @@ impl HandoffReader for AgentHandoffService {
         // Again when the state changed in between: the notification may just have been confirmed.
         for _ in 0..3 {
             match self.read_once(kind, case).await {
-                Ok(Some(report)) => return Some(report),
+                Ok(Some(reading)) => {
+                    let details = self.details(kind, case, &reading).await;
+                    // Withdrawn while the message was fetched.
+                    let Ok(()) = self.still_released(kind, case, &reading).await else { return None };
+                    return Some(HandoffReport { target_id: reading.target_id, content: reading.content, details });
+                }
                 Ok(None) => {}
                 Err(reason) => {
                     tracing::info!(%case, reason, "an agent could not read a message");
@@ -402,19 +418,48 @@ impl HandoffReader for AgentHandoffService {
         }
         None
     }
+
+    async fn read_attachment(&self, kind: &str, case: Uuid, index: usize) -> Option<AttachmentFile> {
+        let file = async {
+            let (_, reading) = self.released(kind, case).await?;
+            if !reading.handoff.include_attachments || !reading.was_read {
+                return Err("NotReleased");
+            }
+            let raw = self.fetch(case, &reading.account).await.ok_or("Unavailable")?;
+            let parser = self.deps.parser.clone();
+            let file = tokio::task::spawn_blocking(move || parser.attachment(&raw, index)).await;
+            let file = file.ok().flatten().ok_or("Unavailable")?;
+            self.still_released(kind, case, &reading).await.map(|()| file)
+        };
+        match file.await {
+            Ok(file) => {
+                tracing::info!(%case, index, "an agent read an attachment");
+                Some(file)
+            }
+            Err(reason) => {
+                tracing::info!(%case, index, reason, "an agent could not read an attachment");
+                None
+            }
+        }
+    }
+}
+
+/// A message that an agent may read at this moment.
+struct Reading {
+    target_id: Uuid,
+    content: HandoffContent,
+    handoff: RuleHandoff,
+    account: AccountSettings,
+    was_read: bool,
 }
 
 impl AgentHandoffService {
-    /// Every condition is checked again. `Ok(None)` when the case changed at the same moment.
-    async fn read_once(&self, kind: &str, id: Uuid) -> Result<Option<HandoffReport>, &'static str> {
-        let failed = |error: &dyn std::fmt::Display| {
-            tracing::error!(%error, "the queue for agents could not be read");
-            "Error"
-        };
-        let cases = self.deps.store.open_cases().await.map_err(|e| failed(&e))?;
-        let mut case = cases.into_iter().find(|c| c.id == id).ok_or("Unknown")?;
+    /// Checks every condition again.
+    async fn released(&self, kind: &str, id: Uuid) -> Result<(HandoffCase, Reading), &'static str> {
+        let cases = self.deps.store.open_cases().await.map_err(|e| read_failed(&e))?;
+        let case = cases.into_iter().find(|c| c.id == id).ok_or("Unknown")?;
         let state = case.state;
-        let configuration = self.deps.configuration_store.load().await.map_err(|e| failed(&e))?;
+        let configuration = self.deps.configuration_store.load().await.map_err(|e| read_failed(&e))?;
         let target = self.allowed(&configuration, &case)?;
         let now = self.deps.clock.now_utc();
         let until = if state == HandoffState::Read { case.next_attempt_utc + READ_AGAIN_FOR } else { case.expires_utc() };
@@ -425,22 +470,153 @@ impl AgentHandoffService {
         if now >= until.min(case.expires_utc()) {
             return Err(reasons::EXPIRED);
         }
-        let report = HandoffReport { target_id: target.id, content: case.content.clone().ok_or("Unknown")? };
-        if state != HandoffState::Read {
+        let account = configuration.accounts.iter().find(|a| a.id == case.account_id);
+        let rule = configuration.rules.iter().find(|r| r.id == case.rule_id);
+        let reading = Reading {
+            target_id: target.id,
+            content: case.content.clone().ok_or("Unknown")?,
+            handoff: rule.and_then(|r| r.agent_handoff.clone()).ok_or("Unknown")?,
+            account: account.cloned().ok_or("Unknown")?,
+            was_read: state == HandoffState::Read,
+        };
+        Ok((case, reading))
+    }
+
+    /// After a message was fetched, which takes time: nothing leaves the application when the user has just withdrawn it.
+    async fn still_released(&self, kind: &str, case: Uuid, reading: &Reading) -> Result<(), &'static str> {
+        let (_, now) = self.released(kind, case).await?;
+        if now.handoff == reading.handoff { Ok(()) } else { Err(reasons::CONSENT_CHANGED) }
+    }
+
+    /// `Ok(None)` when the case changed at the same moment.
+    async fn read_once(&self, kind: &str, id: Uuid) -> Result<Option<Reading>, &'static str> {
+        let (mut case, reading) = self.released(kind, id).await?;
+        if !reading.was_read {
+            let (state, now) = (case.state, self.deps.clock.now_utc());
             // Stored first: what an agent got is never shown as unread.
             (case.state, case.reason, case.next_attempt_utc) = (HandoffState::Read, None, now);
-            if !self.deps.store.update(case, state).await.map_err(|e| failed(&e))? {
+            if !self.deps.store.update(case, state).await.map_err(|e| read_failed(&e))? {
                 return Ok(None);
             }
             tracing::info!(case = %id, "an agent read a message");
             self.wake.notify_one();
             let _ = self.changed.send(());
         }
-        Ok(Some(report))
+        Ok(Some(reading))
+    }
+
+    /// Text and list of attachments, as far as the rule passes them.
+    async fn details(&self, kind: &str, case: Uuid, reading: &Reading) -> HandoffDetails {
+        let (text, attachments) = (reading.handoff.include_text, reading.handoff.include_attachments);
+        if !text && !attachments {
+            return HandoffDetails::NotReleased;
+        }
+        let Some(raw) = self.fetch(case, &reading.account).await else { return HandoffDetails::Unavailable };
+        let parser = self.deps.parser.clone();
+        let read = move || {
+            let mut body = parser.body(&raw, text, attachments)?;
+            body.text = body.text.map(|text| mask_text(&text));
+            Some(body)
+        };
+        match tokio::task::spawn_blocking(read).await {
+            Ok(Some(body)) => {
+                let attachments = body.attachments.as_ref().map(Vec::len);
+                tracing::info!(%case, kind, text, attachments, "an agent read the content of a message");
+                HandoffDetails::Released(body)
+            }
+            _ => {
+                tracing::warn!(%case, "a message for an agent could not be read");
+                HandoffDetails::Unavailable
+            }
+        }
+    }
+
+    /// The raw message from the mail server, which stays unchanged there. It is not stored.
+    async fn fetch(&self, case: Uuid, account: &AccountSettings) -> Option<Vec<u8>> {
+        let result = tokio::time::timeout(FETCH_TIMEOUT, or_cancelled(&self.lifetime, self.fetch_core(case, account)));
+        match catch_panic(result).await {
+            Some(Ok(Ok(raw))) => raw,
+            _ => {
+                tracing::warn!(%case, account = %account.id, "a message for an agent could not be fetched in time");
+                None
+            }
+        }
+    }
+
+    fn has_message_id(&self, raw: &[u8], expected: &str) -> bool {
+        let (found, expected) = (self.deps.parser.message_id(raw), comparable_id(expected));
+        // The stored one may be shortened.
+        found.is_some_and(|id| comparable_id(&id).starts_with(&expected))
+    }
+
+    async fn fetch_core(&self, case: Uuid, account: &AccountSettings) -> Option<Vec<u8>> {
+        let mut fetches = self.fetching.lock().await;
+        let open = self.deps.store.open_cases().await.ok()?;
+        fetches.retain(|id, _| open.iter().any(|c| c.id == *id));
+        let count = fetches.entry(case).or_default();
+        if *count >= MAX_FETCHES_PER_CASE {
+            tracing::warn!(%case, "an agent fetched a message too often");
+            return None;
+        }
+        *count += 1;
+        let places = self.deps.store.message_places(case).await.ok()?;
+        let lease = self.deps.providers.acquire_provider(account).ok()?;
+        let provider = lease.provider();
+        if !provider.capabilities().has(ProviderCapabilities::RAW_MIME) {
+            return None;
+        }
+        let cancel = self.lifetime.child_token();
+        // Stops the transfer when the time is over.
+        let _stop = cancel.clone().drop_guard();
+        for place in places.iter().filter(|place| place.key.account_id == account.id) {
+            if !is_queued_message(place) {
+                tracing::warn!(%case, "the place of a message for an agent now belongs to another message");
+                continue;
+            }
+            match provider.download_raw_message(&place.key, MAX_MESSAGE_BYTES as u64, &cancel).await {
+                Ok(raw) if raw.len() > MAX_MESSAGE_BYTES => return None,
+                Ok(raw) if place.message_id.as_ref().is_some_and(|id| !self.has_message_id(&raw, id)) => {
+                    // A server may give the identifier of a deleted message to another one.
+                    tracing::warn!(%case, "the server returned another message than the one for the agent");
+                }
+                Ok(raw) => return Some(raw),
+                // Perhaps moved by the rule itself.
+                Err(error) if error.category == ProviderErrorCategory::NotFound => {}
+                Err(error) => {
+                    tracing::info!(%case, category = ?error.category, "a message for an agent could not be fetched");
+                    return None;
+                }
+            }
+        }
+        tracing::info!(%case, "a message for an agent is no longer on the server");
+        None
     }
 }
 
-/// The only data that leaves the application.
+/// A server may give the identifier of a deleted message to another one, which then replaces it in the cache.
+pub(crate) fn is_queued_message(place: &MessagePlace) -> bool {
+    let from =
+        place.sender_address.clone().map(|address| mailmonitor_core::messages::MailAddress { display_name: None, address });
+    let message = MessageSummary {
+        subject: place.subject.clone(),
+        from,
+        internet_message_id: place.message_id.clone(),
+        ..MessageSummary::new(place.key.clone())
+    };
+    content_identity(&message).map(|key| key.provider_message_id) == place.queued_identity
+}
+
+/// Without the brackets and characters that the mail protocols clean differently.
+fn comparable_id(id: &str) -> String {
+    id.chars().filter(|c| c.is_ascii_graphic() && !matches!(c, '<' | '>')).collect()
+}
+
+fn read_failed(error: &dyn std::fmt::Display) -> &'static str {
+    tracing::error!(%error, "the queue for agents could not be read");
+    "Error"
+}
+
+/// The data that is stored and leaves the application for every rule.
 fn content(message: &MessageSummary) -> HandoffContent {
     let line = |text: &str| crate::rules::clean_line(text, 500).unwrap_or_default();
     let from = message.from.as_ref();

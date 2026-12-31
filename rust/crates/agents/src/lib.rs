@@ -40,7 +40,7 @@ use zeroize::Zeroizing;
 /// Kind of the targets of this crate. Every target is one profile that a Dot can watch.
 pub const KIND: &str = "chatgpt-dot";
 /// The event and the tool, as the instructions for a Dot name them.
-pub use mcp::{EVENT, TOOL};
+pub use mcp::{ATTACHMENT_TOOL, EVENT, TOOL};
 pub use tunnel::{TunnelState, is_key, is_tunnel_id, is_tunnel_program};
 
 const FIRST_PORT: u16 = 8791;
@@ -232,6 +232,7 @@ impl DotAdapter {
             tracing::warn!(%error, port = connection.port, "the endpoint for agents could not be opened");
             DotState::PortInUse
         })?;
+        tokio::spawn(Subscriptions::report_expired(Arc::downgrade(&subscriptions)));
         Ok(Running { connection: connection.clone(), session, subscriptions, endpoint, tunnel: None })
     }
 

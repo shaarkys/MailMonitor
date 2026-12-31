@@ -348,3 +348,18 @@ async fn nothing_stays_saved_of_a_target_removed_while_it_is_subscribed() {
         assert_eq!(b.secrets.read(&b.reference).await.unwrap().unwrap(), b"[]", "after {pause}");
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_expired_subscription_is_reported() {
+    let b = Bench::subscribed().await;
+    let mut changed = b.subscriptions.changes();
+    let task = tokio::spawn(Subscriptions::report_expired(Arc::downgrade(&b.subscriptions)));
+    tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+    assert!(changed.try_recv().is_err() && b.subscriptions.is_watched(b.target));
+    b.clock.pass(25 * 3600);
+    tokio::time::timeout(std::time::Duration::from_secs(1000), changed.recv()).await.unwrap().unwrap();
+    assert!(!b.subscriptions.is_watched(b.target));
+    // Also when the subscriptions are dropped without their end.
+    drop(b);
+    task.await.unwrap();
+}

@@ -90,6 +90,21 @@ fn read_envelope(source: &[u8]) -> Result<Vec<Value>, Code> {
     }
 }
 
+/// Applies the rules for imported rules to rules that were read already.
+pub(crate) fn make_safe(
+    rules: Vec<MailRule>,
+    existing_ids: &[Uuid],
+    accounts: &[AccountSettings],
+) -> (Vec<MailRule>, Vec<RuleTransferNotice>) {
+    let mut import = Import {
+        accounts: accounts.iter().map(|a| a.id).collect(),
+        used_ids: existing_ids.iter().copied().collect(),
+        notices: vec![],
+    };
+    let rules = rules.into_iter().map(|rule| import.make_safe(rule)).collect();
+    (rules, import.notices)
+}
+
 struct Import {
     accounts: HashSet<AccountId>,
     used_ids: HashSet<Uuid>,

@@ -7,12 +7,12 @@ use crate::{
     config_updater::ConfigurationUpdater,
     display,
     strings::{capitalize, find, tr, trf},
-    ui::{self, AgentAccountItem, AgentCommand, AgentHistoryItem, AgentTargetItem, AgentsWindow},
+    ui::{self, AgentAccountItem, AgentCommand, AgentHistoryItem, AgentTargetItem, AgentsWindow, Tone},
     windows::{ShowOptions, WindowKind},
 };
 use mailmonitor_agents::{
-    DotAdapter, DotState, EVENT, KIND, TOOL, TunnelState, create_connection, delete_connection, is_key, is_tunnel_id,
-    is_tunnel_program,
+    ATTACHMENT_TOOL, DotAdapter, DotState, EVENT, KIND, TOOL, TunnelState, create_connection, delete_connection, is_key,
+    is_tunnel_id, is_tunnel_program,
 };
 use mailmonitor_application::agents::AgentHandoffService;
 use mailmonitor_core::{
@@ -73,6 +73,54 @@ fn tunnel_text(state: TunnelState) -> &'static str {
         TunnelState::ProgramFailed => "Agents_TunnelProgramFailed",
         TunnelState::NoKey => "Agents_TunnelNoKey",
     }
+}
+
+/// The state of the connection as a sentence and whether it is a problem.
+fn connection_text(connection: &AgentConnection, dots: DotState, tunnel: TunnelState) -> (String, bool) {
+    match dots {
+        DotState::Off => (tr("Agents_ConnectionOff").into(), false),
+        DotState::Ready if connection.tunnel.is_none() => (tr("Agents_TunnelNone").into(), false),
+        DotState::Ready => {
+            let quiet = matches!(tunnel, TunnelState::Off | TunnelState::Starting | TunnelState::Connected);
+            (tr(tunnel_text(tunnel)).into(), !quiet)
+        }
+        DotState::PortInUse => (trf("Agents_ConnectionPortInUse", &[&connection.port.to_string()]), true),
+        DotState::NoSecrets => (tr("Agents_ConnectionNoSecrets").into(), true),
+    }
+}
+
+/// For the status bar of the main window.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ConnectionStatus {
+    pub text: String,
+    pub tip: String,
+    pub tone: Tone,
+}
+
+/// `None` while no Dot is set up.
+pub fn connection_status(agents: &AgentSettings, dots: &DotAdapter) -> Option<ConnectionStatus> {
+    let connection = agents.connection.as_ref()?;
+    let watched = agents.targets.iter().any(|t| dots.is_watched(t.id));
+    Some(status_of(agents.enabled, connection, dots.state(), dots.tunnel_state(), watched))
+}
+
+fn status_of(
+    enabled: bool,
+    connection: &AgentConnection,
+    dots: DotState,
+    tunnel: TunnelState,
+    watched: bool,
+) -> ConnectionStatus {
+    let (tip, problem) = connection_text(connection, dots, tunnel);
+    let (key, tone) = match (dots, tunnel) {
+        _ if !enabled => ("Status_AgentsOff", Tone::Muted),
+        _ if problem || connection.tunnel.is_none() => ("Status_AgentsProblem", Tone::Error),
+        (DotState::Ready, TunnelState::Connected) if watched => ("Status_AgentsConnected", Tone::Success),
+        (DotState::Ready, TunnelState::Connected) => ("Status_AgentsNotWatched", Tone::Warning),
+        _ => ("Status_AgentsConnecting", Tone::Muted),
+    };
+    let tip = if key == "Status_AgentsNotWatched" { tr("Status_AgentsNotWatchedTip").into() } else { tip };
+    ConnectionStatus { text: tr(key).into(), tip, tone }
 }
 
 /// A change of the tunnel that is not saved yet.
@@ -249,7 +297,7 @@ impl AgentsModel {
     }
 
     fn instructions(&self, index: usize) -> Option<String> {
-        Some(trf("Agents_DotInstructionsText", &[&self.dot(index)?.id.to_string(), EVENT, TOOL]))
+        Some(trf("Agents_DotInstructionsText", &[&self.dot(index)?.id.to_string(), EVENT, TOOL, ATTACHMENT_TOOL]))
     }
 
     #[cfg(test)]
@@ -344,17 +392,7 @@ impl AgentsModel {
     /// The state of the connection and whether it is a problem.
     fn connection_state(&self) -> (String, bool) {
         let Some(connection) = self.connection() else { return Default::default() };
-        match self.dots.state() {
-            DotState::Off => (tr("Agents_ConnectionOff").into(), false),
-            DotState::Ready if connection.tunnel.is_none() => (tr("Agents_TunnelNone").into(), false),
-            DotState::Ready => {
-                let state = self.dots.tunnel_state();
-                let quiet = matches!(state, TunnelState::Off | TunnelState::Starting | TunnelState::Connected);
-                (tr(tunnel_text(state)).into(), !quiet)
-            }
-            DotState::PortInUse => (trf("Agents_ConnectionPortInUse", &[&connection.port.to_string()]), true),
-            DotState::NoSecrets => (tr("Agents_ConnectionNoSecrets").into(), true),
-        }
+        connection_text(&connection, self.dots.state(), self.dots.tunnel_state())
     }
 
     async fn set_enabled(&self, enabled: bool) {
@@ -628,16 +666,17 @@ mod tests {
         strings::{Language, test_language},
     };
     use chrono::Utc;
-    use mailmonitor_application::agents::AgentHandoffDependencies;
+    use mailmonitor_application::{agents::AgentHandoffDependencies, providers::MailProviderRegistry};
     use mailmonitor_core::{
         accounts::{AuthenticationKind, OAuthAccountSettings},
         agents::{HandoffStore as _, reasons},
         clock::SystemClock,
         messages::MessageKey,
+        secrets::SecretReference,
         storage::MailboxCache as _,
     };
     use mailmonitor_platform::program_runner::SystemProgramRunner;
-    use mailmonitor_security::secrets::InMemorySecretStore;
+    use mailmonitor_security::{SafeMessageReader, secrets::InMemorySecretStore};
 
     async fn create(fixture: &Fixture) -> Rc<AgentsModel> {
         let infrastructure = &fixture.infrastructure;
@@ -648,6 +687,8 @@ mod tests {
             store: infrastructure.handoffs.clone(),
             registry: infrastructure.oauth.clone(),
             adapters: vec![Arc::new(demo::DemoAgent), dots.clone()],
+            providers: Arc::new(MailProviderRegistry::new(vec![])),
+            parser: Arc::new(SafeMessageReader::new()),
             clock: Arc::new(SystemClock),
         });
         let configuration = Arc::new(ConfigurationUpdater::new(infrastructure.configuration.clone(), fixture.gate.clone()));
@@ -683,6 +724,37 @@ mod tests {
             consent: String::new(),
             content: None,
         }
+    }
+
+    #[test]
+    fn the_status_bar_says_whether_the_agents_are_reached() {
+        let _language = test_language(Language::English);
+        let mut connection = AgentConnection {
+            port: 1,
+            password: SecretReference::new_random(),
+            subscriptions: SecretReference::new_random(),
+            tunnel: None,
+        };
+        let status = |connection: &AgentConnection, enabled, dots, tunnel, watched| {
+            let status = status_of(enabled, connection, dots, tunnel, watched);
+            assert!(!status.tip.is_empty());
+            (status.text, status.tone)
+        };
+        let expect = |text: &str, tone| (format!("ChatGPT: {text}"), tone);
+        use {DotState::*, TunnelState as T};
+        assert_eq!(status(&connection, true, Ready, T::Off, true), expect("not connected", Tone::Error));
+        let (program, fingerprint, tunnel_id) = ("p".to_owned(), "f".to_owned(), "t".to_owned());
+        connection.tunnel = Some(AgentTunnel { program, fingerprint, tunnel_id, key: SecretReference::new_random() });
+        assert_eq!(status(&connection, false, Off, T::Off, true), expect("turned off", Tone::Muted));
+        assert_eq!(status(&connection, true, Off, T::Off, true), expect("connecting…", Tone::Muted));
+        assert_eq!(status(&connection, true, Ready, T::Starting, true), expect("connecting…", Tone::Muted));
+        assert_eq!(status(&connection, true, Ready, T::Connected, true), expect("connected", Tone::Success));
+        let nobody = expect("connected, no Dot is watching", Tone::Warning);
+        assert_eq!(status(&connection, true, Ready, T::Connected, false), nobody);
+        for tunnel in [T::KeyRefused, T::TunnelUnknown, T::NoContact, T::Ended, T::ProgramMissing, T::NoKey] {
+            assert_eq!(status(&connection, true, Ready, tunnel, true), expect("not connected", Tone::Error));
+        }
+        assert_eq!(status(&connection, true, PortInUse, T::Off, true), expect("not connected", Tone::Error));
     }
 
     #[test]
@@ -790,7 +862,7 @@ mod tests {
         assert_eq!((item.text.as_str(), item.available, item.watched), ("Security check", true, false));
 
         let instructions = model.instructions(0).unwrap();
-        for part in [&stored.targets[0].id.to_string(), EVENT, TOOL] {
+        for part in [&stored.targets[0].id.to_string(), EVENT, TOOL, ATTACHMENT_TOOL] {
             assert!(instructions.contains(part), "{part} in {instructions}");
         }
         let password = |c: &AgentConnection| {

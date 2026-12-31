@@ -28,7 +28,9 @@ status document are on the branch [`dotnet`](https://github.com/shaarkys/MailMon
 | Pictures from the internet on request | Yes | Yes, loopback | No | |
 | Read state, flag, trash, permanent deletion, mark and delete later | Yes | Yes | Read state | |
 | Rules: editor, test, history, import, export, PopMan text | Yes | Yes | Opened | Regular expressions: see below |
-| Handing new messages over to agents: choice in rules, permissions, queue, history ([ADR 0023](adr/0023-handing-messages-to-agents.md)), target ChatGPT Dots with an automatic tunnel ([ADR 0024](adr/0024-chatgpt-dots.md)) | Yes | Yes | Demo mode only | On 2026-12-30 a real Dot was notified through the automatic tunnel and read demo messages. Not tried: real mail, running for more than a day. |
+| Handing new messages over to agents: choice in rules, permissions, queue, history ([ADR 0023](adr/0023-handing-messages-to-agents.md)), target ChatGPT Dots with an automatic tunnel ([ADR 0024](adr/0024-chatgpt-dots.md)) | Yes | Yes | Demo mode only | On 2026-12-30 a real Dot was notified through the automatic tunnel and read demo messages. Not tried: real mail, text and attachments with a real Dot, running for more than a day. |
+| Connection to ChatGPT in the status bar | Yes | Yes | Demo mode, turned off only | |
+| Export and import of all settings, without passwords and keys | Yes | Yes | Demo mode | Moving to a second computer not tried |
 | New-mail popup, do not disturb, sounds | Yes | Yes | Popup | Popup never took the focus; sound not heard |
 | Tray icon with count, close and minimize to tray | Yes | Yes | Yes | |
 | Single instance, start with Windows, installer hooks | Yes | Yes | Single instance | |

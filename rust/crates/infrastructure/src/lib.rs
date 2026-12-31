@@ -9,6 +9,7 @@ pub mod paths;
 pub mod pictures;
 mod rule_body;
 pub mod rule_transfer;
+pub mod settings_transfer;
 pub mod storage;
 mod text;
 pub mod updates;

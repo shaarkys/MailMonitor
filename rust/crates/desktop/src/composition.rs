@@ -42,7 +42,10 @@ use mailmonitor_platform::{
     program_runner::SystemProgramRunner,
 };
 use mailmonitor_providers::{MockProviderFactory, NetworkProviderFactory, ProviderOptions};
-use mailmonitor_security::secrets::{OsSecretStore, SecretStoreOptions};
+use mailmonitor_security::{
+    SafeMessageReader,
+    secrets::{OsSecretStore, SecretStoreOptions},
+};
 use std::sync::Arc;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -110,6 +113,8 @@ pub fn create_services(infrastructure: Infrastructure, demo: bool) -> Result<Ser
         store: infrastructure.handoffs.clone(),
         registry: infrastructure.oauth.clone(),
         adapters,
+        providers: providers.clone(),
+        parser: Arc::new(SafeMessageReader::new()),
         clock: clock.clone(),
     });
     let reader: Arc<dyn HandoffReader> = agents.clone();

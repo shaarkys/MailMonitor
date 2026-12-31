@@ -151,6 +151,43 @@ impl HandoffStore for SqliteHandoffStore {
             .await
     }
 
+    async fn message_places(&self, case: Uuid) -> StorageResult<Vec<MessagePlace>> {
+        self.0
+            .read(move |connection| {
+                let place = |row: &Row<'_>| {
+                    let account = text(row, 0)?.as_deref().and_then(AccountId::parse);
+                    let Some((account, id)) = account.zip(text(row, 1)?) else { return Ok(None) };
+                    Ok(Some(MessagePlace {
+                        key: MessageKey::new(account, id),
+                        queued_identity: text(row, 2)?,
+                        message_id: text(row, 3)?.filter(|id| !id.trim().is_empty()),
+                        sender_address: text(row, 4)?,
+                        subject: text(row, 5)?.unwrap_or_default(),
+                    }))
+                };
+                let own = "SELECT h.account_id, h.provider_id, h.content_id, m.internet_message_id, m.from_address, m.subject \
+                           FROM agent_handoffs h LEFT JOIN messages m \
+                           ON m.account_id = h.account_id AND m.provider_id = h.provider_id \
+                           WHERE h.case_id = ?1 AND h.state IN (0, 1, 8, 9);";
+                // The earlier row stays for some time after the message is gone from its folder.
+                let moved = "SELECT o.account_id, o.provider_id, h.content_id, o.internet_message_id, o.from_address, o.subject \
+                             FROM agent_handoffs h \
+                             JOIN messages m ON m.account_id = h.account_id AND m.provider_id = h.provider_id \
+                             JOIN messages o ON o.account_id = m.account_id AND o.internet_message_id = m.internet_message_id \
+                             WHERE h.case_id = ?1 AND h.state IN (0, 1, 8, 9) AND trim(m.internet_message_id) <> '' \
+                             AND o.provider_id <> m.provider_id AND o.subject = m.subject AND o.from_address IS m.from_address \
+                             AND o.removed_utc IS NULL ORDER BY o.first_seen_utc DESC, o.provider_id LIMIT 3;";
+                let mut places = vec![];
+                for sql in [own, moved] {
+                    let mut statement = connection.prepare_cached(sql)?;
+                    let found = statement.query_map([case.to_string()], place)?.collect::<Result<Vec<_>, _>>()?;
+                    places.extend(found.into_iter().flatten());
+                }
+                Ok(places)
+            })
+            .await
+    }
+
     async fn history(&self, limit: usize) -> StorageResult<Vec<HandoffCase>> {
         let limit = limit.min(MAX_ENTRIES as usize) as i64;
         self.0
