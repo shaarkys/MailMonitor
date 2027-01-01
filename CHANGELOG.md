@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.6] - 2027-01-01
+
+### Added
+
+- Rules can also act on messages that are already in the list: on new messages only (as before), on new and all unread messages, or on all messages. The wider choices work after the next check for mail and then about once an hour.
+- Rule action "Delete permanently", with its own authorization and warning. A rule that deletes permanently, or that moves messages you already have, asks once more before it starts to work.
+- "Apply rules to selected messages" in the context menu and the Message menu. It shows how many messages would be moved or deleted and asks first.
+- A search field above the list of rules. Pointing at a rule shows all its conditions and actions.
+
+### Changed
+
+- Gmail over IMAP: Shift+Delete deletes permanently. MailMonitor moves the messages to the Trash of Gmail and deletes exactly these messages there, because elsewhere Gmail may only archive them.
+- A rule does not move or delete a message while an earlier rule that might protect it, stop the processing or move it cannot be decided, because the text of the message is unavailable or a regular expression took too long.
+
+### Fixed
+
+- The choice "Show all rules" in the rule history is remembered.
+
+### Known limitations
+
+- Permanent deletion at Gmail and the new choices of the rules were tested with simulated servers and demo mail, not with a real account.
+- Gmail over POP3 still cannot delete permanently.
+
 ## [0.2.0-beta.5] - 2026-12-31
 
 ### Fixed
