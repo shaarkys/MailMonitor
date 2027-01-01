@@ -3564,16 +3564,16 @@ Kategorien: {1}</value>
     <value>das Konto erlaubt nur das Lesen</value>
   </data>
   <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
-    <value>das Verschieben von Nachrichten ist für diese Regel nicht autorisiert</value>
+    <value>das Verschieben oder Löschen von Nachrichten ist für diese Regel nicht erlaubt</value>
   </data>
   <data name="RuleHistory_Reason_Protected" xml:space="preserve">
     <value>die Nachricht ist durch eine frühere Regel geschützt</value>
   </data>
   <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
-    <value>eine andere Regel verschiebt diese Nachricht bereits</value>
+    <value>eine andere Regel verschiebt oder löscht diese Nachricht bereits</value>
   </data>
   <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
-    <value>die Höchstzahl verschobener Nachrichten pro Durchlauf wurde erreicht</value>
+    <value>das Limit verschobener oder gelöschter Nachrichten pro Durchlauf wurde erreicht</value>
   </data>
   <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
     <value>bereits früher ausgeführt</value>
@@ -3678,7 +3678,7 @@ Kategorien: {1}</value>
     <value>Bedingungen zu tief verschachtelt</value>
   </data>
   <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
-    <value>Verschieben von Nachrichten nicht autorisiert</value>
+    <value>Verschieben oder Löschen von Nachrichten nicht erlaubt</value>
   </data>
   <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
     <value>Nachricht geschützt</value>
@@ -3696,7 +3696,7 @@ Kategorien: {1}</value>
     <value>Nachrichtentext nicht verfügbar</value>
   </data>
   <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
-    <value>Höchstzahl verschobener Nachrichten erreicht</value>
+    <value>Limit verschobener oder gelöschter Nachrichten erreicht</value>
   </data>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Alle Konten</value>
@@ -3735,10 +3735,10 @@ Kategorien: {1}</value>
     <value>Test ausführen</value>
   </data>
   <data name="RuleNotice_NotAuthorized" xml:space="preserve">
-    <value>Die Regel ist aktiv, aber das Verschieben von Nachrichten ist nicht autorisiert; es wird daher nur im Verlauf aufgezeichnet.</value>
+    <value>Die Regel ist aktiv, aber das Verschieben oder Löschen von Nachrichten ist nicht erlaubt. Es wird daher nur im Verlauf festgehalten.</value>
   </data>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
-    <value>Diese Regel schützt und verschiebt Nachrichten. Der Schutz gilt nur für nachfolgende Regeln.</value>
+    <value>Diese Regel schützt Nachrichten und verschiebt oder löscht sie zugleich. Der Schutz gilt nur für nachfolgende Regeln.</value>
   </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>Die Regel ist deaktiviert.</value>
@@ -3842,8 +3842,107 @@ Kategorien: {1}</value>
   <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
     <value>Ich erlaube dieser Regel, Nachrichten automatisch als Spam zu melden</value>
   </data>
+  <data name="RuleEditor_Authorize_DeletePermanently" xml:space="preserve">
+    <value>Ich erlaube dieser Regel, Nachrichten automatisch und endgültig zu löschen</value>
+  </data>
+  <data name="RuleEditor_PermanentTitle" xml:space="preserve">
+    <value>Achtung: Diese Regel kann Nachrichten ohne Rückfrage endgültig löschen</value>
+  </data>
+  <data name="RuleEditor_PermanentWarning" xml:space="preserve">
+    <value>Gelöschte Nachrichten bleiben nicht im Papierkorb und können nicht wiederhergestellt werden. Pro Durchlauf werden höchstens {0} Nachrichten je Konto gelöscht, die übrigen bleiben, wo sie sind. Testen Sie die Regel zuerst und prüfen Sie, ob der Papierkorb genügt.</value>
+  </data>
+  <data name="RuleEditor_Reach" xml:space="preserve">
+    <value>Nachrichten</value>
+  </data>
+  <data name="RuleEditor_ReachNew" xml:space="preserve">
+    <value>Nur neue</value>
+  </data>
+  <data name="RuleEditor_ReachUnread" xml:space="preserve">
+    <value>Neue und alle ungelesenen</value>
+  </data>
+  <data name="RuleEditor_ReachAll" xml:space="preserve">
+    <value>Alle, auch gelesene</value>
+  </data>
+  <data name="RuleEditor_ReachHelpNew" xml:space="preserve">
+    <value>Aktionen auf dem Server betreffen nur Nachrichten, die ab jetzt eintreffen. Hervorhebungen und Kategorien erscheinen bei allen Nachrichten.</value>
+  </data>
+  <data name="RuleEditor_ReachHelpWide" xml:space="preserve">
+    <value>Im aktiven Modus gelten die Aktionen auch für Nachrichten, die MailMonitor bereits anzeigt: nach dem nächsten Abruf und dann etwa einmal pro Stunde. Die Übergabe an Agenten betrifft nur neue Nachrichten.</value>
+  </data>
+  <data name="RuleEditor_ReachWarning" xml:space="preserve">
+    <value>Die Regel betrifft auch bereits vorhandene Nachrichten und kann so nach und nach einen großen Teil des Postfachs verschieben oder löschen.</value>
+  </data>
+  <data name="RuleAction_DeletePermanently" xml:space="preserve">
+    <value>Endgültig löschen</value>
+  </data>
+  <data name="Rules_Badge_Permanent" xml:space="preserve">
+    <value>Löscht endgültig</value>
+  </data>
+  <data name="Rules_RiskTitle" xml:space="preserve">
+    <value>Diese Regel einschalten?</value>
+  </data>
+  <data name="Rules_RiskMessage" xml:space="preserve">
+    <value>Die Regel „{0}“ arbeitet ohne Rückfrage:</value>
+  </data>
+  <data name="Rules_RiskPermanent" xml:space="preserve">
+    <value>Sie löscht Nachrichten endgültig. Sie lassen sich nicht wiederherstellen, auch nicht aus dem Papierkorb.</value>
+  </data>
+  <data name="Rules_RiskConfirm" xml:space="preserve">
+    <value>Regel einschalten</value>
+  </data>
+  <data name="Rules_Search" xml:space="preserve">
+    <value>Regel suchen</value>
+  </data>
+  <data name="Rules_SearchNothing" xml:space="preserve">
+    <value>Keine Regel gefunden.</value>
+  </data>
+  <data name="RuleHistory_Reason_ProtectionUnknown" xml:space="preserve">
+    <value>der Text der Nachricht war nicht verfügbar, eine frühere Regel könnte sie also schützen</value>
+  </data>
+  <data name="RuleHistory_Reason_MovedToTrash" xml:space="preserve">
+    <value>die Nachricht wurde nur in den Papierkorb verschoben; löschen Sie sie dort</value>
+  </data>
+  <data name="Command_ApplyRules" xml:space="preserve">
+    <value>Regeln auf ausgewählte Nachrichten anwenden</value>
+  </data>
+  <data name="ApplyRules_Title" xml:space="preserve">
+    <value>Regeln anwenden</value>
+  </data>
+  <data name="ApplyRules_Running" xml:space="preserve">
+    <value>Regeln werden ausgewertet…</value>
+  </data>
+  <data name="ApplyRules_Confirm" xml:space="preserve">
+    <value>Die Regeln führen mit den ausgewählten Nachrichten Folgendes aus:</value>
+  </data>
+  <data name="ApplyRules_Permanent" xml:space="preserve">
+    <value>Endgültig gelöschte Nachrichten lassen sich nicht wiederherstellen, auch nicht aus dem Papierkorb.</value>
+  </data>
+  <data name="ApplyRules_NoRules" xml:space="preserve">
+    <value>Für die Konten der ausgewählten Nachrichten gilt keine eingeschaltete Regel.</value>
+  </data>
+  <data name="ApplyRules_Nothing" xml:space="preserve">
+    <value>Die Regeln wurden ausgewertet. Auf dem Server ist mit den ausgewählten Nachrichten nichts zu tun.</value>
+  </data>
+  <data name="ApplyRules_Refused" xml:space="preserve">
+    <value>Nicht möglich ({0}): {1}</value>
+  </data>
+  <data name="ApplyRules_Simulation" xml:space="preserve">
+    <value>Auch Regeln in Simulation oder ohne Erlaubnis treffen zu (Nachrichten: {0}). Sie ändern auf dem Server nichts.</value>
+  </data>
+  <data name="ApplyRules_Limit" xml:space="preserve">
+    <value>Auf einmal werden höchstens {0} Nachrichten je Konto verschoben oder gelöscht. {1} weitere bleiben; wenden Sie die Regeln dafür erneut an.</value>
+  </data>
+  <data name="ApplyRules_HeldBack" xml:space="preserve">
+    <value>Nicht verschoben oder gelöscht werden {0} Nachrichten. Eine Regel weiter oben könnte sie schützen, ließ sich aber nicht auswerten.</value>
+  </data>
+  <data name="ApplyRules_Done" xml:space="preserve">
+    <value>Regeln angewendet. Aktionen ausgeführt: {0}, ausgelassen: {1}, fehlgeschlagen: {2}</value>
+  </data>
+  <data name="ApplyRules_Failed" xml:space="preserve">
+    <value>Die Regeln konnten nicht angewendet werden.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
-    <value>Nachrichten werden auf dem Server ohne Nachfrage verschoben. Pro Durchlauf werden höchstens {0} Nachrichten je Konto verschoben; die übrigen warten auf den nächsten Durchlauf. Testen Sie die Regel zuerst.</value>
+    <value>Nachrichten werden auf dem Server ohne Nachfrage verschoben. Pro Durchlauf werden höchstens {0} Nachrichten je Konto verschoben; die übrigen bleiben, wo sie sind. Testen Sie die Regel zuerst.</value>
   </data>
   <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
     <value>Um einen Ordner auszuwählen, beschränken Sie die Regel auf genau ein Konto.</value>
@@ -3984,7 +4083,7 @@ Kategorien: {1}</value>
     <value>Als gelesen markieren</value>
   </data>
   <data name="RuleEditor_Destructive" xml:space="preserve">
-    <value>Nachricht verschieben</value>
+    <value>Verschieben oder löschen</value>
   </data>
   <data name="RuleEditor_FolderWatermark" xml:space="preserve">
     <value>Ordnername</value>
@@ -4006,6 +4105,9 @@ Kategorien: {1}</value>
   </data>
   <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
     <value>Verschiebt E-Mails (nicht autorisiert)</value>
+  </data>
+  <data name="Rules_Badge_PermanentNotAuthorized" xml:space="preserve">
+    <value>Löscht endgültig (nicht autorisiert)</value>
   </data>
   <data name="Common_ColorSwatch" xml:space="preserve">
     <value>Farbe {0}</value>

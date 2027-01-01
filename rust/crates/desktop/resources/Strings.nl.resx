@@ -3564,16 +3564,16 @@ Categorieën: {1}</value>
     <value>het account staat alleen lezen toe</value>
   </data>
   <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
-    <value>het verplaatsen van berichten is niet geautoriseerd voor deze regel</value>
+    <value>verplaatsen of verwijderen van berichten is niet toegestaan voor deze regel</value>
   </data>
   <data name="RuleHistory_Reason_Protected" xml:space="preserve">
     <value>het bericht wordt beschermd door een eerdere regel</value>
   </data>
   <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
-    <value>een andere regel verplaatst dit bericht al</value>
+    <value>een andere regel verplaatst of verwijdert dit bericht al</value>
   </data>
   <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
-    <value>de limiet voor verplaatste berichten per uitvoering is bereikt</value>
+    <value>de limiet van verplaatste of verwijderde berichten per uitvoering is bereikt</value>
   </data>
   <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
     <value>eerder al uitgevoerd</value>
@@ -3678,7 +3678,7 @@ Categorieën: {1}</value>
     <value>voorwaarden te diep genest</value>
   </data>
   <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
-    <value>verplaatsen van berichten niet geautoriseerd</value>
+    <value>verplaatsen of verwijderen van berichten niet toegestaan</value>
   </data>
   <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
     <value>bericht beschermd</value>
@@ -3696,7 +3696,7 @@ Categorieën: {1}</value>
     <value>berichttekst niet beschikbaar</value>
   </data>
   <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
-    <value>limiet voor verplaatste berichten bereikt</value>
+    <value>limiet van verplaatste of verwijderde berichten bereikt</value>
   </data>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Alle accounts</value>
@@ -3735,10 +3735,10 @@ Categorieën: {1}</value>
     <value>Test uitvoeren</value>
   </data>
   <data name="RuleNotice_NotAuthorized" xml:space="preserve">
-    <value>De regel is actief, maar het verplaatsen van berichten is niet geautoriseerd, dus dit wordt alleen in de geschiedenis vastgelegd.</value>
+    <value>De regel is actief, maar verplaatsen of verwijderen van berichten is niet toegestaan. Het wordt daarom alleen in de geschiedenis vastgelegd.</value>
   </data>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
-    <value>Deze regel beschermt en verplaatst berichten. De bescherming geldt alleen voor latere regels.</value>
+    <value>Deze regel beschermt berichten en verplaatst of verwijdert ze tegelijk. De bescherming geldt alleen voor latere regels.</value>
   </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>De regel is uitgeschakeld.</value>
@@ -3842,8 +3842,107 @@ Categorieën: {1}</value>
   <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
     <value>Ik sta deze regel toe berichten automatisch als spam te melden</value>
   </data>
+  <data name="RuleEditor_Authorize_DeletePermanently" xml:space="preserve">
+    <value>Ik sta deze regel toe berichten automatisch en definitief te verwijderen</value>
+  </data>
+  <data name="RuleEditor_PermanentTitle" xml:space="preserve">
+    <value>Let op: deze regel kan berichten zonder te vragen definitief verwijderen</value>
+  </data>
+  <data name="RuleEditor_PermanentWarning" xml:space="preserve">
+    <value>Verwijderde berichten blijven niet in de prullenbak en kunnen niet worden hersteld. Per uitvoering worden hoogstens {0} berichten per account verwijderd; de rest blijft waar die is. Test de regel eerst en overweeg of de prullenbak volstaat.</value>
+  </data>
+  <data name="RuleEditor_Reach" xml:space="preserve">
+    <value>Berichten</value>
+  </data>
+  <data name="RuleEditor_ReachNew" xml:space="preserve">
+    <value>Alleen nieuwe</value>
+  </data>
+  <data name="RuleEditor_ReachUnread" xml:space="preserve">
+    <value>Nieuwe en alle ongelezen</value>
+  </data>
+  <data name="RuleEditor_ReachAll" xml:space="preserve">
+    <value>Alle, ook gelezen</value>
+  </data>
+  <data name="RuleEditor_ReachHelpNew" xml:space="preserve">
+    <value>Serveracties gelden alleen voor berichten die vanaf nu binnenkomen. Markeringen en categorieën verschijnen bij alle berichten.</value>
+  </data>
+  <data name="RuleEditor_ReachHelpWide" xml:space="preserve">
+    <value>In de actieve modus gelden de acties ook voor berichten die MailMonitor al toont: na de volgende controle en daarna ongeveer elk uur. Doorgeven aan agents geldt alleen voor nieuwe berichten.</value>
+  </data>
+  <data name="RuleEditor_ReachWarning" xml:space="preserve">
+    <value>De regel geldt ook voor berichten die u al hebt en kan zo stap voor stap een groot deel van het postvak verplaatsen of verwijderen.</value>
+  </data>
+  <data name="RuleAction_DeletePermanently" xml:space="preserve">
+    <value>Definitief verwijderen</value>
+  </data>
+  <data name="Rules_Badge_Permanent" xml:space="preserve">
+    <value>Verwijdert definitief</value>
+  </data>
+  <data name="Rules_RiskTitle" xml:space="preserve">
+    <value>Deze regel inschakelen?</value>
+  </data>
+  <data name="Rules_RiskMessage" xml:space="preserve">
+    <value>De regel “{0}” werkt zonder te vragen:</value>
+  </data>
+  <data name="Rules_RiskPermanent" xml:space="preserve">
+    <value>Hij verwijdert berichten definitief. Ze kunnen niet worden hersteld, ook niet uit de prullenbak.</value>
+  </data>
+  <data name="Rules_RiskConfirm" xml:space="preserve">
+    <value>Regel inschakelen</value>
+  </data>
+  <data name="Rules_Search" xml:space="preserve">
+    <value>Regel zoeken</value>
+  </data>
+  <data name="Rules_SearchNothing" xml:space="preserve">
+    <value>Geen regel gevonden.</value>
+  </data>
+  <data name="RuleHistory_Reason_ProtectionUnknown" xml:space="preserve">
+    <value>de tekst van het bericht was niet beschikbaar; een eerdere regel beschermt het mogelijk</value>
+  </data>
+  <data name="RuleHistory_Reason_MovedToTrash" xml:space="preserve">
+    <value>het bericht is alleen naar de prullenbak verplaatst; verwijder het daar</value>
+  </data>
+  <data name="Command_ApplyRules" xml:space="preserve">
+    <value>Regels toepassen op geselecteerde berichten</value>
+  </data>
+  <data name="ApplyRules_Title" xml:space="preserve">
+    <value>Regels toepassen</value>
+  </data>
+  <data name="ApplyRules_Running" xml:space="preserve">
+    <value>Regels worden geëvalueerd…</value>
+  </data>
+  <data name="ApplyRules_Confirm" xml:space="preserve">
+    <value>De regels doen het volgende met de geselecteerde berichten:</value>
+  </data>
+  <data name="ApplyRules_Permanent" xml:space="preserve">
+    <value>Definitief verwijderde berichten kunnen niet worden hersteld, ook niet uit de prullenbak.</value>
+  </data>
+  <data name="ApplyRules_NoRules" xml:space="preserve">
+    <value>Voor de accounts van de geselecteerde berichten geldt geen ingeschakelde regel.</value>
+  </data>
+  <data name="ApplyRules_Nothing" xml:space="preserve">
+    <value>De regels zijn geëvalueerd. Op de server hoeft er niets met de geselecteerde berichten te gebeuren.</value>
+  </data>
+  <data name="ApplyRules_Refused" xml:space="preserve">
+    <value>Niet mogelijk ({0}): {1}</value>
+  </data>
+  <data name="ApplyRules_Simulation" xml:space="preserve">
+    <value>Ook regels in simulatie of zonder toestemming komen overeen (berichten: {0}). Ze veranderen niets op de server.</value>
+  </data>
+  <data name="ApplyRules_Limit" xml:space="preserve">
+    <value>Per keer worden hoogstens {0} berichten per account verplaatst of verwijderd. Er blijven er nog {1}; pas de regels daarvoor opnieuw toe.</value>
+  </data>
+  <data name="ApplyRules_HeldBack" xml:space="preserve">
+    <value>Niet verplaatst of verwijderd: {0} berichten. Een regel erboven beschermt ze mogelijk, maar kon niet worden beoordeeld.</value>
+  </data>
+  <data name="ApplyRules_Done" xml:space="preserve">
+    <value>Regels toegepast. Acties uitgevoerd: {0}, overgeslagen: {1}, mislukt: {2}</value>
+  </data>
+  <data name="ApplyRules_Failed" xml:space="preserve">
+    <value>De regels konden niet worden toegepast.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
-    <value>Berichten worden zonder te vragen op de server verplaatst. Per uitvoering worden maximaal {0} berichten per account verplaatst; de rest wacht op de volgende uitvoering. Test de regel eerst.</value>
+    <value>Berichten worden zonder te vragen op de server verplaatst. Per uitvoering worden maximaal {0} berichten per account verplaatst; de rest blijft waar die is. Test de regel eerst.</value>
   </data>
   <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
     <value>Beperk de regel tot precies één account om een map te kiezen.</value>
@@ -3984,7 +4083,7 @@ Categorieën: {1}</value>
     <value>Als gelezen markeren</value>
   </data>
   <data name="RuleEditor_Destructive" xml:space="preserve">
-    <value>Bericht verplaatsen</value>
+    <value>Verplaatsen of verwijderen</value>
   </data>
   <data name="RuleEditor_FolderWatermark" xml:space="preserve">
     <value>Mapnaam</value>
@@ -4006,6 +4105,9 @@ Categorieën: {1}</value>
   </data>
   <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
     <value>Verplaatst e-mail (niet geautoriseerd)</value>
+  </data>
+  <data name="Rules_Badge_PermanentNotAuthorized" xml:space="preserve">
+    <value>Verwijdert definitief (niet geautoriseerd)</value>
   </data>
   <data name="Common_ColorSwatch" xml:space="preserve">
     <value>Kleur {0}</value>

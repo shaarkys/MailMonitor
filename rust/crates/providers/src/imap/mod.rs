@@ -157,8 +157,9 @@ impl Session {
         add(moves && self.roles.get(FolderRole::Trash).is_some(), Caps::MOVE_TO_TRASH | Caps::RESTORE_FROM_TRASH);
         add(moves && self.archive().is_some(), Caps::ARCHIVE);
         add(moves && self.roles.get(FolderRole::Junk).is_some(), Caps::REPORT_SPAM);
-        // What deletion does at Gmail depends on the settings of the user there (ADR 0007).
-        add(self.uid_plus && !self.gmail, Caps::PERMANENT_DELETE);
+        // Gmail deletes permanently only in its Trash (ADR 0007), so the messages must get there first.
+        let deletes = !self.gmail || (self.can_move && self.roles.get(FolderRole::Trash).is_some());
+        add(self.uid_plus && deletes, Caps::PERMANENT_DELETE);
         add(self.mod_seq, Caps::INCREMENTAL_SYNC);
         add(self.qresync, Caps::REPORTS_DELETIONS);
         add(self.client.has("IDLE"), Caps::PUSH_NOTIFICATIONS);

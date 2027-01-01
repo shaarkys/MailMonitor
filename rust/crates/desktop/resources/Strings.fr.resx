@@ -3564,16 +3564,16 @@ Catégories : {1}</value>
     <value>le compte n’autorise que la lecture</value>
   </data>
   <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
-    <value>le déplacement de messages n’est pas autorisé pour cette règle</value>
+    <value>le déplacement ou la suppression de messages n’est pas autorisé pour cette règle</value>
   </data>
   <data name="RuleHistory_Reason_Protected" xml:space="preserve">
     <value>le message est protégé par une règle précédente</value>
   </data>
   <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
-    <value>une autre règle déplace déjà ce message</value>
+    <value>une autre règle déplace ou supprime déjà ce message</value>
   </data>
   <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
-    <value>la limite de messages déplacés par exécution a été atteinte</value>
+    <value>la limite de messages déplacés ou supprimés par exécution a été atteinte</value>
   </data>
   <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
     <value>déjà effectué auparavant</value>
@@ -3678,7 +3678,7 @@ Catégories : {1}</value>
     <value>conditions imbriquées trop profondément</value>
   </data>
   <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
-    <value>déplacement de messages non autorisé</value>
+    <value>déplacement ou suppression de messages non autorisé</value>
   </data>
   <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
     <value>message protégé</value>
@@ -3696,7 +3696,7 @@ Catégories : {1}</value>
     <value>texte du message non disponible</value>
   </data>
   <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
-    <value>limite de messages déplacés atteinte</value>
+    <value>limite de messages déplacés ou supprimés atteinte</value>
   </data>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Tous les comptes</value>
@@ -3735,10 +3735,10 @@ Catégories : {1}</value>
     <value>Lancer le test</value>
   </data>
   <data name="RuleNotice_NotAuthorized" xml:space="preserve">
-    <value>La règle est active, mais le déplacement de messages n’est pas autorisé, il sera donc seulement consigné dans l’historique.</value>
+    <value>La règle est active, mais le déplacement ou la suppression de messages n’est pas autorisé : l’action sera seulement notée dans l’historique.</value>
   </data>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
-    <value>Cette règle protège et déplace des messages à la fois. La protection ne s’applique qu’aux règles suivantes.</value>
+    <value>Cette règle protège les messages et les déplace ou les supprime à la fois. La protection ne vaut que pour les règles suivantes.</value>
   </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>La règle est désactivée.</value>
@@ -3842,8 +3842,107 @@ Catégories : {1}</value>
   <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
     <value>J’autorise cette règle à signaler automatiquement des messages comme courrier indésirable</value>
   </data>
+  <data name="RuleEditor_Authorize_DeletePermanently" xml:space="preserve">
+    <value>J’autorise cette règle à supprimer des messages automatiquement et définitivement</value>
+  </data>
+  <data name="RuleEditor_PermanentTitle" xml:space="preserve">
+    <value>Danger : cette règle peut supprimer définitivement des messages sans demander</value>
+  </data>
+  <data name="RuleEditor_PermanentWarning" xml:space="preserve">
+    <value>Les messages supprimés ne restent pas dans la corbeille et ne peuvent pas être restaurés. Au plus {0} messages par compte sont supprimés par exécution ; les autres restent où ils sont. Testez d’abord la règle et voyez si la corbeille ne suffit pas.</value>
+  </data>
+  <data name="RuleEditor_Reach" xml:space="preserve">
+    <value>Messages</value>
+  </data>
+  <data name="RuleEditor_ReachNew" xml:space="preserve">
+    <value>Nouveaux seulement</value>
+  </data>
+  <data name="RuleEditor_ReachUnread" xml:space="preserve">
+    <value>Nouveaux et tous les non lus</value>
+  </data>
+  <data name="RuleEditor_ReachAll" xml:space="preserve">
+    <value>Tous, même lus</value>
+  </data>
+  <data name="RuleEditor_ReachHelpNew" xml:space="preserve">
+    <value>Les actions sur le serveur ne concernent que les messages qui arriveront désormais. Les surlignages et les catégories s’affichent sur tous les messages.</value>
+  </data>
+  <data name="RuleEditor_ReachHelpWide" xml:space="preserve">
+    <value>En mode actif, les actions s’appliquent aussi aux messages déjà affichés par MailMonitor : après la prochaine relève, puis environ une fois par heure. La transmission aux agents ne concerne que les nouveaux messages.</value>
+  </data>
+  <data name="RuleEditor_ReachWarning" xml:space="preserve">
+    <value>La règle touche aussi les messages déjà présents : elle peut déplacer ou supprimer peu à peu une grande partie de la boîte.</value>
+  </data>
+  <data name="RuleAction_DeletePermanently" xml:space="preserve">
+    <value>Supprimer définitivement</value>
+  </data>
+  <data name="Rules_Badge_Permanent" xml:space="preserve">
+    <value>Supprime définitivement</value>
+  </data>
+  <data name="Rules_RiskTitle" xml:space="preserve">
+    <value>Activer cette règle ?</value>
+  </data>
+  <data name="Rules_RiskMessage" xml:space="preserve">
+    <value>La règle « {0} » agira sans demander :</value>
+  </data>
+  <data name="Rules_RiskPermanent" xml:space="preserve">
+    <value>Elle supprime des messages définitivement. Ils ne peuvent pas être restaurés, même depuis la corbeille.</value>
+  </data>
+  <data name="Rules_RiskConfirm" xml:space="preserve">
+    <value>Activer la règle</value>
+  </data>
+  <data name="Rules_Search" xml:space="preserve">
+    <value>Rechercher une règle</value>
+  </data>
+  <data name="Rules_SearchNothing" xml:space="preserve">
+    <value>Aucune règle ne correspond.</value>
+  </data>
+  <data name="RuleHistory_Reason_ProtectionUnknown" xml:space="preserve">
+    <value>le texte du message n’était pas disponible : une règle antérieure le protège peut-être</value>
+  </data>
+  <data name="RuleHistory_Reason_MovedToTrash" xml:space="preserve">
+    <value>le message a seulement été déplacé dans la corbeille ; supprimez-le là</value>
+  </data>
+  <data name="Command_ApplyRules" xml:space="preserve">
+    <value>Appliquer les règles aux messages sélectionnés</value>
+  </data>
+  <data name="ApplyRules_Title" xml:space="preserve">
+    <value>Appliquer les règles</value>
+  </data>
+  <data name="ApplyRules_Running" xml:space="preserve">
+    <value>Évaluation des règles…</value>
+  </data>
+  <data name="ApplyRules_Confirm" xml:space="preserve">
+    <value>Les règles feront ceci avec les messages sélectionnés :</value>
+  </data>
+  <data name="ApplyRules_Permanent" xml:space="preserve">
+    <value>Les messages supprimés définitivement ne peuvent pas être restaurés, même depuis la corbeille.</value>
+  </data>
+  <data name="ApplyRules_NoRules" xml:space="preserve">
+    <value>Aucune règle activée ne s’applique aux comptes des messages sélectionnés.</value>
+  </data>
+  <data name="ApplyRules_Nothing" xml:space="preserve">
+    <value>Les règles ont été évaluées. Il n’y a rien à faire sur le serveur avec les messages sélectionnés.</value>
+  </data>
+  <data name="ApplyRules_Refused" xml:space="preserve">
+    <value>Impossible ({0}) : {1}</value>
+  </data>
+  <data name="ApplyRules_Simulation" xml:space="preserve">
+    <value>Des règles en simulation ou sans autorisation correspondent aussi (messages : {0}). Elles ne changent rien sur le serveur.</value>
+  </data>
+  <data name="ApplyRules_Limit" xml:space="preserve">
+    <value>Au plus {0} messages par compte sont déplacés ou supprimés à la fois. Il en reste {1} ; appliquez de nouveau les règles pour eux.</value>
+  </data>
+  <data name="ApplyRules_HeldBack" xml:space="preserve">
+    <value>Messages ni déplacés ni supprimés : {0}. Une règle placée plus haut pourrait les protéger, mais elle n’a pas pu être évaluée.</value>
+  </data>
+  <data name="ApplyRules_Done" xml:space="preserve">
+    <value>Règles appliquées. Actions effectuées : {0}, ignorées : {1}, échouées : {2}</value>
+  </data>
+  <data name="ApplyRules_Failed" xml:space="preserve">
+    <value>Les règles n’ont pas pu être appliquées.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
-    <value>Les messages sont déplacés sur le serveur sans demander. Au maximum {0} messages par compte sont déplacés en une exécution ; les autres attendent l’exécution suivante. Testez d’abord la règle.</value>
+    <value>Les messages sont déplacés sur le serveur sans demander. Au maximum {0} messages par compte sont déplacés en une exécution ; les autres restent où ils sont. Testez d’abord la règle.</value>
   </data>
   <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
     <value>Pour choisir un dossier, limitez la règle à un seul compte.</value>
@@ -3984,7 +4083,7 @@ Catégories : {1}</value>
     <value>Marquer comme lu</value>
   </data>
   <data name="RuleEditor_Destructive" xml:space="preserve">
-    <value>Déplacer le message</value>
+    <value>Déplacer ou supprimer</value>
   </data>
   <data name="RuleEditor_FolderWatermark" xml:space="preserve">
     <value>Nom du dossier</value>
@@ -4006,6 +4105,9 @@ Catégories : {1}</value>
   </data>
   <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
     <value>Déplace le courrier (non autorisé)</value>
+  </data>
+  <data name="Rules_Badge_PermanentNotAuthorized" xml:space="preserve">
+    <value>Supprime définitivement (non autorisé)</value>
   </data>
   <data name="Common_ColorSwatch" xml:space="preserve">
     <value>Couleur {0}</value>

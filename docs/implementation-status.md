@@ -16,7 +16,7 @@ status document are on the branch [`dotnet`](https://github.com/shaarkys/MailMon
 | Account wizard, discovery, connection test | Yes | Yes | First page | Discovery over the network not run |
 | Accounts window: edit, password, folders, colour, sound, sign-in state | Yes | Yes | Opened | The colour is chosen from swatches |
 | Several accounts at once, retry, pause, refresh | Yes | Yes | Demo | |
-| IMAP: IDLE, UIDVALIDITY, QRESYNC, move, permanent deletion | Yes | Yes, loopback servers | Real: receiving, reading, moving to Trash, deleting | |
+| IMAP: IDLE, UIDVALIDITY, QRESYNC, move, permanent deletion | Yes | Yes, loopback servers | Real: receiving, reading, moving to Trash, deleting | Gmail: permanent deletion through the Trash (2027-01-01) is tested with a loopback server only |
 | POP3: UIDL, TOP, deletion with verification | Yes | Yes, loopback servers | Real: sign-in and receiving | The sign-in that failed at first works since 0.2.0-beta.1. Deleting was not tried with a real server. |
 | Implicit TLS, STARTTLS, certificate check with revocation | Yes | Yes, synthetic chains | Real (with IMAP) | |
 | Microsoft sign-in (Windows account broker, browser) | Yes | Parts | Real | Not checked: work accounts with special requirements, see the manual tests |
@@ -28,6 +28,7 @@ status document are on the branch [`dotnet`](https://github.com/shaarkys/MailMon
 | Pictures from the internet on request | Yes | Yes, loopback | No | |
 | Read state, flag, trash, permanent deletion, mark and delete later | Yes | Yes | Read state | |
 | Rules: editor, test, history, import, export, PopMan text | Yes | Yes | Opened | Regular expressions: see below |
+| Rules for messages already listed, permanent deletion by a rule, applying rules to selected messages (2027-01-01) | Yes | Yes | Demo mode only | Not tried with real mail |
 | Handing new messages over to agents: choice in rules, permissions, queue, history ([ADR 0023](adr/0023-handing-messages-to-agents.md)), target ChatGPT Dots with an automatic tunnel ([ADR 0024](adr/0024-chatgpt-dots.md)) | Yes | Yes | Demo mode only | On 2026-12-30 a real Dot was notified through the automatic tunnel and read demo messages. Not tried: real mail, text and attachments with a real Dot, running for more than a day. |
 | Connection to ChatGPT in the status bar | Yes | Yes | Demo mode, turned off only | |
 | Export and import of all settings, without passwords and keys | Yes | Yes | Demo mode | Moving to a second computer not tried |
@@ -78,7 +79,7 @@ Use a separate Windows user or the portable copy, and test mailboxes only.
 3. Personal Outlook.com account. Google with an own registration.
 4. Leave the program running for more than an hour: the token has to be renewed without a dialog. Sign out in the accounts window.
 5. IMAP and POP3 at your usual providers: new mail through IDLE, sleep and wake-up, network off and on.
-6. In a test mailbox: move to Trash, permanent deletion, mark and delete, a rule that moves messages. Compare with webmail.
+6. In a test mailbox: move to Trash, permanent deletion, mark and delete, a rule that moves messages, a rule that deletes permanently, rules applied to selected messages. Compare with webmail. At Gmail check that Shift+Delete leaves the message neither in the Trash nor in All Mail.
 7. Open a copy of an existing data folder: accounts, rules, read marks and passwords have to be there. Then open the same copy with .NET.
 8. Installer over the .NET version and back; uninstall; start with Windows.
 9. ARM64: everything above at least once.

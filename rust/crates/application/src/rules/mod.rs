@@ -13,9 +13,9 @@ use async_trait::async_trait;
 use mailmonitor_core::{
     accounts::AccountId,
     messages::MessageKey,
-    rules::{RuleAnnotation, RuleEvaluationResult, RuleEvaluationWarning},
+    rules::{RuleActionKind, RuleAnnotation, RuleEvaluationResult, RuleEvaluationWarning},
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use tokio_util::sync::CancellationToken;
 
 /// Current rule results of messages (used by notifications).
@@ -39,6 +39,9 @@ pub struct RuleRunRequest {
     pub messages: Vec<MessageKey>,
     /// Also execute server actions of active rules, subject to every safeguard and the ledger.
     pub execute_server_actions: bool,
+    /// The user confirmed this run with these actions: every other one is left out, and what the rules did to the messages
+    /// before does not count. `None` = a run with the same protection against repetition as a cycle.
+    pub confirmed: Option<HashSet<(MessageKey, RuleActionKind)>>,
 }
 impl RuleRunRequest {
     /// Upper bound of messages per run.
@@ -70,6 +73,8 @@ impl RuleRunSummary {
 pub struct RuleSimulationRequest {
     /// `None` = all accounts.
     pub account_id: Option<AccountId>,
+    /// Exactly these messages (at most [`RuleRunRequest::MAX_MESSAGES`]); empty = the newest ones.
+    pub messages: Vec<MessageKey>,
     /// Newest cached messages to test (clamped to 1..=[`Self::MAX_MESSAGES_LIMIT`]).
     pub max_messages: usize,
 }
@@ -79,7 +84,7 @@ impl RuleSimulationRequest {
 }
 impl Default for RuleSimulationRequest {
     fn default() -> Self {
-        Self { account_id: None, max_messages: 500 }
+        Self { account_id: None, messages: vec![], max_messages: 500 }
     }
 }
 
@@ -91,6 +96,8 @@ pub struct RuleSimulationItem {
     pub subject: String,
     /// The matches with the actions they would perform.
     pub result: RuleEvaluationResult,
+    /// Order and id of a rule that could not be evaluated: destructive actions of the rules below it are held back.
+    pub held_back_below: Option<(i32, uuid::Uuid)>,
 }
 
 /// Result of a dry run.

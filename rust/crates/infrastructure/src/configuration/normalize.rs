@@ -148,11 +148,15 @@ fn complete_rule(rule: &mut Object) {
     fill(rule, &RULE);
     text(rule, &["name"]);
     enum_name::<RuleExecutionMode>(rule, "mode");
+    // What cannot be read is the narrower choice: new messages, and the Trash instead of a permanent deletion.
+    enum_name::<RuleReach>(rule, "appliesTo");
+    discard_unreadable::<RuleReach>(rule, "appliesTo", &mut 0);
     if let Some(group) = object(rule, "conditions") {
         read_group(group);
     }
     for action in objects(rule, "actions") {
         enum_name::<RuleActionKind>(action, "kind");
+        discard_unreadable::<bool>(action, "permanently", &mut 0);
     }
 }
 

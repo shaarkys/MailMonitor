@@ -142,10 +142,16 @@ impl RuleEvaluation for RuleEvaluator {
         let mut destructive_selected = false;
         for rule in ordered {
             let mut scope = Scope { rule, warnings: &mut result.warnings };
-            if !self.has_leaf_condition(&rule.conditions, 1)
-                || self.evaluate_group(&rule.conditions, context, &mut scope, 1) != TriState::True
-            {
+            if !self.has_leaf_condition(&rule.conditions, 1) {
                 continue;
+            }
+            match self.evaluate_group(&rule.conditions, context, &mut scope, 1) {
+                TriState::True => {}
+                TriState::Unknown => {
+                    result.undecided.push(rule.id);
+                    continue;
+                }
+                TriState::False => continue,
             }
             let is_active = rule.mode == RuleExecutionMode::Active;
             let protects = rule.actions.iter().any(|a| a.kind == RuleActionKind::Protect);

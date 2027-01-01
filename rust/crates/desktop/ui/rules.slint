@@ -6,13 +6,13 @@ import {
 import { Card, Note, Field, ColorPicker, ColorChoice, Page, MasterList, MasterRow, StatusText, ButtonRow, Pill, Warning } from "account-parts.slint";
 
 export struct RuleItem {
-    name: string, caption: string, enabled: bool, active: bool, mode: string,
+    name: string, caption: string, tip: string, enabled: bool, active: bool, mode: string,
     destructive: string, destructive-warning: bool, has-swatch: bool, swatch: color, dirty: bool,
 }
 
 /// Everything the user edits, except the conditions and the accounts.
 export struct RuleFields {
-    name: string, selected-accounts: int, active: int, stop: bool, root-mode: int,
+    name: string, selected-accounts: int, active: int, reach: int, stop: bool, root-mode: int,
     highlight: bool, color: string, categorize: bool, categories: string, silence: bool, play-sound: bool, sound: int,
     protect: bool, mark-deletion: bool, flag: bool, mark-read: bool, destructive: int, folder: string, authorized: bool,
     handoff: int, handoff-text: bool, handoff-attachments: bool, handoff-allowed: bool,
@@ -21,7 +21,8 @@ export struct RuleFields {
 /// What is shown besides the fields.
 export struct RuleDetail {
     id: string, name: string, has-swatch: bool, swatch: color, dirty: bool, unknown-accounts: string,
-    complex: bool, complex-text: string, has-destructive: bool, to-folder: bool, authorization: string, warning: string,
+    complex: bool, complex-text: string, has-destructive: bool, to-folder: bool, authorization: string, warning-title: string, warning: string,
+    reach-help: string,
     server-note: bool, folder-status: string,
     /// Handing over to an agent: offered at all, chosen, what it gets, and the text of the consent.
     show-handoff: bool, has-handoff: bool, handoff-data: string, handoff-consent: string,
@@ -192,8 +193,13 @@ component Bullet inherits HorizontalLayout {
 }
 
 export component RulesWindow inherits AppWindow {
+    /// The rules that match the search.
     in property <[RuleItem]> rules;
+    in property <int> rule-count;
+    /// Line of the shown rule in the list; -1 when the search hides it.
     in property <int> selected: -1;
+    in property <bool> has-rule;
+    in-out property <string> search;
     in-out property <int> tab;
     in-out property <RuleFields> fields;
     in property <RuleDetail> detail;
@@ -219,6 +225,7 @@ export component RulesWindow inherits AppWindow {
     in-out property <bool> all-history;
     in property <[RuleHistoryItem]> history;
     in property <string> history-status;
+    callback searched();
     callback select(int);
     callback enable-toggled(int);
     callback edited();
@@ -251,9 +258,10 @@ export component RulesWindow inherits AppWindow {
         key-pressed(event) => {
             if event.text == Key.Escape { root.done(); return accept; }
             if event.modifiers.control && event.text == "s" {
-                if root.selected >= 0 && root.detail.dirty { root.command(RuleCommand.save); }
+                if root.has-rule && root.detail.dirty { root.command(RuleCommand.save); }
                 return accept;
             }
+            if event.modifiers.control && event.text == "f" && root.rule-count > 0 { search-field.focus(); return accept; }
             if event.modifiers.control && event.text == "n" { root.command(RuleCommand.new); return accept; }
             reject
         }
@@ -272,12 +280,12 @@ export component RulesWindow inherits AppWindow {
                             Heading { text: Tr.t("Rules_List"); horizontal-stretch: 1; }
                             FlatButton {
                                 icon: @image-url("icons/ArrowUp.svg"); name: Tr.t("Rules_MoveUp"); tip: Tr.t("Rules_MoveUp");
-                                enabled: root.selected > 0;
+                                enabled: root.search == "" && root.selected > 0;
                                 clicked => { root.command(RuleCommand.move-up); }
                             }
                             FlatButton {
                                 icon: @image-url("icons/ArrowDown.svg"); name: Tr.t("Rules_MoveDown"); tip: Tr.t("Rules_MoveDown");
-                                enabled: root.selected >= 0 && root.selected < root.rules.length - 1;
+                                enabled: root.search == "" && root.selected >= 0 && root.selected < root.rules.length - 1;
                                 clicked => { root.command(RuleCommand.move-down); }
                             }
                             FlatButton {
@@ -285,11 +293,27 @@ export component RulesWindow inherits AppWindow {
                                 clicked => { root.command(RuleCommand.new); }
                             }
                         }
+                        VerticalLayout {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            padding-bottom: 4px;
+                            search-field := LineEdit {
+                                enabled: root.rule-count > 0;
+                                text <=> root.search;
+                                placeholder-text: Tr.t("Rules_Search") + " (Ctrl+F)";
+                                accessible-label: Tr.t("Rules_Search");
+                                edited => { root.searched(); }
+                                key-pressed(event) => {
+                                    if event.text == Key.Escape && self.text != "" { root.search = ""; root.searched(); return accept; }
+                                    reject
+                                }
+                            }
+                        }
                         if root.rules.length == 0: VerticalLayout {
                             padding: 12px;
                             vertical-stretch: 1;
                             alignment: start;
-                            Hint { text: Tr.t("Rules_EmptyList"); }
+                            Hint { text: root.rule-count == 0 ? Tr.t("Rules_EmptyList") : Tr.t("Rules_SearchNothing"); }
                         }
                         if root.rules.length > 0: list := MasterList {
                             label: Tr.t("Rules_List");
@@ -300,6 +324,7 @@ export component RulesWindow inherits AppWindow {
                                 selected: index == root.selected;
                                 focused: list.has-focus;
                                 name: rule.name;
+                                tip: rule.tip;
                                 select => { list.focus(); root.select(index); }
                                 VerticalLayout {
                                     alignment: center;
@@ -340,14 +365,14 @@ export component RulesWindow inherits AppWindow {
                 Rectangle {
                     horizontal-stretch: 1;
                     background: Theme.content;
-                    if root.selected < 0: VerticalLayout {
+                    if !root.has-rule: VerticalLayout {
                         alignment: center;
                         padding: 24px;
                         spacing: 12px;
                         HorizontalLayout { alignment: center; Icon { size: 32px; tone: Tone.muted; source: @image-url("icons/Filter.svg"); } }
-                        if root.rules.length == 0: Heading { text: Tr.t("Rules_EmptyTitle"); font-size: Theme.font * 1.3; horizontal-alignment: center; }
-                        Hint { text: root.rules.length == 0 ? Tr.t("Rules_EmptyText") : Tr.t("Rules_SelectPrompt"); horizontal-alignment: center; }
-                        if root.rules.length == 0: HorizontalLayout {
+                        if root.rule-count == 0: Heading { text: Tr.t("Rules_EmptyTitle"); font-size: Theme.font * 1.3; horizontal-alignment: center; }
+                        Hint { text: root.rule-count == 0 ? Tr.t("Rules_EmptyText") : Tr.t("Rules_SelectPrompt"); horizontal-alignment: center; }
+                        if root.rule-count == 0: HorizontalLayout {
                             alignment: center;
                             spacing: 8px;
                             Button { text: Tr.t("Rules_New"); primary: true; clicked => { root.command(RuleCommand.new); } }
@@ -355,7 +380,7 @@ export component RulesWindow inherits AppWindow {
                         }
                     }
                     VerticalLayout {
-                        visible: root.selected >= 0;
+                        visible: root.has-rule;
                         HorizontalLayout {
                             padding: 12px;
                             padding-left: 20px;
@@ -421,6 +446,16 @@ export component RulesWindow inherits AppWindow {
                                                 }
                                             }
                                             if root.detail.unknown-accounts != "": Hint { text: root.detail.unknown-accounts; }
+                                        }
+                                        Field {
+                                            label: Tr.t("RuleEditor_Reach");
+                                            label-offset: 7px;
+                                            VerticalLayout {
+                                                HorizontalLayout { alignment: start; OptionButton { text: Tr.t("RuleEditor_ReachNew"); checked: root.fields.reach == 0; picked => { root.fields.reach = 0; root.edited(); } } }
+                                                HorizontalLayout { alignment: start; OptionButton { text: Tr.t("RuleEditor_ReachUnread"); checked: root.fields.reach == 1; picked => { root.fields.reach = 1; root.edited(); } } }
+                                                HorizontalLayout { alignment: start; OptionButton { text: Tr.t("RuleEditor_ReachAll"); checked: root.fields.reach == 2; picked => { root.fields.reach = 2; root.edited(); } } }
+                                            }
+                                            Hint { text: root.detail.reach-help; }
                                         }
                                         Field {
                                             label: Tr.t("RuleEditor_Mode");
@@ -673,7 +708,7 @@ export component RulesWindow inherits AppWindow {
                                             if root.detail.folder-status != "": Hint { text: root.detail.folder-status; }
                                         }
                                         if root.detail.has-destructive: Warning {
-                                            title: Tr.t("RuleEditor_DestructiveTitle");
+                                            title: root.detail.warning-title;
                                             text: root.detail.warning;
                                             HorizontalLayout {
                                                 spacing: 4px;

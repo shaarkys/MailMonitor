@@ -126,7 +126,11 @@ impl Host for AppHost {
         let rules = self.rules.clone();
         // Evaluating thousands of messages would block the UI thread.
         let run = tokio::spawn(async move {
-            let request = RuleSimulationRequest { account_id: account, max_messages: RuleSimulationRequest::MAX_MESSAGES_LIMIT };
+            let request = RuleSimulationRequest {
+                account_id: account,
+                max_messages: RuleSimulationRequest::MAX_MESSAGES_LIMIT,
+                ..Default::default()
+            };
             rules.simulate(&[rule], &request, &cancel).await
         });
         match run.await {
@@ -192,6 +196,8 @@ struct State {
     context: Rc<Context>,
     editors: Vec<Editor>,
     selected: Option<Uuid>,
+    /// Only the rules that contain these words are listed.
+    search: String,
     tab: i32,
     status: (String, bool),
     test: TestState,
@@ -207,6 +213,10 @@ impl State {
     }
     fn editor(&self) -> Option<&Editor> {
         Some(&self.editors[self.index()?])
+    }
+    /// The listed rules. A rule with unsaved edits never disappears while it is shown.
+    fn listed(&self) -> impl Iterator<Item = &Editor> {
+        self.editors.iter().filter(|e| e.matches(&self.search) || (self.selected == Some(e.id()) && e.is_dirty()))
     }
 }
 
@@ -295,6 +305,10 @@ impl RulesModel {
             let keep = select.or(state.selected);
             state.editors = rules.into_iter().map(|r| Editor::new(r, context.clone(), false)).collect();
             state.context = context;
+            state.history.all = configuration.ui.rule_history_all;
+            if select.is_some() {
+                state.search.clear();
+            }
             keep.filter(|id| state.position(*id).is_some()).or(state.editors.first().map(Editor::id))
         };
         self.set_selected(selected).await;
@@ -350,6 +364,7 @@ impl RulesModel {
             let mut state = self.state.borrow_mut();
             let editor = Editor::new(rule, state.context.clone(), true);
             let index = index.min(state.editors.len());
+            state.search.clear();
             state.editors.insert(index, editor);
             state.tab = EDITOR_TAB;
         }
@@ -418,6 +433,9 @@ impl RulesModel {
             self.report(tr("Rules_FixProblems"), true);
             return false;
         };
+        if !self.confirm_risk(id, Editor::new_risk).await {
+            return false;
+        }
         let mut stored = rule.clone();
         let saved = self
             .store_with_consent(|c| {
@@ -444,6 +462,18 @@ impl RulesModel {
         saved
     }
 
+    /// A rule that deletes permanently, or moves messages that are already there, needs a last confirmation.
+    async fn confirm_risk(&self, id: Uuid, risk: impl FnOnce(&Editor) -> Option<String>) -> bool {
+        let message = {
+            let state = self.state.borrow();
+            state.position(id).and_then(|i| risk(&state.editors[i]))
+        };
+        match message {
+            Some(message) => self.host.confirm(tr("Rules_RiskTitle"), &message, tr("Rules_RiskConfirm"), true).await,
+            None => true,
+        }
+    }
+
     /// The check box of the list: stored at once, without the other edits. A new rule is only changed here.
     async fn set_enabled(&self, id: Uuid, enabled: bool) {
         let is_new = self.edit_rule(id, |e| {
@@ -451,6 +481,10 @@ impl RulesModel {
             e.is_new()
         });
         if is_new != Some(false) {
+            return;
+        }
+        if enabled && !self.confirm_risk(id, Editor::risk_when_enabled).await {
+            self.edit_rule(id, |e| e.set_enabled(false));
             return;
         }
         let change = |c: &AppConfiguration| {
@@ -752,6 +786,9 @@ impl RulesModel {
 
     async fn show_all_history(&self, all: bool) {
         self.state.borrow_mut().history.all = all;
+        if let Err(error) = self.configuration.update_ui(|ui| ui.rule_history_all = all).await {
+            tracing::warn!(%error, "The choice for the rule history could not be saved");
+        }
         self.refresh_history().await;
     }
 
@@ -995,7 +1032,12 @@ fn create_window() -> Result<(RulesWindow, Rc<Lists>), slint::PlatformError> {
 fn render(model: &RulesModel, window: &RulesWindow, lists: &Lists) {
     let strings = |texts: &[String]| texts.iter().map(SharedString::from).collect::<Vec<_>>();
     let state = model.state.borrow();
-    update_model(&lists.rules, state.editors.iter().map(Editor::item).collect());
+    update_model(&lists.rules, state.listed().map(Editor::item).collect());
+    window.set_rule_count(state.editors.len() as i32);
+    window.set_has_rule(state.editor().is_some());
+    if window.get_search() != state.search {
+        window.set_search(state.search.as_str().into());
+    }
     window.set_status(state.status.0.as_str().into());
     window.set_status_error(state.status.1);
     let accounts = state.context.accounts.iter().map(|a| account_name(Some(a)));
@@ -1022,7 +1064,7 @@ fn render(model: &RulesModel, window: &RulesWindow, lists: &Lists) {
             window.set_fields(editor.fields().clone());
         }
     }
-    window.set_selected(state.index().map_or(-1, |i| i as i32));
+    window.set_selected(state.listed().position(|e| state.selected == Some(e.id())).map_or(-1, |i| i as i32));
     let tab = state.tab;
     drop(state);
     if window.get_tab() != tab {
@@ -1037,7 +1079,13 @@ fn connect(model: &Rc<RulesModel>, window: &RulesWindow, lists: Rc<Lists>) {
             render(&model, &window, &shown);
         }
     }));
-    let id_at = |model: &RulesModel, index: i32| model.state.borrow().editors.get(index as usize).map(Editor::id);
+    let id_at = |model: &RulesModel, index: i32| model.state.borrow().listed().nth(index as usize).map(Editor::id);
+    let (searching, weak) = (model.clone(), window.as_weak());
+    window.on_searched(move || {
+        let Some(window) = weak.upgrade() else { return };
+        searching.state.borrow_mut().search = window.get_search().into();
+        searching.notify();
+    });
     let selecting = model.clone();
     window.on_select(move |index| {
         let (Some(id), model) = (id_at(&selecting, index), selecting.clone()) else { return };
@@ -1481,6 +1529,60 @@ mod tests {
         assert_eq!(shared.rules().await.len(), 1);
     }
 
+    fn permanent(name: &str) -> MailRule {
+        MailRule { actions: rule("", 0, &[(RuleActionKind::DeletePermanently, None)]).actions, ..dangerous(name) }
+    }
+
+    #[tokio::test]
+    async fn a_rule_that_deletes_permanently_is_confirmed_before_it_works() {
+        let _language = test_language(Language::English);
+        let (shared, model) = create(vec![MailRule { is_enabled: false, ..permanent("Purge") }]).await;
+        let (id, answers) = (id_at(&model, 0), &shared.fixture.answers);
+        answers.confirm.set(false);
+        model.set_enabled(id, true).await;
+        assert!(!shared.rules().await[0].is_enabled && !model.has_unsaved_changes());
+        assert_eq!(answers.asked.borrow_mut().pop().unwrap().0, tr("Rules_RiskTitle"));
+        answers.confirm.set(true);
+        model.set_enabled(id, true).await;
+        assert!(shared.rules().await[0].is_enabled);
+
+        // Another condition concerns other messages.
+        model.edit(|e| e.change_condition(None, 0, |c| c.value = "everything".into()));
+        answers.confirm.set(false);
+        assert!(!model.save(id).await && model.has_unsaved_changes());
+        assert_eq!(shared.rules().await[0].conditions.conditions[0].value, "Purge");
+        answers.confirm.set(true);
+        assert!(model.save(id).await);
+        assert_eq!(shared.rules().await[0].conditions.conditions[0].value, "everything");
+    }
+
+    #[tokio::test]
+    async fn the_choice_of_the_history_is_remembered() {
+        let _language = test_language(Language::English);
+        let (shared, model) = create(plain(&["A"])).await;
+        assert!(!model.state.borrow().history.all);
+        model.show_all_history(true).await;
+        assert!(shared.fixture.configuration().await.ui.rule_history_all);
+        model.state.borrow_mut().history.all = false;
+        model.load(None).await.unwrap();
+        assert!(model.state.borrow().history.all);
+    }
+
+    #[tokio::test]
+    async fn the_search_narrows_the_list_but_not_the_shown_rule() {
+        let _language = test_language(Language::English);
+        let (_shared, model) = create(plain(&["Invoices", "News", "Newsletter"])).await;
+        let listed = |model: &RulesModel| model.state.borrow().listed().map(|e| e.fields().name.to_string()).collect::<Vec<_>>();
+        model.state.borrow_mut().search = "news".into();
+        assert_eq!((listed(&model), selected(&model)), (vec!["News".into(), "Newsletter".into()], 0));
+        rename(&model, "Edited");
+        assert_eq!(listed(&model), ["Edited", "News", "Newsletter"]);
+        model.discard(id_at(&model, 0)).await;
+        assert_eq!(listed(&model).len(), 2);
+        model.start_new(None).await;
+        assert_eq!(listed(&model).len(), 4, "a new rule is always visible");
+    }
+
     #[tokio::test]
     async fn a_copy_starts_in_simulation_without_authorization() {
         let _language = test_language(Language::English);
@@ -1586,14 +1688,14 @@ mod tests {
         rename(&model, "Unsaved name");
         let account = model.state.borrow().context.accounts[0].id;
         let matched = RuleMatch { rule: Arc::new(spam), actions: vec![], is_simulation: true };
-        let result =
-            RuleEvaluationResult { matches: vec![matched], effective_actions: vec![], is_protected: false, warnings: vec![] };
+        let result = RuleEvaluationResult { matches: vec![matched], effective_actions: vec![], ..Default::default() };
         *shared.result.borrow_mut() = Some(RuleSimulationResult {
             messages_evaluated: 40,
             matches: vec![mailmonitor_application::rules::RuleSimulationItem {
                 key: MessageKey::new(account, "1"),
                 subject: "Spam offer".into(),
                 result,
+                held_back_below: None,
             }],
             warnings: vec![],
         });
@@ -1731,6 +1833,7 @@ mod tests {
             key: key(i),
             subject: "Your code is 1234".into(),
             result: RuleEvaluationResult::default(),
+            held_back_below: None,
         };
         *shared.result.borrow_mut() =
             Some(RuleSimulationResult { messages_evaluated: 2, matches: vec![result(0), result(1)], warnings: vec![] });
@@ -1796,7 +1899,12 @@ mod tests {
                 });
             });
             take("destructive", 1080, 2700);
-            take("small", 900, 600);
+            take("small", 940, 600);
+            model.edit(|e| {
+                e.choose_moving(Some(RuleActionKind::DeletePermanently));
+                e.change(|f| f.reach = 2);
+            });
+            take("permanent", 940, 2800);
             let account = model.state.borrow().context.accounts[0].id;
             {
                 let state = &mut *model.state.borrow_mut();

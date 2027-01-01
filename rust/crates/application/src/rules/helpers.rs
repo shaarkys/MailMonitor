@@ -33,6 +33,7 @@ pub fn to_operation_kind(kind: RuleActionKind) -> Option<MessageOperationKind> {
         RuleActionKind::MoveToTrash => Some(MessageOperationKind::MoveToTrash),
         RuleActionKind::MoveToFolder => Some(MessageOperationKind::MoveToFolder),
         RuleActionKind::ReportSpam => Some(MessageOperationKind::ReportSpam),
+        RuleActionKind::DeletePermanently => Some(MessageOperationKind::DeletePermanently),
         RuleActionKind::Highlight
         | RuleActionKind::AssignCategory
         | RuleActionKind::SuppressNotification

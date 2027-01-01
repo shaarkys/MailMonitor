@@ -623,6 +623,35 @@ async fn handover_to_agents_is_written_only_when_used() {
 }
 
 #[tokio::test]
+async fn permanent_deletion_and_reach_are_stored_so_that_earlier_versions_do_less() {
+    let s = Setup::new();
+    let mut configuration = dotnet_configuration();
+    s.store().save(&configuration).await.unwrap();
+    assert!(!s.read().contains("permanently") && !s.read().contains("appliesTo"));
+    let action = |kind| RuleAction { kind, argument: None };
+    configuration.rules[0].actions = vec![action(RuleActionKind::DeletePermanently), action(RuleActionKind::MoveToTrash)];
+    configuration.rules[0].applies_to = RuleReach::All;
+    s.store().save(&configuration).await.unwrap();
+    assert_eq!(s.store().load().await.unwrap(), configuration);
+
+    // Earlier versions do not know the property "permanently": they move to the Trash.
+    let mut document: Value = serde_json::from_str(&s.read()).unwrap();
+    let rule = &mut document["rules"][0];
+    assert_eq!(rule["actions"][0], json!({"kind": "MoveToTrash", "argument": null, "permanently": true}));
+    assert_eq!(rule["actions"][1], json!({"kind": "MoveToTrash", "argument": null}));
+    assert_eq!(rule["appliesTo"], "All");
+
+    // What cannot be read becomes the narrower choice.
+    rule["actions"][0]["permanently"] = "perhaps".into();
+    rule["actions"][1] = json!({"kind": "Flag", "permanently": true});
+    rule["appliesTo"] = "Everything".into();
+    fs::write(s.file(), document.to_string()).unwrap();
+    let loaded = s.store().load().await.unwrap();
+    assert_eq!(loaded.rules[0].actions, [action(RuleActionKind::MoveToTrash), action(RuleActionKind::Flag)]);
+    assert_eq!(loaded.rules[0].applies_to, RuleReach::New);
+}
+
+#[tokio::test]
 async fn consents_of_a_deleted_rule_are_not_stored() {
     let s = Setup::new();
     let mut configuration = with_agents();

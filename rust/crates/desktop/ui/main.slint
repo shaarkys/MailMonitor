@@ -87,7 +87,7 @@ export enum Command {
     add-account, save-eml, import-popman, import-thunderbird, export-settings, import-settings, accounts, settings, exit, open-window, mark-read, mark-unread, toggle-flag,
     delete, delete-permanently, delete-marked, unmark-all, headers, copy-sender, copy-subject, toggle-preview, message-actions, unread-only,
     account-tabs, diagnostics, refresh-selected, refresh-all, toggle-pause, rules, create-rule, about, check-updates, show-update,
-    exclude-folder, clear-search, dismiss-warning, add-demo, open-mail-client, agents,
+    exclude-folder, clear-search, dismiss-warning, add-demo, open-mail-client, agents, apply-rules,
 }
 
 /// Whether a command is available and why not.
@@ -132,6 +132,7 @@ export global Main {
     in property <Availability> headers;
     in property <Availability> eml;
     in property <bool> has-single;
+    in property <bool> has-selection;
     in property <string> monitoring-text;
     in property <string> errors-text;
     in property <string> last-sync-text;
@@ -446,6 +447,7 @@ component MessageMenu inherits ContextMenuArea {
     Menu {
         MenuItem { title: Tr.t("Command_OpenInWindow"); icon: @image-url("icons/menu/WindowNew.svg"); enabled: Main.has-single; activated => { Main.run(Command.open-window, false); } }
         MenuItem { title: Tr.t("Command_CreateRuleFromMessage"); icon: @image-url("icons/menu/Filter.svg"); enabled: Main.has-single; activated => { Main.run(Command.create-rule, false); } }
+        MenuItem { title: Tr.t("Command_ApplyRules"); icon: @image-url("icons/menu/Filter.svg"); enabled: Main.has-selection; activated => { Main.run(Command.apply-rules, false); } }
         MenuSeparator { }
         MenuItem { title: Tr.t("Command_MarkRead"); icon: @image-url("icons/menu/MailRead.svg"); enabled: Main.read.enabled; activated => { Main.run(Command.mark-read, false); } }
         MenuItem { title: Tr.t("Command_MarkUnread"); icon: @image-url("icons/menu/MailUnread.svg"); enabled: Main.unread.enabled; activated => { Main.run(Command.mark-unread, false); } }
@@ -686,6 +688,8 @@ export component MainWindow inherits AppWindow {
             if Main.permanent-available: MenuItem { title: Tr.t("Command_DeletePermanently"); icon: @image-url("icons/menu/Delete.svg"); enabled: Main.permanent.enabled; activated => { Main.run(Command.delete-permanently, false); } }
             if Main.show-delete-marked: MenuItem { title: Main.delete-marked-text; icon: @image-url("icons/menu/Delete.svg"); enabled: Main.has-marked; activated => { Main.run(Command.delete-marked, false); } }
             if Main.show-delete-marked: MenuItem { title: Tr.t("Command_UnmarkAll"); icon: @image-url("icons/menu/Undo.svg"); enabled: Main.has-marked; activated => { Main.run(Command.unmark-all, false); } }
+            MenuSeparator { }
+            MenuItem { title: Tr.t("Command_ApplyRules"); icon: @image-url("icons/menu/Filter.svg"); enabled: Main.has-selection; activated => { Main.run(Command.apply-rules, false); } }
             MenuSeparator { }
             MenuItem { title: Tr.t("Command_ViewHeaders"); icon: @image-url("icons/menu/Code.svg"); shortcut: @keys(Control + H); enabled: Main.headers.enabled; activated => { Main.run(Command.headers, false); } }
             MenuItem { title: Tr.t("Command_CopySender"); icon: @image-url("icons/menu/Copy.svg"); shortcut: @keys(Control + Shift + C); enabled: Main.has-single; activated => { Main.run(Command.copy-sender, false); } }

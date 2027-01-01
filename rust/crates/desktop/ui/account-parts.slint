@@ -284,7 +284,7 @@ export component Pill inherits Rectangle {
     background: Theme.warning-background;
     border-width: 1px;
     border-color: Theme.warning;
-    HorizontalLayout { padding-left: 7px; padding-right: 7px; Label { text: root.text; font-size: 11px; tone: Tone.warning; } }
+    HorizontalLayout { padding-left: 7px; padding-right: 7px; Label { text: root.text; overflow: elide; font-size: 11px; tone: Tone.warning; } }
 }
 
 /// Notice with a title inside a page.

@@ -231,7 +231,8 @@ mod tests {
     fn has_destructive_actions() {
         let mark_read = action(RuleActionKind::MarkRead, None);
         assert!(!with_actions(false, vec![highlight("#1"), protect(), mark_read]).has_destructive_actions());
-        for a in [trash(), move_to(Some("x")), action(RuleActionKind::ReportSpam, None)] {
+        let permanent = action(RuleActionKind::DeletePermanently, None);
+        for a in [trash(), move_to(Some("x")), action(RuleActionKind::ReportSpam, None), permanent] {
             assert!(with_actions(false, vec![highlight("#1"), a]).has_destructive_actions());
         }
     }
@@ -247,6 +248,19 @@ mod tests {
         assert_eq!(original.mode, RuleExecutionMode::Active);
         let m = message();
         assert!(RuleEvaluator::default().evaluate(&[Arc::new(imported)], &context(&m)).effective_actions.is_empty());
+    }
+
+    #[test]
+    fn the_hash_tells_permanent_deletion_from_the_trash_but_ignores_the_reach() {
+        let permanent = with_actions(true, vec![action(RuleActionKind::DeletePermanently, None)]);
+        let trashing = with_actions(true, vec![trash()]);
+        assert_ne!(fingerprint::compute_rule(&permanent), fingerprint::compute_rule(&trashing));
+        let wide = MailRule { applies_to: RuleReach::All, ..trashing.clone() };
+        assert_eq!(fingerprint::compute_rule(&wide), fingerprint::compute_rule(&trashing));
+        let covers = |reach: RuleReach| [reach.covers_existing(false), reach.covers_existing(true)];
+        assert_eq!(covers(RuleReach::New), [false, false]);
+        assert_eq!(covers(RuleReach::Unread), [true, false]);
+        assert_eq!(covers(RuleReach::All), [true, true]);
     }
 
     #[test]

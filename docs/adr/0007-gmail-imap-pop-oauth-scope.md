@@ -31,7 +31,8 @@ The two requirements therefore conflict for the application-owned (standard) reg
 3. Before sign-in the UI shows an explicit broad-access warning: "This grants full mailbox access, including permanent
    deletion. Prefer the Gmail API profile." The user must confirm.
 4. Local enforcement still applies: read-only accounts reject every write operation, and permanent deletion is never
-   offered through Gmail IMAP/POP.
+   offered through Gmail IMAP/POP. *Changed by the owner on 2027-01-01:* over IMAP it is offered as an explicit action,
+   through the Trash ([gmail.md §5.2](../providers/gmail.md#52-gmail-imap-deletion-semantics)); over POP it is not.
 5. Gmail IMAP/POP with an **app password** (legacy mode) remains available where Google allows app passwords.
 6. Adding `https://mail.google.com/` to the application-owned client is possible later only as a separately approved
    feature with its own ADR, accepting the harder verification.

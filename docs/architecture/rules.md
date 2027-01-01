@@ -40,7 +40,17 @@ simulation, notification suppression, destructive-action safeguards). The rule m
    restarted when the inputs change again. Messages of an account that is no longer configured are skipped (they cannot
    hide the stale messages of the configured accounts). A recompute never executes server actions and never downloads
    bodies: body conditions only see bodies still held in memory and are otherwise unknown (the rule does not match).
-5. **Simulation preview.** `SimulateAsync(rules, request)` evaluates an unsaved rule list against cached messages and returns
+5. **Messages listed already.** A rule acts on new and changed messages (`appliesTo: New`). With `Unread` or `All` it also
+   acts on messages that are in the cache already, read or not: after a successful cycle, as a pass over at most 20 000
+   messages of the account that starts when the rules changed, after the start of the program and then once per hour.
+   It has the same safeguards and shares the destructive maximum with the cycle; what is over it follows after the next
+   cycle. Texts are downloaded only in the first pass and within the limit. A rule with a narrower reach does nothing
+   there but keeps its place: what it would move is not for the rules below it. Messages that were moved or may have been
+   are left alone. Nothing of this hands messages over to agents.
+6. **Selected messages.** "Apply rules to selected messages" evaluates with the texts but without server actions, shows
+   the counts, and after the confirmation runs with exactly the confirmed (message, action) pairs
+   (`RuleRunRequest::confirmed`). Such a run does not ask the ledger whether an action was done before.
+7. **Simulation preview.** `SimulateAsync(rules, request)` evaluates an unsaved rule list against cached messages and returns
    what would happen. Nothing is stored or executed.
 
 A failed sync cycle still annotates the messages it saw (locally, without downloading bodies from the provider that just
@@ -84,7 +94,8 @@ cache data.
 
 ## 4. Server actions and safeguards
 
-Server actions are `Flag`, `MarkRead` (non-destructive) and `MoveToTrash`, `MoveToFolder`, `ReportSpam` (destructive).
+Server actions are `Flag`, `MarkRead` (non-destructive) and `MoveToTrash`, `MoveToFolder`,
+`ReportSpam`, `DeletePermanently` (destructive).
 They are executed only during a sync-cycle run or `RunAsync` with `ExecuteServerActions` on an enabled account, never by
 recompute, `Ensure` or `Simulate`. A message that a rule (or the user) marked read, moved to the Trash, to another folder
 or reported as spam, with the operation `Confirmed` or `Pending`, is not announced by the notification of that cycle: it is
@@ -101,11 +112,22 @@ rule, in rule order:
    server and therefore also runs in read-only mode (`Executed: LocalOnly`, once only like every action).
    Destructive actions additionally need `DestructiveActionsAuthorized` (`NotAuthorized`), must not be preceded by a
    `Protect` of an earlier matching rule (`Protected`), and only one destructive action per message is allowed
-   (`ConflictingDestructiveAction`).
+   (`ConflictingDestructiveAction`). When an earlier active rule that would protect the message, stop the processing or
+   move the message itself could not be decided (its text is unavailable or its regular expression timed out), a
+   destructive action is held back (`ProtectionUnknown`). If the reason is temporary (body budget, connection, a rule
+   suspended because of other messages), the message is decided in the next cycle and nothing is recorded. A text whose
+   download failed 5 times, and a message on which the expression itself timed out, are decided at once: held back. The hourly pass over messages already listed downloads
+   no texts, so such an action stays held back there; "Apply rules to selected messages" downloads them.
+   `DeletePermanently` and a reach wider than `New` need the authorization again and one more confirmation when the rule
+   is saved or turned on.
 5. **Per-cycle cap:** at most `general.maxDestructiveRuleActionsPerRun` (default 25, clamped 0–1000) destructive actions per
    account run. Over the cap, further destructive actions of the run are skipped (`DestructiveLimitReached`), a warning is
    recorded and the summary flags it. These skips are **not** written to the ledger, so a later run can execute them.
    Non-destructive actions are applied first and do not count.
+   For messages already listed one cycle sends at most 100 non-destructive actions, and it sends nothing more after a
+   failure that the next message may share (connection, sign-in, unknown outcome); the pass goes on after the next cycle. An action
+   of a rule that is not possible in the account is left out until the next pass. One pass writes at most 200 history entries about actions that
+   were only simulated or skipped.
 6. **Once only:** each (rule ID, rule content hash, account, message, action) is executed at most once. The ledger entry is
    claimed *before* the operation is sent, so a crash leads to a missed action rather than a repeated one; re-sync,
    re-evaluation or restart never repeat it, and a ledger hit writes nothing to history again. Skips are recorded once per
@@ -170,8 +192,8 @@ The optional rule property `agentHandoff` (`{ "targetId": ..., "includeText": tr
   the condition is unknown, and processing continues. A rule that times out 3 times in one run is suspended for the rest
   of that run (it does not match, exactly like a timed-out condition; a warning says so), so a catastrophic pattern costs a
   bounded time per run (about 3 × patterns × the 100 ms timeout) instead of one timeout per message. When the suspended
-  rule is an active rule with `Protect`, destructive actions are held back for the rest of the run (no ledger entry) and
-  deferred to the next successful cycle, because the rule might have protected those messages. The same breaker applies
+  rule is an active rule with `Protect`, `StopProcessing` or an authorized destructive action, destructive actions of the rules below it are held back for the rest of the run (no ledger entry) and
+  deferred to the next successful cycle for the messages that were not tried, because the rule might have protected them. The same breaker applies
   to `SimulateAsync`; the rules window's test run is cancelled when another rule is selected or the window closes.
 - Body downloads: after the first provider failure (network, authentication, timeout) no further body is downloaded for
   that account in the same run, so a dead connection costs one connect timeout per run, not one per message.

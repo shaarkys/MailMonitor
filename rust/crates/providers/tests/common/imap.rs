@@ -16,6 +16,10 @@ pub struct ImapOptions {
     pub condstore: bool,
     pub qresync: bool,
     pub idle: bool,
+    /// `X-GM-EXT-1`, and an expunge outside the Trash only archives.
+    pub gmail: bool,
+    /// Answers COPYUID with this text instead of the numbers.
+    pub copyuid: Option<&'static str>,
     pub special_use: bool,
     /// `AUTH=PLAIN`; otherwise the client must use LOGIN.
     pub sasl_plain: bool,
@@ -58,6 +62,8 @@ impl Default for ImapOptions {
             condstore: false,
             qresync: false,
             idle: true,
+            gmail: false,
+            copyuid: None,
             special_use: true,
             sasl_plain: true,
             xoauth2: false,
@@ -505,6 +511,7 @@ impl State {
         add(!self.authenticated && options.xoauth2 && !before_tls, &["AUTH=XOAUTH2"]);
         add(true, &["ID", "NAMESPACE", "UNSELECT", "CHILDREN"]);
         add(options.idle, &["IDLE"]);
+        add(options.gmail, &["X-GM-EXT-1"]);
         add(options.move_, &["MOVE"]);
         add(options.uid_plus, &["UIDPLUS"]);
         add(options.condstore || options.qresync, &["CONDSTORE", "ENABLE"]);
@@ -737,7 +744,9 @@ fn dispatch(data: &mut Data, state: &mut State, words: &[Token], out: &mut Strin
                 mailbox.uid_next += 1;
                 mailbox.mails.push(mail);
             }
-            let code = if options.uid_plus && !from.is_empty() {
+            let code = if let Some(text) = options.copyuid {
+                format!("[COPYUID {text}] ")
+            } else if options.uid_plus && !from.is_empty() {
                 format!("[COPYUID {} {} {}] ", data.boxes[target].validity, join(&from), join(&to))
             } else {
                 String::new()
@@ -753,6 +762,13 @@ fn dispatch(data: &mut Data, state: &mut State, words: &[Token], out: &mut Strin
         "EXPUNGE" if uid => {
             if !options.uid_plus || options.reject_uid_expunge {
                 return "BAD UID EXPUNGE not supported".into();
+            }
+            if options.gmail && data.boxes[index].special != Some("\\Trash") {
+                let archive = data.find("Archive").unwrap();
+                let archived =
+                    data.boxes[index].mails.iter().filter(|m| m.flags.contains("\\Deleted") && in_set(&set, m.uid, max));
+                let archived: Vec<Mail> = archived.cloned().collect();
+                data.boxes[archive].mails.extend(archived);
             }
             expunge(data, state, index, |m| m.flags.contains("\\Deleted") && in_set(&set, m.uid, max), out);
         }

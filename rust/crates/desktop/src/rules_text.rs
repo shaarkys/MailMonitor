@@ -74,6 +74,7 @@ pub fn action(kind: RuleActionKind) -> &'static str {
         RuleActionKind::ReportSpam => "RuleAction_ReportSpam",
         RuleActionKind::Protect => "RuleAction_Protect",
         RuleActionKind::MarkForDeletion => "RuleAction_MarkForDeletion",
+        RuleActionKind::DeletePermanently => "RuleAction_DeletePermanently",
     })
 }
 
@@ -123,7 +124,16 @@ pub fn compact_actions(actions: &[RuleAction]) -> String {
 
 /// One line about the conditions, with nested groups in parentheses, cut to `max` characters.
 pub fn conditions(root: &RuleConditionGroup, max: usize) -> String {
-    let text = group(root, 0);
+    conditions_with(root, max, MAX_QUOTED_VALUE)
+}
+
+/// All conditions with their whole values, cut only when they are extremely long.
+pub fn whole_conditions(root: &RuleConditionGroup) -> String {
+    conditions_with(root, 1500, 500)
+}
+
+fn conditions_with(root: &RuleConditionGroup, max: usize, max_value: usize) -> String {
+    let text = group(root, 0, max_value);
     if text.is_empty() {
         tr("Rules_NoConditions").into()
     } else if text.chars().count() <= max {
@@ -133,25 +143,26 @@ pub fn conditions(root: &RuleConditionGroup, max: usize) -> String {
     }
 }
 
-fn condition(value: &RuleCondition) -> String {
+fn condition(value: &RuleCondition, max_value: usize) -> String {
     let header = value.header_name.as_deref().filter(|h| value.field == RuleField::Header && !h.trim().is_empty());
     let name = match header {
-        Some(header) => trf("RuleField_HeaderNamed", &[&clean_single_line(header, MAX_QUOTED_VALUE)]),
+        Some(header) => trf("RuleField_HeaderNamed", &[&clean_single_line(header, max_value)]),
         None => field(value.field).into(),
     };
     let operator = operator(value.operator, value.negate);
     if matches!(value.operator, RuleOperator::IsTrue | RuleOperator::IsFalse) {
         return trf("RuleSummary_ConditionBoolean", &[&name, &operator]);
     }
-    trf("RuleSummary_Condition", &[&name, &operator, &clean_single_line(&value.value, MAX_QUOTED_VALUE)])
+    trf("RuleSummary_Condition", &[&name, &operator, &clean_single_line(&value.value, max_value)])
 }
 
-fn group(value: &RuleConditionGroup, depth: usize) -> String {
+fn group(value: &RuleConditionGroup, depth: usize, max_value: usize) -> String {
     if depth > 8 {
         return String::new();
     }
-    let children = value.groups.iter().map(|g| group(g, depth + 1)).filter(|t| !t.is_empty()).map(|t| format!("({t})"));
-    let parts: Vec<_> = value.conditions.iter().map(condition).chain(children).collect();
+    let children =
+        value.groups.iter().map(|g| group(g, depth + 1, max_value)).filter(|t| !t.is_empty()).map(|t| format!("({t})"));
+    let parts: Vec<_> = value.conditions.iter().map(|c| condition(c, max_value)).chain(children).collect();
     if parts.is_empty() {
         return String::new();
     }
@@ -255,6 +266,8 @@ mod tests {
             PENDING_CONFIRMATION,
             AMBIGUOUS,
             LOCAL_ONLY,
+            PROTECTION_UNKNOWN,
+            "MovedToTrash",
         ] {
             assert!(find(&format!("RuleHistory_Reason_{reason}")).is_some(), "{reason}");
         }

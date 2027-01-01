@@ -304,7 +304,7 @@ async fn only_new_mail_is_offered() {
     f.cycle(true, std::slice::from_ref(&key), std::slice::from_ref(&key), &[]).await;
     f.cycle(true, &[], &[], std::slice::from_ref(&key)).await;
     f.rules.recompute_annotations(&ct()).await.unwrap();
-    let request = RuleRunRequest { account_id: f.account.id, messages: vec![key], execute_server_actions: true };
+    let request = RuleRunRequest { account_id: f.account.id, messages: vec![key], execute_server_actions: true, confirmed: None };
     f.rules.run(request, &ct()).await.unwrap();
     settle().await;
     assert!(f.states().await.is_empty());

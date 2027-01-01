@@ -57,7 +57,7 @@ Capabilities are re-read after authentication; the deletion and move decisions u
 | --- | --- | --- |
 | `MOVE` (RFC 6851) | `MoveToTrash`¹, `RestoreFromTrash`¹, `Archive`², `ReportSpam`³, `MoveToFolder` | Atomic `UID MOVE`. Restore moves back to the original folder recorded when the message was trashed (the UID changes on every move). |
 | `UIDPLUS` (RFC 4315), no `MOVE` | same as `MOVE` | `UID COPY` → verify `COPYUID` → `UID STORE +FLAGS.SILENT (\Deleted)` → `UID EXPUNGE` of exactly those UIDs. A failure between steps leaves the message in the source with `\Deleted` and a copy in Trash; the outcome is reported as `Failed` or `Ambiguous`, never `Confirmed`. |
-| `UIDPLUS` (or IMAP4rev2 in effect) | `PermanentDelete` (opt-in) | `STORE \Deleted` + `UID EXPUNGE` of exactly the selected UIDs. Never offered over Gmail IMAP ([ADR 0007](../adr/0007-gmail-imap-pop-oauth-scope.md)). |
+| `UIDPLUS` (or IMAP4rev2 in effect) | `PermanentDelete` (opt-in) | `STORE \Deleted` + `UID EXPUNGE` of exactly the selected UIDs. Gmail: only with `MOVE` and a Trash, and through the Trash ([gmail.md §5.2](gmail.md#52-gmail-imap-deletion-semantics)). |
 | neither `MOVE` nor `UIDPLUS` | — | **No move, trash, archive, spam or permanent delete.** Plain `EXPUNGE` would purge messages that other clients marked `\Deleted`, and MailKit's subset-expunge emulation is racy. The research's "copy to Trash + mark `\Deleted`, no expunge" fallback has no `MessageOperationKind` in the Phase 1 contract and is therefore not offered; adding it requires an explicitly named operation and a contract change (Phase 2 decision). |
 | `CONDSTORE` (RFC 7162) | `IncrementalSync` | Flag changes via `CHANGEDSINCE`; expunges still found by UID diff, so sync results are `CompleteSnapshot`. |
 | `QRESYNC` (RFC 7162) | `IncrementalSync`, `ReportsDeletions` | `VANISHED` responses → `Removed`; results are `Incremental`. |
@@ -77,7 +77,7 @@ the "neither" row, never to plain `EXPUNGE` ([imap-pop3.md §5.1](imap-pop3.md#5
 | Server | Advertised | Resulting expectation (confirm after login) |
 | --- | --- | --- |
 | Outlook / Microsoft 365 (`outlook.office365.com:993`) | `IMAP4rev1 AUTH=XOAUTH2 UIDPLUS MOVE IDLE NAMESPACE …`; no `SPECIAL-USE`, `CONDSTORE`, `QRESYNC` | Base + MOVE row + `PushNotifications`; Deleted Items / Junk mapped by localized name with user confirmation; no `IncrementalSync`. |
-| Gmail (`imap.gmail.com:993`) | `IMAP4rev1 IDLE XLIST X-GM-EXT-1 …` pre-auth; `MOVE`/`UIDPLUS`/`SPECIAL-USE` appear after login | Base + MOVE row + `PushNotifications`, **without** `PermanentDelete`. Labels appear as folders, so the same message has different UIDs per folder; deduplication by `X-GM-MSGID` is provider-internal and `Labels` is not declared. Delete = move to `\Trash`, never `EXPUNGE` in INBOX ([gmail.md §5.2](gmail.md#52-gmail-imap-deletion-semantics)). |
+| Gmail (`imap.gmail.com:993`) | `IMAP4rev1 IDLE XLIST X-GM-EXT-1 …` pre-auth; `MOVE`/`UIDPLUS`/`SPECIAL-USE` appear after login | Base + MOVE row + `PushNotifications`; `PermanentDelete` through the Trash. Labels appear as folders, so the same message has different UIDs per folder; deduplication by `X-GM-MSGID` is provider-internal and `Labels` is not declared. Delete = move to `\Trash`, never `EXPUNGE` in INBOX ([gmail.md §5.2](gmail.md#52-gmail-imap-deletion-semantics)). |
 
 ## 3. POP3
 
@@ -170,7 +170,7 @@ provider or secret store.
 | `Archive` | – | (c) | as base/MOVE | – | – | (c) | ✓ | ✓ |
 | `ReportSpam` | – | (c) move to Junk | as base/MOVE | – | – | ✓ | ✓ | ✓ |
 | `MoveToFolder` | – | ✓ | as base/MOVE | – | – | ✓ | – | ✓ |
-| `PermanentDelete` | – | (c) UIDPLUS only, not Gmail | as base/MOVE | (c) | – without UIDL | (c) | – | – |
+| `PermanentDelete` | – | (c) UIDPLUS only; Gmail also MOVE and Trash | as base/MOVE | (c) | – without UIDL | (c) | – | – |
 | `HeadersOnlyRetrieval` | ✓ | ✓ | ✓ | ✓ | – without TOP | ✓ | ✓ | ✓ |
 | `IncrementalSync` | – | – | ✓ CONDSTORE or QRESYNC | – | – | ✓ | ✓ | ✓ |
 | `PushNotifications` | – | – | ✓ IDLE | – | – | – | – | – |

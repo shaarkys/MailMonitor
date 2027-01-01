@@ -13,7 +13,7 @@ use mailmonitor_core::{
     messages::{FolderKind, MailFolder},
     rules::{
         MailRule, RuleAction, RuleActionKind, RuleCondition, RuleConditionGroup, RuleExecutionMode, RuleField, RuleGroupMode,
-        RuleOperator, evaluator::RuleEvaluatorOptions, validator::validate_detailed,
+        RuleOperator, RuleReach, evaluator::RuleEvaluatorOptions, validator::validate_detailed,
     },
 };
 use mailmonitor_security::text::clean_single_line;
@@ -334,6 +334,9 @@ fn sound_index(name: &str) -> i32 {
     if name.trim().is_empty() { 0 } else { index_of(&sounds::ALL, &sounds::resolve(Some(name.trim()))) + 1 }
 }
 
+/// The choices of the editor, each wider than the one before.
+pub const REACHES: [RuleReach; 3] = [RuleReach::New, RuleReach::Unread, RuleReach::All];
+
 /// What the editors of a window share.
 #[derive(Clone, Debug, Default)]
 pub struct Context {
@@ -393,6 +396,9 @@ pub struct Editor {
     errors: Vec<String>,
     notices: Vec<String>,
     caption: String,
+    /// The whole rule in words, shown when the mouse rests on it.
+    tip: String,
+    search_text: String,
     dirty: bool,
 }
 
@@ -432,6 +438,7 @@ impl Editor {
         if context.report_spam || moving.is_some_and(|a| a.kind == RuleActionKind::ReportSpam) {
             destructive.push(Some(RuleActionKind::ReportSpam));
         }
+        destructive.push(Some(RuleActionKind::DeletePermanently));
         let categories: Vec<_> = rule
             .actions
             .iter()
@@ -450,6 +457,7 @@ impl Editor {
             name: rule.name.as_str().into(),
             selected_accounts: i32::from(!rule.account_scope.is_empty()),
             active: i32::from(rule.mode == RuleExecutionMode::Active),
+            reach: index_of(&REACHES, &rule.applies_to),
             stop: rule.stop_processing,
             root_mode: combine as i32,
             highlight: has(RuleActionKind::Highlight),
@@ -494,6 +502,8 @@ impl Editor {
             errors: vec![],
             notices: vec![],
             caption: String::new(),
+            tip: String::new(),
+            search_text: String::new(),
             dirty: false,
         };
         editor.baseline = editor.build();
@@ -546,6 +556,55 @@ impl Editor {
         self.destructive.get(self.fields.destructive as usize).copied().flatten()
     }
 
+    fn reach(&self) -> RuleReach {
+        REACHES.get(self.fields.reach as usize).copied().unwrap_or_default()
+    }
+
+    /// Every word of the search is in the name, the conditions, the actions or the accounts of the rule.
+    pub fn matches(&self, search: &str) -> bool {
+        search.to_lowercase().split_whitespace().all(|word| self.search_text.contains(word))
+    }
+
+    /// What the user has to confirm before the rule, as it is written now, acts on its own; `None` when it is harmless or
+    /// was already stored like this.
+    pub fn new_risk(&self) -> Option<String> {
+        self.risk(&self.build(), if self.is_new { None } else { Some(&self.original) })
+    }
+
+    /// The same when only the check box of the list turns the stored rule on.
+    pub fn risk_when_enabled(&self) -> Option<String> {
+        self.risk(&MailRule { is_enabled: true, ..self.original.clone() }, None)
+    }
+
+    fn risk(&self, rule: &MailRule, stored: Option<&MailRule>) -> Option<String> {
+        let moves = rule.actions.iter().any(|a| a.kind.is_destructive());
+        let acts = |r: &MailRule| r.is_enabled && r.mode == RuleExecutionMode::Active && r.destructive_actions_authorized;
+        let (permanent, wide) = (rule.deletes_permanently(), rule.applies_to != RuleReach::New);
+        if !(moves && acts(rule) && (permanent || wide)) {
+            return None;
+        }
+        // The name, the order and the actions in this application make no difference.
+        let moving = |r: &MailRule| r.actions.iter().find(|a| a.kind.is_destructive()).cloned();
+        let same = |s: &MailRule| {
+            acts(s)
+                && moving(s) == moving(rule)
+                && s.applies_to == rule.applies_to
+                && s.conditions == rule.conditions
+                && s.account_scope == rule.account_scope
+        };
+        if stored.is_some_and(same) {
+            return None;
+        }
+        let parts = [
+            (true, trf("Rules_RiskMessage", &[&clean_single_line(&rule.name, 200)])),
+            (true, text::conditions(&rule.conditions, 600)),
+            (true, format!("→ {}", text::actions(&rule.actions))),
+            (permanent, tr("Rules_RiskPermanent").into()),
+            (wide, tr("RuleEditor_ReachWarning").into()),
+        ];
+        Some(parts.into_iter().filter(|p| p.0).map(|p| p.1).collect::<Vec<_>>().join("\n\n"))
+    }
+
     /// The chosen agent.
     fn handoff(&self) -> Option<Uuid> {
         self.handoffs.get(self.fields.handoff as usize).copied().flatten()
@@ -590,8 +649,9 @@ impl Editor {
                 *new = new.chars().take(max).collect::<String>().into();
             }
         }
-        if fields.destructive != old.destructive || fields.folder != old.folder {
-            // Allowing "move to Trash" never allows "report as spam", and one target folder never allows another.
+        if fields.destructive != old.destructive || fields.folder != old.folder || fields.reach > old.reach {
+            // Allowing "move to Trash" never allows "report as spam", one target folder never allows another, and what is
+            // allowed for new messages is not allowed for those that are already there.
             fields.authorized = false;
         }
         self.touched |= fields.root_mode != old.root_mode;
@@ -751,6 +811,7 @@ impl Editor {
             name: self.fields.name.trim().into(),
             is_enabled: self.enabled,
             stop_processing: self.fields.stop,
+            applies_to: self.reach(),
             mode: if self.fields.active == 1 { RuleExecutionMode::Active } else { RuleExecutionMode::Simulation },
             destructive_actions_authorized: self.moving().is_some() && self.fields.authorized,
             account_scope: scope,
@@ -798,11 +859,17 @@ impl Editor {
         self.errors = self.find_errors(&rule);
         self.notices = self.find_notices(&rule);
         let handoff = self.handoff().map(|id| text::handoff(self.agents.target(id)));
-        self.caption = match handoff {
-            Some(handoff) if rule.actions.is_empty() => handoff,
+        self.caption = match &handoff {
+            Some(handoff) if rule.actions.is_empty() => handoff.clone(),
             Some(handoff) => format!("{}, {handoff}", text::compact_actions(&rule.actions)),
             None => text::compact_actions(&rule.actions),
         };
+        let actions = (handoff.is_none() || !rule.actions.is_empty()).then(|| text::actions(&rule.actions));
+        let lines = [Some(text::whole_conditions(&rule.conditions)), actions, handoff];
+        self.tip = lines.into_iter().flatten().collect::<Vec<_>>().join("\n→ ");
+        let accounts = self.scope.iter().filter(|s| rule.account_scope.contains(&s.id)).map(|s| s.item.name.as_str());
+        self.search_text =
+            [rule.name.as_str(), &self.tip].into_iter().chain(accounts).collect::<Vec<_>>().join("\n").to_lowercase();
         self.dirty = self.is_new || rule != self.baseline || self.fields.handoff_allowed != self.baseline_allowed;
     }
 
@@ -889,11 +956,14 @@ impl Editor {
         RuleItem {
             name: self.list_name().into(),
             caption: self.caption.as_str().into(),
+            tip: self.tip.as_str().into(),
             enabled: self.enabled,
             active,
             mode: tr(if active { "Rules_Badge_Active" } else { "Rules_Badge_Simulation" }).into(),
             destructive: match (self.moving(), self.fields.authorized) {
                 (None, _) => "",
+                (Some(RuleActionKind::DeletePermanently), true) => tr("Rules_Badge_Permanent"),
+                (Some(RuleActionKind::DeletePermanently), false) => tr("Rules_Badge_PermanentNotAuthorized"),
                 (_, true) => tr("Rules_Badge_Destructive"),
                 (_, false) => tr("Rules_Badge_DestructiveNotAuthorized"),
             }
@@ -907,9 +977,15 @@ impl Editor {
 
     pub fn detail(&self) -> RuleDetail {
         let (swatch, moving) = (self.swatch(), self.moving());
-        let mut warning = trf("RuleEditor_DestructiveWarning", &[&self.context.cap.to_string()]);
+        let permanent = moving == Some(RuleActionKind::DeletePermanently);
+        let key = if permanent { "RuleEditor_PermanentWarning" } else { "RuleEditor_DestructiveWarning" };
+        let mut warning = trf(key, &[&self.context.cap.to_string()]);
         if moving == Some(RuleActionKind::MoveToTrash) {
             warning = format!("{warning} {}", tr("RuleEditor_DestructiveTrashNote"));
+        }
+        let wide = self.reach() != RuleReach::New;
+        if wide {
+            warning = format!("{warning} {}", tr("RuleEditor_ReachWarning"));
         }
         let changes_server = self.fields.flag || self.fields.mark_read || moving.is_some();
         RuleDetail {
@@ -930,9 +1006,12 @@ impl Editor {
             authorization: tr(match moving {
                 Some(RuleActionKind::MoveToFolder) => "RuleEditor_Authorize_MoveToFolder",
                 Some(RuleActionKind::ReportSpam) => "RuleEditor_Authorize_ReportSpam",
+                Some(RuleActionKind::DeletePermanently) => "RuleEditor_Authorize_DeletePermanently",
                 _ => "RuleEditor_Authorize_MoveToTrash",
             })
             .into(),
+            warning_title: tr(if permanent { "RuleEditor_PermanentTitle" } else { "RuleEditor_DestructiveTitle" }).into(),
+            reach_help: tr(if wide { "RuleEditor_ReachHelpWide" } else { "RuleEditor_ReachHelpNew" }).into(),
             warning: warning.into(),
             server_note: self.fields.active == 0 && changes_server,
             show_handoff: self.handoffs.len() > 1,
@@ -1289,6 +1368,83 @@ mod tests {
     }
 
     #[test]
+    fn deleting_permanently_has_its_own_warning_and_authorization() {
+        let _language = test_language(Language::English);
+        let mut editor = Editor::new(rule("a", 0, &[]), context(7, true), false);
+        editor.change(|f| f.active = 1);
+        editor.choose_moving(Some(RuleActionKind::MoveToTrash));
+        editor.change(|f| f.authorized = true);
+        editor.choose_moving(Some(RuleActionKind::DeletePermanently));
+        assert!(!editor.build().destructive_actions_authorized, "moving to Trash never allows deleting");
+        assert_eq!(editor.new_risk(), None, "nothing happens without the authorization");
+        let detail = editor.detail();
+        assert_eq!(detail.warning_title, tr("RuleEditor_PermanentTitle"));
+        assert_eq!(detail.warning, trf("RuleEditor_PermanentWarning", &["7"]));
+        assert_eq!(editor.item().destructive, tr("Rules_Badge_PermanentNotAuthorized"));
+        assert_eq!(detail.authorization, tr("RuleEditor_Authorize_DeletePermanently"));
+        editor.change(|f| f.authorized = true);
+        assert_eq!(editor.item().destructive, tr("Rules_Badge_Permanent"));
+        assert!(editor.build().deletes_permanently());
+        assert!(editor.new_risk().unwrap().contains(tr("Rules_RiskPermanent")));
+    }
+
+    #[test]
+    fn a_wider_reach_needs_a_new_authorization_and_is_a_risk_only_when_it_moves_mail() {
+        let _language = test_language(Language::English);
+        let mut editor = editor(rule("a", 0, &[]));
+        assert_eq!((editor.fields().reach, editor.detail().reach_help.as_str()), (0, tr("RuleEditor_ReachHelpNew")));
+        editor.change(|f| (f.active, f.reach) = (1, 2));
+        assert_eq!((editor.build().applies_to, editor.new_risk()), (RuleReach::All, None));
+        assert_eq!(editor.detail().reach_help, tr("RuleEditor_ReachHelpWide"));
+        editor.change(|f| f.reach = 0);
+        editor.choose_moving(Some(RuleActionKind::MoveToTrash));
+        editor.change(|f| f.authorized = true);
+        assert_eq!(editor.new_risk(), None);
+        editor.change(|f| f.reach = 1);
+        assert!(!editor.fields().authorized && editor.detail().warning.contains(tr("RuleEditor_ReachWarning")));
+        editor.change(|f| f.authorized = true);
+        assert!(editor.new_risk().unwrap().contains(tr("RuleEditor_ReachWarning")));
+        editor.change(|f| f.reach = 0);
+        assert!(editor.fields().authorized, "a narrower reach stays allowed");
+    }
+
+    #[test]
+    fn a_risk_that_is_stored_already_is_not_asked_again() {
+        let _language = test_language(Language::English);
+        let stored = MailRule {
+            mode: RuleExecutionMode::Active,
+            destructive_actions_authorized: true,
+            applies_to: RuleReach::All,
+            ..rule("a", 0, &[(RuleActionKind::DeletePermanently, None)])
+        };
+        let mut editor = editor(stored.clone());
+        editor.change(|f| (f.name, f.flag) = ("other name".into(), true));
+        assert_eq!(editor.new_risk(), None);
+        editor.change_condition(None, 0, |c| c.value = "b".into());
+        assert!(editor.new_risk().is_some(), "other messages are concerned");
+        editor.revert();
+        editor.set_enabled(false);
+        assert_eq!(editor.new_risk(), None);
+        let editor = self::editor(MailRule { is_enabled: false, ..stored });
+        assert!(editor.risk_when_enabled().is_some());
+    }
+
+    #[test]
+    fn the_tip_shows_everything_and_the_search_finds_it() {
+        let _language = test_language(Language::English);
+        let long = "x".repeat(200);
+        let mut stored = rule("Invoices", 0, &[(RuleActionKind::MoveToTrash, None)]);
+        stored.conditions.conditions[0].value = format!("{long} Faktura");
+        let editor = editor(stored);
+        let tip = editor.item().tip;
+        assert!(tip.contains(&long) && tip.contains("Faktura\"\n→ Move to Trash"), "{tip}");
+        for search in ["", "INVOICE", "faktura trash", "subject"] {
+            assert!(editor.matches(search), "{search}");
+        }
+        assert!(!editor.matches("faktura spam"));
+    }
+
+    #[test]
     fn marking_for_deletion_is_local() {
         let mut editor = editor(rule("a", 0, &[(RuleActionKind::MarkForDeletion, None)]));
         assert!(editor.fields().mark_deletion && editor.moving().is_none());
@@ -1299,7 +1455,7 @@ mod tests {
     #[test]
     fn reporting_spam_is_offered_when_an_account_supports_it_or_the_rule_uses_it() {
         let spam = &[(RuleActionKind::ReportSpam, None)];
-        for (actions, supported, offered) in [(&[][..], false, 3), (&[], true, 4), (spam, false, 4)] {
+        for (actions, supported, offered) in [(&[][..], false, 4), (&[], true, 5), (spam, false, 5)] {
             assert_eq!(Editor::new(rule("a", 0, actions), context(1, supported), false).destructive_names().len(), offered);
         }
     }

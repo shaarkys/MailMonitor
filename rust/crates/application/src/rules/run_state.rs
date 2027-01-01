@@ -9,8 +9,8 @@ use mailmonitor_core::{
     messages::MessageKey,
     rules::{
         MAX_HISTORY_REASON, MAX_HISTORY_RULE_NAME, MAX_HISTORY_SUBJECT, MailRule, RuleAction, RuleActionKind,
-        RuleEvaluationResult, RuleEvaluationWarning, RuleExecutionMode, RuleExecutionSettings, RuleHistoryEntry,
-        RuleHistoryOutcome, RuleWarningKind, fingerprint,
+        RuleEvaluationResult, RuleEvaluationWarning, RuleExecutionSettings, RuleHistoryEntry, RuleHistoryOutcome,
+        RuleWarningKind, fingerprint,
     },
     storage::CachedMessage,
 };
@@ -55,18 +55,20 @@ impl WarningCollector {
 }
 
 /// Per-run circuit breaker: a rule that timed out [`MAX_REGEX_TIMEOUTS_PER_RULE`] times is suspended for the rest of the run
-/// (it does not match, like a condition that timed out). When a suspended active rule carries Protect, destructive actions
-/// are held back.
+/// (it does not match, like a condition that timed out).
 #[derive(Default)]
 pub(crate) struct TimeoutBreaker {
     timeouts: HashMap<Uuid, u32>,
     suspended: HashSet<Uuid>,
-    pub protect_suspended: bool,
 }
 
 impl TimeoutBreaker {
     pub fn filter(&self, rules: &[Arc<MailRule>]) -> Vec<Arc<MailRule>> {
         rules.iter().filter(|r| !self.suspended.contains(&r.id)).cloned().collect()
+    }
+
+    pub fn is_suspended(&self, rule: &MailRule) -> bool {
+        self.suspended.contains(&rule.id)
     }
 
     /// Counts the timeouts of the result and suspends rules.
@@ -81,8 +83,6 @@ impl TimeoutBreaker {
                 continue;
             };
             self.suspended.insert(rule.id);
-            self.protect_suspended |=
-                rule.mode == RuleExecutionMode::Active && rule.actions.iter().any(|a| a.kind == RuleActionKind::Protect);
             tracing::warn!(rule = %rule.id, count = *count, "a rule timed out repeatedly and is skipped for the rest of the run");
             let text = format!("The rule timed out {count} times and was skipped for the rest of this run.");
             warnings.add(warning(rule, RuleWarningKind::RegexTimeout, text));
@@ -104,10 +104,32 @@ pub(crate) struct RunState {
     pub destructive_count: usize,
     /// Messages a rule marked for deletion in this run (the message list shows the mark afterwards).
     pub marked_for_delete: Vec<MessageKey>,
-    /// Messages with destructive actions held back because a suspended rule could have protected them.
+    /// Messages with destructive actions held back because a rule above could not be evaluated this time.
     pub deferred: Vec<MessageKey>,
+    /// Messages whose text the provider failed to deliver in this run; they come last in the next one.
+    pub failed_bodies: HashSet<MessageKey>,
     /// New messages that rules may hand over to agents.
     pub handoffs: HashSet<MessageKey>,
+    /// Messages that were listed already: only rules that reach them act.
+    pub existing: bool,
+    /// A maximum was reached or the server refused an action: the pass goes on after the next cycle.
+    pub existing_waits: bool,
+    /// Other actions than destructive ones sent to the server for messages that were listed already.
+    pub existing_actions: usize,
+    /// An action for a listed message failed in a way that the next one may share: nothing more is sent in this cycle.
+    pub existing_failed: bool,
+    /// Actions of rules that are not possible at all in this account; they are left out until the next pass.
+    pub existing_impossible: HashSet<(Uuid, RuleActionKind)>,
+    /// The user started this run: texts are downloaded even after repeated failures.
+    pub by_user: bool,
+    /// Listed messages that could not be decided this time.
+    pub existing_undecided: Vec<MessageKey>,
+    /// History entries of this pass about actions that were only simulated or left out.
+    pub existing_notes: usize,
+    /// The user confirmed this run: earlier runs on the same messages do not count.
+    pub on_demand: bool,
+    /// The confirmed actions; `None` = no limit.
+    pub confirmed: Option<HashSet<(MessageKey, RuleActionKind)>>,
     pub warnings: WarningCollector,
     /// Counters; `warnings` is filled in by [`Self::into_summary`].
     pub summary: RuleRunSummary,
@@ -130,7 +152,18 @@ impl RunState {
             destructive_count: 0,
             marked_for_delete: vec![],
             deferred: vec![],
+            failed_bodies: HashSet::new(),
             handoffs: HashSet::new(),
+            existing: false,
+            existing_waits: false,
+            existing_actions: 0,
+            existing_failed: false,
+            existing_impossible: HashSet::new(),
+            by_user: false,
+            existing_undecided: vec![],
+            existing_notes: 0,
+            on_demand: false,
+            confirmed: None,
             warnings: Default::default(),
             summary: Default::default(),
             history: vec![],

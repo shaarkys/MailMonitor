@@ -3564,16 +3564,16 @@ Kategorie: {1}</value>
     <value>konto pozwala tylko na odczyt</value>
   </data>
   <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
-    <value>ta reguła nie ma upoważnienia do przenoszenia wiadomości</value>
+    <value>przenoszenie ani usuwanie wiadomości nie jest dozwolone dla tej reguły</value>
   </data>
   <data name="RuleHistory_Reason_Protected" xml:space="preserve">
     <value>wiadomość jest chroniona przez wcześniejszą regułę</value>
   </data>
   <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
-    <value>inna reguła już przenosi tę wiadomość</value>
+    <value>inna reguła już przenosi lub usuwa tę wiadomość</value>
   </data>
   <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
-    <value>osiągnięto limit przenoszonych wiadomości w jednym przebiegu</value>
+    <value>osiągnięto limit przeniesionych lub usuniętych wiadomości na jedno uruchomienie</value>
   </data>
   <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
     <value>wykonano już wcześniej</value>
@@ -3678,7 +3678,7 @@ Kategorie: {1}</value>
     <value>zbyt głęboko zagnieżdżone warunki</value>
   </data>
   <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
-    <value>brak upoważnienia do przenoszenia wiadomości</value>
+    <value>przenoszenie ani usuwanie wiadomości nie jest dozwolone</value>
   </data>
   <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
     <value>wiadomość chroniona</value>
@@ -3696,7 +3696,7 @@ Kategorie: {1}</value>
     <value>treść wiadomości niedostępna</value>
   </data>
   <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
-    <value>osiągnięto limit przenoszonych wiadomości</value>
+    <value>osiągnięto limit przeniesionych lub usuniętych wiadomości</value>
   </data>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Wszystkie konta</value>
@@ -3735,10 +3735,10 @@ Kategorie: {1}</value>
     <value>Uruchom test</value>
   </data>
   <data name="RuleNotice_NotAuthorized" xml:space="preserve">
-    <value>Reguła jest aktywna, ale nie ma upoważnienia do przenoszenia wiadomości, więc zostanie tylko zapisana w historii.</value>
+    <value>Reguła jest aktywna, ale przenoszenie ani usuwanie wiadomości nie jest dozwolone, więc zostanie to tylko zapisane w historii.</value>
   </data>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
-    <value>Ta reguła jednocześnie chroni i przenosi wiadomości. Ochrona dotyczy tylko dalszych reguł.</value>
+    <value>Ta reguła chroni wiadomości i jednocześnie je przenosi lub usuwa. Ochrona dotyczy tylko kolejnych reguł.</value>
   </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>Reguła jest wyłączona.</value>
@@ -3842,8 +3842,107 @@ Kategorie: {1}</value>
   <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
     <value>Upoważniam tę regułę do automatycznego zgłaszania wiadomości jako spam</value>
   </data>
+  <data name="RuleEditor_Authorize_DeletePermanently" xml:space="preserve">
+    <value>Zezwalam tej regule na automatyczne i trwałe usuwanie wiadomości</value>
+  </data>
+  <data name="RuleEditor_PermanentTitle" xml:space="preserve">
+    <value>Uwaga: ta reguła może trwale usuwać wiadomości bez pytania</value>
+  </data>
+  <data name="RuleEditor_PermanentWarning" xml:space="preserve">
+    <value>Usunięte wiadomości nie pozostają w koszu i nie można ich przywrócić. W jednym uruchomieniu usuwanych jest najwyżej {0} wiadomości na konto, pozostałe zostają na miejscu. Najpierw przetestuj regułę i rozważ, czy nie wystarczy kosz.</value>
+  </data>
+  <data name="RuleEditor_Reach" xml:space="preserve">
+    <value>Wiadomości</value>
+  </data>
+  <data name="RuleEditor_ReachNew" xml:space="preserve">
+    <value>Tylko nowe</value>
+  </data>
+  <data name="RuleEditor_ReachUnread" xml:space="preserve">
+    <value>Nowe i wszystkie nieprzeczytane</value>
+  </data>
+  <data name="RuleEditor_ReachAll" xml:space="preserve">
+    <value>Wszystkie, także przeczytane</value>
+  </data>
+  <data name="RuleEditor_ReachHelpNew" xml:space="preserve">
+    <value>Działania na serwerze dotyczą tylko wiadomości, które dopiero nadejdą. Wyróżnienia i kategorie są widoczne przy wszystkich wiadomościach.</value>
+  </data>
+  <data name="RuleEditor_ReachHelpWide" xml:space="preserve">
+    <value>W trybie aktywnym działania obejmują też wiadomości już widoczne w programie MailMonitor: po następnym sprawdzeniu poczty, a potem mniej więcej co godzinę. Przekazywanie agentom dotyczy tylko nowych wiadomości.</value>
+  </data>
+  <data name="RuleEditor_ReachWarning" xml:space="preserve">
+    <value>Reguła obejmuje też wiadomości, które już masz, więc może stopniowo przenieść lub usunąć dużą część skrzynki.</value>
+  </data>
+  <data name="RuleAction_DeletePermanently" xml:space="preserve">
+    <value>Usuń trwale</value>
+  </data>
+  <data name="Rules_Badge_Permanent" xml:space="preserve">
+    <value>Usuwa trwale</value>
+  </data>
+  <data name="Rules_RiskTitle" xml:space="preserve">
+    <value>Włączyć tę regułę?</value>
+  </data>
+  <data name="Rules_RiskMessage" xml:space="preserve">
+    <value>Reguła „{0}” będzie działać bez pytania:</value>
+  </data>
+  <data name="Rules_RiskPermanent" xml:space="preserve">
+    <value>Usuwa wiadomości trwale. Nie można ich przywrócić, nawet z kosza.</value>
+  </data>
+  <data name="Rules_RiskConfirm" xml:space="preserve">
+    <value>Włącz regułę</value>
+  </data>
+  <data name="Rules_Search" xml:space="preserve">
+    <value>Szukaj reguły</value>
+  </data>
+  <data name="Rules_SearchNothing" xml:space="preserve">
+    <value>Żadna reguła nie pasuje.</value>
+  </data>
+  <data name="RuleHistory_Reason_ProtectionUnknown" xml:space="preserve">
+    <value>treść wiadomości była niedostępna, więc może ją chronić wcześniejsza reguła</value>
+  </data>
+  <data name="RuleHistory_Reason_MovedToTrash" xml:space="preserve">
+    <value>wiadomość została tylko przeniesiona do kosza; usuń ją tam</value>
+  </data>
+  <data name="Command_ApplyRules" xml:space="preserve">
+    <value>Zastosuj reguły do zaznaczonych wiadomości</value>
+  </data>
+  <data name="ApplyRules_Title" xml:space="preserve">
+    <value>Zastosuj reguły</value>
+  </data>
+  <data name="ApplyRules_Running" xml:space="preserve">
+    <value>Sprawdzanie reguł…</value>
+  </data>
+  <data name="ApplyRules_Confirm" xml:space="preserve">
+    <value>Reguły wykonają na zaznaczonych wiadomościach:</value>
+  </data>
+  <data name="ApplyRules_Permanent" xml:space="preserve">
+    <value>Trwale usuniętych wiadomości nie można przywrócić, nawet z kosza.</value>
+  </data>
+  <data name="ApplyRules_NoRules" xml:space="preserve">
+    <value>Żadna włączona reguła nie dotyczy kont zaznaczonych wiadomości.</value>
+  </data>
+  <data name="ApplyRules_Nothing" xml:space="preserve">
+    <value>Reguły zostały sprawdzone. Na serwerze nie ma nic do zrobienia z zaznaczonymi wiadomościami.</value>
+  </data>
+  <data name="ApplyRules_Refused" xml:space="preserve">
+    <value>Niemożliwe ({0}): {1}</value>
+  </data>
+  <data name="ApplyRules_Simulation" xml:space="preserve">
+    <value>Pasują też reguły w trybie symulacji lub bez zgody (wiadomości: {0}). Nie zmieniają niczego na serwerze.</value>
+  </data>
+  <data name="ApplyRules_Limit" xml:space="preserve">
+    <value>Jednorazowo przenoszonych lub usuwanych jest najwyżej {0} wiadomości na konto. Pozostanie jeszcze {1}; zastosuj dla nich reguły ponownie.</value>
+  </data>
+  <data name="ApplyRules_HeldBack" xml:space="preserve">
+    <value>Wiadomości, które nie zostaną przeniesione ani usunięte: {0}. Może je chronić wcześniejsza reguła, której nie udało się sprawdzić.</value>
+  </data>
+  <data name="ApplyRules_Done" xml:space="preserve">
+    <value>Reguły zastosowane. Działania wykonane: {0}, pominięte: {1}, nieudane: {2}</value>
+  </data>
+  <data name="ApplyRules_Failed" xml:space="preserve">
+    <value>Nie udało się zastosować reguł.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
-    <value>Wiadomości są przenoszone na serwerze bez pytania. W jednym przebiegu przenoszonych jest najwyżej {0} wiadomości na konto; pozostałe czekają na następny przebieg. Najpierw przetestuj regułę.</value>
+    <value>Wiadomości są przenoszone na serwerze bez pytania. W jednym przebiegu przenoszonych jest najwyżej {0} wiadomości na konto; pozostałe zostają na miejscu. Najpierw przetestuj regułę.</value>
   </data>
   <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
     <value>Aby wybrać folder, ogranicz regułę do dokładnie jednego konta.</value>
@@ -3984,7 +4083,7 @@ Kategorie: {1}</value>
     <value>Oznacz jako przeczytane</value>
   </data>
   <data name="RuleEditor_Destructive" xml:space="preserve">
-    <value>Przenieś wiadomość</value>
+    <value>Przenieś lub usuń</value>
   </data>
   <data name="RuleEditor_FolderWatermark" xml:space="preserve">
     <value>Nazwa folderu</value>
@@ -4006,6 +4105,9 @@ Kategorie: {1}</value>
   </data>
   <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
     <value>Przenosi pocztę (brak upoważnienia)</value>
+  </data>
+  <data name="Rules_Badge_PermanentNotAuthorized" xml:space="preserve">
+    <value>Usuwa trwale (brak upoważnienia)</value>
   </data>
   <data name="Common_ColorSwatch" xml:space="preserve">
     <value>Kolor {0}</value>

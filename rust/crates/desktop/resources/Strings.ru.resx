@@ -3564,16 +3564,16 @@
     <value>учетная запись допускает только чтение</value>
   </data>
   <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
-    <value>этому правилу не разрешено перемещать сообщения</value>
+    <value>перемещение и удаление сообщений для этого правила не разрешено</value>
   </data>
   <data name="RuleHistory_Reason_Protected" xml:space="preserve">
     <value>сообщение защищено предыдущим правилом</value>
   </data>
   <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
-    <value>это сообщение уже перемещает другое правило</value>
+    <value>другое правило уже перемещает или удаляет это сообщение</value>
   </data>
   <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
-    <value>достигнут предел перемещаемых за запуск сообщений</value>
+    <value>достигнут предел перемещённых и удалённых сообщений за один запуск</value>
   </data>
   <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
     <value>уже выполнено ранее</value>
@@ -3678,7 +3678,7 @@
     <value>слишком большая вложенность условий</value>
   </data>
   <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
-    <value>перемещение сообщений не разрешено</value>
+    <value>перемещение и удаление сообщений не разрешено</value>
   </data>
   <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
     <value>сообщение защищено</value>
@@ -3696,7 +3696,7 @@
     <value>текст сообщения недоступен</value>
   </data>
   <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
-    <value>достигнут предел перемещаемых сообщений</value>
+    <value>достигнут предел перемещённых и удалённых сообщений</value>
   </data>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Все учетные записи</value>
@@ -3735,10 +3735,10 @@
     <value>Проверить</value>
   </data>
   <data name="RuleNotice_NotAuthorized" xml:space="preserve">
-    <value>Правило активно, но перемещать сообщения ему не разрешено, поэтому это будет только записано в историю.</value>
+    <value>Правило активно, но перемещение и удаление сообщений не разрешено, поэтому действие только записывается в журнал.</value>
   </data>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
-    <value>Это правило одновременно защищает и перемещает сообщения. Защита действует только для последующих правил.</value>
+    <value>Это правило и защищает сообщения, и перемещает или удаляет их. Защита действует только для следующих правил.</value>
   </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>Правило отключено.</value>
@@ -3842,8 +3842,107 @@
   <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
     <value>Я разрешаю этому правилу автоматически отправлять жалобы на спам по сообщениям</value>
   </data>
+  <data name="RuleEditor_Authorize_DeletePermanently" xml:space="preserve">
+    <value>Я разрешаю этому правилу автоматически и безвозвратно удалять сообщения</value>
+  </data>
+  <data name="RuleEditor_PermanentTitle" xml:space="preserve">
+    <value>Внимание: это правило может безвозвратно удалять сообщения без запроса</value>
+  </data>
+  <data name="RuleEditor_PermanentWarning" xml:space="preserve">
+    <value>Удалённые сообщения не остаются в корзине, восстановить их нельзя. За один запуск удаляется не более {0} сообщений на учётную запись, остальные остаются на месте. Сначала проверьте правило и подумайте, не достаточно ли корзины.</value>
+  </data>
+  <data name="RuleEditor_Reach" xml:space="preserve">
+    <value>Сообщения</value>
+  </data>
+  <data name="RuleEditor_ReachNew" xml:space="preserve">
+    <value>Только новые</value>
+  </data>
+  <data name="RuleEditor_ReachUnread" xml:space="preserve">
+    <value>Новые и все непрочитанные</value>
+  </data>
+  <data name="RuleEditor_ReachAll" xml:space="preserve">
+    <value>Все, включая прочитанные</value>
+  </data>
+  <data name="RuleEditor_ReachHelpNew" xml:space="preserve">
+    <value>Действия на сервере выполняются только для сообщений, которые ещё придут. Выделение и категории показываются у всех сообщений.</value>
+  </data>
+  <data name="RuleEditor_ReachHelpWide" xml:space="preserve">
+    <value>В активном режиме действия применяются и к сообщениям, которые MailMonitor уже показывает: после следующей проверки почты и затем примерно раз в час. Передача агентам касается только новых сообщений.</value>
+  </data>
+  <data name="RuleEditor_ReachWarning" xml:space="preserve">
+    <value>Правило действует и на уже имеющиеся сообщения, поэтому может постепенно переместить или удалить большую часть ящика.</value>
+  </data>
+  <data name="RuleAction_DeletePermanently" xml:space="preserve">
+    <value>Удалить безвозвратно</value>
+  </data>
+  <data name="Rules_Badge_Permanent" xml:space="preserve">
+    <value>Удаляет безвозвратно</value>
+  </data>
+  <data name="Rules_RiskTitle" xml:space="preserve">
+    <value>Включить это правило?</value>
+  </data>
+  <data name="Rules_RiskMessage" xml:space="preserve">
+    <value>Правило «{0}» будет работать без запроса:</value>
+  </data>
+  <data name="Rules_RiskPermanent" xml:space="preserve">
+    <value>Оно удаляет сообщения безвозвратно. Их нельзя восстановить даже из корзины.</value>
+  </data>
+  <data name="Rules_RiskConfirm" xml:space="preserve">
+    <value>Включить правило</value>
+  </data>
+  <data name="Rules_Search" xml:space="preserve">
+    <value>Найти правило</value>
+  </data>
+  <data name="Rules_SearchNothing" xml:space="preserve">
+    <value>Ни одно правило не подходит.</value>
+  </data>
+  <data name="RuleHistory_Reason_ProtectionUnknown" xml:space="preserve">
+    <value>текст сообщения был недоступен, его может защищать более раннее правило</value>
+  </data>
+  <data name="RuleHistory_Reason_MovedToTrash" xml:space="preserve">
+    <value>сообщение только перемещено в корзину; удалите его там</value>
+  </data>
+  <data name="Command_ApplyRules" xml:space="preserve">
+    <value>Применить правила к выбранным сообщениям</value>
+  </data>
+  <data name="ApplyRules_Title" xml:space="preserve">
+    <value>Применить правила</value>
+  </data>
+  <data name="ApplyRules_Running" xml:space="preserve">
+    <value>Проверка правил…</value>
+  </data>
+  <data name="ApplyRules_Confirm" xml:space="preserve">
+    <value>Правила сделают с выбранными сообщениями следующее:</value>
+  </data>
+  <data name="ApplyRules_Permanent" xml:space="preserve">
+    <value>Безвозвратно удалённые сообщения нельзя восстановить даже из корзины.</value>
+  </data>
+  <data name="ApplyRules_NoRules" xml:space="preserve">
+    <value>Для учётных записей выбранных сообщений нет включённых правил.</value>
+  </data>
+  <data name="ApplyRules_Nothing" xml:space="preserve">
+    <value>Правила проверены. С выбранными сообщениями на сервере ничего делать не нужно.</value>
+  </data>
+  <data name="ApplyRules_Refused" xml:space="preserve">
+    <value>Невозможно ({0}): {1}</value>
+  </data>
+  <data name="ApplyRules_Simulation" xml:space="preserve">
+    <value>Подходят и правила в режиме имитации или без разрешения (сообщений: {0}). На сервере они ничего не меняют.</value>
+  </data>
+  <data name="ApplyRules_Limit" xml:space="preserve">
+    <value>За один раз перемещается или удаляется не более {0} сообщений на учётную запись. Останется ещё {1}; примените к ним правила снова.</value>
+  </data>
+  <data name="ApplyRules_HeldBack" xml:space="preserve">
+    <value>Не будет перемещено и удалено сообщений: {0}. Возможно, их защищает правило выше, но его не удалось проверить.</value>
+  </data>
+  <data name="ApplyRules_Done" xml:space="preserve">
+    <value>Правила применены. Выполнено действий: {0}, пропущено: {1}, с ошибкой: {2}</value>
+  </data>
+  <data name="ApplyRules_Failed" xml:space="preserve">
+    <value>Не удалось применить правила.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
-    <value>Сообщения перемещаются на сервере без запроса. За один запуск перемещается не более {0} сообщений на учетную запись; остальные ждут следующего запуска. Сначала проверьте правило.</value>
+    <value>Сообщения перемещаются на сервере без запроса. За один запуск перемещается не более {0} сообщений на учетную запись; остальные остаются на месте. Сначала проверьте правило.</value>
   </data>
   <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
     <value>Чтобы выбрать папку, ограничьте правило ровно одной учетной записью.</value>
@@ -3984,7 +4083,7 @@
     <value>Пометить как прочитанное</value>
   </data>
   <data name="RuleEditor_Destructive" xml:space="preserve">
-    <value>Перемещение сообщения</value>
+    <value>Переместить или удалить</value>
   </data>
   <data name="RuleEditor_FolderWatermark" xml:space="preserve">
     <value>Имя папки</value>
@@ -4006,6 +4105,9 @@
   </data>
   <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
     <value>Перемещает почту (не разрешено)</value>
+  </data>
+  <data name="Rules_Badge_PermanentNotAuthorized" xml:space="preserve">
+    <value>Удаляет безвозвратно (не разрешено)</value>
   </data>
   <data name="Common_ColorSwatch" xml:space="preserve">
     <value>Цвет {0}</value>

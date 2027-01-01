@@ -213,6 +213,7 @@ last change (debounced, only when the state actually changed) and again at exit;
 | `sortDescending` | bool | `true` |
 | `unreadOnly` | bool | `false` |
 | `selectedNavigation` | `{ "accountId": string \| null, "folderId": string \| null }` \| null | `null` (All accounts) |
+| `ruleHistoryAll` | bool | absent = `false` | The rule history shows all rules. Written only when `true`. |
 | `messageWindow` | `{ "x": number \| null, "y": number \| null, "width": number \| null, "height": number \| null, "maximized": bool }` \| null | `null` (default size, centred) |
 
 `messageWindow` is the last normal-state placement of a message window, shared by all message windows (position in physical
@@ -242,11 +243,12 @@ its account. Both are added additively: older files load with All accounts and t
 | `mode` | `"Simulation"` \| `"Active"` | `"Simulation"` | New and imported rules start in simulation. |
 | `destructiveActionsAuthorized` | bool | `false` | Explicit user authorization for destructive actions. |
 | `order` | integer | `0` | Ascending evaluation order. |
+| `appliesTo` | `"New"` \| `"Unread"` \| `"All"` | absent = `"New"` | Messages on which server actions run ([rules.md §2](rules.md)). Written only when it is wider than `New`; an unreadable value means `New`. Earlier versions ignore it. |
 | `stopProcessing` | bool | `false` | |
 | `accountScope` | array of AccountId | `[]` | Empty = all accounts. |
 | `conditions` | group | `{ "mode": "All" }` | Group: `{ "mode": "All" \| "Any", "conditions": [condition], "groups": [group], "negate": bool }`. Condition: `{ "field": RuleField, "operator": RuleOperator, "value": string, "headerName": string \| null, "caseSensitive": bool, "negate": bool }`. |
 | `agentHandoff` | object | absent | `{ "targetId": GUID, "includeText": bool, "includeAttachments": bool }`: hand matching new messages over to an agent ([rules.md §4.1](rules.md)). The last two are written only when `true`. |
-| `actions` | array | `[]` | `{ "kind": RuleActionKind, "argument": string \| null }` (colour, category, sound name or folder ID). |
+| `actions` | array | `[]` | `{ "kind": RuleActionKind, "argument": string \| null }` (colour, category, sound name or folder ID). `DeletePermanently` is written as `"MoveToTrash"` with `"permanently": true`, so that earlier versions never delete more than they can move to Trash. |
 
 `RuleField`, `RuleOperator` and `RuleActionKind` values are the member names in `src/MailMonitor.Core/Rules/MailRule.cs`.
 How rules are executed is described in [rules.md](rules.md).

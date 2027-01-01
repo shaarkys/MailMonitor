@@ -15,20 +15,21 @@ use crate::{
     sync::{SyncCycleProcessor, SyncCycleReport, SyncEvents},
 };
 use async_trait::async_trait;
+use chrono::{DateTime, Duration, Utc};
 use mailmonitor_core::{
     accounts::{AccessMode, AccountId, AccountSettings, MailProtocol},
     clock::Clock,
     configuration::{AppConfiguration, ConfigurationStore},
     messages::{MessageKey, MessageSummary},
-    providers::{MessageOperationRequest, OperationState, ProviderCapabilities},
+    providers::{MessageOperationRequest, OperationState, ProviderCapabilities, ProviderErrorCategory as Category},
     rules::{
         MAX_HISTORY_SUBJECT, MailRule, MessageBodyTextExtractor, RuleAction, RuleActionKind, RuleActionLedger, RuleAnnotation,
-        RuleAnnotationStore, RuleCondition, RuleConditionGroup, RuleEvaluationContext, RuleEvaluationResult, RuleHistoryOutcome,
-        RuleHistoryStore, RuleLedgerDisposition, RuleLedgerKey, RuleOperator, RuleWarningKind,
+        RuleAnnotationStore, RuleCondition, RuleConditionGroup, RuleEvaluationContext, RuleEvaluationResult, RuleExecutionMode,
+        RuleHistoryOutcome, RuleHistoryStore, RuleLedgerDisposition, RuleLedgerKey, RuleOperator, RuleReach, RuleWarningKind,
         evaluator::{RuleEvaluation, applicable_rules, needs_body},
         fingerprint, history_reasons as reasons,
     },
-    storage::{CachedMessage, MailboxCache, MessageQuery, StorageResult},
+    storage::{CachedMessage, LocalMessageState, MailboxCache, MessageQuery, StorageResult},
 };
 use std::{
     collections::{HashMap, HashSet},
@@ -42,8 +43,21 @@ use uuid::Uuid;
 pub(crate) const BATCH_SIZE: usize = 200;
 /// Upper bound of messages per cycle report or ensure request.
 pub(crate) const MAX_MESSAGES_PER_RUN: usize = 5000;
+/// Upper bound of messages listed already that one pass of the rules with a wider reach looks at.
+pub(crate) const MAX_EXISTING_MESSAGES: usize = 20_000;
+/// After this time the rules with a wider reach look at the listed messages again: their age or read state has changed.
+const EXISTING_INTERVAL_MINUTES: i64 = 60;
 /// Upper bound of keys remembered per account from failed cycles for the next successful one.
-pub(crate) const MAX_DEFERRED_PER_ACCOUNT: usize = 1000;
+pub(crate) const MAX_DEFERRED_PER_ACCOUNT: usize = 5000;
+/// Actions other than destructive ones that one cycle sends to the server for messages listed already.
+pub(crate) const MAX_EXISTING_ACTIONS_PER_CYCLE: usize = 100;
+/// History entries of one pass about listed messages that only say what was simulated or left out, so that they do not
+/// push what really happened out of the history.
+pub(crate) const MAX_EXISTING_NOTES: usize = 200;
+/// Failed downloads of one text after which the message is decided without it.
+pub(crate) const MAX_BODY_FAILURES: u32 = 5;
+/// Bound of the remembered download failures.
+const MAX_REMEMBERED_BODY_FAILURES: usize = 1000;
 
 /// Constructor arguments of [`RuleProcessingService`].
 pub struct RuleProcessingDependencies {
@@ -74,6 +88,9 @@ pub struct RuleProcessingDependencies {
 /// must not already contain the (rule definition, message, action) triple, neither for the provider key nor for the
 /// message's content identity. The ledger entry is written before the operation is sent: after a crash an action is missed
 /// rather than repeated. Disabled accounts are evaluated locally only: no body downloads and no server actions.
+///
+/// Rules act on new and changed messages. Those with a wider reach also act on messages that are listed already: after a
+/// successful cycle, when the rules changed and then once per hour, with the same safeguards and the same maximum.
 pub struct RuleProcessingService {
     me: Weak<Self>,
     deps: RuleProcessingDependencies,
@@ -93,6 +110,31 @@ struct State {
     recompute_running: bool,
     recompute_pending: bool,
     last_rule_set_hash: Option<String>,
+    existing: HashMap<AccountId, ExistingPass>,
+    /// Failed downloads of texts since the start of the program.
+    body_failures: HashMap<MessageKey, u32>,
+}
+
+/// One pass of the rules with a wider reach over the messages of an account that are listed already.
+struct ExistingPass {
+    /// The rules it was started for.
+    rules: String,
+    started_utc: DateTime<Utc>,
+    /// Only the first pass downloads texts; later ones would download the whole mailbox again and again.
+    is_first: bool,
+    /// Messages it has not looked at yet; it goes on after the next cycle.
+    left: Vec<MessageKey>,
+    /// See [`MAX_EXISTING_NOTES`].
+    notes: usize,
+}
+
+/// A rule that could not be evaluated for a message, although it may have an effect on what the rules below it may do.
+#[derive(Clone, Copy)]
+struct UnknownGuard {
+    /// Order and id of the rule.
+    position: (i32, Uuid),
+    /// The next run may be able to evaluate it.
+    is_temporary: bool,
 }
 
 /// A rule action together with its rule.
@@ -172,6 +214,9 @@ impl RuleProcessingService {
         }
         let configuration = self.deps.configuration_store.load().await?;
         let mut state = RunState::new(&configuration, request.execute_server_actions, true);
+        state.by_user = true;
+        state.on_demand = request.confirmed.is_some();
+        state.confirmed = request.confirmed;
         let fetchable = keys.iter().cloned().collect();
         self.process_account(account_id, &keys, &fetchable, &configuration, &mut state, true, cancel).await?;
         let summary = state.into_summary();
@@ -264,12 +309,20 @@ impl RuleProcessingService {
         cancel: &CancellationToken,
     ) -> ApplicationResult<RuleSimulationResult> {
         let configuration = self.deps.configuration_store.load().await?;
-        let query = MessageQuery {
-            accounts: request.account_id.into_iter().collect(),
-            limit: request.max_messages.clamp(1, RuleSimulationRequest::MAX_MESSAGES_LIMIT),
-            ..Default::default()
+        let messages = if request.messages.is_empty() {
+            let query = MessageQuery {
+                accounts: request.account_id.into_iter().collect(),
+                limit: request.max_messages.clamp(1, RuleSimulationRequest::MAX_MESSAGES_LIMIT),
+                ..Default::default()
+            };
+            self.deps.cache.query(&query).await?
+        } else {
+            let mut messages = vec![];
+            for key in request.messages.iter().take(RuleRunRequest::MAX_MESSAGES) {
+                messages.extend(self.deps.cache.get(key).await?);
+            }
+            messages
         };
-        let messages = self.deps.cache.query(&query).await?;
         let applicable: HashMap<AccountId, (&AccountSettings, Vec<Arc<MailRule>>)> =
             configuration.accounts.iter().map(|a| (a.id, (a, applicable_rules(rules, a)))).collect();
 
@@ -280,12 +333,16 @@ impl RuleProcessingService {
             let key = &message.summary.key;
             let Some((account, rules)) = applicable.get(&key.account_id) else { continue };
             let rules = breaker.filter(rules);
-            let result = self.evaluate(&rules, &message.summary, self.body_cache.try_get(key), account).await?;
+            let body = self.body_cache.try_get(key);
+            let body_missing = body.is_none();
+            let all_rules = &applicable[&key.account_id].1;
+            let result = self.evaluate(&rules, &message.summary, body, account).await?;
             warnings.extend(&result.warnings);
             breaker.observe(&rules, &result, &mut warnings);
+            let held_back_below = unknown_guard(all_rules, &result, &breaker, body_missing, false).map(|g| g.position);
             if !result.matches.is_empty() {
                 let subject = clean_text(&message.summary.subject, MAX_HISTORY_SUBJECT).unwrap_or_default();
-                matches.push(RuleSimulationItem { key: message.summary.key, subject, result });
+                matches.push(RuleSimulationItem { key: message.summary.key, subject, result, held_back_below });
             }
         }
         Ok(RuleSimulationResult { messages_evaluated, matches, warnings: warnings.into_items() })
@@ -295,6 +352,11 @@ impl RuleProcessingService {
     #[cfg(test)]
     pub(crate) async fn when_recompute_idle(&self) {
         self.recomputes.wait().await;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn forget_bodies(&self) {
+        self.body_cache.clear();
     }
 
     #[cfg(test)]
@@ -384,8 +446,10 @@ impl RuleProcessingService {
         {
             tracing::error!(%error, "writing the rule history failed");
         }
-        let deferred = std::mem::take(&mut state.deferred);
+        let mut deferred = std::mem::take(&mut state.deferred);
         if !deferred.is_empty() {
+            // A text that cannot be downloaded must not hold up the others again.
+            deferred.sort_by_key(|k| state.failed_bodies.contains(k));
             self.defer(account_id, deferred);
         }
         // A rule's mark for deletion changes what the message list shows, like an annotation.
@@ -422,11 +486,12 @@ impl RuleProcessingService {
             let rules_suspended = rules.len() != run.rules.len();
 
             let mut body = None;
-            let mut body_missing = false;
+            let (mut body_missing, mut may_follow) = (false, false);
             if let Some(body_rule) = rules.iter().find(|r| needs_body(r)) {
                 let may_fetch = body_fetch && (run.fetchable.contains(key) || !is_current);
                 body = self.get_body(account, &cached.summary, may_fetch, state, cancel).await?;
                 body_missing = body.is_none();
+                may_follow = may_fetch && !self.has_given_up(key);
                 if body_missing {
                     state.warnings.add(warning(
                         body_rule,
@@ -440,6 +505,13 @@ impl RuleProcessingService {
             state.summary.messages_evaluated += 1;
             state.warnings.extend(&result.warnings);
             state.breaker.observe(&rules, &result, &mut state.warnings);
+
+            // The text is missing only because of the limit of this run or of the connection, not because of the message.
+            let body_follows = may_follow
+                && state.settings.allow_body_fetch_for_rules
+                && state.settings.effective_max_body_fetches_per_cycle() > 0
+                && (state.body_budget == 0 || state.body_fetch_unavailable.contains(&account.id));
+            let unknown_guard = unknown_guard(&run.rules, &result, &state.breaker, body_missing, body_follows);
 
             // Without the body (or with a suspended rule) a current annotation, computed with complete input, is better
             // than a guess.
@@ -468,8 +540,10 @@ impl RuleProcessingService {
                     agents.offer(run.configuration, account, &rule_match.rule, &cached.summary).await;
                 }
             }
-            if server_actions && !result.matches.is_empty() {
-                self.apply_server_actions(account, &cached, &result, state, cancel).await?;
+            // A listed message that was already moved, or may have been, is left alone until the server lists it again.
+            let is_gone = state.existing && may_be_gone(&cached.local);
+            if server_actions && !is_gone && !result.matches.is_empty() {
+                self.apply_server_actions(account, &cached, &result, unknown_guard, state, cancel).await?;
             }
         }
 
@@ -506,6 +580,7 @@ impl RuleProcessingService {
             || message.size_bytes.is_some_and(|size| size > max_bytes as i64)
             || state.body_budget == 0
             || state.body_fetch_unavailable.contains(&account.id)
+            || (!state.by_user && self.has_given_up(&message.key))
         {
             return Ok(None);
         }
@@ -523,10 +598,14 @@ impl RuleProcessingService {
             Ok(raw) => raw,
             Err(Some(error)) if error.is_cancelled() && cancel.is_cancelled() => return Err(ApplicationError::Cancelled),
             Err(error) => {
-                // No further downloads for this account in this run, so one dead connection does not cost one connect
-                // timeout per message.
-                state.body_fetch_unavailable.insert(account.id);
                 let category = error.map(|e| e.category);
+                // No further downloads for this account in this run, so one dead connection does not cost one connect
+                // timeout per message. A refusal that concerns only this message does not hold up the others.
+                if !matches!(category, Some(Category::NotFound | Category::LimitExceeded | Category::Protocol)) {
+                    state.body_fetch_unavailable.insert(account.id);
+                    state.failed_bodies.insert(message.key.clone());
+                    self.note_body_failure(&message.key);
+                }
                 tracing::info!(account = %account.id, ?category, "a message body for rules could not be retrieved");
                 return Ok(None);
             }
@@ -552,19 +631,31 @@ impl RuleProcessingService {
         account: &AccountSettings,
         message: &CachedMessage,
         result: &RuleEvaluationResult,
+        unknown_guard: Option<UnknownGuard>,
         state: &mut RunState,
         cancel: &CancellationToken,
     ) -> ApplicationResult<()> {
-        let mut planned = vec![];
+        let (mut planned, mut try_again) = (vec![], false);
         for rule_match in &result.matches {
             let rule = &rule_match.rule;
+            // It does not act here, but keeps its place: what it would move is not for the rules below it.
+            if state.existing && !rule.applies_to.covers_existing(message.is_effectively_read()) {
+                continue;
+            }
             let mut kept: Vec<&RuleAction> = rule_match.actions.iter().collect();
             for action in rule.actions.iter().filter(|a| a.kind.is_executed_per_message()) {
                 let item = PlannedAction { rule, action };
                 let reason = match kept.iter().position(|k| *k == action) {
                     Some(index) => {
                         kept.remove(index);
-                        None
+                        match unknown_guard.filter(|g| action.kind.is_destructive() && g.position < (rule.order, rule.id)) {
+                            // Without an entry: the next successful cycle decides.
+                            Some(guard) if guard.is_temporary && !state.on_demand => {
+                                try_again = true;
+                                continue;
+                            }
+                            guard => guard.map(|_| reasons::PROTECTION_UNKNOWN),
+                        }
                     }
                     // The evaluator removed the action (not authorized, protected, conflicting, invalid).
                     None => match removal_reason(rule, action, result) {
@@ -581,6 +672,15 @@ impl RuleProcessingService {
                     planned.push(item);
                 }
             }
+        }
+
+        if try_again {
+            let list = if state.existing { &mut state.existing_undecided } else { &mut state.deferred };
+            list.push(message.summary.key.clone());
+        }
+        if let Some(confirmed) = &state.confirmed {
+            let key = &message.summary.key;
+            planned.retain(|p| confirmed.contains(&(key.clone(), p.action.kind)));
         }
 
         // Non-destructive actions first: after a move the message key is no longer valid in its old folder.
@@ -633,6 +733,7 @@ impl RuleProcessingService {
 
         // The same message under a new provider key (moved back from the trash, UIDVALIDITY reset) is not processed again.
         if let Some(content) = &content
+            && !state.on_demand
             && ledger.contains(content).await?
         {
             if ledger.try_record(&attempt).await? {
@@ -640,15 +741,13 @@ impl RuleProcessingService {
             }
             return Ok(());
         }
-        if is_destructive && state.breaker.protect_suspended {
-            // A suspended rule with Protect might have protected this message: not executed now, retried after the next
-            // successful cycle (no ledger entry).
-            if !state.deferred.contains(key) {
-                state.deferred.push(key.clone());
+        let open = state.on_demand || !ledger.contains(&attempt).await?;
+        if is_destructive && state.destructive_count >= state.destructive_cap && open {
+            if state.existing {
+                // The pass goes on with this message after the next cycle.
+                state.existing_waits |= state.destructive_cap > 0;
+                return Ok(());
             }
-            return Ok(());
-        }
-        if is_destructive && state.destructive_count >= state.destructive_cap && !ledger.contains(&attempt).await? {
             // Not recorded in the ledger: an explicit later run may still execute it (again bounded by the maximum).
             if !state.summary.destructive_limit_reached {
                 state.summary.destructive_limit_reached = true;
@@ -663,8 +762,22 @@ impl RuleProcessingService {
             return Ok(());
         }
 
+        let is_server = !local_read && !local_mark;
+        if state.existing && is_server && open {
+            if state.existing_impossible.contains(&(rule.id, action.kind)) {
+                return Ok(());
+            }
+            // A mailbox full of messages must not hold up the cycle, and one lost connection must not use up the action of
+            // every message.
+            if state.existing_failed || (!is_destructive && state.existing_actions >= MAX_EXISTING_ACTIONS_PER_CYCLE) {
+                state.existing_waits = true;
+                return Ok(());
+            }
+            state.existing_actions += usize::from(!is_destructive);
+        }
+
         // Claimed before sending: a crash between claim and execution misses the action instead of repeating it.
-        if !self.claim(&attempt, content.as_ref()).await? {
+        if !self.claim(&attempt, content.as_ref()).await? && !state.on_demand {
             return Ok(());
         }
         if is_destructive {
@@ -684,6 +797,13 @@ impl RuleProcessingService {
         } else {
             self.execute(account, message, action).await
         };
+        if state.existing && is_server && outcome == RuleHistoryOutcome::Failed {
+            match FailureScope::of(reason.as_deref()) {
+                FailureScope::Message => {}
+                FailureScope::Action => _ = state.existing_impossible.insert((rule.id, action.kind)),
+                FailureScope::Connection => state.existing_failed = true,
+            }
+        }
         self.record(item, message, outcome, reason.as_deref(), state);
         tracing::info!(account = %account.id, rule = %rule.id, action = ?action.kind, ?outcome, ?reason, "rule action");
         Ok(())
@@ -757,7 +877,14 @@ impl RuleProcessingService {
             RuleLedgerDisposition::Skipped
         };
         let key = ledger_key(item, &message.summary.key, disposition, reason, state);
-        if self.deps.ledger.try_record(&key).await? {
+        // The user who started the run is told every time.
+        if self.deps.ledger.try_record(&key).await? || state.on_demand {
+            if state.existing {
+                if state.existing_notes >= MAX_EXISTING_NOTES {
+                    return Ok(());
+                }
+                state.existing_notes += 1;
+            }
             self.record(item, message, outcome, reason, state);
         }
         Ok(())
@@ -772,6 +899,123 @@ impl RuleProcessingService {
         state: &mut RunState,
     ) {
         state.record(item.rule, message, item.action, outcome, reason, self.deps.clock.now_utc());
+    }
+
+    /// Lets the rules with a wider reach act on the messages that are listed already. A failure is logged and the rest is
+    /// tried again after the next cycle; it never fails the cycle, whose own messages are done.
+    async fn process_existing(
+        &self,
+        account_id: AccountId,
+        configuration: &AppConfiguration,
+        state: &mut RunState,
+        cancel: &CancellationToken,
+    ) {
+        let account = configuration.accounts.iter().find(|a| a.id == account_id && a.is_enabled);
+        let rules = account.map(|a| applicable_rules(&configuration.rules, a)).unwrap_or_default();
+        let reaching: Vec<_> = rules.iter().filter(|r| r.applies_to != RuleReach::New).collect();
+        if reaching.is_empty() {
+            lock(&self.state).existing.remove(&account_id);
+            return;
+        }
+        let reach: Vec<String> = reaching.iter().map(|r| format!("{}:{}", r.id, r.applies_to as i32)).collect();
+        let definition = format!("{} {}", evaluation_hash(configuration), reach.join(" "));
+        let now = self.deps.clock.now_utc();
+        let current = lock(&self.state).existing.remove(&account_id).filter(|p| p.rules == definition);
+        let is_first = current.is_none();
+        let mut pass = match current {
+            Some(pass) if !pass.left.is_empty() => pass,
+            Some(pass)
+                if (Duration::zero()..Duration::minutes(EXISTING_INTERVAL_MINUTES)).contains(&(now - pass.started_utc)) =>
+            {
+                lock(&self.state).existing.insert(account_id, pass);
+                return;
+            }
+            _ => match self.existing_keys(account_id).await {
+                Ok(left) => ExistingPass { rules: definition, started_utc: now, is_first, left, notes: 0 },
+                Err(error) => {
+                    return tracing::warn!(account = %account_id, %error, "the listed messages could not be read for the rules");
+                }
+            },
+        };
+
+        state.handoffs.clear();
+        state.existing = true;
+        state.existing_notes = pass.notes;
+        // Rules suspended by the messages of the cycle get a new chance; the pass stops when one is suspended again.
+        state.breaker = TimeoutBreaker::default();
+        let waiting: HashSet<MessageKey> = lock(&self.state).deferred.get(&account_id).into_iter().flatten().cloned().collect();
+        let with_bodies =
+            pass.is_first && state.settings.effective_max_body_fetches_per_cycle() > 0 && rules.iter().any(|r| needs_body(r));
+        while !pass.left.is_empty() {
+            // Never more than the run may still download, so that each message is looked at with its text.
+            let size = if with_bodies { state.body_budget.min(BATCH_SIZE) } else { BATCH_SIZE };
+            if size == 0 || (with_bodies && state.body_fetch_unavailable.contains(&account_id)) {
+                break;
+            }
+            let all: Vec<MessageKey> = pass.left.iter().take(size).cloned().collect();
+            // Messages that wait for the next cycle anyway are decided there.
+            let batch: Vec<MessageKey> = all.iter().filter(|k| !waiting.contains(k)).cloned().collect();
+            let fetchable = batch.iter().filter(|_| with_bodies).cloned().collect();
+            let result = self.process_account(account_id, &batch, &fetchable, configuration, state, true, cancel).await;
+            let undecided = std::mem::take(&mut state.existing_undecided);
+            if let Err(error) = result {
+                if !error.is_cancelled() {
+                    tracing::warn!(account = %account_id, %error, "rules for listed messages go on after the next cycle");
+                }
+                break;
+            }
+            if state.existing_waits {
+                break;
+            }
+            if with_bodies && state.body_fetch_unavailable.contains(&account_id) {
+                // Tried again at the end of the pass, so that one message cannot hold up all others.
+                pass.left.rotate_left(all.len());
+                pass.left.sort_by_key(|k| state.failed_bodies.contains(k));
+                break;
+            }
+            pass.left.drain(..all.len());
+            if !undecided.is_empty() {
+                pass.left.extend(undecided);
+                break;
+            }
+        }
+        state.existing = false;
+        pass.notes = state.existing_notes;
+        tracing::info!(account = %account_id, left = pass.left.len(), "rules processed for listed messages");
+        lock(&self.state).existing.insert(account_id, pass);
+    }
+
+    /// Newest first.
+    async fn existing_keys(&self, account_id: AccountId) -> ApplicationResult<Vec<MessageKey>> {
+        let mut keys: Vec<MessageKey> = vec![];
+        while keys.len() < MAX_EXISTING_MESSAGES {
+            let query = MessageQuery {
+                accounts: vec![account_id],
+                offset: keys.len(),
+                limit: MAX_MESSAGES_PER_RUN,
+                ..Default::default()
+            };
+            let page = self.deps.cache.query(&query).await?;
+            let is_last = page.len() < MAX_MESSAGES_PER_RUN;
+            keys.extend(page.into_iter().map(|m| m.summary.key));
+            if is_last {
+                break;
+            }
+        }
+        Ok(keys)
+    }
+
+    /// The text could not be downloaded so often that the message is decided without it.
+    fn has_given_up(&self, key: &MessageKey) -> bool {
+        lock(&self.state).body_failures.get(key).is_some_and(|count| *count >= MAX_BODY_FAILURES)
+    }
+
+    fn note_body_failure(&self, key: &MessageKey) {
+        let failures = &mut lock(&self.state).body_failures;
+        if failures.len() >= MAX_REMEMBERED_BODY_FAILURES && !failures.contains_key(key) {
+            failures.clear();
+        }
+        *failures.entry(key.clone()).or_default() += 1;
     }
 
     /// Remembers the rule set; a change seen during normal processing schedules a recomputation.
@@ -887,12 +1131,16 @@ impl SyncCycleProcessor for RuleProcessingService {
                 self.defer_handoffs(account_id, late_keys);
             }
         }
+        let mut state = RunState::new(&configuration, true, true);
         if keys.is_empty() {
+            self.process_existing(account_id, &configuration, &mut state, cancel).await;
             return Ok(());
         }
-        keys.truncate(MAX_MESSAGES_PER_RUN);
+        if keys.len() > MAX_MESSAGES_PER_RUN {
+            let rest = keys.split_off(MAX_MESSAGES_PER_RUN);
+            self.defer(account_id, rest);
+        }
 
-        let mut state = RunState::new(&configuration, true, true);
         state.handoffs = new_mail;
         let result = self.process_account(account_id, &keys, &fetchable, &configuration, &mut state, true, cancel).await;
         if result.is_err() {
@@ -901,6 +1149,7 @@ impl SyncCycleProcessor for RuleProcessingService {
             self.defer_handoffs(account_id, std::mem::take(&mut state.handoffs));
             return result;
         }
+        self.process_existing(account_id, &configuration, &mut state, cancel).await;
         let summary = state.into_summary();
         tracing::info!(account = %account_id, evaluated = summary.messages_evaluated, executed = summary.actions_executed,
             simulated = summary.actions_simulated, skipped = summary.actions_skipped, failed = summary.actions_failed,
@@ -941,6 +1190,52 @@ impl RuleAnnotations for RuleProcessingService {
     }
 }
 
+/// What else a failed action would fail for.
+enum FailureScope {
+    Message,
+    /// The same action of the rule, whatever the message.
+    Action,
+    Connection,
+}
+
+impl FailureScope {
+    /// From the code of the outcome; an unknown one counts as a problem of the connection.
+    fn of(code: Option<&str>) -> Self {
+        match code {
+            Some("NotFound" | "NotSupported" | "AlreadyInTarget" | "FolderChanged" | "InvalidKey" | "MovedToTrash")
+            | Some(rejection_codes::MAILBOX_CHANGED) => Self::Message,
+            Some(rejection_codes::CAPABILITY_MISSING | rejection_codes::TARGET_FOLDER_REQUIRED) => Self::Action,
+            _ => Self::Connection,
+        }
+    }
+}
+
+/// The first rule that could not be evaluated although it may have an effect on the rules below it.
+fn unknown_guard(
+    rules: &[Arc<MailRule>],
+    result: &RuleEvaluationResult,
+    breaker: &TimeoutBreaker,
+    body_missing: bool,
+    body_follows: bool,
+) -> Option<UnknownGuard> {
+    rules.iter().filter(|r| is_guard(r)).find_map(|rule| {
+        let undecided = result.undecided.contains(&rule.id);
+        let timed_out = result.warnings.iter().any(|w| w.rule_id == rule.id && w.kind == RuleWarningKind::RegexTimeout);
+        let is_temporary = if undecided && timed_out {
+            // The same text and pattern reach the limit every time.
+            false
+        } else if undecided && body_missing && needs_body(rule) {
+            body_follows
+        } else if !undecided && breaker.is_suspended(rule) && !timed_out {
+            // Suspended because of other messages; this one was not tried.
+            true
+        } else {
+            return None;
+        };
+        Some(UnknownGuard { position: (rule.order, rule.id), is_temporary })
+    })
+}
+
 /// What stays the same for every message of one account in one run.
 struct AccountRun<'a> {
     configuration: &'a AppConfiguration,
@@ -953,6 +1248,21 @@ struct AccountRun<'a> {
 /// Hash stored with annotations: the rule set plus the account settings the evaluation reads.
 fn evaluation_hash(configuration: &AppConfiguration) -> String {
     fingerprint::compute_evaluation_inputs(&configuration.rules, &configuration.accounts)
+}
+
+/// Whether an operation has moved or deleted the message, or may have done so.
+fn may_be_gone(local: &LocalMessageState) -> bool {
+    use OperationState::{Ambiguous, Confirmed, Pending};
+    local.last_operation_kind.is_some_and(|k| k.is_destructive())
+        && matches!(local.last_operation_state, Some(Confirmed | Pending | Ambiguous))
+}
+
+/// A match of the rule can keep the rules below it from moving or deleting the message: it protects, ends the processing or
+/// moves the message itself.
+fn is_guard(rule: &MailRule) -> bool {
+    let moves = |a: &RuleAction| a.kind.is_destructive() && rule.destructive_actions_authorized;
+    rule.mode == RuleExecutionMode::Active
+        && (rule.stop_processing || rule.actions.iter().any(|a| a.kind == RuleActionKind::Protect || moves(a)))
 }
 
 fn own_keys(keys: &[MessageKey], account_id: AccountId, limit: usize) -> Vec<MessageKey> {

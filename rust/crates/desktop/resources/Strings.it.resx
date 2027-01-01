@@ -3564,16 +3564,16 @@ Categorie: {1}</value>
     <value>l'account consente solo la lettura</value>
   </data>
   <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
-    <value>questa regola non è autorizzata a spostare messaggi</value>
+    <value>lo spostamento o l’eliminazione dei messaggi non è autorizzato per questa regola</value>
   </data>
   <data name="RuleHistory_Reason_Protected" xml:space="preserve">
     <value>il messaggio è protetto da una regola precedente</value>
   </data>
   <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
-    <value>un'altra regola sposta già questo messaggio</value>
+    <value>un’altra regola sposta o elimina già questo messaggio</value>
   </data>
   <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
-    <value>è stato raggiunto il limite di messaggi spostati per esecuzione</value>
+    <value>è stato raggiunto il limite di messaggi spostati o eliminati per esecuzione</value>
   </data>
   <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
     <value>già eseguita in precedenza</value>
@@ -3678,7 +3678,7 @@ Categorie: {1}</value>
     <value>condizioni annidate troppo in profondità</value>
   </data>
   <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
-    <value>spostamento dei messaggi non autorizzato</value>
+    <value>spostamento o eliminazione dei messaggi non autorizzato</value>
   </data>
   <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
     <value>messaggio protetto</value>
@@ -3696,7 +3696,7 @@ Categorie: {1}</value>
     <value>testo del messaggio non disponibile</value>
   </data>
   <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
-    <value>limite di messaggi spostati raggiunto</value>
+    <value>limite di messaggi spostati o eliminati raggiunto</value>
   </data>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Tutti gli account</value>
@@ -3735,10 +3735,10 @@ Categorie: {1}</value>
     <value>Esegui prova</value>
   </data>
   <data name="RuleNotice_NotAuthorized" xml:space="preserve">
-    <value>La regola è attiva, ma lo spostamento dei messaggi non è autorizzato, quindi verrà solo registrato nella cronologia.</value>
+    <value>La regola è attiva, ma lo spostamento o l’eliminazione dei messaggi non è autorizzato: l’azione verrà solo annotata nella cronologia.</value>
   </data>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
-    <value>Questa regola protegge e sposta messaggi. La protezione vale solo per le regole successive.</value>
+    <value>Questa regola protegge i messaggi e allo stesso tempo li sposta o li elimina. La protezione vale solo per le regole successive.</value>
   </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>La regola è disattivata.</value>
@@ -3842,8 +3842,107 @@ Categorie: {1}</value>
   <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
     <value>Autorizzo questa regola a segnalare automaticamente i messaggi come posta indesiderata</value>
   </data>
+  <data name="RuleEditor_Authorize_DeletePermanently" xml:space="preserve">
+    <value>Autorizzo questa regola a eliminare i messaggi in modo automatico e definitivo</value>
+  </data>
+  <data name="RuleEditor_PermanentTitle" xml:space="preserve">
+    <value>Attenzione: questa regola può eliminare definitivamente i messaggi senza chiedere</value>
+  </data>
+  <data name="RuleEditor_PermanentWarning" xml:space="preserve">
+    <value>I messaggi eliminati non restano nel cestino e non si possono ripristinare. In ogni esecuzione si eliminano al massimo {0} messaggi per account; gli altri restano dove sono. Provare prima la regola e valutare se basta il cestino.</value>
+  </data>
+  <data name="RuleEditor_Reach" xml:space="preserve">
+    <value>Messaggi</value>
+  </data>
+  <data name="RuleEditor_ReachNew" xml:space="preserve">
+    <value>Solo i nuovi</value>
+  </data>
+  <data name="RuleEditor_ReachUnread" xml:space="preserve">
+    <value>Nuovi e tutti i non letti</value>
+  </data>
+  <data name="RuleEditor_ReachAll" xml:space="preserve">
+    <value>Tutti, anche letti</value>
+  </data>
+  <data name="RuleEditor_ReachHelpNew" xml:space="preserve">
+    <value>Le azioni sul server riguardano solo i messaggi che arriveranno da ora in poi. Evidenziazioni e categorie compaiono su tutti i messaggi.</value>
+  </data>
+  <data name="RuleEditor_ReachHelpWide" xml:space="preserve">
+    <value>In modalità attiva le azioni valgono anche per i messaggi già visualizzati in MailMonitor: dopo il prossimo controllo e poi circa una volta all’ora. La consegna agli agenti riguarda solo i messaggi nuovi.</value>
+  </data>
+  <data name="RuleEditor_ReachWarning" xml:space="preserve">
+    <value>La regola agisce anche sui messaggi già presenti e può quindi spostare o eliminare poco a poco gran parte della casella.</value>
+  </data>
+  <data name="RuleAction_DeletePermanently" xml:space="preserve">
+    <value>Elimina definitivamente</value>
+  </data>
+  <data name="Rules_Badge_Permanent" xml:space="preserve">
+    <value>Elimina definitivamente</value>
+  </data>
+  <data name="Rules_RiskTitle" xml:space="preserve">
+    <value>Attivare questa regola?</value>
+  </data>
+  <data name="Rules_RiskMessage" xml:space="preserve">
+    <value>La regola «{0}» agirà senza chiedere:</value>
+  </data>
+  <data name="Rules_RiskPermanent" xml:space="preserve">
+    <value>Elimina i messaggi definitivamente. Non si possono ripristinare, nemmeno dal cestino.</value>
+  </data>
+  <data name="Rules_RiskConfirm" xml:space="preserve">
+    <value>Attiva la regola</value>
+  </data>
+  <data name="Rules_Search" xml:space="preserve">
+    <value>Cerca una regola</value>
+  </data>
+  <data name="Rules_SearchNothing" xml:space="preserve">
+    <value>Nessuna regola corrisponde.</value>
+  </data>
+  <data name="RuleHistory_Reason_ProtectionUnknown" xml:space="preserve">
+    <value>il testo del messaggio non era disponibile, quindi una regola precedente potrebbe proteggerlo</value>
+  </data>
+  <data name="RuleHistory_Reason_MovedToTrash" xml:space="preserve">
+    <value>il messaggio è stato solo spostato nel cestino; eliminarlo da lì</value>
+  </data>
+  <data name="Command_ApplyRules" xml:space="preserve">
+    <value>Applica le regole ai messaggi selezionati</value>
+  </data>
+  <data name="ApplyRules_Title" xml:space="preserve">
+    <value>Applica le regole</value>
+  </data>
+  <data name="ApplyRules_Running" xml:space="preserve">
+    <value>Valutazione delle regole…</value>
+  </data>
+  <data name="ApplyRules_Confirm" xml:space="preserve">
+    <value>Con i messaggi selezionati le regole faranno quanto segue:</value>
+  </data>
+  <data name="ApplyRules_Permanent" xml:space="preserve">
+    <value>I messaggi eliminati definitivamente non si possono ripristinare, nemmeno dal cestino.</value>
+  </data>
+  <data name="ApplyRules_NoRules" xml:space="preserve">
+    <value>Nessuna regola attivata vale per gli account dei messaggi selezionati.</value>
+  </data>
+  <data name="ApplyRules_Nothing" xml:space="preserve">
+    <value>Le regole sono state valutate. Sul server non c’è nulla da fare con i messaggi selezionati.</value>
+  </data>
+  <data name="ApplyRules_Refused" xml:space="preserve">
+    <value>Non possibile ({0}): {1}</value>
+  </data>
+  <data name="ApplyRules_Simulation" xml:space="preserve">
+    <value>Corrispondono anche regole in simulazione o senza autorizzazione (messaggi: {0}). Non cambiano nulla sul server.</value>
+  </data>
+  <data name="ApplyRules_Limit" xml:space="preserve">
+    <value>In una volta si spostano o eliminano al massimo {0} messaggi per account. Altri {1} restano; per questi applicare di nuovo le regole.</value>
+  </data>
+  <data name="ApplyRules_HeldBack" xml:space="preserve">
+    <value>Messaggi non spostati né eliminati: {0}. Una regola precedente potrebbe proteggerli, ma non è stato possibile valutarla.</value>
+  </data>
+  <data name="ApplyRules_Done" xml:space="preserve">
+    <value>Regole applicate. Azioni eseguite: {0}, saltate: {1}, non riuscite: {2}</value>
+  </data>
+  <data name="ApplyRules_Failed" xml:space="preserve">
+    <value>Impossibile applicare le regole.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
-    <value>I messaggi vengono spostati sul server senza chiedere conferma. A ogni esecuzione vengono spostati al massimo {0} messaggi per account; gli altri attendono l'esecuzione successiva. Provare prima la regola.</value>
+    <value>I messaggi vengono spostati sul server senza chiedere conferma. A ogni esecuzione vengono spostati al massimo {0} messaggi per account; gli altri restano dove sono. Provare prima la regola.</value>
   </data>
   <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
     <value>Per scegliere una cartella, limitare la regola a un solo account.</value>
@@ -3984,7 +4083,7 @@ Categorie: {1}</value>
     <value>Segna come letto</value>
   </data>
   <data name="RuleEditor_Destructive" xml:space="preserve">
-    <value>Sposta messaggio</value>
+    <value>Sposta o elimina</value>
   </data>
   <data name="RuleEditor_FolderWatermark" xml:space="preserve">
     <value>Nome della cartella</value>
@@ -4006,6 +4105,9 @@ Categorie: {1}</value>
   </data>
   <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
     <value>Sposta posta (non autorizzata)</value>
+  </data>
+  <data name="Rules_Badge_PermanentNotAuthorized" xml:space="preserve">
+    <value>Elimina definitivamente (non autorizzata)</value>
   </data>
   <data name="Common_ColorSwatch" xml:space="preserve">
     <value>Colore {0}</value>

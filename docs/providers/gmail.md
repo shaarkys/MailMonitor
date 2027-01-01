@@ -171,6 +171,7 @@ Gmail settings (Forwarding and POP/IMAP) control what an IMAP expunge does; Gmai
 - "Delete" over Gmail IMAP = `MOVE` (RFC 6851) / `UID COPY`+`\Deleted`+`UID EXPUNGE` to the `\Trash` special-use folder. Never rely on EXPUNGE in INBOX to delete.
 - Messages in Trash are deleted by Gmail after 30 days [imap-delete].
 - Expunging from `\Trash` permanently deletes — MailMonitor must not do this by default.
+- "Delete permanently" (Shift+Delete or a rule with its own authorization; owner's decision of 2027-01-01) = `UID MOVE` to `\Trash`, then `\Deleted` + `UID EXPUNGE` there of exactly the UIDs in `COPYUID`, after `UIDVALIDITY` was compared. Without a certain `COPYUID` the message stays in the Trash and is reported as `MovedToTrash`. Google's help does not describe what an expunge in the Trash does, so the result is **UNVERIFIED** with a real account.
 
 ### 5.3 Gmail POP specifics
 

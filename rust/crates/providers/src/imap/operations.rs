@@ -4,7 +4,7 @@ use super::client::{Answer, Command, uid_sets};
 use super::roles::{Folder, is_usable_name};
 use super::{FOLDER_CHANGED, ImapMessageId, ImapProvider, Session, State};
 use crate::errors::{Refusal, WireError, WireResult};
-use crate::tracker::{CAPABILITY_MISSING, INVALID_KEY, OperationTracker};
+use crate::tracker::{CAPABILITY_MISSING, INVALID_KEY, MOVED_TO_TRASH, OperationTracker};
 use mailmonitor_core::CancellationToken;
 use mailmonitor_core::messages::{FolderRole, MessageKey};
 use mailmonitor_core::providers::{
@@ -14,6 +14,7 @@ use tracing::warn;
 
 const CONNECTION_LOST: &str = "The connection was lost after the command was sent; the result is unknown.";
 const CANCELLED: &str = "The operation was cancelled after it was sent.";
+const MOVED_ONLY: &str = "The message was moved to the Trash but could not be deleted permanently.";
 const COPIED_ONLY: &str = "The message was copied to the target folder but could not be removed from its original folder.";
 
 /// Messages of one folder with one UIDVALIDITY.
@@ -66,10 +67,25 @@ fn copied(answer: &Answer, uids: &[u32]) -> Copied {
     match codes.into_iter().collect::<Result<Vec<_>, ()>>() {
         Err(()) => Copied::Unreadable,
         Ok(sets) => {
-            let named = |uid: &u32| sets.iter().flatten().any(|r| r.contains(uid));
+            let named = |uid: &u32| sets.iter().flat_map(|s| &s.source).any(|r| r.contains(uid));
             Copied::Only(uids.iter().copied().filter(named).collect())
         }
     }
+}
+
+/// The new UIDs of moved messages with their old ones, and the UIDVALIDITY of the folder they are in now. `None` unless
+/// the answer names only messages of `uids` and each of them once: a UID that is not certain must never be deleted.
+fn moved_uids(answer: &Answer, uids: &[u32]) -> Option<(u32, Vec<(u32, u32)>)> {
+    let codes = answer.lines.iter().filter_map(super::parse::copied_uids).collect::<Result<Vec<_>, ()>>().ok()?;
+    let [copied] = codes.as_slice() else { return None };
+    let numbers = |set: &[std::ops::RangeInclusive<u32>]| -> Option<Vec<u32>> {
+        // One more than allowed is enough to refuse a set that names too many.
+        let all: Vec<u32> = set.iter().cloned().flatten().take(uids.len() + 1).collect();
+        let distinct: std::collections::HashSet<&u32> = all.iter().collect();
+        (all.len() <= uids.len() && distinct.len() == all.len()).then_some(all)
+    };
+    let (source, target) = (numbers(&copied.source)?, numbers(&copied.target)?);
+    source.iter().all(|uid| uids.contains(uid)).then(|| (copied.validity, target.into_iter().zip(source).collect()))
 }
 
 impl ImapProvider {
@@ -131,6 +147,10 @@ impl ImapProvider {
             }
         };
         let kind = operation.request.kind;
+        if let (Kind::DeletePermanently, Some(trash)) = (kind, &target) {
+            self.delete_through_trash(session, operation, group, &uids, trash, cancel).await?;
+            return if cancel.is_cancelled() { Err(WireError::Cancelled) } else { Ok(()) };
+        }
         for (set, uids) in uid_sets(&uids) {
             // After a lost connection or a rejected extension the rest was never sent, and is reported so.
             if !session.client.is_usable() {
@@ -257,12 +277,88 @@ impl ImapProvider {
         (set, uids): (&str, &[u32]),
         cancel: &CancellationToken,
     ) -> WireResult<bool> {
-        if !session.uid_plus || session.gmail {
+        if !session.uid_plus {
             operation.reject(&group.keys_of(uids), CAPABILITY_MISSING, "Permanent deletion is not available on this server.");
             return Ok(true);
         }
         self.remove(session, operation, group, (set, uids), None, cancel).await?;
         Ok(session.uid_plus)
+    }
+
+    /// Gmail: what an expunge does outside the Trash is a setting of the user there and may only archive. The messages are
+    /// therefore moved to the Trash first and deleted there, by the UIDs the server gave exactly these messages.
+    async fn delete_through_trash(
+        &self,
+        session: &mut Session,
+        operation: &mut OperationTracker,
+        group: &Group,
+        uids: &[u32],
+        trash: &Folder,
+        cancel: &CancellationToken,
+    ) -> WireResult<()> {
+        if !session.uid_plus || !session.can_move {
+            operation.reject(&group.keys_of(uids), CAPABILITY_MISSING, "Permanent deletion is not available on this server.");
+            return Ok(());
+        }
+        let mut in_trash: Vec<Group> = vec![];
+        for (set, uids) in uid_sets(uids) {
+            if !session.client.is_usable() {
+                break;
+            }
+            let command = Command::new(&format!("UID MOVE {set} ")).string(&trash.wire);
+            match session.client.run(command, cancel).await {
+                Ok(answer) => {
+                    if let Some((validity, moved)) = moved_uids(&answer, &uids) {
+                        let key = |old: u32| group.keys_of(&[old]).into_iter().next();
+                        let members: Vec<_> = moved.iter().filter_map(|(new, old)| Some((*new, key(*old)?))).collect();
+                        let missing = |uid| uids.contains(&uid) && !moved.iter().any(|(_, old)| *old == uid);
+                        operation.fail_as(
+                            &group.keys_for(missing),
+                            Category::NotFound,
+                            "The server did not move the message to the Trash; it was not deleted.",
+                        );
+                        in_trash.push(Group { folder: trash.id.clone(), validity, members });
+                    } else {
+                        operation.fail(&group.keys_of(&uids), MOVED_TO_TRASH, MOVED_ONLY);
+                    }
+                }
+                Err(error) => {
+                    let unknown_command = matches!(error, WireError::Refused(Refusal { bad: true, .. }));
+                    failed(operation, group, &uids, error, None)?;
+                    if unknown_command {
+                        session.can_move = false;
+                        self.extension_rejected(session, "MOVE");
+                        break;
+                    }
+                }
+            }
+        }
+        for moved in in_trash {
+            let opened = if session.client.is_usable() {
+                match session.client.select(trash, true, None, cancel).await {
+                    Ok((selected, _)) => selected.validity == moved.validity && !selected.read_only,
+                    Err(WireError::Cancelled) => return Err(WireError::Cancelled),
+                    Err(_) => false,
+                }
+            } else {
+                false
+            };
+            if !opened {
+                operation.fail(&moved.keys(), MOVED_TO_TRASH, MOVED_ONLY);
+                continue;
+            }
+            let mut uids: Vec<u32> = moved.members.iter().map(|(uid, _)| *uid).collect();
+            uids.sort_unstable();
+            for (set, uids) in uid_sets(&uids) {
+                if !session.client.is_usable() {
+                    break;
+                }
+                self.remove(session, operation, &moved, (&set, &uids), Some(MOVED_ONLY), cancel).await?;
+            }
+            // Moved, but the deletion was never sent.
+            operation.fail(&moved.keys(), MOVED_TO_TRASH, MOVED_ONLY);
+        }
+        Ok(())
     }
 
     /// `\Deleted` and `UID EXPUNGE` for exactly `uids`. When the server refuses one of them the mark is taken back.
@@ -278,7 +374,7 @@ impl ImapProvider {
         if !session.uid_plus {
             operation.fail(
                 &group.keys_of(uids),
-                CAPABILITY_MISSING,
+                if partial == Some(MOVED_ONLY) { MOVED_TO_TRASH } else { CAPABILITY_MISSING },
                 partial.unwrap_or("The server does not support UID EXPUNGE."),
             );
             return Ok(());
@@ -340,7 +436,11 @@ fn failed(
     }
     let error = error.into_provider_error();
     let detail = partial.map_or_else(|| error.message.clone(), |p| format!("{p} {}", error.message));
-    operation.fail_as(&keys, error.category, &detail);
+    match partial {
+        // Where the message is now matters more than why the server refused the rest.
+        Some(MOVED_ONLY) => operation.fail(&keys, MOVED_TO_TRASH, &detail),
+        _ => operation.fail_as(&keys, error.category, &detail),
+    }
     Ok(())
 }
 
@@ -384,7 +484,9 @@ async fn prepare(
 fn target_name(session: &Session, operation: &mut OperationTracker, group: &Group, source: &str) -> Result<Option<String>, ()> {
     let keys = group.keys();
     let target = match operation.request.kind {
-        Kind::MarkRead | Kind::MarkUnread | Kind::Flag | Kind::Unflag | Kind::DeletePermanently => return Ok(None),
+        Kind::MarkRead | Kind::MarkUnread | Kind::Flag | Kind::Unflag => return Ok(None),
+        Kind::DeletePermanently if !session.gmail || session.roles.get(FolderRole::Trash) == Some(source) => return Ok(None),
+        Kind::DeletePermanently => session.roles.get(FolderRole::Trash),
         Kind::MoveToTrash => session.roles.get(FolderRole::Trash),
         Kind::RestoreFromTrash => {
             if session.roles.get(FolderRole::Trash) != Some(source) {

@@ -612,6 +612,101 @@ async fn permanent_deletion_expunges_only_the_selected_message() {
     assert_eq!(f.server.plain_expunges(), 0);
 }
 
+// ----- Gmail: what an expunge does outside the Trash is a setting of the user, so messages are deleted there -----
+
+fn gmail() -> ImapOptions {
+    ImapOptions { gmail: true, ..Default::default() }
+}
+
+#[tokio::test]
+async fn gmail_deletes_permanently_only_in_the_trash() {
+    let f = Fixture::with(gmail()).await;
+    // Messages other clients left behind in both folders stay.
+    for n in 0..3 {
+        f.server.add_with("Trash", message(&format!("Old {n}")), &["\\Deleted"]);
+    }
+    let foreign = f.server.add_with("INBOX", message("Marked by another client"), &["\\Deleted"]);
+    f.server.add("INBOX", message("A"));
+    f.server.add("INBOX", message("Stays"));
+    f.server.add("INBOX", message("B"));
+    let keys = [f.key("B").await, f.key("A").await];
+    assert!(f.provider.capabilities().has(Caps::PERMANENT_DELETE));
+
+    let result = f.run(Kind::DeletePermanently, &keys, None).await;
+
+    assert!(result.all_confirmed(), "{result:?}");
+    assert_eq!(f.server.uids("INBOX"), [foreign, 3]);
+    assert_eq!(f.server.uids("Trash"), [1, 2, 3]);
+    assert!(f.server.uids("Archive").is_empty());
+    assert_eq!((f.server.count("UID MOVE"), f.server.count("UID EXPUNGE 4:5"), f.server.plain_expunges()), (1, 1, 0));
+}
+
+#[tokio::test]
+async fn gmail_deletes_a_message_of_the_trash_where_it_is() {
+    let f = Fixture::with(gmail()).await;
+    f.server.add("Trash", message("Kept"));
+    let uid = f.server.add("Trash", message("A"));
+    let key = f.key_of(format!("Trash\n{}\n{uid}", f.server.validity("Trash")));
+    f.first().await;
+    assert!(f.run(Kind::DeletePermanently, &[key], None).await.all_confirmed());
+    assert_eq!(f.server.uids("Trash"), [1]);
+    assert_eq!(f.server.count("UID MOVE"), 0);
+}
+
+#[tokio::test]
+async fn gmail_never_deletes_when_it_is_not_certain_which_messages_were_moved() {
+    // Unreadable, a message that was not selected, too many, twice the same, another UIDVALIDITY of the Trash.
+    for copyuid in ["nonsense", "1001 9 1", "1001 1:2 1:2", "1001 1,1 1,2", "7 1 2"] {
+        let f = Fixture::with(ImapOptions { copyuid: Some(copyuid), ..gmail() }).await;
+        f.server.add("Trash", message("Old"));
+        f.server.add("INBOX", message("A"));
+        let result = f.run(Kind::DeletePermanently, &[f.key("A").await], None).await;
+        assert_eq!(states(&result), [OperationState::Failed], "{copyuid}");
+        assert_eq!(result.outcomes[0].error_code.as_deref(), Some("MovedToTrash"), "{copyuid}");
+        assert_eq!(f.server.uids("Trash"), [1, 2], "{copyuid}");
+        assert!(f.server.flags("Trash", 1).is_empty() && f.server.flags("Trash", 2).is_empty());
+        assert_eq!(f.server.count("UID EXPUNGE"), 0);
+    }
+}
+
+#[tokio::test]
+async fn gmail_reports_a_message_that_was_not_moved() {
+    let f = Fixture::with(ImapOptions { omit_from_copyuid: Some(1), ..gmail() }).await;
+    f.server.add("INBOX", message("A"));
+    f.server.add("INBOX", message("B"));
+    let result = f.run(Kind::DeletePermanently, &[f.key("A").await, f.key("B").await], None).await;
+    assert_eq!(states(&result), [OperationState::Failed, OperationState::Confirmed]);
+    assert_eq!(f.server.count("UID EXPUNGE 2"), 1);
+}
+
+#[tokio::test]
+async fn gmail_says_when_the_deletion_ended_in_the_trash() {
+    for (change, state, code) in [
+        (ImapOptions { reject_uid_expunge: true, ..gmail() }, OperationState::Failed, Some("MovedToTrash")),
+        (ImapOptions { drop_before: Some("SELECT \"Trash"), ..gmail() }, OperationState::Failed, Some("MovedToTrash")),
+        (ImapOptions { drop_before: Some("UID EXPUNGE"), ..gmail() }, OperationState::Ambiguous, None),
+        (ImapOptions { drop_after: Some("UID MOVE"), ..gmail() }, OperationState::Ambiguous, None),
+    ] {
+        let f = Fixture::with(change).await;
+        f.server.add("INBOX", message("A"));
+        let result = f.run(Kind::DeletePermanently, &[f.key("A").await], None).await;
+        assert_eq!(states(&result), [state]);
+        assert!(code.is_none() || result.outcomes[0].error_code.as_deref() == code);
+        assert_eq!(f.server.uids("Trash"), [1]);
+        assert_eq!(f.server.count("UID MOVE"), 1);
+    }
+}
+
+#[tokio::test]
+async fn gmail_without_move_or_trash_does_not_offer_permanent_deletion() {
+    let f = Fixture::with(ImapOptions { move_: false, ..gmail() }).await;
+    f.server.add("INBOX", message("A"));
+    let key = f.key("A").await;
+    assert!(!f.provider.capabilities().has(Caps::PERMANENT_DELETE));
+    assert_eq!(states(&f.run(Kind::DeletePermanently, &[key], None).await), [OperationState::Rejected]);
+    assert_eq!(f.server.uids("INBOX"), [1]);
+}
+
 #[tokio::test]
 async fn moving_to_an_unknown_folder_fails() {
     let f = Fixture::new().await;

@@ -450,7 +450,8 @@ IMAP decisions:
   inbox. Without IDLE the call returns `false` immediately. The `SyncCoordinator` uses it only while the account has no
   consecutive failures; push-triggered cycles are coalesced to at least 5 s after the previous attempt.
 - Moves need MOVE or UIDPLUS (COPY + `\Deleted` + `UID EXPUNGE`); with neither, MoveToTrash/Archive/ReportSpam/MoveToFolder
-  are not offered and plain `EXPUNGE` is never used. `PermanentDelete` requires UIDPLUS and is never offered for Gmail.
+  are not offered and plain `EXPUNGE` is never used. `PermanentDelete` requires UIDPLUS; at Gmail
+  the messages are moved to the Trash first and deleted there.
 - A dropped connection after a destructive command was sent → `Ambiguous`; keys with a stale UIDVALIDITY → `Failed`
   without touching other messages.
 

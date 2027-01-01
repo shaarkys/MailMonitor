@@ -30,6 +30,7 @@ mod oauth_store;
 mod planner;
 mod popup;
 mod preview;
+mod rules_apply;
 mod rules_editor;
 mod rules_paste;
 mod rules_text;

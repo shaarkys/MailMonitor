@@ -1,6 +1,6 @@
 use crate::{
     error::ApplicationResult,
-    operations::rejection_codes,
+    operations::{MessageOperations, rejection_codes},
     rules::{
         RuleAnnotations, RuleAnnotationsChanged, RuleProcessingDependencies, RuleProcessingService, RuleRunRequest,
         RuleRunSummary, RuleSimulationRequest, build_annotation, content_identity,
@@ -12,12 +12,13 @@ use mailmonitor_core::{
     accounts::{AccessMode, AccountId, AccountSettings, MailProtocol},
     messages::{MailAddress, MessageKey, MessageSummary},
     providers::{
-        MessageOperationKind as K, OperationState, ProviderCapabilities as C, ProviderErrorCategory as E, ProviderResult,
+        MessageOperationKind as K, MessageOperationOutcome, MessageOperationResult, OperationState, ProviderCapabilities as C,
+        ProviderErrorCategory as E, ProviderResult,
     },
     rules::{
         MailRule, MessageBodyTextExtractor, RuleAction, RuleActionKind as A, RuleAnnotation, RuleCondition, RuleConditionGroup,
         RuleEvaluationContext, RuleEvaluationResult, RuleExecutionMode, RuleExecutionSettings, RuleField as F,
-        RuleHistoryOutcome as O, RuleMatch, RuleOperator as Op, RuleWarningKind as W,
+        RuleHistoryOutcome as O, RuleMatch, RuleOperator as Op, RuleReach, RuleWarningKind as W,
         evaluator::{RuleEvaluation, RuleEvaluator, RuleEvaluatorOptions},
         history_reasons as reasons,
     },
@@ -166,7 +167,8 @@ impl Fixture {
         self.process(SyncCycleReport { success: false, ..self.report(keys, &[]) }).await;
     }
     async fn run(&self, keys: &[MessageKey], execute_server_actions: bool) -> RuleRunSummary {
-        let request = RuleRunRequest { account_id: self.account.id, messages: keys.to_vec(), execute_server_actions };
+        let request =
+            RuleRunRequest { account_id: self.account.id, messages: keys.to_vec(), execute_server_actions, confirmed: None };
         self.service.run(request, &ct()).await.unwrap()
     }
     async fn recompute(&self) -> RuleRunSummary {
@@ -791,7 +793,7 @@ async fn body_without_extractor_is_unavailable() {
     f.serve_body("x");
     let service = create(&f.w, &f.store, Arc::new(RuleEvaluator::default()), None);
     let messages = vec![f.add("m1", "s")];
-    let request = RuleRunRequest { account_id: f.account.id, messages, execute_server_actions: false };
+    let request = RuleRunRequest { account_id: f.account.id, messages, execute_server_actions: false, confirmed: None };
     let summary = service.run(request, &ct()).await.unwrap();
     assert_eq!(f.downloads(), 0);
     assert!(has_warning(&summary, W::BodyUnavailable));
@@ -855,18 +857,22 @@ async fn repeated_regex_timeouts_are_warnings_and_suspend_the_rule_for_the_rest_
 }
 
 #[tokio::test(start_paused = true)]
-async fn suspended_protect_rule_holds_back_destructive_actions_until_the_next_cycle() {
+async fn suspended_protect_rule_holds_back_destructive_actions_until_the_rules_change() {
     let protect = rule("Keep", evil(), vec![act(A::Protect)]);
     let trash = ordered(1, authorized(rule("Trash", subject_contains("a"), vec![act(A::MoveToTrash)])));
     let f = Fixture::with_evaluator(vec![protect.clone(), trash.clone()], Arc::new(limited_evaluator()));
     let keys = f.add_many(6, &evil_subject());
     f.new_mail(&keys).await;
-    // A timed-out condition is unknown (does not protect) until the breaker trips; from the message that tripped it on,
-    // destructive actions are held back (no ledger entry) and deferred to the next successful cycle.
-    assert_eq!(f.executed().len(), MAX_REGEX_TIMEOUTS_PER_RULE - 1);
+    // From the first timeout on it is unknown whether the rule protects the messages.
+    // Each message that reached the limit itself is decided; the others, not tried yet, wait without an entry.
+    assert!(f.executed().is_empty());
+    assert_eq!(f.history().len(), MAX_REGEX_TIMEOUTS_PER_RULE);
+    f.new_mail(&[]).await;
+    assert!(f.executed().is_empty());
+    assert_eq!(f.history().len(), keys.len());
     let conditions = RuleConditionGroup { conditions: vec![subject_contains("zzz")], ..Default::default() };
     f.set_rules(vec![MailRule { conditions, ..protect }, trash]);
-    f.new_mail(&[]).await;
+    f.new_mail(&keys).await;
     let targets: std::collections::HashSet<_> = f.provider.execute_requests().into_iter().flat_map(|r| r.messages).collect();
     assert_eq!((f.executed().len(), targets.len()), (keys.len(), keys.len()));
     f.service.when_recompute_idle().await;
@@ -938,6 +944,464 @@ async fn mark_for_deletion_is_blocked_by_protect() {
 }
 
 // ----- Helpers ---------------------------------------------------------------------------------------------------------
+
+// ----- Reach: messages that are listed already -------------------------------------------------------------------------
+
+fn reaching(reach: RuleReach, rule: MailRule) -> MailRule {
+    MailRule { applies_to: reach, ..rule }
+}
+fn trash_rule(reach: RuleReach, subject: &str) -> MailRule {
+    reaching(reach, authorized(rule(subject, subject_contains(subject), vec![act(A::MoveToTrash)])))
+}
+impl Fixture {
+    async fn quiet_cycle(&self) {
+        self.new_mail(&[]).await;
+    }
+    fn touched(&self) -> Vec<String> {
+        let mut ids: Vec<_> = self.store.history().into_iter().map(|e| e.message.provider_message_id).collect();
+        ids.sort();
+        ids
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_wider_reach_acts_on_listed_messages() {
+    for (reach, expected) in
+        [(RuleReach::New, vec![]), (RuleReach::Unread, vec!["unread"]), (RuleReach::All, vec!["read", "read-here", "unread"])]
+    {
+        let f = Fixture::new(vec![trash_rule(reach, "x")]);
+        f.add("unread", "x");
+        f.add_with("read", "x", |m| m.is_read = Some(true));
+        let local = f.add("read-here", "x");
+        f.w.cache.set_local_read(&[local], Some(true)).await.unwrap();
+        f.add("other", "y");
+        f.quiet_cycle().await;
+        f.quiet_cycle().await;
+        assert_eq!(f.touched(), expected, "{reach:?}");
+        assert_eq!(f.executed().len(), expected.len());
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rule_for_new_messages_does_not_act_on_listed_ones_but_keeps_its_place() {
+    let first = ordered(1, authorized(rule("New", subject_contains("x"), vec![act(A::ReportSpam), act(A::Flag), category("N")])));
+    let f = Fixture::new(vec![first, ordered(2, trash_rule(RuleReach::All, "x"))]);
+    let key = f.add("m1", "x");
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty());
+    assert_eq!(f.history(), [entry(O::Skipped, A::MoveToTrash, reasons::CONFLICTING_DESTRUCTIVE_ACTION)]);
+    assert_eq!(f.categories(&key), ["N"]);
+
+    // A new message belongs to the first rule.
+    let f2 = Fixture::new(f.w.store.current().rules);
+    f2.new_mail(&[f2.add("m2", "x")]).await;
+    f2.quiet_cycle().await;
+    assert_eq!(f2.executed(), [K::Flag, K::ReportSpam]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_listed_message_that_was_moved_or_may_have_been_is_left_alone() {
+    for state in [OperationState::Confirmed, OperationState::Ambiguous] {
+        let f = Fixture::new(vec![trash_rule(RuleReach::All, "x")]);
+        if state == OperationState::Ambiguous {
+            f.provider.on_execute(|_| Err(failure(E::Network, "Connection lost.")));
+        }
+        let moved = operation(K::MoveToTrash, f.account.id, &[f.add("m1", "x")]);
+        f.w.operations(f.w.cache.clone()).execute(moved, &ct()).await.unwrap();
+        assert_eq!(f.w.cache.recorded_states().last(), Some(&state));
+        f.quiet_cycle().await;
+        assert_eq!(f.executed(), [K::MoveToTrash], "{state:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn listed_messages_stay_protected_and_simulation_only_records() {
+    let protect = ordered(1, rule("Protect", subject_contains("keep"), vec![act(A::Protect)]));
+    let f = Fixture::new(vec![protect, ordered(2, trash_rule(RuleReach::All, "x"))]);
+    f.add("m1", "x keep");
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty());
+    assert_eq!(f.history(), [entry(O::Skipped, A::MoveToTrash, reasons::PROTECTED)]);
+
+    for changed in [
+        simulated(trash_rule(RuleReach::All, "x")),
+        MailRule { destructive_actions_authorized: false, ..trash_rule(RuleReach::All, "x") },
+        MailRule { is_enabled: false, ..trash_rule(RuleReach::All, "x") },
+    ] {
+        let f = Fixture::new(vec![changed]);
+        f.add("m1", "x");
+        f.quiet_cycle().await;
+        assert!(f.executed().is_empty());
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn listed_messages_over_the_maximum_follow_after_the_next_cycles_without_noise() {
+    let f = Fixture::new(vec![trash_rule(RuleReach::All, "x")]);
+    f.w.store.edit(|c| c.general.max_destructive_rule_actions_per_run = 2);
+    f.add_many(5, "x");
+    for expected in [2, 4, 5, 5] {
+        f.quiet_cycle().await;
+        assert_eq!(f.executed().len(), expected);
+        assert_eq!(f.history().len(), expected);
+    }
+    // No actions at all when the maximum is zero, and the pass still ends.
+    let f = Fixture::new(vec![trash_rule(RuleReach::All, "x")]);
+    f.w.store.edit(|c| c.general.max_destructive_rule_actions_per_run = 0);
+    f.add_many(3, "x");
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty() && f.history().is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn listed_messages_are_looked_at_again_after_a_change_of_the_rules_or_an_hour() {
+    let f = Fixture::new(vec![trash_rule(RuleReach::New, "x")]);
+    f.add("m1", "x");
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty());
+    f.w.store.edit(|c| c.rules[0].applies_to = RuleReach::Unread);
+    f.quiet_cycle().await;
+    assert_eq!(f.executed().len(), 1);
+
+    let key = f.add_with("m2", "x", |m| m.is_read = Some(true));
+    f.quiet_cycle().await;
+    f.w.cache.set_local_read(std::slice::from_ref(&key), Some(false)).await.unwrap();
+    advance(minutes(59)).await;
+    f.quiet_cycle().await;
+    assert_eq!(f.executed().len(), 1);
+    advance(minutes(2)).await;
+    f.quiet_cycle().await;
+    assert_eq!(f.executed().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failed_cycle_a_read_only_or_a_disabled_account_leaves_listed_messages_alone() {
+    let f = Fixture::new(vec![trash_rule(RuleReach::All, "x")]);
+    f.add("m1", "x");
+    f.failed_cycle(&[]).await;
+    assert!(f.executed().is_empty() && f.history().is_empty());
+    f.set_account(|a| a.is_enabled = false);
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty() && f.history().is_empty());
+    f.set_account(|a| a.access_mode = AccessMode::ReadOnly);
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty());
+    assert_eq!(f.history(), [entry(O::Skipped, A::MoveToTrash, reasons::READ_ONLY_ACCOUNT)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn texts_of_listed_messages_are_downloaded_once_and_within_the_limit_of_each_cycle() {
+    let body = reaching(RuleReach::All, authorized(rule("Body", body_contains("win"), vec![act(A::MoveToTrash)])));
+    let f = Fixture::new(vec![body]);
+    f.w.store.edit(|c| c.rule_execution.max_body_fetches_per_cycle = 2);
+    f.serve_body("you win");
+    f.add_many(5, "x");
+    for expected in [2, 4, 5, 5] {
+        f.quiet_cycle().await;
+        assert_eq!((f.downloads(), f.executed().len()), (expected, expected));
+    }
+    advance(minutes(61)).await;
+    f.quiet_cycle().await;
+    assert_eq!(f.downloads(), 5);
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_is_deleted_while_it_is_unknown_whether_a_rule_above_protects_the_message() {
+    let guard = |order| ordered(order, rule("Guard", body_contains("keep"), vec![act(A::Protect)]));
+    let delete = authorized(rule("Delete", subject_contains("x"), vec![act(A::DeletePermanently), act(A::Flag)]));
+    for (rules, expected) in [
+        (vec![guard(1), ordered(2, delete.clone())], vec![K::Flag]),
+        (vec![ordered(1, delete.clone()), guard(2)], vec![K::Flag, K::DeletePermanently]),
+    ] {
+        let f = Fixture::new(rules);
+        f.provider.set_capabilities(C(MANAGE.0 | C::PERMANENT_DELETE.0));
+        f.provider.on_raw(|_| Err(failure(E::NotFound, "gone")));
+        f.new_mail(&[f.add("m1", "x")]).await;
+        assert_eq!(f.executed(), expected);
+        if expected.len() == 1 {
+            assert!(f.history().contains(&entry(O::Skipped, A::DeletePermanently, reasons::PROTECTION_UNKNOWN)));
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rule_above_that_would_move_the_message_keeps_its_place_without_its_text() {
+    let invoices = ordered(1, authorized(rule("Invoices", body_contains("invoice"), vec![act(A::MoveToTrash)])));
+    let delete = authorized(rule("Delete", subject_contains("x"), vec![act(A::DeletePermanently)]));
+    let f = Fixture::new(vec![invoices, ordered(2, reaching(RuleReach::All, delete))]);
+    f.provider.set_capabilities(C(MANAGE.0 | C::PERMANENT_DELETE.0));
+    f.serve_body("your invoice");
+    f.add("m1", "x");
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty());
+    // An hour later the text is no longer in memory and is not downloaded again.
+    f.service.forget_bodies();
+    advance(minutes(61)).await;
+    f.quiet_cycle().await;
+    assert!(f.executed().is_empty());
+    assert!(f.history().contains(&entry(O::Skipped, A::DeletePermanently, reasons::PROTECTION_UNKNOWN)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_new_message_waits_until_the_text_for_the_rule_above_can_be_read() {
+    let keep = ordered(1, rule("Keep", body_contains("keep"), vec![act(A::Protect)]));
+    let f = Fixture::new(vec![keep, ordered(2, authorized(rule("Trash", subject_contains("x"), vec![act(A::MoveToTrash)])))]);
+    f.w.store.edit(|c| c.rule_execution.max_body_fetches_per_cycle = 2);
+    f.serve_body("other");
+    f.new_mail(&f.add_many(5, "x")).await;
+    for expected in [2, 4, 5] {
+        assert_eq!(f.executed().len(), expected);
+        f.new_mail(&[]).await;
+    }
+    // The text of a message that is too large never comes.
+    f.new_mail(&[f.add_with("large", "x", |m| m.size_bytes = Some(10_000_000))]).await;
+    assert_eq!(f.executed().len(), 5);
+    assert!(f.history().contains(&entry(O::Skipped, A::MoveToTrash, reasons::PROTECTION_UNKNOWN)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rule_that_stops_the_processing_holds_back_deletion_when_it_times_out_but_only_below_it() {
+    let stop = MailRule { stop_processing: true, ..ordered(2, rule("Stop", evil(), vec![category("a")])) };
+    let trash = |order| ordered(order, authorized(rule("Trash", subject_contains("a"), vec![act(A::MoveToTrash)])));
+    for (order, expected) in [(3, 0), (1, 5)] {
+        let f = Fixture::with_evaluator(vec![stop.clone(), trash(order)], Arc::new(limited_evaluator()));
+        f.new_mail(&f.add_many(5, &evil_subject())).await;
+        assert_eq!(f.executed().len(), expected);
+        // A confirmed run decides now and leaves nothing for later.
+        if expected == 0 {
+            let g = Fixture::with_evaluator(vec![stop.clone(), trash(order)], Arc::new(limited_evaluator()));
+            let keys = g.add_many(1, &evil_subject());
+            let confirmed = Some([(keys[0].clone(), A::MoveToTrash)].into());
+            let request = RuleRunRequest { account_id: g.account.id, messages: keys, execute_server_actions: true, confirmed };
+            assert_eq!(g.service.run(request, &ct()).await.unwrap().actions_skipped, 1);
+            g.set_rules(vec![trash(order)]);
+            g.new_mail(&[]).await;
+            assert!(g.executed().is_empty());
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn one_message_whose_text_cannot_be_read_does_not_hold_up_the_listed_ones() {
+    for category in [E::NotFound, E::Network] {
+        let body = reaching(RuleReach::All, authorized(rule("Body", body_contains("win"), vec![act(A::MoveToTrash)])));
+        let f = Fixture::new(vec![body]);
+        f.w.store.edit(|c| c.rule_execution.max_body_fetches_per_cycle = 1);
+        let keys = f.add_many(3, "x");
+        f.provider.on_raw(
+            move |(key, max)| {
+                if key == keys[1] { Err(failure(category, "not this one")) } else { raw("you win", max) }
+            },
+        );
+        for _ in 0..4 {
+            f.quiet_cycle().await;
+        }
+        assert_eq!(f.executed().len(), 2, "{category:?}");
+    }
+}
+
+// ----- Permanent deletion and runs on demand ---------------------------------------------------------------------------
+
+#[tokio::test(start_paused = true)]
+async fn permanent_deletion_needs_the_authorization_manage_access_and_the_capability() {
+    let delete = |allowed| MailRule {
+        destructive_actions_authorized: allowed,
+        ..rule("Delete", subject_contains("x"), vec![act(A::DeletePermanently)])
+    };
+    let run = |allowed, mode, capable: bool| async move {
+        let f = Fixture::new(vec![delete(allowed)]);
+        f.set_account(|a| a.access_mode = mode);
+        f.provider.set_capabilities(if capable { C(MANAGE.0 | C::PERMANENT_DELETE.0) } else { MANAGE });
+        let key = f.add("m1", "x");
+        f.new_mail(std::slice::from_ref(&key)).await;
+        f.changed_mail(&[key]).await;
+        (f.executed(), f.history())
+    };
+    let (executed, history) = run(true, AccessMode::Manage, true).await;
+    assert_eq!((executed, history), (vec![K::DeletePermanently], vec![(O::Executed, A::DeletePermanently, None)]));
+    for (allowed, mode, capable, expected) in [
+        (false, AccessMode::Manage, true, entry(O::Skipped, A::DeletePermanently, reasons::NOT_AUTHORIZED)),
+        (true, AccessMode::ReadOnly, true, entry(O::Skipped, A::DeletePermanently, reasons::READ_ONLY_ACCOUNT)),
+        // It never falls back to another action.
+        (true, AccessMode::Manage, false, entry(O::Failed, A::DeletePermanently, rejection_codes::CAPABILITY_MISSING)),
+    ] {
+        assert_eq!(run(allowed, mode, capable).await, (vec![], vec![expected]));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_run_on_demand_acts_again_but_only_as_confirmed() {
+    let f = Fixture::new(vec![authorized(rule("Junk", subject_contains("x"), vec![act(A::MoveToTrash), act(A::Flag)]))]);
+    f.provider.set_capabilities(MANAGE);
+    let keys = f.add_many(3, "x");
+    let run = |confirmed: &[(usize, A)]| {
+        let confirmed = confirmed.iter().map(|(i, kind)| (keys[*i].clone(), *kind)).collect();
+        let (account_id, messages) = (f.account.id, keys.clone());
+        RuleRunRequest { account_id, messages, execute_server_actions: true, confirmed: Some(confirmed) }
+    };
+    f.service.run(run(&[(0, A::MoveToTrash), (1, A::DeletePermanently), (2, A::Flag)]), &ct()).await.unwrap();
+    assert_eq!(f.executed().iter().filter(|k| **k == K::MoveToTrash).count(), 1);
+    assert_eq!(f.executed().iter().filter(|k| **k == K::Flag).count(), 1);
+
+    // The user wants it although the rule has handled the message before, for example when it was moved back.
+    let request = RuleSimulationRequest { messages: vec![keys[1].clone()], ..Default::default() };
+    let dry = f.service.simulate(&f.w.store.current().rules, &request, &ct()).await.unwrap();
+    assert_eq!((dry.messages_evaluated, dry.matches.len()), (1, 1));
+    f.service.run(run(&[(1, A::MoveToTrash)]), &ct()).await.unwrap();
+    f.w.cache.add_message(f.message("m1", "x"));
+    f.service.run(run(&[(1, A::MoveToTrash)]), &ct()).await.unwrap();
+    assert_eq!(f.executed().iter().filter(|k| **k == K::MoveToTrash).count(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn costly_messages_do_not_hold_up_the_others() {
+    let stop = MailRule { stop_processing: true, ..rule("Stop", evil(), vec![category("a")]) };
+    for reach in [RuleReach::New, RuleReach::All] {
+        let trash = reaching(reach, authorized(rule("Trash", subject_contains("a"), vec![act(A::MoveToTrash)])));
+        let f = Fixture::with_evaluator(vec![stop.clone(), ordered(1, trash)], Arc::new(limited_evaluator()));
+        let mut keys = f.add_many(4, &evil_subject());
+        keys.push(f.add("plain", "a plain one"));
+        f.new_mail(if reach == RuleReach::New { &keys } else { &[] }).await;
+        for _ in 0..3 {
+            f.quiet_cycle().await;
+        }
+        assert_eq!(f.executed(), [K::MoveToTrash], "{reach:?}");
+        // The others are left alone for good and the history says why.
+        let held_back = entry(O::Skipped, A::MoveToTrash, reasons::PROTECTION_UNKNOWN);
+        assert_eq!(f.history().iter().filter(|e| **e == held_back).count(), 4);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_text_that_never_arrives_does_not_hold_up_new_messages() {
+    let keep = rule("Keep", body_contains("keep"), vec![act(A::Protect)]);
+    let trash = ordered(1, authorized(rule("Trash", subject_contains("x"), vec![act(A::MoveToTrash)])));
+    let f = Fixture::new(vec![keep, trash]);
+    let keys = f.add_many(4, "x");
+    let broken = keys[0].clone();
+    f.provider.on_raw(
+        move |(key, max)| {
+            if key == broken { Err(failure(E::Network, "the connection was closed")) } else { raw("other", max) }
+        },
+    );
+    f.new_mail(&keys).await;
+    assert!(f.executed().is_empty() && f.history().is_empty());
+    f.quiet_cycle().await;
+    assert_eq!(f.executed().len(), 3);
+    for _ in 0..6 {
+        f.quiet_cycle().await;
+    }
+    let attempts = f.downloads();
+    f.quiet_cycle().await;
+    assert_eq!((f.executed().len(), f.downloads()), (3, attempts));
+    assert!(f.history().contains(&entry(O::Skipped, A::MoveToTrash, reasons::PROTECTION_UNKNOWN)));
+}
+
+#[tokio::test(start_paused = true)]
+async fn actions_for_listed_messages_are_sent_in_parts_and_stop_when_the_connection_is_lost() {
+    let read = reaching(RuleReach::All, rule("Read", subject_contains("x"), vec![act(A::MarkRead)]));
+    let f = Fixture::new(vec![read.clone()]);
+    f.add_many(250, "x");
+    for expected in [100, 200, 250, 250] {
+        f.quiet_cycle().await;
+        assert_eq!(f.executed().len(), expected);
+    }
+
+    let f = Fixture::new(vec![read]);
+    f.add_many(5, "x");
+    f.provider.on_execute(|_| Err(failure(E::Network, "gone")));
+    f.quiet_cycle().await;
+    assert_eq!(f.history().len(), 1);
+    f.quiet_cycle().await;
+    assert_eq!(f.history().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_failure_of_one_message_or_rule_does_not_stop_the_other_rules() {
+    for (code, attempts) in [("AlreadyInTarget", 20), ("CapabilityMissing", 1)] {
+        let flag = ordered(2, reaching(RuleReach::All, rule("Flag", subject_contains("y"), vec![act(A::Flag)])));
+        let f = Fixture::new(vec![ordered(1, trash_rule(RuleReach::All, "x")), flag]);
+        f.add_many(20, "x");
+        for i in 0..20 {
+            f.add(&format!("y{i}"), "y");
+        }
+        f.provider.on_execute(move |request| {
+            let failed = request.kind == K::MoveToTrash;
+            let outcome = |key: &MessageKey| MessageOperationOutcome {
+                key: key.clone(),
+                state: if failed { OperationState::Failed } else { OperationState::Confirmed },
+                error_code: failed.then(|| code.to_owned()),
+                detail: None,
+            };
+            let outcomes = request.messages.iter().map(outcome).collect();
+            Ok(MessageOperationResult { operation_id: request.operation_id, outcomes })
+        });
+        f.quiet_cycle().await;
+        let count = |kind| f.executed().iter().filter(|k| **k == kind).count();
+        assert_eq!((count(K::MoveToTrash), count(K::Flag)), (attempts, 20), "{code}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_impossible_action_does_not_disable_the_other_actions_of_the_rule() {
+    let both = authorized(rule("Both", subject_contains("x"), vec![act(A::Flag), act(A::MoveToTrash)]));
+    let f = Fixture::new(vec![reaching(RuleReach::All, both)]);
+    f.provider.set_capabilities(C(MANAGE.0 & !C::FLAG_UNFLAG.0));
+    f.add_many(10, "x");
+    f.quiet_cycle().await;
+    assert_eq!(f.executed(), [K::MoveToTrash; 10]);
+    assert_eq!(f.history().iter().filter(|e| e.1 == A::Flag).count(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_maximum_of_zero_does_not_end_the_pass_for_other_actions() {
+    let flag = ordered(1, reaching(RuleReach::All, rule("Flag", subject_contains("x"), vec![act(A::Flag)])));
+    let f = Fixture::new(vec![flag, ordered(2, trash_rule(RuleReach::All, "x"))]);
+    f.w.store.edit(|c| c.general.max_destructive_rule_actions_per_run = 0);
+    f.add_many(150, "x");
+    f.quiet_cycle().await;
+    f.quiet_cycle().await;
+    assert_eq!(f.executed().len(), 150);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_user_can_have_a_text_downloaded_again_after_repeated_failures() {
+    let f = Fixture::new(vec![rule("Body", body_contains("win"), vec![category("won")])]);
+    f.provider.on_raw(|_| Err(failure(E::Network, "gone")));
+    let keys = [f.add("m1", "x")];
+    for _ in 0..5 {
+        f.run(&keys, false).await;
+    }
+    f.serve_body("you win");
+    f.new_mail(&keys).await;
+    assert!(f.categories(&keys[0]).is_empty());
+    f.run(&keys, false).await;
+    assert_eq!(f.categories(&keys[0]), ["won"]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn notes_about_listed_messages_do_not_fill_the_history() {
+    let f = Fixture::new(vec![simulated(trash_rule(RuleReach::All, "x"))]);
+    f.add_many(450, "x");
+    f.quiet_cycle().await;
+    assert_eq!(f.history().len(), 200);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_dry_run_says_what_a_rule_above_may_protect() {
+    let keep = ordered(1, rule("Keep", body_contains("keep"), vec![act(A::Protect)]));
+    let trash = ordered(2, authorized(rule("Trash", subject_contains("x"), vec![act(A::MoveToTrash)])));
+    let position = Some((1, keep.id));
+    let f = Fixture::new(vec![keep, trash]);
+    f.serve_body("other");
+    let keys = vec![f.add("m1", "x")];
+    let request = RuleSimulationRequest { messages: keys.clone(), ..Default::default() };
+    for expected in [position, None] {
+        let dry = f.service.simulate(&f.w.store.current().rules, &request, &ct()).await.unwrap();
+        assert_eq!(dry.matches[0].held_back_below, expected);
+        f.run(&keys, false).await;
+    }
+}
 
 fn matched(rule: MailRule, is_simulation: bool) -> RuleMatch {
     let actions = rule.actions.clone();

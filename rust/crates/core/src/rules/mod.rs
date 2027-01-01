@@ -96,9 +96,11 @@ pub enum RuleActionKind {
     Protect = 9,
     /// Local mark only; not destructive.
     MarkForDeletion = 10,
+    /// Cannot be undone. Stored as `MoveToTrash` with an addition, see [`StoredAction`].
+    DeletePermanently = 11,
 }
 impl RuleActionKind {
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Highlight,
         Self::AssignCategory,
         Self::SuppressNotification,
@@ -110,12 +112,13 @@ impl RuleActionKind {
         Self::ReportSpam,
         Self::Protect,
         Self::MarkForDeletion,
+        Self::DeletePermanently,
     ];
     pub fn from_i32(value: i32) -> Option<Self> {
         Self::ALL.into_iter().find(|k| *k as i32 == value)
     }
     pub fn is_destructive(self) -> bool {
-        matches!(self, Self::MoveToTrash | Self::MoveToFolder | Self::ReportSpam)
+        matches!(self, Self::MoveToTrash | Self::MoveToFolder | Self::ReportSpam | Self::DeletePermanently)
     }
     pub fn changes_server_state(self) -> bool {
         self.is_destructive() || matches!(self, Self::Flag | Self::MarkRead)
@@ -127,12 +130,57 @@ impl RuleActionKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(from = "StoredAction", into = "StoredAction")]
 pub struct RuleAction {
     pub kind: RuleActionKind,
     /// Colour, category, sound name or folder ID depending on the kind.
-    #[serde(default)]
     pub argument: Option<String>,
+}
+
+/// An action in the settings and in exports. Earlier versions refuse a whole file with an unknown kind of action, but
+/// ignore an unknown property: they move the message to the Trash instead of deleting it permanently.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredAction {
+    kind: RuleActionKind,
+    #[serde(default)]
+    argument: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    permanently: bool,
+}
+impl From<StoredAction> for RuleAction {
+    fn from(stored: StoredAction) -> Self {
+        let permanently = stored.permanently && stored.kind == RuleActionKind::MoveToTrash;
+        Self { kind: if permanently { RuleActionKind::DeletePermanently } else { stored.kind }, argument: stored.argument }
+    }
+}
+impl From<RuleAction> for StoredAction {
+    fn from(action: RuleAction) -> Self {
+        let permanently = action.kind == RuleActionKind::DeletePermanently;
+        Self { kind: if permanently { RuleActionKind::MoveToTrash } else { action.kind }, argument: action.argument, permanently }
+    }
+}
+
+/// Which messages the per-message actions of a rule reach. Each step includes the previous one. Colours, categories and
+/// the other local results always apply to every listed message.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum RuleReach {
+    /// Messages that arrive or change after the rule was saved.
+    #[default]
+    New = 0,
+    /// Also every unread message that is listed already.
+    Unread = 1,
+    /// Also every message that is listed already, read or not.
+    All = 2,
+}
+impl RuleReach {
+    fn is_default(&self) -> bool {
+        *self == Self::New
+    }
+    /// Whether a rule acts on a message that was listed already.
+    pub fn covers_existing(self, is_read: bool) -> bool {
+        self == Self::All || (self == Self::Unread && !is_read)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -173,6 +221,10 @@ pub struct MailRule {
     /// an unknown kind of action. Not part of the rule hashes either.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_handoff: Option<RuleHandoff>,
+    /// Earlier versions ignore it and act on new messages only. Not part of the rule hashes: a wider reach must not make
+    /// the rule act again on the messages it has already handled.
+    #[serde(default, skip_serializing_if = "RuleReach::is_default")]
+    pub applies_to: RuleReach,
 }
 impl MailRule {
     pub fn new(id: Uuid, name: impl Into<String>) -> Self {
@@ -188,10 +240,14 @@ impl MailRule {
             conditions: Default::default(),
             actions: vec![],
             agent_handoff: None,
+            applies_to: RuleReach::New,
         }
     }
     pub fn has_destructive_actions(&self) -> bool {
         self.actions.iter().any(|a| a.kind.is_destructive())
+    }
+    pub fn deletes_permanently(&self) -> bool {
+        self.actions.iter().any(|a| a.kind == RuleActionKind::DeletePermanently)
     }
     /// Simulation mode and no destructive authorization.
     pub fn as_imported_safe(&self) -> Self {
@@ -252,6 +308,8 @@ pub struct RuleEvaluationResult {
     /// Contributed only by active rules.
     pub effective_actions: Vec<RuleAction>,
     pub is_protected: bool,
+    /// Rules that neither match nor fail to match, because something they need is missing or could not be evaluated.
+    pub undecided: Vec<Uuid>,
     pub warnings: Vec<RuleEvaluationWarning>,
 }
 
@@ -303,6 +361,8 @@ pub mod history_reasons {
     pub const PENDING_CONFIRMATION: &str = "PendingConfirmation";
     pub const AMBIGUOUS: &str = "Ambiguous";
     pub const LOCAL_ONLY: &str = "LocalOnly";
+    /// A rule above could protect the message, but the text it needs was not available.
+    pub const PROTECTION_UNKNOWN: &str = "ProtectionUnknown";
 }
 
 #[derive(Clone, Debug)]

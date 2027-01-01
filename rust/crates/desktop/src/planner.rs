@@ -37,7 +37,8 @@ impl OperationAvailability {
 /// Settings and the current capabilities of an account.
 pub type Lookup<'a> = &'a dyn Fn(AccountId) -> Option<(&'a AccountSettings, ProviderCapabilities)>;
 
-fn accounts(selection: &[MessageKey]) -> Vec<AccountId> {
+/// The accounts of the messages, each once.
+pub fn accounts(selection: &[MessageKey]) -> Vec<AccountId> {
     let mut result = vec![];
     for key in selection {
         if !result.contains(&key.account_id) {

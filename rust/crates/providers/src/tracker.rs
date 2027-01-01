@@ -15,6 +15,8 @@ pub const READ_ONLY: &str = "ReadOnly";
 pub const CROSS_ACCOUNT: &str = "CrossAccount";
 pub const INVALID_KEY: &str = "InvalidKey";
 pub const NOT_SENT: &str = "NotSent";
+/// A permanent deletion ended half-way: the message is in the Trash.
+pub const MOVED_TO_TRASH: &str = "MovedToTrash";
 pub const CONNECTION_LOST: &str = "ConnectionLost";
 
 type Decision = (OperationState, Option<String>, Option<String>);

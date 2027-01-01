@@ -198,6 +198,9 @@ pub struct UiPreferences {
     pub message_window: Option<WindowPlacement>,
     pub unread_only: bool,
     pub selected_navigation: Option<NavigationSelection>,
+    /// The rule history shows all rules instead of the selected one. Written only when used.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rule_history_all: bool,
 }
 impl Default for UiPreferences {
     fn default() -> Self {
@@ -217,6 +220,7 @@ impl Default for UiPreferences {
             message_window: Default::default(),
             unread_only: Default::default(),
             selected_navigation: Default::default(),
+            rule_history_all: Default::default(),
         }
     }
 }

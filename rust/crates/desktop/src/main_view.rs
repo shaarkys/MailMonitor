@@ -15,6 +15,7 @@ use crate::{
     navigation::{Folders, MAX_LISTED_MESSAGES, Navigation, Node, Selected, compare_messages, folder_label},
     planner::{self, OperationAvailability},
     preview::PreviewController,
+    rules_apply::{self, Plan},
     rules_window::{self, RuleSeed},
     settings_transfer, settings_window,
     strings::{self, count, tr, trf},
@@ -25,6 +26,7 @@ use mailmonitor_application::{
     accounts::connection_policy::is_different_mailbox,
     notifications::is_handled_by_operation,
     operations::MessageOperations,
+    rules::{RuleRunRequest, RuleSimulationRequest},
     sync::{INBOX_SCOPE_ID, monitored_folder_selection as monitored},
 };
 use mailmonitor_core::{
@@ -36,6 +38,7 @@ use mailmonitor_core::{
     import::ImportSourceKind,
     messages::{MailFolder, MessageKey},
     providers::{MessageOperationKind as Kind, OperationState, ProviderCapabilities, ProviderErrorCategory},
+    rules::evaluator::applicable_rules,
     secrets::SecretStoreAvailability,
     storage::{CachedMessage, MailboxCache, MessageQuery, MessageSortField, StorageResult},
     updates::{AvailableUpdate, UpdateCheckStatus},
@@ -728,6 +731,7 @@ impl MainView {
         main.set_headers(single(false, "Tip_ViewHeaders"));
         main.set_eml(single(true, "Tip_SaveAsEml"));
         main.set_has_single(keys.len() == 1);
+        main.set_has_selection(!keys.is_empty());
         main.set_delete_menu_text(menu_text(tr(if marks { "Command_ToggleMarkForDeletion" } else { "Command_MoveToTrash" })));
         main.set_delete_text(menu_text(tr(if marks { "Toolbar_MarkForDeletion" } else { "Toolbar_Trash" })));
         let excludable = self.excludable(&selection);
@@ -1706,6 +1710,7 @@ impl MainView {
                 agents_window::show(app).await;
                 self.agents_changed().await;
             }
+            Command::ApplyRules => self.apply_rules(keys).await,
             Command::CreateRule => {
                 if let [row] = selection.as_slice() {
                     self.new_rule(row).await;
@@ -2158,9 +2163,9 @@ impl MainView {
             self.counts_soon();
             self.reload_soon();
         }
-        let (mut accounts, mut done) = (vec![], vec![]);
+        let mut done = vec![];
         for request in planner::build_requests(&server, kind) {
-            let (account, operation) = (request.account_id, request.operation_id);
+            let operation = request.operation_id;
             let mut pending: HashSet<MessageKey> = request.messages.iter().cloned().collect();
             let missing = match self.app.services.operations.execute(request, &CancellationToken::new()).await {
                 Ok(result) => {
@@ -2176,9 +2181,6 @@ impl MainView {
                                 self.change_rows(&one, |row| row.set_read(read));
                             }
                             done.push(outcome.key);
-                            if !accounts.contains(&account) {
-                                accounts.push(account);
-                            }
                         } else {
                             failed += 1;
                             tracing::warn!(%operation, ?kind, state = ?outcome.state, code = outcome.error_code, "A message operation was not confirmed");
@@ -2216,17 +2218,141 @@ impl MainView {
             self.counts_soon();
         }
         if kind.is_destructive() {
-            for account in accounts {
-                let left: HashSet<MessageKey> = done.iter().filter(|k| k.account_id == account).cloned().collect();
-                self.start(move |me| async move {
-                    if let Err(error) = me.app.services.sync.refresh(Some(account), &CancellationToken::new()).await {
-                        tracing::warn!(%account, %error, "Checking for mail after an operation failed");
-                    }
-                    // The check has removed them from the cache. What the server still lists is shown again.
-                    me.reload_current().await;
-                    me.list.unhide(&left);
-                });
+            self.refresh_after_leaving(done.into_iter().collect());
+        }
+    }
+
+    /// Runs the rules on the selected messages. What moves or deletes messages is shown first and needs a confirmation;
+    /// the run then does only what was shown.
+    async fn apply_rules(&self, mut keys: Vec<MessageKey>) {
+        keys.retain(|k| !self.list.is_hidden(k));
+        if keys.is_empty() {
+            return;
+        }
+        self.set_status(tr("ApplyRules_Running"));
+        let failed = |error: &dyn std::fmt::Display| {
+            tracing::error!(%error, "The rules could not be applied to the selected messages");
+            self.set_status(tr("ApplyRules_Failed"));
+        };
+        let (rules, cancel) = (self.app.services.rules.clone(), CancellationToken::new());
+        let configuration = match self.app.services.configuration.load().await {
+            Ok(configuration) => configuration,
+            Err(error) => return failed(&error),
+        };
+        let cap = configuration.general.max_destructive_rule_actions_per_run.clamp(0, 1000) as usize;
+        let requests = rules_apply::requests(&keys);
+        let mut plan = Plan::new(cap);
+        for (account, messages) in &requests {
+            // Evaluates with the texts of the messages, but changes nothing on the server.
+            let run = RuleRunRequest {
+                account_id: *account,
+                messages: messages.clone(),
+                execute_server_actions: false,
+                confirmed: None,
+            };
+            match rules.run(run, &cancel).await {
+                Ok(summary) => plan.note_missing_texts(&summary.warnings),
+                Err(error) => return failed(&error),
             }
+            let request = RuleSimulationRequest { messages: messages.clone(), ..Default::default() };
+            let (service, stored, token) = (rules.clone(), configuration.rules.clone(), cancel.clone());
+            // Evaluating thousands of messages would block the UI thread.
+            match tokio::spawn(async move { service.simulate(&stored, &request, &token).await }).await {
+                Ok(Ok(result)) => plan.add(&result, |kind| {
+                    let availability = self.availability_of(kind, &messages[..1]);
+                    if availability.allowed { Ok(()) } else { Err(availability.reason.unwrap_or_default()) }
+                }),
+                Ok(Err(error)) => return failed(&error),
+                Err(error) => return failed(&error),
+            }
+        }
+        let title = tr("ApplyRules_Title");
+        if plan.is_empty() {
+            let any = configuration.accounts.iter().filter(|a| requests.iter().any(|r| r.0 == a.id));
+            let any_rule = any.into_iter().any(|a| !applicable_rules(&configuration.rules, a).is_empty());
+            let message = if any_rule { plan.nothing() } else { tr("ApplyRules_NoRules").into() };
+            self.set_status("");
+            return self.app.dialogs.message(title, &message).await;
+        }
+        let leaving = plan.leaving();
+        if !leaving.is_empty() {
+            if !self.app.dialogs.confirm(title, &plan.question(), title, true).await {
+                return self.set_status(tr("Status_Cancelled"));
+            }
+            // The answer is about the rules as they were when the question was asked.
+            match self.app.services.configuration.load().await {
+                Ok(now) if now.rules == configuration.rules => {}
+                Ok(_) => return failed(&"the rules were changed in the meantime"),
+                Err(error) => return failed(&error),
+            }
+        }
+
+        self.set_status(tr("ApplyRules_Running"));
+        if !leaving.is_empty() {
+            if self.list.hide(&leaving) {
+                self.selection_changed();
+            }
+            self.counts_soon();
+            self.reload_soon();
+        }
+        let (mut done, mut skipped, mut unfinished) = (0, 0, 0);
+        for (account_id, messages) in requests {
+            let confirmed = plan.confirmed.iter().filter(|c| c.0.account_id == account_id).cloned().collect();
+            let run = RuleRunRequest { account_id, messages, execute_server_actions: true, confirmed: Some(confirmed) };
+            match rules.run(run, &cancel).await {
+                Ok(summary) => {
+                    done += summary.actions_executed;
+                    skipped += summary.actions_skipped;
+                    unfinished += summary.actions_failed;
+                }
+                Err(error) => {
+                    tracing::error!(account = %account_id, %error, "The rules could not be applied to the selected messages");
+                    unfinished += 1;
+                }
+            }
+        }
+        // Messages that did not leave their folder come back.
+        let mut left = HashSet::new();
+        for key in &leaving {
+            let gone = match self.cache().get(key).await {
+                Ok(Some(message)) => {
+                    message.local.last_operation_kind.is_some_and(Kind::is_destructive)
+                        && message.local.last_operation_state == Some(OperationState::Confirmed)
+                }
+                Ok(None) => true,
+                Err(_) => false,
+            };
+            if gone {
+                left.insert(key.clone());
+            }
+        }
+        self.list.unhide(&leaving.difference(&left).cloned().collect());
+        let text = trf("ApplyRules_Done", &[&done.to_string(), &skipped.to_string(), &unfinished.to_string()]);
+        self.set_status(&text);
+        if unfinished > 0 {
+            self.app.notify(tr("Notify_OperationFailedTitle"), &text, true);
+        }
+        if !left.is_empty() {
+            self.clear_marks(left.iter().cloned().collect()).await;
+        }
+        self.push_commands();
+        self.reload_soon();
+        self.counts_soon();
+        self.refresh_after_leaving(left);
+    }
+
+    /// Checks the accounts of messages that were moved away or deleted; what the server still lists is shown again.
+    fn refresh_after_leaving(&self, keys: HashSet<MessageKey>) {
+        for account in planner::accounts(&keys.iter().cloned().collect::<Vec<_>>()) {
+            let left: HashSet<MessageKey> = keys.iter().filter(|k| k.account_id == account).cloned().collect();
+            self.start(move |me| async move {
+                if let Err(error) = me.app.services.sync.refresh(Some(account), &CancellationToken::new()).await {
+                    tracing::warn!(%account, %error, "Checking for mail after an operation failed");
+                }
+                // The check has removed them from the cache. What the server still lists is shown again.
+                me.reload_current().await;
+                me.list.unhide(&left);
+            });
         }
     }
 

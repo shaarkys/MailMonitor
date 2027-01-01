@@ -54,17 +54,26 @@ pub fn parse_status(line: &[u8]) -> Option<StatusLine> {
     Some(StatusLine { status, code: code.to_owned(), text: text.to_owned() })
 }
 
+/// Where messages were copied or moved to, as `COPYUID` tells it. Both sets name the same number of messages.
+#[derive(Debug, PartialEq)]
+pub struct CopiedUids {
+    /// UIDVALIDITY of the target folder.
+    pub validity: u32,
+    pub source: Vec<RangeInclusive<u32>>,
+    pub target: Vec<RangeInclusive<u32>>,
+}
+
 /// The answer of `COPYUID`: `None` when there is no such code, `Err` when it is unreadable. (`imap-proto` reads it too, but
 /// does not export the type of its result.)
-pub fn copied_uids(line: &StatusLine) -> Option<Result<Vec<RangeInclusive<u32>>, ()>> {
+pub fn copied_uids(line: &StatusLine) -> Option<Result<CopiedUids, ()>> {
     let mut parts = line.code("COPYUID")?.split_ascii_whitespace();
     let (validity, source, target, rest) = (parts.next(), parts.next(), parts.next(), parts.next());
     let count = |set: &[RangeInclusive<u32>]| set.iter().map(|r| u64::from(r.end() - r.start()) + 1).sum::<u64>();
     let read = || {
-        validity?.parse::<u32>().ok()?;
+        let validity = validity?.parse::<u32>().ok()?;
         let (source, target) = (uid_ranges(source?)?, uid_ranges(target?)?);
         // Each copied message has exactly one new UID.
-        (rest.is_none() && count(&source) == count(&target)).then_some(source)
+        (rest.is_none() && count(&source) == count(&target)).then_some(CopiedUids { validity, source, target })
     };
     Some(read().ok_or(()))
 }
@@ -454,7 +463,8 @@ mod tests {
         assert!(matches!(data("* NAMESPACE ((\"INBOX.\" \".\")) NIL NIL\r\n"), Data::Namespace(p) if p == "INBOX."));
 
         let code = |text: &str| copied_uids(&parse_status(text.as_bytes()).unwrap());
-        assert_eq!(code("OK [COPYUID 5 1:2,7 11:13] done"), Some(Ok(vec![1..=2, 7..=7])));
+        let copied = CopiedUids { validity: 5, source: vec![1..=2, 7..=7], target: std::iter::once(11..=13).collect() };
+        assert_eq!(code("OK [COPYUID 5 1:2,7 11:13] done"), Some(Ok(copied)));
         assert_eq!(code("OK [COPYUID 5 1:3 11] done"), Some(Err(())));
         assert_eq!(code("OK [COPYUID nonsense] done"), Some(Err(())));
         assert_eq!(code("OK done"), None);

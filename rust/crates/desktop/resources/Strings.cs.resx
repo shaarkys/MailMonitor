@@ -3564,16 +3564,16 @@ Kategorie: {1}</value>
     <value>účet povoluje jen čtení</value>
   </data>
   <data name="RuleHistory_Reason_NotAuthorized" xml:space="preserve">
-    <value>přesouvání zpráv není pro toto pravidlo povoleno</value>
+    <value>přesouvání ani mazání zpráv není pro toto pravidlo povoleno</value>
   </data>
   <data name="RuleHistory_Reason_Protected" xml:space="preserve">
     <value>zpráva je chráněná dřívějším pravidlem</value>
   </data>
   <data name="RuleHistory_Reason_ConflictingDestructiveAction" xml:space="preserve">
-    <value>zprávu už přesouvá jiné pravidlo</value>
+    <value>zprávu už přesouvá nebo maže jiné pravidlo</value>
   </data>
   <data name="RuleHistory_Reason_DestructiveLimitReached" xml:space="preserve">
-    <value>byl dosažen limit přesunutých zpráv na jeden běh</value>
+    <value>byl dosažen limit přesunutých a smazaných zpráv na jeden běh</value>
   </data>
   <data name="RuleHistory_Reason_AlreadyApplied" xml:space="preserve">
     <value>už bylo provedeno dříve</value>
@@ -3678,7 +3678,7 @@ Kategorie: {1}</value>
     <value>podmínky jsou příliš hluboko vnořené</value>
   </data>
   <data name="RuleWarning_DestructiveActionNotAuthorized" xml:space="preserve">
-    <value>přesouvání zpráv není povoleno</value>
+    <value>přesouvání ani mazání zpráv není povoleno</value>
   </data>
   <data name="RuleWarning_DestructiveActionProtected" xml:space="preserve">
     <value>zpráva je chráněná</value>
@@ -3696,7 +3696,7 @@ Kategorie: {1}</value>
     <value>text zprávy není k dispozici</value>
   </data>
   <data name="RuleWarning_DestructiveLimitReached" xml:space="preserve">
-    <value>dosažen limit přesunutých zpráv</value>
+    <value>dosažen limit přesunutých a smazaných zpráv</value>
   </data>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Všechny účty</value>
@@ -3735,10 +3735,10 @@ Kategorie: {1}</value>
     <value>Spustit test</value>
   </data>
   <data name="RuleNotice_NotAuthorized" xml:space="preserve">
-    <value>Pravidlo je aktivní, ale přesouvání zpráv není povoleno, takže se pouze zaznamená do historie.</value>
+    <value>Pravidlo je aktivní, ale přesouvání ani mazání zpráv není povoleno, takže se pouze zaznamená do historie.</value>
   </data>
   <data name="RuleNotice_ProtectAndDestructive" xml:space="preserve">
-    <value>Toto pravidlo zprávy chrání i přesouvá. Ochrana platí jen pro pravidla, která následují.</value>
+    <value>Toto pravidlo zprávy chrání a zároveň je přesouvá nebo maže. Ochrana platí jen pro pravidla, která následují.</value>
   </data>
   <data name="RuleNotice_Disabled" xml:space="preserve">
     <value>Pravidlo je vypnuté.</value>
@@ -3842,8 +3842,107 @@ Kategorie: {1}</value>
   <data name="RuleEditor_Authorize_ReportSpam" xml:space="preserve">
     <value>Povoluji tomuto pravidlu automaticky hlásit zprávy jako spam</value>
   </data>
+  <data name="RuleEditor_Authorize_DeletePermanently" xml:space="preserve">
+    <value>Povoluji tomuto pravidlu automaticky a natrvalo mazat zprávy</value>
+  </data>
+  <data name="RuleEditor_PermanentTitle" xml:space="preserve">
+    <value>Pozor: toto pravidlo může bez dotazu natrvalo mazat zprávy</value>
+  </data>
+  <data name="RuleEditor_PermanentWarning" xml:space="preserve">
+    <value>Smazané zprávy nezůstanou v koši a nejdou obnovit. V jednom běhu se smaže nejvýše {0} zpráv na účet, ostatní zůstanou, kde jsou. Pravidlo nejdřív otestujte a zvažte, zda nestačí přesun do koše.</value>
+  </data>
+  <data name="RuleEditor_Reach" xml:space="preserve">
+    <value>Zprávy</value>
+  </data>
+  <data name="RuleEditor_ReachNew" xml:space="preserve">
+    <value>Jen nově příchozí</value>
+  </data>
+  <data name="RuleEditor_ReachUnread" xml:space="preserve">
+    <value>Nové a všechny nepřečtené</value>
+  </data>
+  <data name="RuleEditor_ReachAll" xml:space="preserve">
+    <value>Všechny, i přečtené</value>
+  </data>
+  <data name="RuleEditor_ReachHelpNew" xml:space="preserve">
+    <value>Akce na serveru se provedou jen u zpráv, které teprve přijdou. Zvýraznění a kategorie se ukazují u všech zpráv.</value>
+  </data>
+  <data name="RuleEditor_ReachHelpWide" xml:space="preserve">
+    <value>V aktivním režimu se akce provedou i u zpráv, které už MailMonitor zobrazuje: po příští kontrole pošty a pak zhruba jednou za hodinu. Předávání agentům se týká jen nových zpráv.</value>
+  </data>
+  <data name="RuleEditor_ReachWarning" xml:space="preserve">
+    <value>Pravidlo zasáhne i zprávy, které už ve schránce máte, takže může postupně přesunout nebo smazat její velkou část.</value>
+  </data>
+  <data name="RuleAction_DeletePermanently" xml:space="preserve">
+    <value>Trvale smazat</value>
+  </data>
+  <data name="Rules_Badge_Permanent" xml:space="preserve">
+    <value>Maže natrvalo</value>
+  </data>
+  <data name="Rules_RiskTitle" xml:space="preserve">
+    <value>Zapnout toto pravidlo?</value>
+  </data>
+  <data name="Rules_RiskMessage" xml:space="preserve">
+    <value>Pravidlo „{0}“ bude pracovat bez dotazu:</value>
+  </data>
+  <data name="Rules_RiskPermanent" xml:space="preserve">
+    <value>Maže zprávy natrvalo. Nejdou obnovit ani z koše.</value>
+  </data>
+  <data name="Rules_RiskConfirm" xml:space="preserve">
+    <value>Zapnout pravidlo</value>
+  </data>
+  <data name="Rules_Search" xml:space="preserve">
+    <value>Hledat pravidlo</value>
+  </data>
+  <data name="Rules_SearchNothing" xml:space="preserve">
+    <value>Žádné pravidlo neodpovídá.</value>
+  </data>
+  <data name="RuleHistory_Reason_ProtectionUnknown" xml:space="preserve">
+    <value>text zprávy nebyl k dispozici, takže ji může chránit dřívější pravidlo</value>
+  </data>
+  <data name="RuleHistory_Reason_MovedToTrash" xml:space="preserve">
+    <value>zpráva se jen přesunula do koše, smažte ji tam</value>
+  </data>
+  <data name="Command_ApplyRules" xml:space="preserve">
+    <value>Použít pravidla na vybrané zprávy</value>
+  </data>
+  <data name="ApplyRules_Title" xml:space="preserve">
+    <value>Použít pravidla</value>
+  </data>
+  <data name="ApplyRules_Running" xml:space="preserve">
+    <value>Vyhodnocuji pravidla…</value>
+  </data>
+  <data name="ApplyRules_Confirm" xml:space="preserve">
+    <value>Pravidla s vybranými zprávami provedou:</value>
+  </data>
+  <data name="ApplyRules_Permanent" xml:space="preserve">
+    <value>Trvale smazané zprávy nejdou obnovit ani z koše.</value>
+  </data>
+  <data name="ApplyRules_NoRules" xml:space="preserve">
+    <value>Pro účty vybraných zpráv neplatí žádné zapnuté pravidlo.</value>
+  </data>
+  <data name="ApplyRules_Nothing" xml:space="preserve">
+    <value>Pravidla jsou vyhodnocená. S vybranými zprávami není na serveru co provést.</value>
+  </data>
+  <data name="ApplyRules_Refused" xml:space="preserve">
+    <value>Nelze provést ({0}): {1}</value>
+  </data>
+  <data name="ApplyRules_Simulation" xml:space="preserve">
+    <value>Vyhovují i pravidla v simulaci nebo bez povolení (zpráv: {0}). Ta na serveru nic nezmění.</value>
+  </data>
+  <data name="ApplyRules_Limit" xml:space="preserve">
+    <value>Najednou se přesune nebo smaže nejvýše {0} zpráv na účet. Dalších {1} zůstane, pro ně použijte pravidla znovu.</value>
+  </data>
+  <data name="ApplyRules_HeldBack" xml:space="preserve">
+    <value>Nepřesune ani nesmaže se zpráv: {0}. Možná je chrání pravidlo výše, které se nepodařilo vyhodnotit.</value>
+  </data>
+  <data name="ApplyRules_Done" xml:space="preserve">
+    <value>Pravidla použita. Provedených akcí: {0}, vynechaných: {1}, neúspěšných: {2}</value>
+  </data>
+  <data name="ApplyRules_Failed" xml:space="preserve">
+    <value>Pravidla se nepodařilo použít.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
-    <value>Zprávy se na serveru přesunou bez dotazu. V jednom běhu se přesune nejvýše {0} zpráv na účet, ostatní počkají na další běh. Pravidlo nejdřív otestujte.</value>
+    <value>Zprávy se na serveru přesunou bez dotazu. V jednom běhu se přesune nejvýše {0} zpráv na účet, ostatní zůstanou, kde jsou. Pravidlo nejdřív otestujte.</value>
   </data>
   <data name="RuleEditor_FoldersNeedOneAccount" xml:space="preserve">
     <value>Chcete-li vybrat složku, omezte pravidlo právě na jeden účet.</value>
@@ -3984,7 +4083,7 @@ Kategorie: {1}</value>
     <value>Označit jako přečtené</value>
   </data>
   <data name="RuleEditor_Destructive" xml:space="preserve">
-    <value>Přesunout zprávu</value>
+    <value>Přesunout nebo smazat</value>
   </data>
   <data name="RuleEditor_FolderWatermark" xml:space="preserve">
     <value>Název složky</value>
@@ -4006,6 +4105,9 @@ Kategorie: {1}</value>
   </data>
   <data name="Rules_Badge_DestructiveNotAuthorized" xml:space="preserve">
     <value>Přesouvá poštu (nepovoleno)</value>
+  </data>
+  <data name="Rules_Badge_PermanentNotAuthorized" xml:space="preserve">
+    <value>Maže natrvalo (nepovoleno)</value>
   </data>
   <data name="Common_ColorSwatch" xml:space="preserve">
     <value>Barva {0}</value>
