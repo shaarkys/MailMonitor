@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.7] - 2027-01-01
+
+### Changed
+
+- After a message is marked for deletion, the next message in the list is selected.
+- The button that marks messages for deletion is called "To delete" and has its own icon. The trash can is only on commands that delete.
+
 ## [0.2.0-beta.6] - 2027-01-01
 
 ### Added
