@@ -733,6 +733,7 @@ impl MainView {
         main.set_has_single(keys.len() == 1);
         main.set_has_selection(!keys.is_empty());
         main.set_delete_menu_text(menu_text(tr(if marks { "Command_ToggleMarkForDeletion" } else { "Command_MoveToTrash" })));
+        main.set_delete_marks(marks);
         main.set_delete_text(menu_text(tr(if marks { "Toolbar_MarkForDeletion" } else { "Toolbar_Trash" })));
         let excludable = self.excludable(&selection);
         main.set_can_exclude_folder(excludable.is_some());
@@ -1600,7 +1601,7 @@ impl MainView {
                 self.list.select_all();
                 self.selection_changed();
             } else if is(Key::Delete) && !control {
-                self.start(move |me| async move { me.delete_rows(me.list.selection(), shift).await });
+                self.start(move |me| async move { me.delete_selection(me.list.selection(), shift).await });
             } else if is(Key::Insert) && !control && !shift {
                 self.run(Command::ToggleFlag, false);
             } else if is(Key::Return) && !control && !shift {
@@ -1734,7 +1735,7 @@ impl MainView {
                 self.operate(if flagged { Kind::Unflag } else { Kind::Flag }, keys).await;
             }
             Command::MarkRead | Command::MarkUnread | Command::ToggleFlag => {}
-            Command::Delete => self.delete_rows(selection, shift).await,
+            Command::Delete => self.delete_selection(selection, shift).await,
             Command::DeletePermanently => self.delete_permanently(keys, false).await,
             Command::DeleteMarked => self.delete_marked().await,
             Command::UnmarkAll => self.unmark_all().await,
@@ -1994,6 +1995,25 @@ impl MainView {
                 Some(row) => view.update(row),
                 None => view.refresh(),
             }
+        }
+    }
+
+    /// Deletes or marks what is selected in the list. After marking, the selection goes on to the next message, so that several
+    /// can be marked one after another; after unmarking it stays.
+    async fn delete_selection(&self, rows: Vec<MessageRow>, permanent: bool) {
+        let keys: HashSet<MessageKey> = rows.iter().map(|r| r.key().clone()).collect();
+        let marks = !permanent
+            && self.state.borrow().general.delete_mode == DeleteMode::MarkForDeletion
+            && !rows.iter().all(MessageRow::marked);
+        self.delete_rows(rows, permanent).await;
+        if !marks || !keys.iter().all(|k| self.list.find(k).is_some_and(|r| r.marked())) {
+            return;
+        }
+        if let Some(line) = self.list.select_next_after(&keys) {
+            if let Some(window) = self.window() {
+                window.invoke_show_row(line as i32);
+            }
+            self.selection_changed();
         }
     }
 

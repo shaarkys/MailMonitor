@@ -4287,7 +4287,7 @@ Cuentas: {1}</value>
     <value>Marca los mensajes; se eliminan después de una vez</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>En el modo de marcado, Supr (y el botón de la barra de herramientas, que entonces se llama “Marcar”) solo marca los mensajes seleccionados; al presionarla de nuevo se desmarcan. Después, “Eliminar marcados” en la barra de herramientas, en el menú Mensaje o en el menú del área de notificación mueve todos los mensajes marcados a la Papelera de una vez. Mayús+Supr, o Mayús y clic en ese botón, siempre elimina permanentemente si la cuenta lo permite.</value>
+    <value>En el modo de marcado, Supr (y el botón de la barra de herramientas, que entonces se llama “Para eliminar”) solo marca los mensajes seleccionados; al presionarla de nuevo se desmarcan. Después, “Eliminar marcados” en la barra de herramientas, en el menú Mensaje o en el menú del área de notificación mueve todos los mensajes marcados a la Papelera de una vez. Mayús+Supr, o Mayús y clic en ese botón, siempre elimina permanentemente si la cuenta lo permite.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Preguntar antes de mover mensajes a la Papelera</value>
@@ -4305,7 +4305,7 @@ Cuentas: {1}</value>
     <value>Marca el mensaje para eliminar solo en esta aplicación. No cambia nada en el servidor hasta que use “Eliminar marcados”. No necesita autorización.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Marcar</value>
+    <value>Para eliminar</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Navegación por cuentas</value>

@@ -4287,7 +4287,7 @@ Konten: {1}</value>
     <value>Merkt Nachrichten vor, später auf einmal löschen</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>Im Vormerkmodus merkt Entf (ebenso die Schaltfläche der Symbolleiste, dann mit „Vormerken“ beschriftet) die ausgewählten Nachrichten nur vor; erneutes Drücken hebt die Vormerkung auf. „Vorgemerkte löschen“ in der Symbolleiste, im Menü „Nachricht“ oder im Menü des Infobereichs verschiebt dann alle vorgemerkten Nachrichten auf einmal in den Papierkorb. Umschalt+Entf oder Umschalt mit einem Klick auf diese Schaltfläche löscht immer endgültig, wo das Konto dies erlaubt.</value>
+    <value>Im Vormerkmodus merkt Entf (ebenso die Schaltfläche der Symbolleiste, dann mit „Zum Löschen“ beschriftet) die ausgewählten Nachrichten nur vor; erneutes Drücken hebt die Vormerkung auf. „Vorgemerkte löschen“ in der Symbolleiste, im Menü „Nachricht“ oder im Menü des Infobereichs verschiebt dann alle vorgemerkten Nachrichten auf einmal in den Papierkorb. Umschalt+Entf oder Umschalt mit einem Klick auf diese Schaltfläche löscht immer endgültig, wo das Konto dies erlaubt.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Vor dem Verschieben von Nachrichten in den Papierkorb fragen</value>
@@ -4305,7 +4305,7 @@ Konten: {1}</value>
     <value>Merkt die Nachricht nur in dieser App zum Löschen vor. Auf dem Server ändert sich nichts, bis Sie „Vorgemerkte löschen“ verwenden. Keine Autorisierung erforderlich.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Vormerken</value>
+    <value>Zum Löschen</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Kontonavigation</value>

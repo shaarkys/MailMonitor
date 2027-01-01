@@ -4287,7 +4287,7 @@ Accounts: {1}</value>
     <value>Marks messages, delete them later at once</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>In mark mode, Delete (and the toolbar button, then labelled "Mark") only marks the selected messages; pressing it again unmarks them. "Delete marked" in the toolbar, the Message menu or the tray menu then moves every marked message to the Trash at once. Shift+Delete, or Shift with a click on that button, always deletes permanently where the account allows it.</value>
+    <value>In mark mode, Delete (and the toolbar button, then labelled "To delete") only marks the selected messages; pressing it again unmarks them. "Delete marked" in the toolbar, the Message menu or the tray menu then moves every marked message to the Trash at once. Shift+Delete, or Shift with a click on that button, always deletes permanently where the account allows it.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Ask before moving messages to the Trash</value>
@@ -4305,7 +4305,7 @@ Accounts: {1}</value>
     <value>Marks the message for deletion in this app only. Nothing changes on the server until you use "Delete marked". Needs no authorization.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Mark</value>
+    <value>To delete</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Account navigation</value>

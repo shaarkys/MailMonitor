@@ -4287,7 +4287,7 @@ Kategorie: {1}</value>
     <value>Označí zprávy, smažou se později najednou</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>V režimu označování klávesa Delete (i tlačítko na panelu nástrojů, pak s popiskem „Označit“) vybrané zprávy jen označí; dalším stisknutím se označení zruší. Příkaz „Smazat označené“ na panelu nástrojů, v nabídce Zpráva nebo v nabídce oznamovací oblasti pak přesune všechny označené zprávy najednou do koše. Shift+Delete nebo Shift s kliknutím na toto tlačítko vždy maže trvale, pokud to účet umožňuje.</value>
+    <value>V režimu označování klávesa Delete (i tlačítko na panelu nástrojů, pak s popiskem „Ke smazání“) vybrané zprávy jen označí; dalším stisknutím se označení zruší. Příkaz „Smazat označené“ na panelu nástrojů, v nabídce Zpráva nebo v nabídce oznamovací oblasti pak přesune všechny označené zprávy najednou do koše. Shift+Delete nebo Shift s kliknutím na toto tlačítko vždy maže trvale, pokud to účet umožňuje.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Ptát se před přesunem zpráv do koše</value>
@@ -4305,7 +4305,7 @@ Kategorie: {1}</value>
     <value>Označí zprávu ke smazání jen v této aplikaci. Na serveru se nic nezmění, dokud nepoužijete „Smazat označené“. Nepotřebuje povolení.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Označit</value>
+    <value>Ke smazání</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Navigace účtů</value>

@@ -4287,7 +4287,7 @@ Konta: {1}</value>
     <value>Oznacza wiadomości, później usuwasz je naraz</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>W trybie oznaczania klawisz Delete (oraz przycisk paska narzędzi, noszący wtedy nazwę „Oznacz”) tylko oznacza zaznaczone wiadomości; ponowne naciśnięcie usuwa oznaczenie. Polecenie „Usuń oznaczone” na pasku narzędzi, w menu Wiadomość lub w menu w obszarze powiadomień przenosi następnie wszystkie oznaczone wiadomości naraz do Kosza. Shift+Delete albo kliknięcie tego przycisku z klawiszem Shift zawsze usuwa trwale tam, gdzie konto na to pozwala.</value>
+    <value>W trybie oznaczania klawisz Delete (oraz przycisk paska narzędzi, noszący wtedy nazwę „Do usunięcia”) tylko oznacza zaznaczone wiadomości; ponowne naciśnięcie usuwa oznaczenie. Polecenie „Usuń oznaczone” na pasku narzędzi, w menu Wiadomość lub w menu w obszarze powiadomień przenosi następnie wszystkie oznaczone wiadomości naraz do Kosza. Shift+Delete albo kliknięcie tego przycisku z klawiszem Shift zawsze usuwa trwale tam, gdzie konto na to pozwala.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Pytaj przed przeniesieniem wiadomości do Kosza</value>
@@ -4305,7 +4305,7 @@ Konta: {1}</value>
     <value>Oznacza wiadomość do usunięcia tylko w tej aplikacji. Na serwerze nic się nie zmieni, dopóki nie użyjesz polecenia „Usuń oznaczone”. Nie wymaga autoryzacji.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Oznacz</value>
+    <value>Do usunięcia</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Nawigacja po kontach</value>

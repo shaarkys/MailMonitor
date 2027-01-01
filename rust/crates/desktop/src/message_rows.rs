@@ -669,6 +669,21 @@ impl MessageList {
         self.click(target, false, extend);
         Some(target)
     }
+
+    /// Selects the message below the lowest of `keys` and returns its line. Nothing changes at the end of the list, or when the
+    /// user has selected something else in the meantime.
+    pub fn select_next_after(&self, keys: &HashSet<MessageKey>) -> Option<usize> {
+        let next = {
+            let state = self.state.borrow();
+            if state.selected.len() != keys.len() || !keys.iter().all(|k| state.selected.contains(k)) {
+                return None;
+            }
+            let last = keys.iter().filter_map(|k| state.line_of(k)).max()?;
+            (last + 1..state.lines.len()).find(|l| matches!(state.lines[*l], Line::Message(_)))?
+        };
+        self.click(next, false, false);
+        Some(next)
+    }
 }
 
 impl Model for MessageList {
@@ -885,6 +900,34 @@ pub(crate) mod tests {
         let first = l.at(0).unwrap();
         assert_eq!(l.adjacent(first.key(), 1).unwrap().subject(), "b");
         assert!(l.adjacent(first.key(), -1).is_none());
+    }
+
+    #[test]
+    fn after_marking_the_next_message_is_selected() {
+        let _language = test_language(Language::English);
+        let l = list(vec![row(1, "1", "a"), row(1, "2", "b"), row(2, "3", "c"), row(2, "4", "d")]);
+        let keys = |list: &MessageList| list.selection().iter().map(|r| r.key().clone()).collect::<HashSet<_>>();
+        l.click(0, false, false);
+        let first = keys(&l);
+        assert_eq!(l.select_next_after(&first), Some(1));
+        assert_eq!(selected(&l), ["b"]);
+        // The user has gone elsewhere in the meantime.
+        assert_eq!(l.select_next_after(&first), None);
+        assert_eq!(selected(&l), ["b"]);
+        // Several messages: below the lowest one.
+        l.click(0, false, false);
+        l.click(2, true, false);
+        assert_eq!(l.select_next_after(&keys(&l)), Some(3));
+        assert_eq!(selected(&l), ["d"]);
+        // The end of the list.
+        assert_eq!(l.select_next_after(&keys(&l)), None);
+        assert_eq!(selected(&l), ["d"]);
+        // A heading between two messages is skipped.
+        l.set_grouping(Grouping { account: true, ..Default::default() });
+        let b = l.line_of(l.keys().iter().find(|k| k.provider_message_id == "2").unwrap()).unwrap();
+        l.click(b, false, false);
+        assert_eq!(l.select_next_after(&keys(&l)), Some(b + 2));
+        assert_eq!(selected(&l), ["c"]);
     }
 
     #[test]

@@ -4287,7 +4287,7 @@ Account: {1}</value>
     <value>Segna i messaggi, da eliminare poi insieme</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>In modalità di segnatura, Canc (e il pulsante della barra degli strumenti, che allora si chiama «Segna») segna soltanto i messaggi selezionati; premendolo di nuovo il segno viene rimosso. «Elimina segnati» nella barra degli strumenti, nel menu Messaggio o nel menu dell'area di notifica sposta poi in una sola volta tutti i messaggi segnati nel Cestino. Maiusc+Canc, o Maiusc con un clic su quel pulsante, elimina sempre definitivamente dove l'account lo consente.</value>
+    <value>In modalità di segnatura, Canc (e il pulsante della barra degli strumenti, che allora si chiama «Da eliminare») segna soltanto i messaggi selezionati; premendolo di nuovo il segno viene rimosso. «Elimina segnati» nella barra degli strumenti, nel menu Messaggio o nel menu dell'area di notifica sposta poi in una sola volta tutti i messaggi segnati nel Cestino. Maiusc+Canc, o Maiusc con un clic su quel pulsante, elimina sempre definitivamente dove l'account lo consente.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Chiedi conferma prima di spostare messaggi nel Cestino</value>
@@ -4305,7 +4305,7 @@ Account: {1}</value>
     <value>Segna il messaggio per l'eliminazione solo in questa app. Sul server non cambia nulla finché non si usa «Elimina segnati». Non richiede autorizzazione.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Segna</value>
+    <value>Da eliminare</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Spostamento tra account</value>

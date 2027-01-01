@@ -17,6 +17,8 @@ export component MessageWindow inherits AppWindow {
     in property <Availability> headers;
     in property <Availability> eml;
     in property <string> delete-text;
+    /// Delete only marks the message.
+    in property <bool> delete-marks;
     in property <color> account-color;
     in property <string> account;
     in property <string> folder;
@@ -62,7 +64,7 @@ export component MessageWindow inherits AppWindow {
                             FlatButton { icon: @image-url("icons/MailRead.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkRead") : ""; name: Tr.t("Toolbar_MarkRead"); tip: root.read.tip; enabled: root.read.enabled; clicked => { root.run(MessageCommand.mark-read); } }
                             FlatButton { icon: @image-url("icons/MailUnread.svg"); text: root.level < 3 ? Tr.t("Toolbar_MarkUnread") : ""; name: Tr.t("Toolbar_MarkUnread"); tip: root.unread.tip; enabled: root.unread.enabled; clicked => { root.run(MessageCommand.mark-unread); } }
                             FlatButton { icon: @image-url("icons/Flag.svg"); text: root.level < 3 ? Tr.t("Toolbar_Flag") : ""; name: Tr.t("Toolbar_Flag"); tip: root.flag.tip; enabled: root.flag.enabled; clicked => { root.run(MessageCommand.toggle-flag); } }
-                            FlatButton { icon: @image-url("icons/Delete.svg"); text: root.level < 3 ? root.delete-text : ""; name: root.delete-text; tip: root.remove.tip; enabled: root.remove.enabled; clicked(shift) => { root.run(shift ? MessageCommand.delete-permanently : MessageCommand.delete); } }
+                            FlatButton { icon: root.delete-marks ? @image-url("icons/MailDismiss.svg") : @image-url("icons/Delete.svg"); text: root.level < 3 ? root.delete-text : ""; name: root.delete-text; tip: root.remove.tip; enabled: root.remove.enabled; clicked(shift) => { root.run(shift ? MessageCommand.delete-permanently : MessageCommand.delete); } }
                             CommandSeparator { }
                             FlatButton { icon: @image-url("icons/Filter.svg"); text: root.level < 1 ? Tr.t("Toolbar_CreateRule") : ""; name: Tr.t("Toolbar_CreateRule"); tip: Tr.t("Tip_CreateRule"); clicked => { root.run(MessageCommand.create-rule); } }
                             FlatButton { icon: @image-url("icons/Code.svg"); text: root.level < 2 ? Tr.t("Toolbar_Headers") : ""; name: Tr.t("Toolbar_Headers"); tip: root.headers.tip; enabled: root.headers.enabled; clicked => { root.run(MessageCommand.headers); } }

@@ -4287,7 +4287,7 @@ Comptes : {1}</value>
     <value>Marque les messages, à supprimer plus tard en une fois</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>En mode marquage, Suppr (et le bouton de la barre d’outils, alors intitulé « Marquer ») marque seulement les messages sélectionnés ; un nouvel appui retire la marque. « Supprimer les marqués » dans la barre d’outils, le menu Message ou le menu de la zone de notification déplace alors tous les messages marqués vers la Corbeille en une fois. Maj+Suppr, ou Maj avec un clic sur ce bouton, supprime toujours définitivement lorsque le compte le permet.</value>
+    <value>En mode marquage, Suppr (et le bouton de la barre d’outils, alors intitulé « À supprimer ») marque seulement les messages sélectionnés ; un nouvel appui retire la marque. « Supprimer les marqués » dans la barre d’outils, le menu Message ou le menu de la zone de notification déplace alors tous les messages marqués vers la Corbeille en une fois. Maj+Suppr, ou Maj avec un clic sur ce bouton, supprime toujours définitivement lorsque le compte le permet.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Demander avant de déplacer des messages vers la Corbeille</value>
@@ -4305,7 +4305,7 @@ Comptes : {1}</value>
     <value>Marque le message pour suppression dans cette application uniquement. Rien ne change sur le serveur tant que vous n’utilisez pas « Supprimer les marqués ». Aucune autorisation requise.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Marquer</value>
+    <value>À supprimer</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Navigation entre les comptes</value>

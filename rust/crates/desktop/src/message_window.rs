@@ -185,6 +185,7 @@ impl View {
         window.set_flag(self.available(Kind::Flag, "Tip_Flag"));
         let permanent = self.actions.availability(Kind::DeletePermanently, row.key()).allowed;
         window.set_remove(delete_command(marks, self.available(Kind::MoveToTrash, "Tip_MoveToTrash"), permanent));
+        window.set_delete_marks(marks);
         window.set_delete_text(tr(if marks { "Toolbar_MarkForDeletion" } else { "Toolbar_Trash" }).into());
         window.set_headers(self.single(false, "Tip_ViewHeaders"));
         window.set_eml(self.single(true, "Tip_SaveAsEml"));

@@ -38,7 +38,7 @@ export global Theme {
 /// Icons that Rust selects at run time; fixed icons use @image-url directly.
 export enum IconKey {
     none, add, alert, archive, attachment, check, circle, clock, copy, database, delete, drafts, edit, error, eye, filter, flag, flag-filled,
-    folder, globe, inbox, info, junk, key, link, lock, mail, mail-multiple, mail-read, mail-unread, pause, person, play, pulse, question,
+    folder, globe, inbox, info, junk, key, link, lock, mail, mail-dismiss, mail-multiple, mail-read, mail-unread, pause, person, play, pulse, question,
     refresh, sent, server, settings, shield, success, sync, warning,
 }
 
@@ -70,6 +70,7 @@ export global Icons {
         if key == IconKey.link { return @image-url("icons/Link.svg"); }
         if key == IconKey.lock { return @image-url("icons/LockClosed.svg"); }
         if key == IconKey.mail { return @image-url("icons/Mail.svg"); }
+        if key == IconKey.mail-dismiss { return @image-url("icons/MailDismiss.svg"); }
         if key == IconKey.mail-multiple { return @image-url("icons/MailMultiple.svg"); }
         if key == IconKey.mail-read { return @image-url("icons/MailRead.svg"); }
         if key == IconKey.mail-unread { return @image-url("icons/MailUnread.svg"); }

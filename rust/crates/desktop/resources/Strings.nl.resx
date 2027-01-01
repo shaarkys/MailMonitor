@@ -4287,7 +4287,7 @@ Accounts: {1}</value>
     <value>Markeert berichten, later in één keer verwijderen</value>
   </data>
   <data name="Settings_DeleteMode_Help" xml:space="preserve">
-    <value>In de markeermodus markeert Delete (en de werkbalkknop, die dan "Markeren" heet) de geselecteerde berichten alleen; nogmaals drukken heft de markering op. "Gemarkeerde verwijderen" in de werkbalk, het menu Bericht of het menu van het systeemvak verplaatst dan alle gemarkeerde berichten in één keer naar de Prullenbak. Shift+Delete, of Shift met een klik op die knop, verwijdert altijd definitief als het account dat toestaat.</value>
+    <value>In de markeermodus markeert Delete (en de werkbalkknop, die dan "Te verwijderen" heet) de geselecteerde berichten alleen; nogmaals drukken heft de markering op. "Gemarkeerde verwijderen" in de werkbalk, het menu Bericht of het menu van het systeemvak verplaatst dan alle gemarkeerde berichten in één keer naar de Prullenbak. Shift+Delete, of Shift met een klik op die knop, verwijdert altijd definitief als het account dat toestaat.</value>
   </data>
   <data name="Settings_ConfirmMoveToTrash" xml:space="preserve">
     <value>Vragen voordat berichten naar de Prullenbak worden verplaatst</value>
@@ -4305,7 +4305,7 @@ Accounts: {1}</value>
     <value>Markeert het bericht alleen in deze app voor verwijdering. Op de server verandert niets totdat je "Gemarkeerde verwijderen" gebruikt. Hiervoor is geen toestemming nodig.</value>
   </data>
   <data name="Toolbar_MarkForDeletion" xml:space="preserve">
-    <value>Markeren</value>
+    <value>Te verwijderen</value>
   </data>
   <data name="Settings_NavigationLayout" xml:space="preserve">
     <value>Accountnavigatie</value>
