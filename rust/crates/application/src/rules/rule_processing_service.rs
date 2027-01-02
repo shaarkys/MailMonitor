@@ -311,7 +311,7 @@ impl RuleProcessingService {
         let configuration = self.deps.configuration_store.load().await?;
         let messages = if request.messages.is_empty() {
             let query = MessageQuery {
-                accounts: request.account_id.into_iter().collect(),
+                accounts: request.accounts.clone(),
                 limit: request.max_messages.clamp(1, RuleSimulationRequest::MAX_MESSAGES_LIMIT),
                 ..Default::default()
             };

@@ -90,7 +90,16 @@ component OptionButton inherits HorizontalLayout {
 }
 
 /// Field, operator and value of one condition.
+/// How a condition or a group is combined with the one above it.
+component Join inherits Label {
+    tone: Tone.accent;
+    font-size: 12px;
+    font-weight: 600;
+}
+
 component ConditionRow inherits VerticalLayout {
+    /// Combines the condition with the one above; empty for the first.
+    in property <string> join;
     in property <[string]> field-names;
     in property <[string]> operators;
     in-out property <int> field;
@@ -107,8 +116,9 @@ component ConditionRow inherits VerticalLayout {
     in property <string> note;
     callback edited();
     callback remove();
-    spacing: 2px;
+    spacing: 4px;
     vertical-stretch: 0;
+    if root.join != "": Join { text: root.join; }
     HorizontalLayout {
         spacing: 6px;
         ComboBox {
@@ -500,6 +510,7 @@ export component RulesWindow inherits AppWindow {
                                                 }
                                             }
                                             for item[index] in root.conditions: ConditionRow {
+                                                join: index == 0 ? "" : root.fields.root-mode == 0 ? Tr.t("RuleEditor_JoinAnd") : Tr.t("RuleEditor_JoinOr");
                                                 field-names: root.field-names;
                                                 operators: item.operators;
                                                 field <=> item.field;
@@ -517,57 +528,62 @@ export component RulesWindow inherits AppWindow {
                                                 edited => { root.condition-edited(-1, index); }
                                                 remove => { root.remove-condition(-1, index); }
                                             }
-                                            for group[number] in root.groups: Rectangle {
-                                                background: Theme.content;
-                                                border-width: 1px;
-                                                border-color: Theme.border;
-                                                border-radius: 4px;
-                                                accessible-role: groupbox;
-                                                accessible-label: Tr.t("RuleEditor_GroupMode");
-                                                VerticalLayout {
-                                                    padding: 10px;
-                                                    spacing: 6px;
-                                                    HorizontalLayout {
-                                                        spacing: 8px;
-                                                        ComboBox {
-                                                            preferred-width: 220px;
-                                                            model: [Tr.t("RuleEditor_GroupAll"), Tr.t("RuleEditor_GroupAny"), Tr.t("RuleEditor_GroupNone")];
-                                                            current-index <=> group.mode;
-                                                            accessible-label: Tr.t("RuleEditor_GroupMode");
-                                                            selected => { root.group-edited(number); }
-                                                        }
-                                                        Rectangle { horizontal-stretch: 1; }
-                                                        VerticalLayout {
-                                                            alignment: center;
-                                                            FlatButton {
-                                                                icon: @image-url("icons/Dismiss.svg"); icon-size: Theme.small-icon; text: Tr.t("RuleEditor_RemoveGroup");
-                                                                clicked => { root.remove-group(number); }
+                                            for group[number] in root.groups: VerticalLayout {
+                                                spacing: 8px;
+                                                if number > 0 || root.conditions.length > 0: Join { text: root.fields.root-mode == 0 ? Tr.t("RuleEditor_JoinAnd") : Tr.t("RuleEditor_JoinOr"); }
+                                                Rectangle {
+                                                    background: Theme.content;
+                                                    border-width: 1px;
+                                                    border-color: Theme.border;
+                                                    border-radius: 4px;
+                                                    accessible-role: groupbox;
+                                                    accessible-label: Tr.t("RuleEditor_GroupMode");
+                                                    VerticalLayout {
+                                                        padding: 10px;
+                                                        spacing: 6px;
+                                                        HorizontalLayout {
+                                                            spacing: 8px;
+                                                            ComboBox {
+                                                                preferred-width: 220px;
+                                                                model: [Tr.t("RuleEditor_GroupAll"), Tr.t("RuleEditor_GroupAny"), Tr.t("RuleEditor_GroupNone")];
+                                                                current-index <=> group.mode;
+                                                                accessible-label: Tr.t("RuleEditor_GroupMode");
+                                                                selected => { root.group-edited(number); }
+                                                            }
+                                                            Rectangle { horizontal-stretch: 1; }
+                                                            VerticalLayout {
+                                                                alignment: center;
+                                                                FlatButton {
+                                                                    icon: @image-url("icons/Dismiss.svg"); icon-size: Theme.small-icon; text: Tr.t("RuleEditor_RemoveGroup");
+                                                                    clicked => { root.remove-group(number); }
+                                                                }
                                                             }
                                                         }
-                                                    }
-                                                    for item[index] in group.conditions: ConditionRow {
-                                                        field-names: root.field-names;
-                                                        operators: item.operators;
-                                                        field <=> item.field;
-                                                        operator <=> item.operator;
-                                                        header <=> item.header;
-                                                        value <=> item.value;
-                                                        match-case <=> item.match-case;
-                                                        is-header: item.is-header;
-                                                        has-value: item.has-value;
-                                                        is-text: item.is-text;
-                                                        watermark: item.watermark;
-                                                        unit: item.unit;
-                                                        error: item.error;
-                                                        note: item.note;
-                                                        edited => { root.condition-edited(number, index); }
-                                                        remove => { root.remove-condition(number, index); }
-                                                    }
-                                                    HorizontalLayout {
-                                                        alignment: start;
-                                                        FlatButton {
-                                                            icon: @image-url("icons/Add.svg"); icon-size: Theme.small-icon; text: Tr.t("RuleEditor_AddCondition");
-                                                            clicked => { root.add-condition(number); }
+                                                        for item[index] in group.conditions: ConditionRow {
+                                                            join: index == 0 ? "" : group.mode == 0 ? Tr.t("RuleEditor_JoinAnd") : Tr.t("RuleEditor_JoinOr");
+                                                            field-names: root.field-names;
+                                                            operators: item.operators;
+                                                            field <=> item.field;
+                                                            operator <=> item.operator;
+                                                            header <=> item.header;
+                                                            value <=> item.value;
+                                                            match-case <=> item.match-case;
+                                                            is-header: item.is-header;
+                                                            has-value: item.has-value;
+                                                            is-text: item.is-text;
+                                                            watermark: item.watermark;
+                                                            unit: item.unit;
+                                                            error: item.error;
+                                                            note: item.note;
+                                                            edited => { root.condition-edited(number, index); }
+                                                            remove => { root.remove-condition(number, index); }
+                                                        }
+                                                        HorizontalLayout {
+                                                            alignment: start;
+                                                            FlatButton {
+                                                                icon: @image-url("icons/Add.svg"); icon-size: Theme.small-icon; text: Tr.t("RuleEditor_AddCondition");
+                                                                clicked => { root.add-condition(number); }
+                                                            }
                                                         }
                                                     }
                                                 }

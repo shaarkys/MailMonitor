@@ -3701,6 +3701,9 @@ Categorieën: {1}</value>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Alle accounts</value>
   </data>
+  <data name="RuleTest_RuleAccounts" xml:space="preserve">
+    <value>Accounts van de regel</value>
+  </data>
   <data name="RuleTest_Unavailable" xml:space="preserve">
     <value>Het testen van regels is niet beschikbaar.</value>
   </data>
@@ -3805,6 +3808,12 @@ Categorieën: {1}</value>
   </data>
   <data name="RuleEditor_GroupNone" xml:space="preserve">
     <value>Geen van deze</value>
+  </data>
+  <data name="RuleEditor_JoinAnd" xml:space="preserve">
+    <value>en</value>
+  </data>
+  <data name="RuleEditor_JoinOr" xml:space="preserve">
+    <value>of</value>
   </data>
   <data name="RuleEditor_UnitBytes" xml:space="preserve">
     <value>bytes</value>

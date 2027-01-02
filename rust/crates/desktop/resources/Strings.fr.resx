@@ -3701,6 +3701,9 @@ Catégories : {1}</value>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Tous les comptes</value>
   </data>
+  <data name="RuleTest_RuleAccounts" xml:space="preserve">
+    <value>Comptes de la règle</value>
+  </data>
   <data name="RuleTest_Unavailable" xml:space="preserve">
     <value>Le test des règles n’est pas disponible.</value>
   </data>
@@ -3805,6 +3808,12 @@ Catégories : {1}</value>
   </data>
   <data name="RuleEditor_GroupNone" xml:space="preserve">
     <value>Aucun des éléments</value>
+  </data>
+  <data name="RuleEditor_JoinAnd" xml:space="preserve">
+    <value>et</value>
+  </data>
+  <data name="RuleEditor_JoinOr" xml:space="preserve">
+    <value>ou</value>
   </data>
   <data name="RuleEditor_UnitBytes" xml:space="preserve">
     <value>octets</value>

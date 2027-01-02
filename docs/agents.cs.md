@@ -146,6 +146,13 @@ Nejdřív to můžete zkusit s vymyšlenou poštou. Ukončete MailMonitor a pře
 | Čtení | Čekající a poslední předání | Přečteno agentem |
 | Výsledek | Chat s Dotem, případně jeho Activity | Odpověď Dota |
 
+### Se skutečnou poštou
+
+1. V okně Pravidla otevřete kartu **Test** a spusťte ji. U nalezených zpráv vidíte, zda by se předaly a jaký předmět by agent dostal. Test nic nepředá.
+2. Zkontrolujte, že je pravidlo uložené a aktivní a že má zaškrtnuté povolení pro agenta.
+3. Pošlete si **nový** e-mail, který podmínkám vyhoví. Zprávy, které už ve schránce jsou, se agentovi nepředávají, ani přes **Použít pravidla na vybrané zprávy**.
+4. Klikněte na **Aktualizovat** a sledujte kroky z tabulky výše.
+
 ## Stav připojení
 
 Jakmile máte přidaného Dota, stavový řádek hlavního okna ukazuje spojení s ChatGPT. Kliknutím otevřete podrobnosti.

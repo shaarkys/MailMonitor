@@ -3701,6 +3701,9 @@ Kategorien: {1}</value>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Alle Konten</value>
   </data>
+  <data name="RuleTest_RuleAccounts" xml:space="preserve">
+    <value>Konten der Regel</value>
+  </data>
   <data name="RuleTest_Unavailable" xml:space="preserve">
     <value>Das Testen von Regeln ist nicht verfügbar.</value>
   </data>
@@ -3805,6 +3808,12 @@ Kategorien: {1}</value>
   </data>
   <data name="RuleEditor_GroupNone" xml:space="preserve">
     <value>Keine davon</value>
+  </data>
+  <data name="RuleEditor_JoinAnd" xml:space="preserve">
+    <value>und</value>
+  </data>
+  <data name="RuleEditor_JoinOr" xml:space="preserve">
+    <value>oder</value>
   </data>
   <data name="RuleEditor_UnitBytes" xml:space="preserve">
     <value>Bytes</value>

@@ -3701,6 +3701,9 @@ Kategorie: {1}</value>
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Všechny účty</value>
   </data>
+  <data name="RuleTest_RuleAccounts" xml:space="preserve">
+    <value>Účty podle pravidla</value>
+  </data>
   <data name="RuleTest_Unavailable" xml:space="preserve">
     <value>Testování pravidel není k dispozici.</value>
   </data>
@@ -3805,6 +3808,12 @@ Kategorie: {1}</value>
   </data>
   <data name="RuleEditor_GroupNone" xml:space="preserve">
     <value>Žádná z těchto</value>
+  </data>
+  <data name="RuleEditor_JoinAnd" xml:space="preserve">
+    <value>a zároveň</value>
+  </data>
+  <data name="RuleEditor_JoinOr" xml:space="preserve">
+    <value>nebo</value>
   </data>
   <data name="RuleEditor_UnitBytes" xml:space="preserve">
     <value>bajtů</value>

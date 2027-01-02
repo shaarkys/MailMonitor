@@ -70,13 +70,9 @@ pub trait Host {
     async fn save_file(&self, title: &str, name: &str, kind: &str, extension: &str, content: Vec<u8>) -> std::io::Result<bool>;
     async fn pick_file(&self, title: &str, kind: &str, extension: &str) -> Option<PathBuf>;
     async fn paste(&self, accounts: Vec<AccountSettings>) -> Vec<MailRule>;
-    /// Dry run on cached messages; `None` when it failed.
-    async fn simulate(
-        &self,
-        rule: MailRule,
-        account: Option<AccountId>,
-        cancel: CancellationToken,
-    ) -> Option<RuleSimulationResult>;
+    /// Dry run on cached messages of these accounts (empty = all); `None` when it failed.
+    async fn simulate(&self, rule: MailRule, accounts: Vec<AccountId>, cancel: CancellationToken)
+    -> Option<RuleSimulationResult>;
     /// The stored rules changed: cached messages are evaluated again and handovers that are no longer allowed cancelled.
     fn request_recompute(&self);
     fn supports_handoff(&self, account: &AccountSettings) -> bool;
@@ -120,17 +116,14 @@ impl Host for AppHost {
     async fn simulate(
         &self,
         rule: MailRule,
-        account: Option<AccountId>,
+        accounts: Vec<AccountId>,
         cancel: CancellationToken,
     ) -> Option<RuleSimulationResult> {
         let rules = self.rules.clone();
         // Evaluating thousands of messages would block the UI thread.
         let run = tokio::spawn(async move {
-            let request = RuleSimulationRequest {
-                account_id: account,
-                max_messages: RuleSimulationRequest::MAX_MESSAGES_LIMIT,
-                ..Default::default()
-            };
+            let request =
+                RuleSimulationRequest { accounts, max_messages: RuleSimulationRequest::MAX_MESSAGES_LIMIT, ..Default::default() };
             rules.simulate(&[rule], &request, &cancel).await
         });
         match run.await {
@@ -175,7 +168,7 @@ impl Host for AppHost {
 
 #[derive(Default)]
 struct TestState {
-    /// Index in the list of accounts; 0 = all.
+    /// Index in the list of accounts; 0 = those of the rule, 1 = all.
     account: i32,
     results: Vec<RuleTestItem>,
     summary: (String, bool),
@@ -723,10 +716,16 @@ impl RulesModel {
         let cancel = CancellationToken::new();
         let prepared = {
             let state = &mut *self.state.borrow_mut();
-            let account = usize::try_from(state.test.account - 1).ok().and_then(|i| state.context.accounts.get(i)).map(|a| a.id);
             // A disabled rule is often exactly the one to be tried.
             let rule =
                 state.editor().filter(|e| e.errors().is_empty()).map(|e| MailRule { is_enabled: true, order: 0, ..e.build() });
+            let accounts = match (state.test.account, &rule) {
+                (0, Some(rule)) => rule.account_scope.clone(),
+                (index, _) => {
+                    let chosen = usize::try_from(index - 2).ok().and_then(|i| state.context.accounts.get(i));
+                    chosen.map(|a| a.id).into_iter().collect()
+                }
+            };
             state.test.results.clear();
             state.test.summary = if rule.is_some() { Default::default() } else { (tr("RuleTest_FixProblems").into(), true) };
             state.test.running = rule.is_some().then(|| cancel.clone());
@@ -735,11 +734,11 @@ impl RulesModel {
             if let (Some(rule), Some(editor)) = (&rule, state.editor()) {
                 agents.allow_rule(rule, editor.handoff_allowed());
             }
-            rule.map(|r| (r, account, agents))
+            rule.map(|r| (r, accounts, agents))
         };
         self.notify();
-        let Some((rule, account, agents)) = prepared else { return };
-        let result = self.host.simulate(rule.clone(), account, cancel.clone()).await;
+        let Some((rule, accounts, agents)) = prepared else { return };
+        let result = self.host.simulate(rule.clone(), accounts, cancel.clone()).await;
         if cancel.is_cancelled() {
             return;
         }
@@ -1041,7 +1040,8 @@ fn render(model: &RulesModel, window: &RulesWindow, lists: &Lists) {
     window.set_status(state.status.0.as_str().into());
     window.set_status_error(state.status.1);
     let accounts = state.context.accounts.iter().map(|a| account_name(Some(a)));
-    update_model(&lists.test_accounts, [tr("RuleTest_AllAccounts").into()].into_iter().chain(accounts).collect());
+    let general = ["RuleTest_RuleAccounts", "RuleTest_AllAccounts"].map(|key| tr(key).into());
+    update_model(&lists.test_accounts, general.into_iter().chain(accounts).collect());
     update_model(&lists.results, state.test.results.clone());
     window.set_test_account(state.test.account);
     window.set_test_summary(state.test.summary.0.as_str().into());
@@ -1269,7 +1269,7 @@ mod tests {
         pasted: RefCell<Vec<MailRule>>,
         result: RefCell<Option<RuleSimulationResult>>,
         hold: Cell<bool>,
-        simulated: RefCell<Vec<(MailRule, Option<AccountId>)>>,
+        simulated: RefCell<Vec<(MailRule, Vec<AccountId>)>>,
         saved: RefCell<Option<Vec<u8>>>,
         picked: RefCell<Option<PathBuf>>,
         recomputed: Cell<usize>,
@@ -1301,10 +1301,10 @@ mod tests {
         async fn simulate(
             &self,
             rule: MailRule,
-            account: Option<AccountId>,
+            accounts: Vec<AccountId>,
             cancel: CancellationToken,
         ) -> Option<RuleSimulationResult> {
-            self.simulated.borrow_mut().push((rule, account));
+            self.simulated.borrow_mut().push((rule, accounts));
             if self.hold.get() {
                 cancel.cancelled().await;
             }
@@ -1699,11 +1699,14 @@ mod tests {
             }],
             warnings: vec![],
         });
-        model.state.borrow_mut().test.account = 1;
+        model.state.borrow_mut().test.account = 2;
         model.clone().run(RuleCommand::RunTest).await;
         {
-            let (tested, scope) = &shared.simulated.borrow()[0];
-            assert_eq!((tested.name.as_str(), tested.is_enabled, *scope), ("Unsaved name", true, Some(account)));
+            let (tested, accounts) = &shared.simulated.borrow()[0];
+            assert_eq!(
+                (tested.name.as_str(), tested.is_enabled, accounts.as_slice()),
+                ("Unsaved name", true, [account].as_slice())
+            );
             let state = model.state.borrow();
             assert_eq!(state.test.summary, (trf("RuleTest_Summary", &["1", "40"]), false));
             let item = &state.test.results[0];
@@ -1720,6 +1723,24 @@ mod tests {
         model.clone().run(RuleCommand::RunTest).await;
         assert_eq!(model.state.borrow().test.summary, said("RuleTest_FixProblems", true));
         assert_eq!(shared.simulated.borrow().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_test_covers_the_accounts_of_the_rule_unless_others_are_chosen() {
+        let _language = test_language(Language::English);
+        let (shared, model) = create(plain(&["A"])).await;
+        let account = model.state.borrow().context.accounts[0].id;
+        // A rule for every account.
+        model.clone().run(RuleCommand::RunTest).await;
+        model.edit(|e| {
+            e.change(|f| f.selected_accounts = 1);
+            e.toggle_account(0, true);
+        });
+        model.clone().run(RuleCommand::RunTest).await;
+        model.state.borrow_mut().test.account = 1;
+        model.clone().run(RuleCommand::RunTest).await;
+        let tested: Vec<_> = shared.simulated.borrow().iter().map(|(_, accounts)| accounts.clone()).collect();
+        assert_eq!(tested, [vec![], vec![account], vec![]]);
     }
 
     #[tokio::test]

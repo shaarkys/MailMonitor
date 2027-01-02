@@ -716,7 +716,7 @@ async fn simulate_evaluates_unsaved_rules_and_writes_nothing() {
     let key = f.add("m1", "Invoice 1");
     f.add("m2", "Hello");
     let draft = authorized(rule("Draft", subject_contains("invoice"), vec![act(A::MoveToTrash)]));
-    let request = RuleSimulationRequest { account_id: Some(f.account.id), ..Default::default() };
+    let request = RuleSimulationRequest { accounts: vec![f.account.id], ..Default::default() };
     let result = f.service.simulate(&[draft], &request, &ct()).await.unwrap();
     assert_eq!((result.messages_evaluated, result.matches.len()), (2, 1));
     assert_eq!((&result.matches[0].key, result.matches[0].subject.as_str()), (&key, "Invoice 1"));

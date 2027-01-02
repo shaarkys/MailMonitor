@@ -146,6 +146,13 @@ You can try it with invented mail first. Close MailMonitor, unpack the portable 
 | Reading | Waiting and recent handovers | Read by the agent |
 | Result | Chat with the Dot, or its Activity | The answer of the Dot |
 
+### With real mail
+
+1. In the Rules window, open the **Test** tab and run it. For the messages found, you see whether they would be handed over and which subject the agent would get. The test hands nothing over.
+2. Check that the rule is saved and active, and that its permission for the agent is ticked.
+3. Send yourself a **new** e-mail that meets the conditions. Messages that are already in the mailbox are never handed over, not even with **Apply rules to selected messages**.
+4. Click **Refresh** and follow the steps in the table above.
+
 ## Connection status
 
 Once you have added a Dot, the status bar of the main window shows the connection to ChatGPT. Click it for details.

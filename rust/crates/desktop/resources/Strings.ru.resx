@@ -3701,6 +3701,9 @@
   <data name="RuleTest_AllAccounts" xml:space="preserve">
     <value>Все учетные записи</value>
   </data>
+  <data name="RuleTest_RuleAccounts" xml:space="preserve">
+    <value>Учетные записи правила</value>
+  </data>
   <data name="RuleTest_Unavailable" xml:space="preserve">
     <value>Проверка правил недоступна.</value>
   </data>
@@ -3805,6 +3808,12 @@
   </data>
   <data name="RuleEditor_GroupNone" xml:space="preserve">
     <value>Ни одно из перечисленных</value>
+  </data>
+  <data name="RuleEditor_JoinAnd" xml:space="preserve">
+    <value>и</value>
+  </data>
+  <data name="RuleEditor_JoinOr" xml:space="preserve">
+    <value>или</value>
   </data>
   <data name="RuleEditor_UnitBytes" xml:space="preserve">
     <value>байт</value>

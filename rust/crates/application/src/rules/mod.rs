@@ -71,8 +71,8 @@ impl RuleRunSummary {
 /// Request for a dry run of (possibly unsaved) rules against cached messages.
 #[derive(Clone, Debug)]
 pub struct RuleSimulationRequest {
-    /// `None` = all accounts.
-    pub account_id: Option<AccountId>,
+    /// Empty = all accounts.
+    pub accounts: Vec<AccountId>,
     /// Exactly these messages (at most [`RuleRunRequest::MAX_MESSAGES`]); empty = the newest ones.
     pub messages: Vec<MessageKey>,
     /// Newest cached messages to test (clamped to 1..=[`Self::MAX_MESSAGES_LIMIT`]).
@@ -84,7 +84,7 @@ impl RuleSimulationRequest {
 }
 impl Default for RuleSimulationRequest {
     fn default() -> Self {
-        Self { account_id: None, messages: vec![], max_messages: 500 }
+        Self { accounts: vec![], messages: vec![], max_messages: 500 }
     }
 }
 
