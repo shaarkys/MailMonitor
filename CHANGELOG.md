@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.9] - 2027-01-02
+
+### Added
+
+- "Apply rules to selected messages" also hands the messages over to the agent of a rule, including messages that are not new or were handed over before. It shows the agent and the number of messages and asks first.
+
+### Known limitations
+
+- Handing over selected messages is covered by automated tests, but was not yet tried with a real agent.
+
 ## [0.2.0-beta.8] - 2027-01-02
 
 ### Added
