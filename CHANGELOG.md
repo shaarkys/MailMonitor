@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0-beta.8] - 2027-01-02
+
+### Added
+
+- The test of a rule can cover the accounts of the rule. This is the default; all accounts and single accounts can still be chosen.
+- The rule editor shows "and" or "or" between conditions and groups.
+
 ## [0.2.0-beta.7] - 2027-01-01
 
 ### Changed
