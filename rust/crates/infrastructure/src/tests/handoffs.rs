@@ -96,6 +96,31 @@ async fn an_announced_case_keeps_its_content_until_it_is_closed() {
 }
 
 #[tokio::test]
+async fn a_closed_case_can_be_repeated_and_stays_in_the_history() {
+    let s = Setup::new();
+    let (_, store) = create(&s).await;
+    let (rule, other_rule) = (Uuid::new_v4(), Uuid::new_v4());
+    let content = || Some(MessageKey::new(s.account, "a"));
+    let mut first = HandoffCase { attempts: 1, ..case(&s, rule, HandoffState::Sending) };
+    let other = HandoffCase { target_id: first.target_id, ..case(&s, other_rule, HandoffState::Skipped) };
+    assert!(store.add(first.clone(), s.key("1"), content()).await.unwrap());
+    assert!(store.add(other.clone(), s.key("1"), content()).await.unwrap());
+    let repeated = || HandoffCase { target_id: first.target_id, ..case(&s, rule, HandoffState::Waiting) };
+    assert!(!store.add_again(repeated(), s.key("1"), content()).await.unwrap(), "the first one is still open");
+
+    first.state = HandoffState::Delivered;
+    assert!(store.update(first.clone(), HandoffState::Sending).await.unwrap());
+    // Also under another key, for example in another folder.
+    let second = repeated();
+    assert!(store.add_again(second.clone(), s.key("moved"), content()).await.unwrap());
+    let ids: Vec<_> = store.history(10).await.unwrap().into_iter().map(|c| c.id).collect();
+    assert_eq!(ids, [second.id, other.id, first.id]);
+    let hour = s.clock.now_utc() - TimeDelta::hours(1);
+    assert_eq!(store.sent_since(first.target_id, hour).await.unwrap(), 1, "the earlier one still counts");
+    assert!(!store.add(repeated(), s.key("moved"), content()).await.unwrap(), "not again without the user");
+}
+
+#[tokio::test]
 async fn a_message_is_stored_once_per_rule() {
     let s = Setup::new();
     let (_, store) = create(&s).await;

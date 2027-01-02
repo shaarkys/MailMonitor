@@ -167,8 +167,13 @@ impl Fixture {
         self.process(SyncCycleReport { success: false, ..self.report(keys, &[]) }).await;
     }
     async fn run(&self, keys: &[MessageKey], execute_server_actions: bool) -> RuleRunSummary {
-        let request =
-            RuleRunRequest { account_id: self.account.id, messages: keys.to_vec(), execute_server_actions, confirmed: None };
+        let request = RuleRunRequest {
+            account_id: self.account.id,
+            messages: keys.to_vec(),
+            execute_server_actions,
+            confirmed: None,
+            handoffs: Default::default(),
+        };
         self.service.run(request, &ct()).await.unwrap()
     }
     async fn recompute(&self) -> RuleRunSummary {
@@ -793,7 +798,13 @@ async fn body_without_extractor_is_unavailable() {
     f.serve_body("x");
     let service = create(&f.w, &f.store, Arc::new(RuleEvaluator::default()), None);
     let messages = vec![f.add("m1", "s")];
-    let request = RuleRunRequest { account_id: f.account.id, messages, execute_server_actions: false, confirmed: None };
+    let request = RuleRunRequest {
+        account_id: f.account.id,
+        messages,
+        execute_server_actions: false,
+        confirmed: None,
+        handoffs: Default::default(),
+    };
     let summary = service.run(request, &ct()).await.unwrap();
     assert_eq!(f.downloads(), 0);
     assert!(has_warning(&summary, W::BodyUnavailable));
@@ -1172,7 +1183,13 @@ async fn a_rule_that_stops_the_processing_holds_back_deletion_when_it_times_out_
             let g = Fixture::with_evaluator(vec![stop.clone(), trash(order)], Arc::new(limited_evaluator()));
             let keys = g.add_many(1, &evil_subject());
             let confirmed = Some([(keys[0].clone(), A::MoveToTrash)].into());
-            let request = RuleRunRequest { account_id: g.account.id, messages: keys, execute_server_actions: true, confirmed };
+            let request = RuleRunRequest {
+                account_id: g.account.id,
+                messages: keys,
+                execute_server_actions: true,
+                confirmed,
+                handoffs: Default::default(),
+            };
             assert_eq!(g.service.run(request, &ct()).await.unwrap().actions_skipped, 1);
             g.set_rules(vec![trash(order)]);
             g.new_mail(&[]).await;
@@ -1237,7 +1254,13 @@ async fn a_run_on_demand_acts_again_but_only_as_confirmed() {
     let run = |confirmed: &[(usize, A)]| {
         let confirmed = confirmed.iter().map(|(i, kind)| (keys[*i].clone(), *kind)).collect();
         let (account_id, messages) = (f.account.id, keys.clone());
-        RuleRunRequest { account_id, messages, execute_server_actions: true, confirmed: Some(confirmed) }
+        RuleRunRequest {
+            account_id,
+            messages,
+            execute_server_actions: true,
+            confirmed: Some(confirmed),
+            handoffs: Default::default(),
+        }
     };
     f.service.run(run(&[(0, A::MoveToTrash), (1, A::DeletePermanently), (2, A::Flag)]), &ct()).await.unwrap();
     assert_eq!(f.executed().iter().filter(|k| **k == K::MoveToTrash).count(), 1);

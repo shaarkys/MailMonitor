@@ -3950,6 +3950,21 @@ Kategorie: {1}</value>
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>Pravidla se nepodařilo použít.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>Údaje zpráv předaných agentovi opustí tento počítač. Zpráva, která už předaná byla, se předá znovu, pokud ji agent nemá pořád k dispozici.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>předání agentovi: {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>Agentům se najednou předá nejvýše {0} zpráv. Vynechá se: {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>Zařazeno k předání agentovi: {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Agentovi se nepředalo zpráv: {0}. Nejspíš tam ještě čekají nebo je agent pořád může číst. Podívejte se do Nástroje &gt; Předávání agentům, kde ho můžete i znovu upozornit.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>Zprávy se na serveru přesunou bez dotazu. V jednom běhu se přesune nejvýše {0} zpráv na účet, ostatní zůstanou, kde jsou. Pravidlo nejdřív otestujte.</value>
   </data>
@@ -5035,7 +5050,7 @@ Každý případ zpracuj jednou, včetně událostí sloučených do jednoho bě
     <value>Předat agentovi</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Předávají se jen nové zprávy, každá nejvýše jednou.</value>
+    <value>Nové zprávy se předají samy, každá jednou. Starší předáte příkazem „Použít pravidla na vybrané zprávy“.</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Nepředávat</value>

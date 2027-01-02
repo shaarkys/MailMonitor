@@ -217,6 +217,7 @@ impl RuleProcessingService {
         state.by_user = true;
         state.on_demand = request.confirmed.is_some();
         state.confirmed = request.confirmed;
+        state.selected_handoffs = request.handoffs;
         let fetchable = keys.iter().cloned().collect();
         self.process_account(account_id, &keys, &fetchable, &configuration, &mut state, true, cancel).await?;
         let summary = state.into_summary();
@@ -533,11 +534,16 @@ impl RuleProcessingService {
             }
             // Before the server actions: a move changes the key of the message.
             if account.is_enabled
-                && state.handoffs.contains(key)
                 && let Some(agents) = &self.deps.agents
             {
-                for rule_match in &result.matches {
-                    agents.offer(run.configuration, account, &rule_match.rule, &cached.summary).await;
+                for rule in result.matches.iter().map(|m| &m.rule) {
+                    if state.handoffs.contains(key) {
+                        agents.offer(run.configuration, account, rule, &cached.summary).await;
+                    } else if state.selected_handoffs.contains(&(key.clone(), rule.id))
+                        && agents.offer_selected(run.configuration, account, rule, &cached.summary).await
+                    {
+                        state.summary.handed_over += 1;
+                    }
                 }
             }
             // A listed message that was already moved, or may have been, is left alone until the server lists it again.

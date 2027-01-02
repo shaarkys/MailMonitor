@@ -18,7 +18,7 @@ use mailmonitor_core::{
     storage::StorageResult,
 };
 use std::{
-    collections::VecDeque,
+    collections::{HashSet, VecDeque},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering::SeqCst},
@@ -68,6 +68,12 @@ impl HandoffStore for Store {
             cases.push((case, message, content));
         }
         Ok(fresh)
+    }
+    async fn add_again(&self, case: HandoffCase, message: MessageKey, content: Option<MessageKey>) -> StorageResult<bool> {
+        for earlier in self.0.lock().unwrap().iter_mut().filter(|c| c.1 == message && !c.0.state.is_open()) {
+            (earlier.1.provider_message_id, earlier.2) = (earlier.0.id.to_string(), None);
+        }
+        self.add(case, message, content).await
     }
     async fn seen_before(&self, message: &MessageKey) -> StorageResult<bool> {
         Ok(self.1.lock().unwrap().contains(message))
@@ -304,7 +310,13 @@ async fn only_new_mail_is_offered() {
     f.cycle(true, std::slice::from_ref(&key), std::slice::from_ref(&key), &[]).await;
     f.cycle(true, &[], &[], std::slice::from_ref(&key)).await;
     f.rules.recompute_annotations(&ct()).await.unwrap();
-    let request = RuleRunRequest { account_id: f.account.id, messages: vec![key], execute_server_actions: true, confirmed: None };
+    let request = RuleRunRequest {
+        account_id: f.account.id,
+        messages: vec![key],
+        execute_server_actions: true,
+        confirmed: None,
+        handoffs: HashSet::new(),
+    };
     f.rules.run(request, &ct()).await.unwrap();
     settle().await;
     assert!(f.states().await.is_empty());
@@ -313,6 +325,42 @@ async fn only_new_mail_is_offered() {
     f.new_mail(&[old]).await;
     assert_eq!(f.single().await, state(Skipped, reasons::TOO_OLD));
     assert_eq!(f.received(), 0);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_user_can_hand_over_selected_messages_again() {
+    let f = Fixture::new();
+    f.agents.start();
+    let old = f.add_with("1", "report", |m| m.received_utc = Some(start_time() - TimeDelta::days(30)));
+    let (other, lunch) = (f.add("2", "report"), f.add("3", "Lunch"));
+    f.store.1.lock().unwrap().push(old.clone());
+    let rule = mailmonitor_core::configuration::ConfigurationStore::load(&*f.w.store).await.unwrap().rules[0].id;
+    let run = async |chosen: &[&MessageKey]| {
+        let request = RuleRunRequest {
+            account_id: f.account.id,
+            messages: vec![old.clone(), other.clone(), lunch.clone()],
+            execute_server_actions: true,
+            confirmed: Some(HashSet::new()),
+            handoffs: chosen.iter().map(|k| ((*k).clone(), rule)).collect(),
+        };
+        let summary = f.rules.run(request, &ct()).await.unwrap();
+        settle().await;
+        summary.handed_over
+    };
+    // Only the confirmed ones, and only those that the rule matches.
+    assert_eq!((run(&[&old, &lunch]).await, f.received()), (1, 1));
+    assert_eq!(f.single().await, (Delivered, None));
+    assert_eq!((run(&[&old]).await, f.received()), (1, 2));
+    assert_eq!(f.states().await, [(Delivered, None), (Delivered, None)]);
+
+    // Not while the agent can still read the message.
+    f.adapter.notifies.store(true, SeqCst);
+    assert_eq!((run(&[&other]).await, f.received()), (1, 3));
+    assert_eq!((run(&[&other]).await, f.received()), (0, 3));
+
+    // The consents are needed as for new mail.
+    f.w.store.edit(|c| c.agents.allow_account(&f.account, false));
+    assert_eq!((run(&[&old]).await, f.received()), (0, 3));
 }
 
 #[tokio::test(start_paused = true)]

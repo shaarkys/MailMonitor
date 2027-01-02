@@ -3950,6 +3950,21 @@ Kategorien: {1}</value>
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>Die Regeln konnten nicht angewendet werden.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>Die Daten übergebener Nachrichten verlassen diesen Computer. Bereits übergebene Nachrichten werden erneut übergeben, außer der Agent kann sie noch lesen.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>Übergabe an einen Agenten: {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>Höchstens {0} Nachrichten werden auf einmal an Agenten übergeben. Ausgelassen: {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>Zur Übergabe an Agenten vorgemerkt: {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Nicht an einen Agenten übergeben: {0}. Wahrscheinlich wartet die Nachricht dort noch oder der Agent kann sie noch lesen. Im Fenster für die Übergabe an Agenten können Sie den Agenten auch erneut benachrichtigen.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>Nachrichten werden auf dem Server ohne Nachfrage verschoben. Pro Durchlauf werden höchstens {0} Nachrichten je Konto verschoben; die übrigen bleiben, wo sie sind. Testen Sie die Regel zuerst.</value>
   </data>
@@ -5035,7 +5050,7 @@ Bearbeite jeden Fall einmal, auch wenn mehrere Ereignisse in einem Lauf zusammen
     <value>An Agenten übergeben</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Nur neue Nachrichten werden übergeben, jede höchstens einmal.</value>
+    <value>Neue Nachrichten werden automatisch übergeben, jede einmal. Für frühere verwenden Sie „Regeln auf ausgewählte Nachrichten anwenden“.</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Nicht übergeben</value>

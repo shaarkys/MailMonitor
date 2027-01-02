@@ -3950,6 +3950,21 @@ Kategorie: {1}</value>
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>Nie udało się zastosować reguł.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>Dane wiadomości przekazanych agentowi opuszczają ten komputer. Wiadomość przekazana wcześniej zostanie przekazana ponownie, chyba że agent nadal może ją odczytać.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>przekazanie agentowi: {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>Agentom przekazuje się naraz najwyżej {0} wiadomości. Pominięte: {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>W kolejce do agentów: {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Nie przekazano agentowi: {0}. Wiadomość prawdopodobnie nadal tam czeka lub agent może ją jeszcze odczytać. W oknie przekazywania agentom można też ponownie powiadomić agenta.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>Wiadomości są przenoszone na serwerze bez pytania. W jednym przebiegu przenoszonych jest najwyżej {0} wiadomości na konto; pozostałe zostają na miejscu. Najpierw przetestuj regułę.</value>
   </data>
@@ -5035,7 +5050,7 @@ Każdy przypadek obsłuż raz, także gdy kilka zdarzeń połączono w jedno uru
     <value>Przekaż agentowi</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Przekazywane są tylko nowe wiadomości, każda najwyżej raz.</value>
+    <value>Nowe wiadomości są przekazywane automatycznie, każda raz. Dla wcześniejszych użyj polecenia „Zastosuj reguły do zaznaczonych wiadomości”.</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Nie przekazuj</value>

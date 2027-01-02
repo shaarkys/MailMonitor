@@ -150,8 +150,10 @@ You can try it with invented mail first. Close MailMonitor, unpack the portable 
 
 1. In the Rules window, open the **Test** tab and run it. For the messages found, you see whether they would be handed over and which subject the agent would get. The test hands nothing over.
 2. Check that the rule is saved and active, and that its permission for the agent is ticked.
-3. Send yourself a **new** e-mail that meets the conditions. Messages that are already in the mailbox are never handed over, not even with **Apply rules to selected messages**.
-4. Click **Refresh** and follow the steps in the table above.
+3. In the main window, select a message that meets the conditions and choose **Apply rules to selected messages** in its context menu. MailMonitor shows what the rules will do and how many messages it hands over to the agent, and asks.
+4. Follow the steps in the table above.
+
+This also hands over a message that was in the mailbox before, or that was handed over before, at most 30 at once. Only new messages are handed over automatically, each once. Up to version 0.2.0-beta.8, only new messages could be handed over.
 
 ## Connection status
 

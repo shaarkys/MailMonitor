@@ -110,6 +110,8 @@ pub(crate) struct RunState {
     pub failed_bodies: HashSet<MessageKey>,
     /// New messages that rules may hand over to agents.
     pub handoffs: HashSet<MessageKey>,
+    /// Messages that the user confirmed for the agents of these rules.
+    pub selected_handoffs: HashSet<(MessageKey, Uuid)>,
     /// Messages that were listed already: only rules that reach them act.
     pub existing: bool,
     /// A maximum was reached or the server refused an action: the pass goes on after the next cycle.
@@ -154,6 +156,7 @@ impl RunState {
             deferred: vec![],
             failed_bodies: HashSet::new(),
             handoffs: HashSet::new(),
+            selected_handoffs: HashSet::new(),
             existing: false,
             existing_waits: false,
             existing_actions: 0,

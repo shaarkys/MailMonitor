@@ -36,47 +36,30 @@ impl SqliteHandoffStore {
 #[async_trait]
 impl HandoffStore for SqliteHandoffStore {
     async fn add(&self, case: HandoffCase, message: MessageKey, content_identity: Option<MessageKey>) -> StorageResult<bool> {
+        self.0.write(move |transaction, now| Ok(insert(transaction, now, case, message, content_identity)?)).await
+    }
+
+    async fn add_again(
+        &self,
+        case: HandoffCase,
+        message: MessageKey,
+        content_identity: Option<MessageKey>,
+    ) -> StorageResult<bool> {
         self.0
             .write(move |transaction, now| {
-                let content = case.content.as_ref().filter(|_| case.state.is_open());
-                let cut = |value: &str| truncate_utf16(value, MAX_TEXT).to_owned();
-                // Known under the same key or, moved to another folder, with the same content.
-                let added = transaction
-                    .prepare_cached(
-                        "INSERT INTO agent_handoffs (case_id, rule_id, rule_name, account_id, target_id, target_name, created_utc, \
-                         state, reason, attempts, next_attempt_utc, sender_name, sender_address, subject, received_utc, \
-                         provider_id, content_id, consent, announcement) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, \
-                         ?17, ?18, ?19) ON CONFLICT DO NOTHING;",
-                    )?
-                    .execute(params![
-                        case.id.to_string(),
-                        case.rule_id.to_string(),
-                        truncate_utf16(&case.rule_name, MAX_HISTORY_RULE_NAME),
-                        case.account_id.to_string(),
-                        case.target_id.to_string(),
-                        truncate_utf16(&case.target_name, MAX_HISTORY_RULE_NAME),
-                        case.created_utc.timestamp_millis(),
-                        case.state as i32,
-                        case.reason,
-                        case.attempts,
-                        case.next_attempt_utc.timestamp_millis(),
-                        content.map(|c| cut(&c.sender_name)),
-                        content.map(|c| cut(&c.sender_address)),
-                        content.map(|c| cut(&c.subject)),
-                        content.map(|c| time_to_db(c.received_utc)),
-                        message.provider_message_id,
-                        content_identity.map(|k| k.provider_message_id),
-                        case.consent,
-                        case.announcement,
-                    ])?;
-                delete_old(transaction, now)?;
+                // The closed case gives up the message, so that the new one can have it. It still counts for the hourly limit.
                 transaction
                     .prepare_cached(
-                        "DELETE FROM agent_handoffs WHERE state NOT IN (0, 1, 8, 9) AND rowid <= (SELECT rowid FROM agent_handoffs \
-                         ORDER BY rowid DESC LIMIT 1 OFFSET ?1);",
+                        "UPDATE agent_handoffs SET provider_id = 'repeated:' || case_id, content_id = NULL WHERE rule_id = ?1 \
+                         AND account_id = ?2 AND (provider_id = ?3 OR content_id = ?4) AND state NOT IN (0, 1, 8, 9);",
                     )?
-                    .execute([MAX_ENTRIES])?;
-                Ok(added == 1)
+                    .execute(params![
+                        case.rule_id.to_string(),
+                        case.account_id.to_string(),
+                        message.provider_message_id,
+                        content_identity.as_ref().map(|k| k.provider_message_id.as_str()),
+                    ])?;
+                Ok(insert(transaction, now, case, message, content_identity)?)
             })
             .await
     }
@@ -198,6 +181,55 @@ impl HandoffStore for SqliteHandoffStore {
             })
             .await
     }
+}
+
+/// `false` when the rule already has a case for the message.
+fn insert(
+    transaction: &Transaction<'_>,
+    now: i64,
+    case: HandoffCase,
+    message: MessageKey,
+    content_identity: Option<MessageKey>,
+) -> rusqlite::Result<bool> {
+    let content = case.content.as_ref().filter(|_| case.state.is_open());
+    let cut = |value: &str| truncate_utf16(value, MAX_TEXT).to_owned();
+    // Known under the same key or, moved to another folder, with the same content.
+    let added = transaction
+        .prepare_cached(
+            "INSERT INTO agent_handoffs (case_id, rule_id, rule_name, account_id, target_id, target_name, created_utc, \
+             state, reason, attempts, next_attempt_utc, sender_name, sender_address, subject, received_utc, \
+             provider_id, content_id, consent, announcement) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, \
+             ?17, ?18, ?19) ON CONFLICT DO NOTHING;",
+        )?
+        .execute(params![
+            case.id.to_string(),
+            case.rule_id.to_string(),
+            truncate_utf16(&case.rule_name, MAX_HISTORY_RULE_NAME),
+            case.account_id.to_string(),
+            case.target_id.to_string(),
+            truncate_utf16(&case.target_name, MAX_HISTORY_RULE_NAME),
+            case.created_utc.timestamp_millis(),
+            case.state as i32,
+            case.reason,
+            case.attempts,
+            case.next_attempt_utc.timestamp_millis(),
+            content.map(|c| cut(&c.sender_name)),
+            content.map(|c| cut(&c.sender_address)),
+            content.map(|c| cut(&c.subject)),
+            content.map(|c| time_to_db(c.received_utc)),
+            message.provider_message_id,
+            content_identity.map(|k| k.provider_message_id),
+            case.consent,
+            case.announcement,
+        ])?;
+    delete_old(transaction, now)?;
+    transaction
+        .prepare_cached(
+            "DELETE FROM agent_handoffs WHERE state NOT IN (0, 1, 8, 9) AND rowid <= (SELECT rowid FROM agent_handoffs \
+             ORDER BY rowid DESC LIMIT 1 OFFSET ?1);",
+        )?
+        .execute([MAX_ENTRIES])?;
+    Ok(added == 1)
 }
 
 /// Removes closed cases after [`RETENTION`]. Also part of the regular cleanup, because no new case may come.

@@ -3950,6 +3950,21 @@ Categorieën: {1}</value>
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>De regels konden niet worden toegepast.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>De gegevens van berichten die aan een agent worden doorgegeven, verlaten deze computer. Een al doorgegeven bericht wordt opnieuw doorgegeven, tenzij de agent het nog kan lezen.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>doorgeven aan een agent: {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>Er worden hoogstens {0} berichten tegelijk aan agenten doorgegeven. Overgeslagen: {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>In de wachtrij voor agenten: {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Niet aan een agent doorgegeven: {0}. Waarschijnlijk wacht het bericht daar nog of kan de agent het nog lezen. In het venster voor doorgeven aan agenten kunt u de agent ook opnieuw waarschuwen.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>Berichten worden zonder te vragen op de server verplaatst. Per uitvoering worden maximaal {0} berichten per account verplaatst; de rest blijft waar die is. Test de regel eerst.</value>
   </data>
@@ -5035,7 +5050,7 @@ Behandel elk geval één keer, ook als meerdere gebeurtenissen in één uitvoeri
     <value>Doorgeven aan een agent</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Alleen nieuwe berichten worden doorgegeven, elk hoogstens één keer.</value>
+    <value>Nieuwe berichten worden automatisch doorgegeven, elk één keer. Gebruik voor eerdere berichten "Regels toepassen op geselecteerde berichten".</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Niet doorgeven</value>

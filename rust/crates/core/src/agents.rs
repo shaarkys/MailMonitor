@@ -435,6 +435,14 @@ pub struct MessagePlace {
 pub trait HandoffStore: Send + Sync {
     /// Stores a case once per rule and message; `false` when the message (or the same content under another key) is known.
     async fn add(&self, case: HandoffCase, message: MessageKey, content_identity: Option<MessageKey>) -> StorageResult<bool>;
+    /// Stores a case that the user asked for, also when the rule handed the message over before. The earlier case stays in the
+    /// history. `false` while that one is still open.
+    async fn add_again(
+        &self,
+        case: HandoffCase,
+        message: MessageKey,
+        content_identity: Option<MessageKey>,
+    ) -> StorageResult<bool>;
     /// Whether the account had the same message earlier under another key, for example before it was moved between
     /// folders. Messages that are gone from the server count too.
     async fn seen_before(&self, message: &MessageKey) -> StorageResult<bool>;

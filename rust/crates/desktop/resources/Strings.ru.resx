@@ -3950,6 +3950,21 @@
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>Не удалось применить правила.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>Данные переданных агенту сообщений покидают этот компьютер. Уже переданное сообщение передается снова, если агент больше не может его прочитать.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>передача агенту: {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>Агентам передается не более {0} сообщений за раз. Пропущено: {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>В очереди на передачу агентам: {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Не передано агенту: {0}. Скорее всего, сообщение еще ожидает там или агент еще может его прочитать. В окне передачи агентам можно также уведомить агента повторно.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>Сообщения перемещаются на сервере без запроса. За один запуск перемещается не более {0} сообщений на учетную запись; остальные остаются на месте. Сначала проверьте правило.</value>
   </data>
@@ -5035,7 +5050,7 @@
     <value>Передать агенту</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Передаются только новые сообщения, каждое не более одного раза.</value>
+    <value>Новые сообщения передаются автоматически, каждое один раз. Для более ранних используйте «Применить правила к выбранным сообщениям».</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Не передавать</value>

@@ -42,6 +42,9 @@ pub struct RuleRunRequest {
     /// The user confirmed this run with these actions: every other one is left out, and what the rules did to the messages
     /// before does not count. `None` = a run with the same protection against repetition as a cycle.
     pub confirmed: Option<HashSet<(MessageKey, RuleActionKind)>>,
+    /// The user confirmed handing these messages over to the agents of these rules (by id). Otherwise a run on demand hands
+    /// nothing over.
+    pub handoffs: HashSet<(MessageKey, uuid::Uuid)>,
 }
 impl RuleRunRequest {
     /// Upper bound of messages per run.
@@ -58,6 +61,8 @@ pub struct RuleRunSummary {
     pub actions_simulated: usize,
     pub actions_skipped: usize,
     pub actions_failed: usize,
+    /// Messages that wait for an agent after the user confirmed it.
+    pub handed_over: usize,
     /// The maximum of destructive actions per run was reached; further ones were skipped.
     pub destructive_limit_reached: bool,
     /// At most [`Self::MAX_WARNINGS`]; never contain message content.

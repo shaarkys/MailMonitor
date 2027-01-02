@@ -1,7 +1,7 @@
 # ADR 0023: Handing selected messages over to agents
 
 - **Status:** Accepted (owner, 2026-12-30). Implemented; the first target is ChatGPT Dots ([ADR 0024](0024-chatgpt-dots.md))
-- **Date:** 2026-12-30; text and attachments added 2026-12-31 (owner)
+- **Date:** 2026-12-30; text and attachments added 2026-12-31, selected messages added 2027-01-02 (owner)
 - **Related:** [Instructions.MD](../../Instructions.MD) §8.5 and §19, [Rule execution](../architecture/rules.md), [Privacy](../privacy.md)
 
 ## Context
@@ -29,9 +29,12 @@ contains no AI, never writes or sends mail for an agent, and gives an agent no a
    demand, and not older than 7 days. A message the account already had under another key (moved between folders, back from the trash) is not new.
    This has two limits: a message to yourself is not handed over when its copy in the monitored Sent folder was found first, and a cache
    retention shorter than 7 days forgets moved messages sooner.
+   **Exception (owner, 2027-01-02):** "Apply rules to selected messages" also hands over messages that the user selected, of any age, after
+   a question that names the agent and the number of messages. Both consents are needed as before, and at most 30 are handed over at once.
 6. **At most once.** A message is handed over once per rule, also when it returns under another key. The state "sending" is stored before
    sending. When the result is unknown (time limit, crash) it is reported as unconfirmed and never repeated. Only a target that certainly did
    not receive the message is tried again, for at most 24 hours. A target that is only notified and fetches the message may be notified repeatedly.
+   Messages that the user selected may be handed over again, but not while the agent can still read the earlier case.
 7. **Limits:** 30 messages per target and hour (more wait), at most 200 waiting.
 8. **No Google sign-in.** Google's Limited Use policy restricts passing on data. Accounts with OAuth are therefore accepted only when they
    sign in at Microsoft; every other OAuth account is refused. Gmail with an app password is allowed (owner, 2026-12-30): the user decides,

@@ -150,8 +150,10 @@ Nejdřív to můžete zkusit s vymyšlenou poštou. Ukončete MailMonitor a pře
 
 1. V okně Pravidla otevřete kartu **Test** a spusťte ji. U nalezených zpráv vidíte, zda by se předaly a jaký předmět by agent dostal. Test nic nepředá.
 2. Zkontrolujte, že je pravidlo uložené a aktivní a že má zaškrtnuté povolení pro agenta.
-3. Pošlete si **nový** e-mail, který podmínkám vyhoví. Zprávy, které už ve schránce jsou, se agentovi nepředávají, ani přes **Použít pravidla na vybrané zprávy**.
-4. Klikněte na **Aktualizovat** a sledujte kroky z tabulky výše.
+3. V hlavním okně označte zprávu, která podmínkám vyhovuje, a v místní nabídce zvolte **Použít pravidla na vybrané zprávy**. MailMonitor ukáže, co pravidla provedou a kolik zpráv předá agentovi, a zeptá se.
+4. Sledujte kroky z tabulky výše.
+
+Takto předáte i zprávu, která už ve schránce byla nebo už jednou předaná byla, najednou nejvýše 30. Samy se předávají jen nové zprávy, každá jednou. Do verze 0.2.0-beta.8 šlo předat jen nové zprávy.
 
 ## Stav připojení
 
@@ -176,7 +178,7 @@ Stav neukáže omezení tunelu na IP adresy. To poznáte podle toho, že je agen
 | Program tunelu se změnil | Pokud jste ho aktualizovali, vyberte ho znovu a uložte. |
 | ChatGPT zatím nesleduje | Pošlete Dotovi pokyny znovu. Ověřte, že je plugin MailMonitor zapnutý. |
 | Přeskočeno, pravidlo není povolené nebo se změnilo | Zaškrtněte v pravidle povolení a uložte. Přeskočená zpráva se znovu nepředá. |
-| V historii nic není | Zpráva pravidlu nevyhověla, není nová nebo je pravidlo neaktivní. |
+| V historii nic není | Zpráva pravidlu nevyhověla, není nová nebo je pravidlo neaktivní. Starší zprávu předáte ručně, viz [Se skutečnou poštou](#se-skutečnou-poštou). |
 | Agent upozorněn, ale nepřečteno | Odstraňte omezení tunelu na IP adresy a klikněte na **Upozornit znovu**. Jde to do 24 hodin. |
 | `tunnel_client_network_access_denied` | Totéž: tunel je omezený na IP adresy. |
 | Dot píše, že text nebo přílohy nejsou k dispozici | Zkontrolujte volby v pravidle. Zpráva mohla být ze serveru smazaná, přesunutá nebo větší než 25 MB. |

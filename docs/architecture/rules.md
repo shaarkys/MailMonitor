@@ -164,6 +164,8 @@ The optional rule property `agentHandoff` (`{ "targetId": ..., "includeText": tr
   notified: the case is `Notified`, then `Read` when it was fetched, and is closed 30 minutes later. Every read checks all conditions again.
   Text and attachments are downloaded for the read and never stored (`HandoffReader`, `HandoffMessageParser`).
   Changed settings are applied by a task of their own, also while a message is being sent.
+- "Apply rules to selected messages" hands over the messages the user confirmed (`RuleRunRequest::handoffs`, `offer_selected`): of any
+  age, also again once the earlier case is closed, at most 30 at once. The permissions are checked as for new mail.
 - In simulation the handover is only recorded (`Simulated`). The test in the rules window shows what would happen and the masked subject.
 - `StopProcessing` and the account scope apply as for actions. `Protect` does not matter: nothing is changed in the mailbox.
 

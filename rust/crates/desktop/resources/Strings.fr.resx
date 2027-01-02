@@ -3950,6 +3950,21 @@ Catégories : {1}</value>
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>Les règles n’ont pas pu être appliquées.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>Les données des messages transmis à un agent quittent cet ordinateur. Un message déjà transmis est transmis à nouveau, sauf si l’agent peut encore le lire.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>transmission à un agent : {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>Au plus {0} messages sont transmis à la fois aux agents. Laissés de côté : {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>En attente de transmission aux agents : {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Non transmis à un agent : {0}. Le message est sans doute encore en attente ou l’agent peut encore le lire. Dans la fenêtre de transmission aux agents, vous pouvez aussi prévenir l’agent à nouveau.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>Les messages sont déplacés sur le serveur sans demander. Au maximum {0} messages par compte sont déplacés en une exécution ; les autres restent où ils sont. Testez d’abord la règle.</value>
   </data>
@@ -5035,7 +5050,7 @@ Traite chaque cas une seule fois, y compris lorsque plusieurs événements sont 
     <value>Transmettre à un agent</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Seuls les nouveaux messages sont transmis, chacun une fois au plus.</value>
+    <value>Les nouveaux messages sont transmis automatiquement, chacun une fois. Pour les anciens, utilisez « Appliquer les règles aux messages sélectionnés ».</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Ne pas transmettre</value>

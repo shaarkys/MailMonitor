@@ -7,11 +7,13 @@ use crate::{
 use mailmonitor_application::rules::{RuleRunRequest, RuleSimulationResult, to_operation_kind};
 use mailmonitor_core::{
     accounts::AccountId,
+    agents::MAX_PER_TARGET_AND_HOUR,
     messages::MessageKey,
     providers::MessageOperationKind,
-    rules::{RuleActionKind, RuleEvaluationWarning, RuleWarningKind},
+    rules::{MailRule, RuleActionKind, RuleEvaluationWarning, RuleWarningKind},
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
+use uuid::Uuid;
 
 /// The messages by account, in parts that one run accepts.
 pub fn requests(keys: &[MessageKey]) -> Vec<(AccountId, Vec<MessageKey>)> {
@@ -30,6 +32,13 @@ pub fn requests(keys: &[MessageKey]) -> Vec<(AccountId, Vec<MessageKey>)> {
 pub struct Plan {
     /// Exactly what the user is asked about; the run leaves out everything else.
     pub confirmed: HashSet<(MessageKey, RuleActionKind)>,
+    /// The messages that are handed over to the agents of these rules.
+    pub handoffs: HashSet<(MessageKey, Uuid)>,
+    /// Messages for each agent, by its name.
+    agents: BTreeMap<String, usize>,
+    over_agent_cap: usize,
+    /// A rule would hand messages over, but it may not.
+    agent_refused: bool,
     /// Most messages per account that are moved or deleted at once.
     cap: usize,
     per_account: HashMap<AccountId, usize>,
@@ -93,21 +102,51 @@ impl Plan {
         }
     }
 
+    /// Adds what the rules hand over to agents. `target` names the agent or says why nothing may be handed over.
+    pub fn add_handoffs(&mut self, result: &RuleSimulationResult, target: impl Fn(&MailRule) -> Result<String, String>) {
+        for item in &result.matches {
+            for rule in item.result.matches.iter().map(|m| &m.rule).filter(|r| r.agent_handoff.is_some()) {
+                match target(rule) {
+                    Err(reason) => {
+                        self.agent_refused = true;
+                        *self.refused.entry(trf("ApplyRules_HandoffRefused", &[&reason])).or_default() += 1;
+                    }
+                    // More would only wait for the limit of the next hours.
+                    Ok(_) if self.handoffs.len() >= MAX_PER_TARGET_AND_HOUR => self.over_agent_cap += 1,
+                    Ok(name) => {
+                        self.handoffs.insert((item.key.clone(), rule.id));
+                        *self.agents.entry(name).or_default() += 1;
+                    }
+                }
+            }
+        }
+    }
+
     /// The messages that would be moved or deleted.
     pub fn leaving(&self) -> HashSet<MessageKey> {
         self.confirmed.iter().filter(|c| c.1.is_destructive()).map(|c| c.0.clone()).collect()
     }
 
+    /// The user is asked when messages leave their folder or this computer, and learns why an agent gets nothing.
+    pub fn needs_question(&self) -> bool {
+        self.agent_refused || !self.handoffs.is_empty() || self.confirmed.iter().any(|c| c.1.is_destructive())
+    }
+
     /// Nothing would be done.
     pub fn is_empty(&self) -> bool {
-        self.counts.is_empty()
+        self.counts.is_empty() && self.handoffs.is_empty()
     }
 
     pub fn question(&self) -> String {
-        let actions: Vec<_> = self.counts.values().map(|(kind, count)| format!("• {}: {count}", text::action(*kind))).collect();
+        let on_server = self.counts.values().map(|(kind, count)| (text::action(*kind).to_owned(), count));
+        let to_agents = self.agents.iter().map(|(name, count)| (trf("RuleAction_HandoffFormat", &[name]), count));
+        let actions: Vec<_> = on_server.chain(to_agents).map(|(action, count)| format!("• {action}: {count}")).collect();
         let mut parts = vec![format!("{}\n{}", tr("ApplyRules_Confirm"), actions.join("\n"))];
         if self.confirmed.iter().any(|c| c.1 == RuleActionKind::DeletePermanently) {
             parts.push(tr("ApplyRules_Permanent").into());
+        }
+        if !self.handoffs.is_empty() {
+            parts.push(tr("ApplyRules_Handoff").into());
         }
         parts.extend(self.notes());
         parts.join("\n\n")
@@ -122,6 +161,10 @@ impl Plan {
         let mut notes = vec![];
         if self.over_cap > 0 {
             notes.push(trf("ApplyRules_Limit", &[&self.cap.to_string(), &self.over_cap.to_string()]));
+        }
+        if self.over_agent_cap > 0 {
+            let (cap, more) = (MAX_PER_TARGET_AND_HOUR.to_string(), self.over_agent_cap.to_string());
+            notes.push(trf("ApplyRules_HandoffLimit", &[&cap, &more]));
         }
         if self.held_back > 0 {
             notes.push(trf("ApplyRules_HeldBack", &[&self.held_back.to_string()]));
@@ -191,6 +234,39 @@ mod tests {
         let flag = (k[1].clone(), RuleActionKind::Flag);
         assert_eq!(plan.confirmed, HashSet::from([(k[0].clone(), trash), flag, (k[2].clone(), permanent)]));
         assert_eq!(plan.leaving(), HashSet::from([k[0].clone(), k[2].clone()]));
+    }
+
+    #[test]
+    fn handing_over_is_named_limited_and_refused_with_the_reason() {
+        let _language = test_language(Language::English);
+        let handing = |agent: bool| {
+            let mut matched = matched(RuleActionKind::Highlight, true);
+            let handoff = agent.then(|| mailmonitor_core::agents::RuleHandoff::new(Uuid::new_v4()));
+            matched.rule = Arc::new(MailRule { agent_handoff: handoff, ..(*matched.rule).clone() });
+            matched
+        };
+        let k = keys(AccountId::new_random(), MAX_PER_TARGET_AND_HOUR + 1);
+        let all = result(k.iter().map(|k| (k.clone(), handing(true))).collect());
+        let mut plan = Plan::new(5);
+        plan.add_handoffs(&result(vec![(k[0].clone(), handing(false))]), |_| Ok("Dot".into()));
+        assert!(plan.is_empty());
+        plan.add_handoffs(&all, |_| Ok("Dot".into()));
+        assert!(!plan.is_empty() && plan.leaving().is_empty());
+        assert_eq!(plan.handoffs.len(), MAX_PER_TARGET_AND_HOUR);
+        let question = plan.question();
+        for part in ["Hand over to: Dot: 30", tr("ApplyRules_Handoff"), &trf("ApplyRules_HandoffLimit", &["30", "1"])] {
+            assert!(question.contains(part), "{part}: {question}");
+        }
+
+        let mut plan = Plan::new(5);
+        plan.add_handoffs(&all, |_| Err("not allowed".into()));
+        assert!(plan.is_empty() && plan.nothing().contains("not allowed"));
+        // Another action of the rule must not hide that.
+        plan.add(&result(vec![(k[0].clone(), matched(RuleActionKind::Flag, true))]), |_| Ok(()));
+        assert!(plan.needs_question() && plan.question().contains("not allowed"));
+        let mut plan = Plan::new(5);
+        plan.add(&result(vec![(k[0].clone(), matched(RuleActionKind::Flag, true))]), |_| Ok(()));
+        assert!(!plan.needs_question());
     }
 
     #[test]

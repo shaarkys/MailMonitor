@@ -2269,6 +2269,7 @@ impl MainView {
                 messages: messages.clone(),
                 execute_server_actions: false,
                 confirmed: None,
+                handoffs: HashSet::new(),
             };
             match rules.run(run, &cancel).await {
                 Ok(summary) => plan.note_missing_texts(&summary.warnings),
@@ -2278,10 +2279,18 @@ impl MainView {
             let (service, stored, token) = (rules.clone(), configuration.rules.clone(), cancel.clone());
             // Evaluating thousands of messages would block the UI thread.
             match tokio::spawn(async move { service.simulate(&stored, &request, &token).await }).await {
-                Ok(Ok(result)) => plan.add(&result, |kind| {
-                    let availability = self.availability_of(kind, &messages[..1]);
-                    if availability.allowed { Ok(()) } else { Err(availability.reason.unwrap_or_default()) }
-                }),
+                Ok(Ok(result)) => {
+                    plan.add(&result, |kind| {
+                        let availability = self.availability_of(kind, &messages[..1]);
+                        if availability.allowed { Ok(()) } else { Err(availability.reason.unwrap_or_default()) }
+                    });
+                    if let Some(account) = configuration.accounts.iter().find(|a| a.id == *account) {
+                        plan.add_handoffs(&result, |rule| {
+                            let target = self.app.services.agents.check(&configuration, account, rule);
+                            target.map(|t| t.name.clone()).map_err(|block| agents_window::reason_text(block.code()))
+                        });
+                    }
+                }
                 Ok(Err(error)) => return failed(&error),
                 Err(error) => return failed(&error),
             }
@@ -2295,8 +2304,8 @@ impl MainView {
             return self.app.dialogs.message(title, &message).await;
         }
         let leaving = plan.leaving();
-        if !leaving.is_empty() {
-            if !self.app.dialogs.confirm(title, &plan.question(), title, true).await {
+        if plan.needs_question() {
+            if !self.app.dialogs.confirm(title, &plan.question(), title, !leaving.is_empty()).await {
                 return self.set_status(tr("Status_Cancelled"));
             }
             // The answer is about the rules as they were when the question was asked.
@@ -2315,15 +2324,17 @@ impl MainView {
             self.counts_soon();
             self.reload_soon();
         }
-        let (mut done, mut skipped, mut unfinished) = (0, 0, 0);
+        let (mut done, mut skipped, mut unfinished, mut handed_over) = (0, 0, 0, 0);
         for (account_id, messages) in requests {
             let confirmed = plan.confirmed.iter().filter(|c| c.0.account_id == account_id).cloned().collect();
-            let run = RuleRunRequest { account_id, messages, execute_server_actions: true, confirmed: Some(confirmed) };
+            let handoffs = plan.handoffs.iter().filter(|h| h.0.account_id == account_id).cloned().collect();
+            let run = RuleRunRequest { account_id, messages, execute_server_actions: true, confirmed: Some(confirmed), handoffs };
             match rules.run(run, &cancel).await {
                 Ok(summary) => {
                     done += summary.actions_executed;
                     skipped += summary.actions_skipped;
                     unfinished += summary.actions_failed;
+                    handed_over += summary.handed_over;
                 }
                 Err(error) => {
                     tracing::error!(account = %account_id, %error, "The rules could not be applied to the selected messages");
@@ -2347,10 +2358,18 @@ impl MainView {
             }
         }
         self.list.unhide(&leaving.difference(&left).cloned().collect());
-        let text = trf("ApplyRules_Done", &[&done.to_string(), &skipped.to_string(), &unfinished.to_string()]);
+        let mut text = trf("ApplyRules_Done", &[&done.to_string(), &skipped.to_string(), &unfinished.to_string()]);
+        if !plan.handoffs.is_empty() {
+            text += &format!(" · {}", trf("ApplyRules_HandedOver", &[&handed_over.to_string()]));
+        }
         self.set_status(&text);
         if unfinished > 0 {
             self.app.notify(tr("Notify_OperationFailedTitle"), &text, true);
+        }
+        let not_handed_over = plan.handoffs.len().saturating_sub(handed_over);
+        if not_handed_over > 0 {
+            let message = trf("ApplyRules_NotHandedOver", &[&not_handed_over.to_string()]);
+            self.start(move |me| async move { me.app.dialogs.message(tr("ApplyRules_Title"), &message).await });
         }
         if !left.is_empty() {
             self.clear_marks(left.iter().cloned().collect()).await;

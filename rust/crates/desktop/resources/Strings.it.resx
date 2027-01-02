@@ -3950,6 +3950,21 @@ Categorie: {1}</value>
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>Impossibile applicare le regole.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>I dati dei messaggi consegnati a un agente lasciano questo computer. Un messaggio già consegnato viene consegnato di nuovo, a meno che l'agente possa ancora leggerlo.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>consegna a un agente: {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>Agli agenti vengono consegnati al massimo {0} messaggi alla volta. Esclusi: {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>In coda per gli agenti: {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Non consegnati a un agente: {0}. Probabilmente il messaggio è ancora in attesa o l'agente può ancora leggerlo. Nella finestra della consegna agli agenti è possibile avvisare di nuovo l'agente.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>I messaggi vengono spostati sul server senza chiedere conferma. A ogni esecuzione vengono spostati al massimo {0} messaggi per account; gli altri restano dove sono. Provare prima la regola.</value>
   </data>
@@ -5035,7 +5050,7 @@ Tratta ogni caso una sola volta, anche quando più eventi sono riuniti in un’e
     <value>Consegna a un agente</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Vengono consegnati solo i nuovi messaggi, ciascuno al massimo una volta.</value>
+    <value>I messaggi nuovi vengono consegnati automaticamente, ciascuno una volta. Per quelli precedenti usare «Applica le regole ai messaggi selezionati».</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Non consegnare</value>

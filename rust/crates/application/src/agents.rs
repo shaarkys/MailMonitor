@@ -148,7 +148,8 @@ impl AgentHandoffService {
         self.deps.adapters.iter().find(|a| a.kind() == kind)
     }
 
-    fn check<'a>(
+    /// Whether a message of the account may be handed over with the rule, and to whom.
+    pub fn check<'a>(
         &self,
         configuration: &'a AppConfiguration,
         account: &AccountSettings,
@@ -179,11 +180,11 @@ impl AgentHandoffService {
         target_id: Uuid,
         message: &MessageSummary,
     ) -> ApplicationResult<()> {
+        let now = self.deps.clock.now_utc();
         if self.deps.store.seen_before(&message.key).await? {
             tracing::debug!(account = %account.id, rule = %rule.id, "a moved message is not new and is not handed over");
             return Ok(());
         }
-        let now = self.deps.clock.now_utc();
         let too_old = message.received_utc.is_some_and(|received| now - received > MAX_MESSAGE_AGE);
         let (state, reason) = if rule.mode == RuleExecutionMode::Simulation {
             (HandoffState::Simulated, None)
@@ -196,7 +197,60 @@ impl AgentHandoffService {
         } else {
             (HandoffState::Waiting, None)
         };
-        let case = HandoffCase {
+        let case = self.case(configuration, account, rule, target_id, message, state, reason);
+        if self.deps.store.add(case, message.key.clone(), content_identity(message)).await? {
+            tracing::info!(account = %account.id, rule = %rule.id, ?state, reason, "message for an agent");
+            self.wake.notify_one();
+            let _ = self.changed.send(());
+        }
+        Ok(())
+    }
+
+    /// Hands over a message that the user selected and confirmed for this rule. It need not be new, and it may have been
+    /// handed over before. Everything else is checked as for a new message. `false` when it was not queued.
+    pub async fn offer_selected(
+        &self,
+        configuration: &AppConfiguration,
+        account: &AccountSettings,
+        rule: &MailRule,
+        message: &MessageSummary,
+    ) -> bool {
+        let queued = async {
+            let Ok(target) = self.check(configuration, account, rule) else { return Ok(false) };
+            if self.deps.store.open_cases().await?.len() >= MAX_WAITING {
+                return Ok(false);
+            }
+            let case = self.case(configuration, account, rule, target.id, message, HandoffState::Waiting, None);
+            self.deps.store.add_again(case, message.key.clone(), content_identity(message)).await
+        };
+        match queued.await {
+            Ok(true) => {
+                tracing::info!(account = %account.id, rule = %rule.id, "message for an agent, selected by the user");
+                self.wake.notify_one();
+                let _ = self.changed.send(());
+                true
+            }
+            Ok(false) => false,
+            Err(error) => {
+                tracing::error!(account = %account.id, rule = %rule.id, %error, "a message could not be queued for an agent");
+                false
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn case(
+        &self,
+        configuration: &AppConfiguration,
+        account: &AccountSettings,
+        rule: &MailRule,
+        target_id: Uuid,
+        message: &MessageSummary,
+        state: HandoffState,
+        reason: Option<&str>,
+    ) -> HandoffCase {
+        let now = self.deps.clock.now_utc();
+        HandoffCase {
             id: Uuid::new_v4(),
             rule_id: rule.id,
             rule_name: rule.name.clone(),
@@ -211,13 +265,7 @@ impl AgentHandoffService {
             next_attempt_utc: now,
             consent: configuration.agents.consent(account, rule).filter(|_| state == HandoffState::Waiting).unwrap_or_default(),
             content: (state == HandoffState::Waiting).then(|| content(message)),
-        };
-        if self.deps.store.add(case, message.key.clone(), content_identity(message)).await? {
-            tracing::info!(account = %account.id, rule = %rule.id, ?state, reason, "message for an agent");
-            self.wake.notify_one();
-            let _ = self.changed.send(());
         }
-        Ok(())
     }
 
     async fn work(&self) {

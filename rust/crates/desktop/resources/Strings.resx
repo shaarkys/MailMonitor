@@ -3950,6 +3950,21 @@ Categories: {1}</value>
   <data name="ApplyRules_Failed" xml:space="preserve">
     <value>The rules could not be applied.</value>
   </data>
+  <data name="ApplyRules_Handoff" xml:space="preserve">
+    <value>The data of messages handed over to an agent leaves this computer. A message that was handed over before is handed over again, unless the agent can still read it.</value>
+  </data>
+  <data name="ApplyRules_HandoffRefused" xml:space="preserve">
+    <value>handing over to an agent: {0}</value>
+  </data>
+  <data name="ApplyRules_HandoffLimit" xml:space="preserve">
+    <value>At most {0} messages are handed over to agents at once. Left out: {1}.</value>
+  </data>
+  <data name="ApplyRules_HandedOver" xml:space="preserve">
+    <value>Queued for agents: {0}</value>
+  </data>
+  <data name="ApplyRules_NotHandedOver" xml:space="preserve">
+    <value>Not handed over to an agent: {0}. Most likely the message still waits there or the agent can still read it. See Tools &gt; Handover to agents, where you can also notify the agent again.</value>
+  </data>
   <data name="RuleEditor_DestructiveWarning" xml:space="preserve">
     <value>Messages are moved on the server without asking. At most {0} messages per account are moved in one run; the rest stay where they are. Test the rule first.</value>
   </data>
@@ -5035,7 +5050,7 @@ Handle every case once, including events combined into one run. If the case list
     <value>Hand over to an agent</value>
   </data>
   <data name="RuleEditor_HandoffHelp" xml:space="preserve">
-    <value>Only new messages are handed over, each at most once.</value>
+    <value>New messages are handed over automatically, each once. For earlier ones, use "Apply rules to selected messages".</value>
   </data>
   <data name="RuleEditor_HandoffNone" xml:space="preserve">
     <value>Do not hand over</value>
